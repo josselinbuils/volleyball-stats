@@ -17,6 +17,15 @@
         document.documentElement.classList.toggle('haikyu', theme === 'haikyu');
         document.querySelector('meta[name="color-scheme"]').content = dark ? 'dark' : 'light';
       })();
+      // With the videos' key, the copy with the video at once, before anything shows (VideoChoice asks the password else):
+      // not on a refused key, nor with a shared link's new key, which the page keeps first.
+      (function () {
+        var page = document.documentElement.getAttribute('data-video-page');
+        if (page && /(^|; )video_key=/.test(document.cookie) && !/[?&]video=denied/.test(location.search) && !/key=/.test(location.hash)) {
+          window.stop();
+          location.replace(page);
+        }
+      })();
     </script>
     <meta name="description" content="Statistiques de match de volley calculées automatiquement à partir de la vidéo." />
     <link
