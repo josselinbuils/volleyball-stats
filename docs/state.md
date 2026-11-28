@@ -31,8 +31,10 @@ The pipeline's weak spots and what is left to do, most useful first.
 3. VR (history item 20): standalone in the Quest Browser on the hosted page (HTTPS), once uploaded with the owner; the
    comfort of the teleport and snap turn (`ARC_SPEED`, `FADE_S`, `SNAP` in `scene3d/scene.ts`), the video panel on the left
    hand (`PANEL_AT`, `PANEL_TILT`), the name tags' size, the frame rate standalone (the 2048 shadow map).
-4. The play model on someone else's footage: its windows are worse on the one other match (`benchmarks/rallies/README.md`);
-   a threshold or uses set per footage, or training on more views, before it runs on anything but the camera's own 4K.
+4. The play model on someone else's footage: the owner's weights are worse on the one other match and never leave the
+   owner's machines; a newcomer's first model is trained on their first checked match alone, and on ours one match gains
+   on the next every time, near a model trained on three (28 Nov, `benchmarks/rallies/README.md`). Left: footage under
+   1440 rows (a 1080p camera) never gets the play model nor the learned order (`playing.wanted`, `ranker.MIN_HEIGHT`).
 5. Ideas, not planned: the blockers' jumps on the page (measured, `benchmarks/jumps/ground_truth/blocks.csv`); in the 3D
    looks, the shoes' colour, leggings, long sleeves, glasses (the parsing model's unused classes); the limits of the 3D ball
    and TV mode (history, "The page").

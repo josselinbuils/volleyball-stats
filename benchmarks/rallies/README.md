@@ -500,6 +500,12 @@ published (the owner asked, 12 Nov; the repository is public and a file over 100
 else gets a play model by reviewing a match of their own: "Apprendre de mes réponses" trains one. ponytail: `wanted`
 tells the footage by its height alone; a model trained on 1080p footage would never run: record what it was trained on.
 
+A newcomer's first model (28 Nov): their first match checked trains one on it alone, with no check (`held_out` needs two),
+and it runs on their second. Trained on one of the four matches (2000 steps, as the app does) and checked on the next, the
+sure clips placed right (`play_training.check`), no model -> model: first -> second 95.3% -> 96.6%, second -> third
+91.7% -> 93.4%, third -> fourth 95.5% -> 96.7%, fourth -> first 96.6% -> 96.9%. It gains every time, near the model
+trained on three (third 93.9%, fourth 96.7%): one match of one's own footage is enough, so nothing waits for a second.
+
 In `benchmarks/corrections`, a scratch copy sees no weights: it runs without the play model unless the match folder holds a
 `play.npz`, copied with it. For a held-out measure, `play_run.py RUN MATCH P_NPZ` puts a held-out model's prediction in the
 copy (`play.py train` writes one).
