@@ -25,8 +25,6 @@ BUNDLE_ID = "io.github.josselinbuils.volleyball-stats"
 APPLICATIONS = Path("/Applications")
 # The Mac app's program and description (packaging/macos/app.sh), and the key giving it the launcher.
 MAC = Path(__file__).resolve().parents[2] / "packaging/macos"
-# What Windows' shortcut runs: the launcher, a failure said in a message.
-START = Path(__file__).resolve().parents[2] / "packaging/windows/start.ps1"
 LAUNCHER_KEY = "VSLauncher"
 ONE_AT_A_TIME = threading.Lock()
 
@@ -37,10 +35,10 @@ def ps_quote(text: str) -> str:
 
 
 def windows_command(distro: str | None, launcher: Path) -> tuple[str, str]:
-    """The program and arguments a Windows shortcut starts, under a console that shows no window (the app is in the
-    browser, Quitter stops it): START, or the launcher in `distro` under WSL2."""
+    """The program and arguments a Windows shortcut starts: the launcher, in `distro` under WSL2, under a console that
+    shows no window (the app is in the browser, Quitter stops it)."""
     if distro is None:
-        return "conhost.exe", f'--headless powershell.exe -NoProfile -Command "iex (Get-Content -Raw -Encoding UTF8 -LiteralPath {ps_quote(str(START))})"'
+        return "conhost.exe", f'--headless cmd.exe /c "{launcher}"'
     return "conhost.exe", f'--headless wsl.exe -d {distro} -- "{launcher}"'
 
 

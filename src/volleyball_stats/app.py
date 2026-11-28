@@ -1315,8 +1315,9 @@ UV_OURS = Path.home() / ".local/share/volleyball-stats/uv-installed"
 
 def uninstall(port: int, matches: bool) -> int:
     """What the installers put on this Mac or Linux removed (Windows' uninstaller runs install.ps1): the app stopped, its
-    Mac app or menu entry, the launcher, ffmpeg, the code with its libraries and models, uv with its cache and Pythons
-    when the installers brought it (most of the room), the matches if `matches`. Refused in a git checkout or while a job
+    Mac app or menu entry, the launcher, ffmpeg, the code with its libraries and models, uv's cache (most of the room: a
+    cache, emptied even when uv was there before), uv and its Pythons when the installers brought it, the matches if
+    `matches`. Refused in a git checkout or while a job
     runs; the exit status."""
     root, home = git_check.ROOT, Path.home()
     fr = os.environ.get("LANG", "").startswith("fr")
@@ -1336,13 +1337,14 @@ def uninstall(port: int, matches: bool) -> int:
     gone += [app for app in (shortcut.APPLICATIONS / f"{shortcut.NAME}.app", home / "Applications" / f"{shortcut.NAME}.app") if shortcut.ours(app)]
     if matches:
         gone += [root / "outputs", root / "data"]
-    tool = uv()
-    if UV_OURS.exists() and tool:
-        for asked in (["cache", "dir"], ["python", "dir"]):
+    tool, ours = uv(), UV_OURS.exists()
+    if tool:
+        for asked in [["cache", "dir"]] + ([["python", "dir"]] if ours else []):
             found = subprocess.run([tool, *asked], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.strip()
             if Path(found).is_absolute():
                 gone.append(Path(found))
-        gone += [Path(tool), Path(tool).with_name("uvx")]
+        if ours:
+            gone += [Path(tool), Path(tool).with_name("uvx")]
     updates.uninstall(root)
     for path in gone:
         if path.is_dir() and not path.is_symlink():

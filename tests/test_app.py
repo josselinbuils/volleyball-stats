@@ -304,30 +304,39 @@ class TestApp:
         app.UPDATING.clear()
 
     def test_uninstalls_what_the_installers_put_and_keeps_the_rest(self, monkeypatch, tmp_path):
-        home, root = tmp_path / "home", tmp_path / "home" / "volleyball-stats"
-        cache, pythons, tool = home / ".cache/uv", home / ".local/share/uv/python", home / ".local/bin/uv"
-        for path in (root / "src/pkg/mod.py", root / "src/pkg/__pycache__/mod.pyc", root / ".venv/lib/x", root / "models/m.pt", root / "notes.txt", root / "outputs/matches/m/teams.json", cache / "wheel", pythons / "cpython/bin/python", tool, home / ".local/bin/uvx", home / ".local/bin/volleyball-stats", home / ".local/share/volleyball-stats/ffmpeg/bin/ffmpeg", home / ".local/share/volleyball-stats/uv-installed"):
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text("x", encoding="utf-8")
-        (root / ".install.json").write_text(json.dumps({"commit": "a" * 40, "files": ["src/pkg/mod.py"]}), encoding="utf-8")
-        monkeypatch.setenv("HOME", str(home))
         monkeypatch.setattr(app.procs, "WINDOWS", False)
-        monkeypatch.setattr(app.git_check, "ROOT", root)
-        monkeypatch.setattr(app, "OUTPUTS", root / "outputs")
-        monkeypatch.setattr(app, "UV_OURS", home / ".local/share/volleyball-stats/uv-installed")
-        monkeypatch.setattr(app.shortcut, "LAUNCHER", home / ".local/bin/volleyball-stats")
-        monkeypatch.setattr(app.shortcut, "MADE", home / ".local/share/volleyball-stats/shortcut")
-        monkeypatch.setattr(app.shortcut, "APPLICATIONS", tmp_path / "Applications")
         monkeypatch.setattr(app, "stop", lambda port: 0)
-        monkeypatch.setattr(app, "uv", lambda: str(tool))
-        monkeypatch.setattr(app.subprocess, "run", lambda command, **_: app.subprocess.CompletedProcess(command, 0, str(cache if command[1] == "cache" else pythons) + "\n"))
 
+        def install(home, uv_ours):
+            root, cache, pythons, tool = home / "volleyball-stats", home / ".cache/uv", home / ".local/share/uv/python", home / ".local/bin/uv"
+            made = [root / "src/pkg/mod.py", root / "src/pkg/__pycache__/mod.pyc", root / ".venv/lib/x", root / "models/m.pt", root / "notes.txt", root / "outputs/matches/m/teams.json", cache / "wheel", pythons / "cpython/bin/python", tool, home / ".local/bin/uvx", home / ".local/bin/volleyball-stats", home / ".local/share/volleyball-stats/ffmpeg/bin/ffmpeg"]
+            for path in made + ([home / ".local/share/volleyball-stats/uv-installed"] if uv_ours else []):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("x", encoding="utf-8")
+            (root / ".install.json").write_text(json.dumps({"commit": "a" * 40, "files": ["src/pkg/mod.py"]}), encoding="utf-8")
+            monkeypatch.setenv("HOME", str(home))
+            monkeypatch.setattr(app.git_check, "ROOT", root)
+            monkeypatch.setattr(app, "OUTPUTS", root / "outputs")
+            monkeypatch.setattr(app, "UV_OURS", home / ".local/share/volleyball-stats/uv-installed")
+            monkeypatch.setattr(app.shortcut, "LAUNCHER", home / ".local/bin/volleyball-stats")
+            monkeypatch.setattr(app.shortcut, "MADE", home / ".local/share/volleyball-stats/shortcut")
+            monkeypatch.setattr(app.shortcut, "APPLICATIONS", home / "Applications")
+            monkeypatch.setattr(app, "uv", lambda: str(tool))
+            monkeypatch.setattr(app.subprocess, "run", lambda command, **_: app.subprocess.CompletedProcess(command, 0, str(cache if command[1] == "cache" else pythons) + "\n"))
+            return root, cache, pythons, tool
+
+        root, cache, pythons, tool = install(tmp_path / "a", uv_ours=True)
         assert app.uninstall(8765, matches=False) == 0
         # The user's own file and the matches stay; uv, brought by the installers, goes with its cache and Pythons.
         assert sorted(p.name for p in root.iterdir()) == ["notes.txt", "outputs"]
-        assert not any(p.exists() for p in (cache, pythons, tool, home / ".local/bin/uvx", home / ".local/bin/volleyball-stats", home / ".local/share/volleyball-stats"))
+        assert not any(p.exists() for p in (cache, pythons, tool, tool.with_name("uvx"), tool.with_name("volleyball-stats"), tmp_path / "a/.local/share/volleyball-stats"))
         # No install left to remove (as in a git checkout): nothing removed.
         assert app.uninstall(8765, matches=True) == 1 and (root / "outputs").exists()
+
+        # uv there before: only its cache, the room the libraries took, emptied.
+        root, cache, pythons, tool = install(tmp_path / "b", uv_ours=False)
+        assert app.uninstall(8765, matches=True) == 0
+        assert sorted(p.name for p in root.iterdir()) == ["notes.txt"] and not cache.exists() and pythons.exists() and tool.exists()
 
     def test_leaves_a_git_checkout_to_its_owner(self, monkeypatch):
         asked = threading.Event()
