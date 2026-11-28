@@ -1,4 +1,6 @@
 ; setup.exe: install.ps1 run with no admin rights, in its own window (its steps and uv's bars), the app opening at the end.
+; Two pages on a first install: the app's folder, then the matches' (their videos: Documents, else the user's folder when
+; OneDrive keeps Documents). Again, it keeps both. Silent: /DIR= and /MATCHES= instead.
 ; Its uninstaller runs the installed install.ps1 to remove the app, asking whether the matches go too.
 ;
 ;   ISCC.exe /DVersion=1.2 packaging\windows\setup.iss    (Inno Setup 6.5 or later: GitHub's Windows runners have it)
@@ -18,10 +20,10 @@ AppName={#Name}
 AppVersion={#Version}
 AppPublisher=volleyball-stats
 AppPublisherURL=https://github.com/josselinbuils/volleyball-stats
-DefaultDirName={%USERPROFILE}\volleyball-stats
+DefaultDirName={localappdata}\Programs\{#Name}
 PrivilegesRequired=lowest
 DisableWelcomePage=yes
-DisableDirPage=yes
+DisableDirPage=auto
 DisableProgramGroupPage=yes
 DisableReadyPage=yes
 DisableFinishedPage=yes
@@ -53,6 +55,10 @@ fr.Failed=L'installation n'a pas abouti : la fenêtre en dit la raison. Relancez
 en.Failed=The installation did not finish: its window says why. Run this installation again once fixed.
 fr.Matches=Supprimer aussi vos matchs (vidéos et statistiques) ?
 en.Matches=Also delete your matches (videos and statistics)?
+fr.MatchesFolder=Dossier des matchs
+en.MatchesFolder=Matches folder
+fr.MatchesWhy=Leurs vidéos : plusieurs Go par match.
+en.MatchesWhy=Their videos: several GB a match.
 
 [Files]
 Source: "..\..\install.ps1"; DestDir: "{tmp}"; Flags: deleteafterinstall
@@ -77,12 +83,50 @@ begin
   Result := Code;
 end;
 
+var
+  MatchesPage: TInputDirWizardPage;
+
+{ Documents, unless OneDrive keeps it: the videos would fill its room online. }
+function MatchesDefault(): String;
+var
+  Docs, Cloud: String;
+begin
+  Docs := ExpandConstant('{userdocs}');
+  Cloud := GetEnv('OneDrive');
+  if (Docs = '') or ((Cloud <> '') and (Pos(Lowercase(AddBackslash(Cloud)), Lowercase(AddBackslash(Docs))) = 1)) then
+    Docs := GetEnv('USERPROFILE');
+  Result := AddBackslash(Docs) + '{#Name}';
+end;
+
+procedure InitializeWizard();
+begin
+  MatchesPage := CreateInputDirPage(wpSelectDir, CustomMessage('MatchesFolder'), CustomMessage('MatchesWhy'), '', False, '');
+  MatchesPage.Add('');
+  MatchesPage.Values[0] := ExpandConstant('{param:MATCHES|' + MatchesDefault() + '}');
+end;
+
+{ An install there already keeps its matches where they are. }
+function Installed(): Boolean;
+begin
+  Result := DirExists(AddBackslash(WizardDirValue()) + 'outputs');
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := (PageID = MatchesPage.ID) and Installed();
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Matches: String;
 begin
   if CurStep = ssPostInstall then
   begin
     WizardForm.StatusLabel.Caption := CustomMessage('Installing');
-    if RunScript(ExpandConstant('{tmp}\install.ps1'), '$env:VOLLEYBALL_STATS_PAUSE = 1; ') <> 0 then
+    Matches := '';
+    if not Installed() then
+      Matches := '$env:VOLLEYBALL_STATS_MATCHES = ' + Quoted(MatchesPage.Values[0]) + '; ';
+    if RunScript(ExpandConstant('{tmp}\install.ps1'), '$env:VOLLEYBALL_STATS_PAUSE = 1; ' + Matches) <> 0 then
       SuppressibleMsgBox(CustomMessage('Failed'), mbError, MB_OK, IDOK);
   end;
 end;
