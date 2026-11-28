@@ -28,6 +28,16 @@ def root(match: Path) -> Path:
     return match.parent.parent
 
 
+def under(folder: Path, rel: str) -> Path | None:
+    """The file `rel` (a URL's path, unquoted) names inside `folder` (its links followed: a match's video is one); None
+    for a path leaving it (absolute, a drive, `..`) or no file."""
+    parts = [p for p in rel.replace("\\", "/").split("/") if p]
+    if not parts or any(p in (".", "..") or ":" in p for p in parts):
+        return None
+    file = folder.joinpath(*parts)
+    return file if file.is_file() else None
+
+
 # How long Windows may hold a file a reader has open before it can be replaced (no reader holds one so long).
 REPLACE_WAIT_S = 5.0
 

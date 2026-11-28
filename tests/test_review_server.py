@@ -216,6 +216,11 @@ class TestMatchList:
         (tmp_path / "m" / "review" / "data.js").write_text("window.MATCH = {};", encoding="utf-8")
         assert list_page("/matches/m/data.js", tmp_path, "none")[0] == b"window.MATCH = {};"
         assert list_page("/matches/other/data.js", tmp_path, "none") is None
+        # Nothing outside its folders, absolute or encoded.
+        (tmp_path.parent / "secret.js").write_text("no", encoding="utf-8")
+        for path in (f"/matches/{tmp_path.parent}/secret.js", f"/matches//{tmp_path.parent}/secret.js", "/matches/%2E%2E/%2E%2E/secret.js", "/matches/..%5C..%5Csecret.js"):
+            assert list_page(path, tmp_path, "none") is None
+        assert list_page(f"/matches/{tmp_path / 'm'}/data.js", tmp_path, "none") is None
 
     def test_the_server_s_matches_come_apart_and_only_for_a_machine_keeping_its_matches_there(self, tmp_path, monkeypatch):
         out = tmp_path / "matches"

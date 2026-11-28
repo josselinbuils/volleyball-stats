@@ -21,6 +21,36 @@ class TestRead:
 
         assert read(tmp_path / "feedback.log") == [{**details, "received": "t0"}, {**other, "received": "t1"}]
 
+    def test_a_crafted_report_is_skipped_or_cut_to_its_known_fields_and_the_review_reads_the_rest(self, tmp_path):
+        from volleyball_stats import review_questions
+
+        good = {"id": "a1", "match": "m", "time": 12.0, "rally": 0, "clip": None, "kind": "flag", "shown": "x", "comment": ""}
+        crafted = [
+            {"id": []},
+            {"match": "m", "time": "abc"},
+            {"match": "m", "time": [1]},
+            {"match": "m", "time": 1e400},
+            {"match": "m", "time": 5.0, "id": {"x": 1}, "clip": "x", "rally": "2", "comment": 3, "extra": "dropped"},
+        ]
+        lines = [json.dumps({"received": "t", "report": json.dumps(r)}) for r in (*crafted, good)]
+        (tmp_path / "feedback").mkdir()
+        (tmp_path / "feedback" / "feedback.log").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+        assert read(tmp_path / "feedback" / "feedback.log") == [
+            {"match": "m", "received": "t"},
+            {"match": "m", "received": "t"},
+            {"match": "m", "received": "t"},
+            {"match": "m", "time": 5.0, "comment": None, "rally": None, "clip": None, "received": "t"},
+            {**good, "received": "t"},
+        ]
+        match = tmp_path / "matches" / "m"
+        match.mkdir(parents=True)
+        found = review_questions.reports(match)
+        assert [r.get("time") for r in found] == [None, 5.0, 12.0]
+        page = {"rallies": [{"start": 4.0, "end": 14.0, "set": 1, "winner": 1}], "contacts": [], "people": {}}
+        for r in found:
+            json.dumps(review_questions.report_question(r, page, 50.0), allow_nan=False)
+
 
 class TestFetch:
     def test_keeps_a_dated_copy_then_empties_the_online_log(self, tmp_path, monkeypatch):

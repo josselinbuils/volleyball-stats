@@ -207,12 +207,11 @@ def list_page(path: str, out: Path, theme: str) -> tuple[bytes, str] | None:
     if path == "/matches/remote.json":
         found = on_server(out, match_list(out)) if sync.active(out.parent) else []
         return json.dumps(found, ensure_ascii=False).encode(), "application/json"
-    parts = Path(unquote(path).removeprefix("/matches/")).parts
-    file = site.joinpath(*parts)
+    rel = unquote(path).removeprefix("/matches/")
     # The season reads each match's data.
-    if len(parts) == 2 and parts[1] == "data.js" and (out / parts[0] / files.SOURCE).exists():
-        file = out / parts[0] / "review" / "data.js"
-    if ".." in parts or not file.is_file():
+    name, _, rest = rel.partition("/")
+    file = files.under(out, f"{name}/review/data.js") if rest == "data.js" and files.under(out, f"{name}/{files.SOURCE}") else files.under(site, rel)
+    if file is None:
         return None
     kinds = {".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".png": "image/png", ".svg": "image/svg+xml"}
     return file.read_bytes(), kinds.get(file.suffix.lower(), "application/octet-stream")
@@ -826,9 +825,8 @@ class Review:
         route = self.gets.get(path)
         if route:
             return route(parse_qs(query))
-        parts = Path(unquote(path).lstrip("/")).parts
-        file = self.site.joinpath(*parts)
-        if ".." in parts or not file.is_file():
+        file = files.under(self.site, unquote(path))
+        if file is None:
             return NOT_FOUND
         # A static file, by byte ranges for the video to seek.
         return Reply(file, "")
