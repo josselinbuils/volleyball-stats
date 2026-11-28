@@ -75,9 +75,14 @@ uv run python benchmarks/speed.py VIDEO          # projected processing time of 
 Or natively on Windows, no WSL: the installer or `install.ps1` above (in PowerShell, not as administrator).
 
 `install.ps1` installs uv, the code in `~\volleyball-stats` (GitHub's archive: no git), the libraries, ffmpeg 9.1 and
-the models, the launcher `~\.local\bin\volleyball-stats.cmd`, then opens the app, which makes its shortcuts. No admin
-rights; run again, it only opens the app. `setup.exe` (`packaging/windows/setup.iss`, Inno Setup 7) runs it in a window
-of its own; its uninstaller, in Windows' installed apps, removes the app and, if asked, the matches. A Mac's
+the models, the launcher `~\.local\bin\volleyball-stats.cmd`, then opens the app through its shortcut. The shortcuts
+run `packaging/windows/start.ps1`: the launcher with no window, its output in `%LOCALAPPDATA%\Volleyball Stats\start.log`,
+a failure shown in a message with the log's last lines and a button to try again. No admin
+rights; run again, it brings the code up to date (a broken install repaired), then opens the app. `setup.exe` (`packaging/windows/setup.iss`, Inno Setup 7) runs it in a window
+of its own; its uninstaller, in Windows' installed apps, removes the app, uv with its cache and Pythons when the install
+brought it (most of the room: the `.venv` only links to the cache), and, if asked, the matches. On a Mac the app's menu
+"Désinstaller Volleyball Stats…" runs `stats uninstall` in Terminal (`volleyball-stats uninstall` on Linux, `--matches`
+for the matches too: `app.uninstall`), which removes the same. A Mac's
 `volleyball-stats.dmg` (`packaging/macos/build.sh`, on a Mac) holds the Mac app to drag to Applications: its first open
 runs `install.sh` in Terminal, which opens it again once done, and its first start makes it the shortcut. Both are built by the "Installers" workflow (`.github/workflows/installers.yml`, started by hand); given a
 release's tag, it gives both its version (`v1.2`: 1.2, "dev" without a tag: no version written by hand) and puts them on that GitHub release with its text (`packaging/release/release.md`, the screenshots of

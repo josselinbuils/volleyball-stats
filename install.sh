@@ -1,5 +1,6 @@
 #!/bin/sh
-# Installs volleyball-stats, then starts it; run again, it only starts it.
+# Installs volleyball-stats, then starts it; run again, it brings the code up to date (a broken install repaired), then
+# starts it.
 #
 #   curl -LsSf https://raw.githubusercontent.com/josselinbuils/volleyball-stats/main/install.sh | sh
 #
@@ -48,9 +49,11 @@ fi
 if ! command -v uv >/dev/null 2>&1; then
   say "Installation de uv…" "Installing uv…"
   curl -LsSf https://astral.sh/uv/install.sh | sh
+  # Brought here: `stats uninstall` removes it too, with its cache and Pythons (app.UV_OURS).
+  mkdir -p "$HOME/.local/share/volleyball-stats" && : >"$HOME/.local/share/volleyball-stats/uv-installed"
 fi
 # A developer's git checkout stays one (its owner pulls); else GitHub's archive, which the app updates by itself.
-if [ ! -d "$DIR/.git" ] && [ ! -f "$DIR/.install.json" ]; then
+if [ ! -d "$DIR/.git" ]; then
   say "Téléchargement de volleyball-stats…" "Downloading volleyball-stats…"
   work=$(mktemp -d)
   curl -fsSL "$RAW/src/volleyball_stats/updates.py" -o "$work/updates.py"

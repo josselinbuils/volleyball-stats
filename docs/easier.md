@@ -334,6 +334,18 @@ built right, its open past the warning not yet seen.
 Waits on the owner: the fresh Windows 11 account and the Mac (the download and the double-click to Diagnostics all
 green).
 
+To check on the PC, natively (28 Nov's changes, written on the Mac: no PowerShell ran them):
+- The automatic update with a library changing: `update()` runs `uv sync` inside the running server, which has cv2 and
+  numpy loaded. Windows refuses to remove a loaded `.pyd`, so a bump of one of those in `uv.lock` likely fails ("os
+  error 5" or "32"): the code is then new, `.install.json` says so, `behind()` sees nothing to do and never tries
+  again, and the server runs old modules beside new files until the next start's `uv run` syncs. To see it: the app
+  open from an install, `uv sync --inexact` there after changing numpy's version in its `uv.lock`. If it fails: on
+  Windows, leave the sync to the restart (`restart_command`'s `uv run`), started once the old server has ended.
+- `start.ps1`, the shortcut's: a normal start shows no message, nor quitting nor the update's restart; a broken start
+  (a syntax error in the install's `app.py`) shows the message with the log's last lines, "Recommencer" tries again.
+- `install.ps1` run again with the app open: it stops it, writes the new code, opens it through the shortcut.
+- The uninstaller after a `setup.exe` that brought uv: uv, its cache and its Pythons gone; with uv there before, kept.
+
 ## 9. Share without a server
 
 - [ ] Done: built and checked against a fake Netlify (26 Nov); waits on the owner's Netlify application (its client id
@@ -458,3 +470,10 @@ One line per session: date, what was done, what is next.
   dragged from the `.dmg` to Applications and made the shortcut there, none on the desktop; an install without git
   updates itself when idle (`app.auto_update`); the download page and the README in French and English. The new `.dmg`
   waits for a release (the Installers workflow, the owner's).
+- 28 Nov, a friend's fresh PC: the download failed on GitHub's certificate (Windows had not its root): `updates.tls()`
+  adds certifi's roots to the system's, and `updates.py` run without certifi runs again under uv with it (the released
+  `setup.exe` unchanged). The installers' review: run again, they bring the code up to date (a broken install
+  repaired); the automatic update asks whether the app is idle right before starting, after the feed's request;
+  Windows' shortcut runs `start.ps1` (a failure said, "Recommencer"); the uninstall removes uv, its cache and Pythons
+  when the installers brought it (most of the room), and on a Mac the app's menu "Désinstaller Volleyball Stats…" runs
+  `stats uninstall` (Linux: `volleyball-stats uninstall`). Next: the PC's checks above.

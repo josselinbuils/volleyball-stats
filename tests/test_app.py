@@ -289,19 +289,45 @@ class TestApp:
         assert started[-1] == ["volleyball_stats.learn", "--update", str(app.MATCHES)]
 
     def test_updates_an_install_by_itself_when_idle(self, monkeypatch, place):
-        done, restarted, idle = [], threading.Event(), [False]
+        done, restarted, idle, asked = [], threading.Event(), [False], []
         monkeypatch.setattr(app.updates, "installed", lambda root: {"commit": "a"})
-        monkeypatch.setattr(app.updates, "behind", lambda root: {"behind": 2})
+        monkeypatch.setattr(app.updates, "behind", lambda root: asked.append("behind") or {"behind": 2})
         monkeypatch.setattr(app, "update", lambda: done.append(app.handle("POST", "/app/import", "", {}, list)[2]))
-        app.auto_update(lambda: idle[0], restarted.set, every=0.01)
+        app.auto_update(lambda: asked.append("idle") or idle[0], restarted.set, every=0.01)
         time.sleep(0.05)
-        # A job or a review open: it waits.
-        assert not done and not restarted.is_set()
+        # A job or a review open: it waits. Asked last: a job may start during the feed's request.
+        assert not done and not restarted.is_set() and asked[:2] == ["behind", "idle"]
         idle[0] = True
         assert restarted.wait(1)
         # Nothing else starts meanwhile, the pages show it.
         assert done == [409] and app.tasks()[0] == {"id": "code", "kind": "code", "running": True}
         app.UPDATING.clear()
+
+    def test_uninstalls_what_the_installers_put_and_keeps_the_rest(self, monkeypatch, tmp_path):
+        home, root = tmp_path / "home", tmp_path / "home" / "volleyball-stats"
+        cache, pythons, tool = home / ".cache/uv", home / ".local/share/uv/python", home / ".local/bin/uv"
+        for path in (root / "src/pkg/mod.py", root / "src/pkg/__pycache__/mod.pyc", root / ".venv/lib/x", root / "models/m.pt", root / "notes.txt", root / "outputs/matches/m/teams.json", cache / "wheel", pythons / "cpython/bin/python", tool, home / ".local/bin/uvx", home / ".local/bin/volleyball-stats", home / ".local/share/volleyball-stats/ffmpeg/bin/ffmpeg", home / ".local/share/volleyball-stats/uv-installed"):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("x", encoding="utf-8")
+        (root / ".install.json").write_text(json.dumps({"commit": "a" * 40, "files": ["src/pkg/mod.py"]}), encoding="utf-8")
+        monkeypatch.setenv("HOME", str(home))
+        monkeypatch.setattr(app.procs, "WINDOWS", False)
+        monkeypatch.setattr(app.git_check, "ROOT", root)
+        monkeypatch.setattr(app, "OUTPUTS", root / "outputs")
+        monkeypatch.setattr(app, "UV_OURS", home / ".local/share/volleyball-stats/uv-installed")
+        monkeypatch.setattr(app.shortcut, "LAUNCHER", home / ".local/bin/volleyball-stats")
+        monkeypatch.setattr(app.shortcut, "MADE", home / ".local/share/volleyball-stats/shortcut")
+        monkeypatch.setattr(app.shortcut, "APPLICATIONS", tmp_path / "Applications")
+        monkeypatch.setattr(app, "stop", lambda port: 0)
+        monkeypatch.setattr(app, "uv", lambda: str(tool))
+        monkeypatch.setattr(app.subprocess, "run", lambda command, **_: app.subprocess.CompletedProcess(command, 0, str(cache if command[1] == "cache" else pythons) + "\n"))
+
+        assert app.uninstall(8765, matches=False) == 0
+        # The user's own file and the matches stay; uv, brought by the installers, goes with its cache and Pythons.
+        assert sorted(p.name for p in root.iterdir()) == ["notes.txt", "outputs"]
+        assert not any(p.exists() for p in (cache, pythons, tool, home / ".local/bin/uvx", home / ".local/bin/volleyball-stats", home / ".local/share/volleyball-stats"))
+        # No install left to remove (as in a git checkout): nothing removed.
+        assert app.uninstall(8765, matches=True) == 1 and (root / "outputs").exists()
 
     def test_leaves_a_git_checkout_to_its_owner(self, monkeypatch):
         asked = threading.Event()
