@@ -33,14 +33,15 @@ The pipeline's weak spots and what is left to do, most useful first.
    hand (`PANEL_AT`, `PANEL_TILT`), the name tags' size, the frame rate standalone (the 2048 shadow map).
 4. The play model on someone else's footage: the owner's weights are worse on the one other match and never leave the
    owner's machines; a newcomer's first model is trained on their first checked match alone, and on ours one match gains
-   on the next every time, near a model trained on three (28 Nov, `benchmarks/rallies/README.md`). Left: footage under
-   1440 rows (a 1080p camera) never gets the play model nor the learned order (`playing.wanted`, `ranker.MIN_HEIGHT`).
+   on the next every time, near a model trained on three (28 Nov, `benchmarks/rallies/README.md`). Footage under 1440 rows
+   (a 1080p camera) never gets the play model nor the learned order (`playing.wanted`, `ranker.MIN_HEIGHT`): left so
+   (the owner, 28 Nov).
 5. Ideas, not planned: the blockers' jumps on the page (measured, `benchmarks/jumps/ground_truth/blocks.csv`); in the 3D
    looks, the shoes' colour, leggings, long sleeves, glasses (the parsing model's unused classes); the limits of the 3D ball
    and TV mode (history, "The page").
 
 Dropped by the owner (22 Nov), not to be proposed again: a job queue the machines pull from, logins and the review on the
 VPS, other people's matches (a club sends a video, the owner processes it); a fine-tuned ball model in any variant; the
-phone checks left and the hosted video copies' leftovers.
+phone checks left and the hosted video copies' leftovers. Dropped on 28 Nov: the play model and learned order for 1080p footage.
 
 `data/benchmarks/` holds the benchmark clips, `outputs/benchmarks/` their outputs.

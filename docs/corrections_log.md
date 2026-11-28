@@ -588,7 +588,7 @@ What is left with the play model in (run `play-eskb`, first / second match: 281 
 
 1. A third reviewed match: the touch-type model and the play model both train on about 900-1,200 touches and 130-150 rallies
    a match, and every threshold here was set on two matches.
-   Filmed on 12 Nov, processed on 13 Nov, not reviewed yet. Once it is, in this order:
+   Done: the third and fourth matches reviewed and held out ("The third match", "The fourth match"); the plan was, in this order:
    - before any retraining, `bench.py freeze` then `bench.py score real` on it: the first numbers on a match nothing was tuned
      or trained on (the play model's windows, `actions.SET_OVER_S`'s 1.3 s, the touch on a nameless piece of track);
    - then the play model and the touch-type model trained on two matches and tested on the third, each way round, and
