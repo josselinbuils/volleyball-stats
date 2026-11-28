@@ -30,7 +30,8 @@ Action 3, 4K 50 fps; their processing PC: RTX 5080 under WSL2.
   local network, no code, until it closes or, when asked, at every start (the owner's calls, 16 Nov). `outputs/` (gitignored) holds names of real people
   (`player_names.json`, `roster.json`): never commit it.
 - "Le coin du coach" advises the team: it never names a player for a fault or a weak number (the owner's rule), but in
-  "Placement en défense", "Placement en réception" and "Le saut d'attaque" (the owner's call, for now).
+  "Placement en défense", "Placement en réception" and "Le saut d'attaque" (the owner's call, for now). Its text only:
+  the clips it plays name their players, as every playlist does (the video shows them anyway; the owner, 28 Nov).
 - Benchmark-driven: change a step, run its benchmark, report the numbers before and after.
 - A generic project (the owner's rule): it runs on as many operating systems as it can, at least Windows and macOS as today.
   Nothing relies on one of them: no feature, model or step for a single system or machine. A more optimised pipeline on

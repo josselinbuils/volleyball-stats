@@ -26,7 +26,7 @@ Confidence: `confirmed` was run or reproduced, `read` traced in the code, `suspe
 | SRV-01 | Any file of the computer readable through `/matches//…`: keep "Réseau local" off until fixed | Done 28 Nov (`files.under`) |
 | HOST-01 | One crafted viewer report stops every review (the public `/feedback` is live) | Done 28 Nov (`feedback.clean`) |
 | LIVE-01 | The review's stylesheet loses to the page's since a594cda: names clipped, grids, paddings | Done before 28 Nov (`sheet.ts`: after the page's sheet) |
-| PAGE-02 | The coach's fault playlists name the player at fault (the owner's rule) | Done 28 Nov (`playlist.unnamed`); the commentary still names the player there, fine (the owner, 28 Nov) |
+| PAGE-02 | The coach's fault playlists name the player at fault (the owner's rule) | Dropped (the owner, 28 Nov): the video shows the players anyway; the clips now name them everywhere, the coach's text never |
 | REV-01 | A refused save wipes the Match tab's unsaved corrections | Gone with the Match tab's autosave (`useAutosave`: a failed save is sent again) |
 | TOOL-03 | The 6.9 GB backup zip at the root is one `git add -A` from a public commit: ignore it | Done 28 Nov (`/*.zip`) |
 
