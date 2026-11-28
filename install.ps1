@@ -58,6 +58,8 @@ $global:VolleyballStatsFailed = $false
   $ours = Join-Path $HOME '.local\share\volleyball-stats\uv-installed'
   $found = Get-Command uv -ErrorAction SilentlyContinue
   $uv = if ($found) { $found.Source } else { Join-Path $bin 'uv.exe' }
+  # Set here: `finally` would read a pasted-in session's own $work else.
+  $here, $work = (Get-Location), $null
 
   try {
     # uv takes a Python of the process's kind: a 32-bit one has no torch.
@@ -115,11 +117,9 @@ $global:VolleyballStatsFailed = $false
       $work = Join-Path ([IO.Path]::GetTempPath()) ('volleyball-stats-' + [guid]::NewGuid())
       New-Item -ItemType Directory $work | Out-Null
       Invoke-WebRequest "$raw/src/volleyball_stats/updates.py" -OutFile "$work\updates.py" -UseBasicParsing
-      Push-Location $work
+      Set-Location -LiteralPath $work
       & $uv run --no-project --python 3.12 -- python -I "$work\updates.py" install $dir
       Check 'download'
-      Pop-Location
-      Remove $work
     }
 
     Set-Location -LiteralPath $dir
@@ -142,5 +142,8 @@ $global:VolleyballStatsFailed = $false
     Write-Host $(if ($fr) { "L'installation a échoué : $_" } else { "The installation failed: $_" }) -ForegroundColor Red
     if ($env:VOLLEYBALL_STATS_PAUSE) { Read-Host $(if ($fr) { 'Entrée pour fermer' } else { 'Enter to close' }) | Out-Null }
     $global:VolleyballStatsFailed = $true
+  } finally {
+    Set-Location -LiteralPath $here -ErrorAction SilentlyContinue
+    if ($work) { Remove $work }
   }
 }

@@ -35,7 +35,8 @@ OutputDir=dist
 OutputBaseFilename=volleyball-stats-setup
 Compression=lzma2
 SolidCompression=yes
-ArchitecturesAllowed=x64compatible
+; x64 Windows only: on ARM neither ffmpeg's build (tools.BUILDS) nor torch's, refused before anything is installed.
+ArchitecturesAllowed=x64os
 #if Ver >= EncodeVer(6, 7, 0)
 ; Inherited by install.ps1 when Setup is not elevated (never here): uv's links to its Python would be refused.
 RedirectionGuard=no
