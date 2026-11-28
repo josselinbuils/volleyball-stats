@@ -515,5 +515,5 @@ One line per session: date, what was done, what is next.
   spaces): the install, Diagnostics all green, the app's update, `setup.exe` again (the links kept), the uninstaller
   keeping the matches (the code gone, the matches whole) then deleting them (their folder gone). Not seen: the two pages
   themselves (silent runs) and a v1.2 install updated by the new `setup.exe` (its folder kept as Inno keeps it: not run,
-  the test would reach the owner's own install, both sharing the AppId). The release's `setup.exe` stays v1.2 until the
-  next release: the owner's to make, the two pages looked at then.
+  the test would reach the owner's own install, both sharing the AppId). Released as `v1.3` (`91172b2`); the two pages to
+  look at on the owner's move of their own install.
