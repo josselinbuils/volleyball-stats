@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Contact, Rally } from '@/lib/match';
 import type { TFunction } from 'i18next';
 import type { Format } from '@/lib/format';
-import { clipLabel, contactClips, rallyAt, rallyClips, rallyNear, rallyReported } from '@/lib/playlist';
+import { clipLabel, contactClips, rallyAt, rallyClips, rallyNear, rallyReported, unnamed } from '@/lib/playlist';
 
 describe('contactClips', () => {
   // The player's key is their number here.
@@ -34,6 +34,13 @@ describe('contactClips', () => {
     const t = ((key: string, o?: { n: number }) => `${key}${o?.n !== undefined ? ` ${o.n}` : ''}`) as TFunction;
     const clip = contactClips([touch(1, 'serve', 1, 0, 3), { ...touch(5, 'serve', 1, 0, 4), name: 'Julie' }], 60)[1];
     expect(clipLabel(clip, t, {} as Format, (g) => `Team ${g}`)).toBe('Julie · rallyLower 1 · 0:05');
+  });
+
+  it("names no player in the coach's faults, even the touch under the video", () => {
+    const [clip] = unnamed(contactClips([touch(1, 'attack', 1, 0, 7), touch(5, 'attack', 1, 0, 8)], 60));
+    expect(clip.player).toBeUndefined();
+    expect(clip.name).toBeUndefined();
+    expect(clip.unnamed).toBe(true);
   });
 
   it('labels a touch with its action, team, player, rally and time', () => {
