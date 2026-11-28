@@ -161,7 +161,8 @@ whole match can be public without anyone's consent. "Regarder le match" plays ev
 - **Replays:** in the real pauses between rallies, slowed down, through the eyes of who scored: aces, winning blocks, attacks
   ending a long rally or a set, and one winning attack in four otherwise.
 - **Commentary** (`Watch/helpers/commentary.ts`): generated from the touches, in French then English, shown as captions, naming who
-  did something, who scored and who gave a point away.
+  did something, who scored and who gave a point away; in the coach's fault playlists too (the owner, 28 Nov: only the bar under
+  the video leaves the name out there).
 - **Voice:** a script for speech (`speech.py`), in French, calling every named touch, in full when there is room before the next and
   else by the player's name, each a different way from the last of its kind (`Ways`), the score saying who took the lead,
   levelled or pulled away. Between rallies, once the end is said and before the next serve, a remark (`Story`): a set's
