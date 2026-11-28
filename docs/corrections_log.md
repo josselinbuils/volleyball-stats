@@ -578,6 +578,32 @@ the offline scores promised (about 77% of the held-out answers kept against 70-7
 players are a wrong pick among the candidates at the ball, not a wrong identity ("Players"). Scripts:
 `outputs/benchmarks/reid/scripts/` (`e2e.py`, and `reid_all.sh` for the order of the runs).
 
+## The players (28 Nov): where the 440 come from, two leads dropped
+
+Run `gesture-20nov` (1,412 corrections, 440 players), each wrong player sorted by where the truth player stands at the
+touch (`identities.csv`, `players.csv`; scripts in the session's scratch, not kept):
+
+| Cause | n |
+| --- | --- |
+| The truth player's track at the ball, another picked | 287 |
+| The truth player on no track at the touch (within 2 s: 66, not: 32) | 98 |
+| The truth player's track there, its box missing at the touch frame | 54 |
+| Same track, another identity | 1 |
+
+- Wrong picks (287): the picked box is the nearer to the ball in the picture for 197 (the ball inside it for 110), the
+  truth's for 31; 228 of the same team. Two players in line with the camera, which the learned order's 3D place and the
+  ball's width already address.
+- On no track (98): for 60 the picked track holds the truth player in another of its pieces, and its pieces around the
+  touch are someone else's for 40: the tracker swapping players, not a lone wrong piece (smoothing would fix 5).
+- Dropped, a player's habits (each identity's share of the touch's type) as a tie-break in close calls: from the
+  pipeline's own picks, 10-28 made right for 48-238 made wrong (gaps 0.1-0.5 box heights, ratios 1.5-3); even from the
+  owner's answers, 6-36 for 15-245. Sets lean on two setters a team, the rest is spread over every player.
+- Dropped, the jump for attacks (`jumps.measure` on the pick and the nearest other player, 448 attacks: the wrong ones and
+  the close calls): "the pick did not jump, the other did" makes 4 right and 7 wrong; the truth hitter is seen jumping on
+  7 of the 78 wrong picks (41 have no box at the touch).
+
+No lead left on the players with these tracks; the tracker's swaps are the part no attribution reaches.
+
 ## Next
 
 What is left with the play model in (run `play-eskb`, first / second match: 281 / 351), `breakdown.py`:
