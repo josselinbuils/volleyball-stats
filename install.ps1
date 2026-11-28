@@ -6,9 +6,9 @@
 # No admin rights, no git: uv (its own installer), the code from GitHub's archive (updates.py), the libraries, ffmpeg
 # and the models (Diagnostics' download), the launcher, then the app, which puts its shortcut on the desktop and in the
 # Start menu. setup.exe (packaging/windows) runs it. VOLLEYBALL_STATS_DIR: the folder (else ~\volleyball-stats);
-# VOLLEYBALL_STATS_UNINSTALL=1 removes the app (uv too, when it brought it), =matches the matches too;
-# VOLLEYBALL_STATS_PAUSE=1 waits for Enter on a failure (setup.exe's window would close on it). A failure sets $VolleyballStatsFailed (`exit` would close the window
-# of a PowerShell it was pasted in).
+# VOLLEYBALL_STATS_UNINSTALL=1 removes the app and uv's cache (uv too, when it brought it), =matches the matches too;
+# VOLLEYBALL_STATS_PAUSE=1 waits for Enter on a failure (setup.exe's window would close on it). A failure sets
+# $VolleyballStatsFailed (`exit` would close the window of a PowerShell it was pasted in).
 #
 # Windows PowerShell 5.1 runs it: no `??`, no `&&`, native commands' failures checked by their exit code. Run in its own
 # scope: `iex` would leave its settings in the caller's session.
@@ -88,9 +88,10 @@ $global:VolleyballStatsFailed = $false
         Remove "$dir\outputs"
         Remove "$dir\data"
       }
-      # Most of the room: the libraries stay in uv's cache, the .venv only links to them.
+      # Most of the room: the libraries stay in uv's cache, the .venv only links to them. A cache: emptied even when uv
+      # was there before (another project's .venv keeps its links); uv and its Pythons only when this script brought it.
+      if (Test-Path -LiteralPath $uv) { & $uv cache clean }
       if ($uvOurs -and (Test-Path -LiteralPath $uv)) {
-        & $uv cache clean
         $pythons = & $uv python dir
         if ($pythons) { Remove $pythons }
         foreach ($program in 'uv.exe', 'uvx.exe', 'uvw.exe') { Remove (Join-Path $bin $program) }
@@ -134,12 +135,8 @@ $global:VolleyballStatsFailed = $false
     [IO.File]::WriteAllText($launcher, $text, (New-Object Text.UTF8Encoding $false))
 
     Say "Ouverture de $name : la prochaine fois, son raccourci sur le bureau." "Opening ${name}: next time, its shortcut on the desktop."
-    # Through its shortcut, made here: no window but the app's, a failure said.
-    & $uv run python -m volleyball_stats.shortcut | Out-Null
-    Check 'shortcut'
-    $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) "$name.lnk"
-    if (-not (Test-Path -LiteralPath $shortcut)) { throw 'shortcut' }
-    Start-Process -FilePath $shortcut
+    # As its shortcut starts it: no window but the app's.
+    Start-Process -FilePath "$env:SystemRoot\System32\conhost.exe" -ArgumentList "--headless cmd.exe /c `"$launcher`""
   } catch {
     Write-Host ''
     Write-Host $(if ($fr) { "L'installation a échoué : $_" } else { "The installation failed: $_" }) -ForegroundColor Red

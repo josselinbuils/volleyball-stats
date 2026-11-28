@@ -344,16 +344,29 @@ Next, on the PC, natively (28 Nov's changes, written on the Mac: no PowerShell r
   again, and the server runs old modules beside new files until the next start's `uv run` syncs. To see it: the app
   open from an install, `uv sync --inexact` there after changing numpy's version in its `uv.lock`. If it fails: on
   Windows, leave the sync to the restart (`restart_command`'s `uv run`), started once the old server has ended.
-- `start.ps1`, the shortcut's: a normal start shows no message, nor quitting nor the update's restart; a broken start
-  (a syntax error in the install's `app.py`) shows the message with the log's last lines, "Recommencer" tries again.
-- `install.ps1` run again with the app open: it stops it, writes the new code, opens it through the shortcut.
-- The uninstaller after a `setup.exe` that brought uv: uv, its cache and its Pythons gone; with uv there before, kept.
+- `packaging/windows/start.ps1`, written for the shortcut so a failed start is said (the log's last lines and
+  "Recommencer"), not switched on: try it first, from a PowerShell in an install, `conhost.exe --headless powershell.exe
+  -NoProfile -Command "iex (Get-Content -Raw -Encoding UTF8 -LiteralPath '<install>\packaging\windows\start.ps1')"`. A
+  normal start shows no message, nor quitting, nor the update's restart; an analysis started in the app outlives
+  quitting it (`Start-Process -Wait` broke that: its job object lets no process out); a broken start (a syntax error
+  in the install's `app.py`) shows the message, "Recommencer" tries again. Then switch it on: `shortcut.windows_command`
+  runs it for native Windows (`ps_quote` its path, `VERSION` bumped), and `install.ps1` opens the app through the
+  Start menu's shortcut (`[Environment]::GetFolderPath('Programs')`) instead of the launcher.
+- `install.ps1` run again with the app open: it stops it, writes the new code, opens it again.
+- The uninstaller: uv's cache emptied; uv and its Pythons gone after a `setup.exe` that brought uv, kept with uv there
+  before.
 
 On a Mac, later: the app's menu "Désinstaller Volleyball Stats…" (built, not clicked: running it here would have
 started a server), with and without the matches' box.
 
 Left from the 28 Nov review, the owner's calls:
-- Installs follow every push to `main` within the hour, untested on Windows and macOS; the latest release's tag instead?
+- Installs follow every push to `main` within the hour, often before it ran on the system it touches (28 Nov:
+  `start.ps1`, written on the Mac, would have killed the app's jobs on Windows). Claude's advice: a `stable` branch the
+  installs follow (`updates.BRANCH`: the archive and the feed come from it), moved by `git push origin main:stable` once a
+  change ran on the owner's machines, at once for an urgent fix. Not the releases: a release builds `setup.exe` again,
+  which starts SmartScreen's reputation over.
+- The released `setup.exe` carries the `install.ps1` of its build: run again, it skips the download where
+  `.install.json` is, so it repairs nothing until built again (the one-liner, fetched from GitHub, does).
 - Windows on ARM: `ArchitecturesAllowed=x64compatible` lets `setup.exe` run, then no ARM ffmpeg (`tools.BUILDS`) nor
   likely torch: a resolver's error at "Installation des bibliothèques". `x64os` refuses it at once.
 - `install.sh` needs apt: Ubuntu and Debian only, the release page and the READMEs say "Linux".
@@ -361,10 +374,11 @@ Left from the 28 Nov review, the owner's calls:
 - `install.ps1` pasted (`irm | iex`) leaves the PowerShell in `~\volleyball-stats` (`Set-Location`), and a failed
   download its temporary folder.
 - The Mac's ffmpeg comes from Martin Riedl's site at fixed build ids: checked by sha256, but gone if removed there.
-- Installs made before 28 Nov have no `uv-installed`: their uninstall keeps uv and its cache.
+- Installs made before 28 Nov have no `uv-installed`: their uninstall empties uv's cache but keeps uv and its Pythons
+  (small; whether the installers brought them cannot be told, and other projects' environments may use them).
 - A Mac cannot run the installer again (the `.dmg`'s app opens the app once installed): its repair is the menu's
   uninstall then the `.dmg`, or `install.sh`'s line in Terminal.
-- The WSL2 shortcut still fails without a word (`start.ps1` is native Windows only).
+- The WSL2 shortcut fails without a word (`start.ps1` is for native Windows).
 
 ## 9. Share without a server
 
@@ -494,6 +508,7 @@ One line per session: date, what was done, what is next.
   adds certifi's roots to the system's, and `updates.py` run without certifi runs again under uv with it (the released
   `setup.exe` unchanged). The installers' review: run again, they bring the code up to date (a broken install
   repaired); the automatic update asks whether the app is idle right before starting, after the feed's request;
-  Windows' shortcut runs `start.ps1` (a failure said, "Recommencer"); the uninstall removes uv, its cache and Pythons
-  when the installers brought it (most of the room), and on a Mac the app's menu "Désinstaller Volleyball Stats…" runs
-  `stats uninstall` (Linux: `volleyball-stats uninstall`). Next: the PC's checks above.
+  `start.ps1` written for Windows' shortcut (a failure said), switched on once tried on the PC; the uninstall empties
+  uv's cache (most of the room) and removes uv and its Pythons when the installers brought it, and on a Mac the app's
+  menu "Désinstaller Volleyball Stats…" runs `stats uninstall` (Linux: `volleyball-stats uninstall`). Next: the PC's
+  checks above.
