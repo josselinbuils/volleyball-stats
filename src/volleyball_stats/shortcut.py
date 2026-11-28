@@ -17,7 +17,7 @@ from volleyball_stats import club_settings, doctor, icon
 
 NAME = "Volleyball Stats"
 # Bumped when the shortcut changes: each machine's is made again once.
-VERSION = 6
+VERSION = 7
 # install.sh's, or on Windows the installer's (`uv run stats` in the code's folder).
 LAUNCHER = Path.home() / (".local/bin/volleyball-stats.cmd" if os.name == "nt" else ".local/bin/volleyball-stats")
 MADE = Path.home() / ".local/share/volleyball-stats/shortcut"
@@ -26,6 +26,8 @@ APPLICATIONS = Path("/Applications")
 # The Mac app's program and description (packaging/macos/app.sh), and the key giving it the launcher.
 MAC = Path(__file__).resolve().parents[2] / "packaging/macos"
 LAUNCHER_KEY = "VSLauncher"
+# The Windows shortcut's start: the launcher's output in a log, a message with its last lines when it fails.
+START = Path(__file__).resolve().parents[2] / "packaging/windows/start.ps1"
 ONE_AT_A_TIME = threading.Lock()
 
 
@@ -34,11 +36,12 @@ def ps_quote(text: str) -> str:
     return "'" + text.replace("'", "''") + "'"
 
 
-def windows_command(distro: str | None, launcher: Path) -> tuple[str, str]:
-    """The program and arguments a Windows shortcut starts: the launcher, in `distro` under WSL2, under a console that
-    shows no window (the app is in the browser, Quitter stops it)."""
+def windows_command(distro: str | None, launcher: Path, start: Path | str = START) -> tuple[str, str]:
+    """The program and arguments a Windows shortcut starts, under a console that shows no window (the app is in the
+    browser, Quitter stops it): `start`, which runs the launcher, or the launcher in `distro` under WSL2."""
     if distro is None:
-        return "conhost.exe", f'--headless cmd.exe /c "{launcher}"'
+        # Read, not run as a file: a script file would need the execution policy's leave.
+        return "conhost.exe", f'--headless powershell.exe -NoProfile -Command "iex (Get-Content -Raw -Encoding UTF8 -LiteralPath {ps_quote(str(start))})"'
     return "conhost.exe", f'--headless wsl.exe -d {distro} -- "{launcher}"'
 
 

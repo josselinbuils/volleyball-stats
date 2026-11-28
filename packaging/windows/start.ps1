@@ -9,6 +9,9 @@
   $folder = Join-Path $env:LOCALAPPDATA 'Volleyball Stats'
   $log = Join-Path $folder 'start.log'
   New-Item -ItemType Directory -Force $folder | Out-Null
+  # A start while the app runs (its window opened again): the running one's launcher still writes its log.
+  Remove-Item (Join-Path $folder 'start-*.log') -ErrorAction SilentlyContinue
+  try { [IO.File]::Open($log, 'OpenOrCreate', 'Write', 'None').Close() } catch { $log = Join-Path $folder "start-$PID.log" }
   $fr = (Get-UICulture).TwoLetterISOLanguageName -eq 'fr'
   while ($true) {
     # cmd strips the outer quotes of /c's line; its exit code is the launcher's. Not Start-Process -Wait: its job object
@@ -17,7 +20,10 @@
     $info.UseShellExecute = $false
     $run = [Diagnostics.Process]::Start($info)
     $run.WaitForExit()
-    if (-not $run.ExitCode) { return }
+    if (-not $run.ExitCode) {
+      if ($log -like '*\start-*.log') { Remove-Item -LiteralPath $log -ErrorAction SilentlyContinue }
+      return
+    }
     Add-Type -AssemblyName System.Windows.Forms
     $said = (Get-Content -Encoding UTF8 -LiteralPath $log -Tail 12 -ErrorAction SilentlyContinue) -join "`n"
     $text = $(if ($fr) { "Volleyball Stats s'est arrêté sur une erreur." } else { 'Volleyball Stats stopped on an error.' }) + "`n`n$said"
