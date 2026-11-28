@@ -22,6 +22,13 @@ export interface Clip {
   length?: number;
   /** A touch's clip: the touch's index in `contacts`. */
   contact?: number;
+  /** Shown without its player's name anywhere (the coach's faults). */
+  unnamed?: true;
+}
+
+/** `clips` with no player named, even the touch's under the video. */
+export function unnamed(clips: Clip[]): Clip[] {
+  return clips.map(({ player: _, name: __, ...clip }) => ({ ...clip, unnamed: true }));
 }
 
 export function contactClips(contacts: Contact[], duration: number): Clip[] {

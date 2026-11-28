@@ -74,7 +74,7 @@ export function PlaylistBar() {
             <span className="block truncate">
               <Swatch color={teamColor(action.g)} ring={teamRing(action.g)} className="mr-1.5 align-[-1px]" />
               <b className="font-semibold text-foreground">{t(`actions.${action.type}.${action.result}`)}</b>
-              {` · ${[groupName(t, action.g), playerLabel(t, action.person)].filter(Boolean).join(', ')} · ${clock(action.t)}`}
+              {` · ${[groupName(t, action.g), !clip?.unnamed && playerLabel(t, action.person)].filter(Boolean).join(', ')} · ${clock(action.t)}`}
             </span>
           )}
         </div>
