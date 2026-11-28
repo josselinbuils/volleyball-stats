@@ -21,14 +21,14 @@ Confidence: `confirmed` was run or reproduced, `read` traced in the code, `suspe
 
 ### 1. Now (each under an hour)
 
-| ID | What |
-|---|---|
-| SRV-01 | Any file of the computer readable through `/matches//…`: keep "Réseau local" off until fixed |
-| HOST-01 | One crafted viewer report stops every review (the public `/feedback` is live) |
-| LIVE-01 | The review's stylesheet loses to the page's since a594cda: names clipped, grids, paddings |
-| PAGE-02 | The coach's fault playlists name the player at fault (the owner's rule) |
-| REV-01 | A refused save wipes the Match tab's unsaved corrections |
-| TOOL-03 | The 6.9 GB backup zip at the root is one `git add -A` from a public commit: ignore it |
+| ID | What | State |
+|---|---|---|
+| SRV-01 | Any file of the computer readable through `/matches//…`: keep "Réseau local" off until fixed | Done 28 Nov (`files.under`) |
+| HOST-01 | One crafted viewer report stops every review (the public `/feedback` is live) | Done 28 Nov (`feedback.clean`) |
+| LIVE-01 | The review's stylesheet loses to the page's since a594cda: names clipped, grids, paddings | Done before 28 Nov (`sheet.ts`: after the page's sheet) |
+| PAGE-02 | The coach's fault playlists name the player at fault (the owner's rule) | Done 28 Nov (`playlist.unnamed`) |
+| REV-01 | A refused save wipes the Match tab's unsaved corrections | Gone with the Match tab's autosave (`useAutosave`: a failed save is sent again) |
+| TOOL-03 | The 6.9 GB backup zip at the root is one `git add -A` from a public commit: ignore it | Done 28 Nov (`/*.zip`) |
 
 ### 2. Lost work and the two machines
 
