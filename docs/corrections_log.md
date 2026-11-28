@@ -91,6 +91,7 @@ The second match's real folder (429 corrections) predates the 5 Nov rally fixes:
 | An attack or relance with no flight to the next contact typed by how high it leaves alone: attack from 2.1 m (`actions.ATTACK_M`, `by_flight`, 20 Nov; runs `height-20nov` against the corrections of 20 Nov; four matches: 99 of 113 such touches right, 88 as typed before; third 468 -> 463, fourth held out 433 -> 428, types -5 each) | 280 -> 281 | 338 -> 338 |
 | A rally's end carried on by the play model up to 30 s past it, 15 s before (`playing.AHEAD_S`, 20 Nov; runs `both-20nov` against `height-20nov`; third 463 -> 463, fourth held out 428 -> 419: to add 134 -> 123) | 281 -> 281 | 338 -> 338 |
 | The touch's type from the gesture: VideoMAE on a clip of the credited player and the ball, its scores read with the rules' type by small heads, where its weights are (`gesture.py`, `gesture_training.py`, 20 Nov; runs `gesture-20nov` against `both-20nov`, each match typed by a model trained without it, `bench.py run --gesture outputs/benchmarks/gesture-held`; third 463 -> 429, types 127 -> 87, fourth 419 -> 392, types 136 -> 105; the four 1,501 -> 1,412, types 447 -> 329, players 413 -> 440) | 281 -> 265 (types 84 -> 61, players 79 -> 86) | 338 -> 326 (types 100 -> 76, players 98 -> 105, winners 7 -> 12) |
+| A piece of track keeps its own number inside a rally, the rally hold dropped (`identity.cut`, 28 Nov; run `nohold-28nov` against `gesture-20nov`; third 429 -> 403, players 143 -> 117, fourth 392 -> 379, players 106 -> 93; the four 1,412 -> 1,350, players 440 -> 378, nothing else moved) | 265 -> 252 (players 86 -> 73) | 326 -> 316 (players 105 -> 95) |
 
 The play model (12 Nov, `benchmarks/rallies/README.md` "12 Nov: the play model in the pipeline", each use measured alone): the
 players to fix rise because 12 and 55 more named touches are found (10 and 45 of them given to the right player). Both matches
@@ -578,7 +579,7 @@ the offline scores promised (about 77% of the held-out answers kept against 70-7
 players are a wrong pick among the candidates at the ball, not a wrong identity ("Players"). Scripts:
 `outputs/benchmarks/reid/scripts/` (`e2e.py`, and `reid_all.sh` for the order of the runs).
 
-## The players (28 Nov): where the 440 come from, two leads dropped
+## The players (28 Nov): where the 440 come from, the rally hold dropped
 
 Run `gesture-20nov` (1,412 corrections, 440 players), each wrong player sorted by where the truth player stands at the
 touch (`identities.csv`, `players.csv`; scripts in the session's scratch, not kept):
@@ -602,7 +603,13 @@ touch (`identities.csv`, `players.csv`; scripts in the session's scratch, not ke
   the close calls): "the pick did not jump, the other did" makes 4 right and 7 wrong; the truth hitter is seen jumping on
   7 of the 78 wrong picks (41 have no box at the touch).
 
-No lead left on the players with these tracks; the tracker's swaps are the part no attribution reaches.
+Seen on the video (contact sheets of ±2.4 s around 20 of them, picked and truth tracks drawn), the "swaps" are not the
+tracker's: the track follows one player and its pieces carry the wrong number, a re-ID error. The identity step's rally hold
+made it worse: inside a rally each track took the number of most of its frames, and at the touch that number was more often
+wrong than the piece's own. Dropped (`identity.cut`): wrong players 440 -> 378 on a full run (`nohold-28nov`, "Kept"); tried
+with the identity rerun alone (457 then, `benchmarks/identity/README.md`): holding only the short or unsure pieces 407-424,
+the server's piece held from before the window 473, the vote weighted by confidence 457. The 289 wrong picks with the truth
+player's box at the ball show no track swap on the four sheets checked: they stay with the learned order.
 
 ## Next
 

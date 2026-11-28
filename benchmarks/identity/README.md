@@ -127,9 +127,7 @@ them, are never one player; the next piece of the same track leans to its identi
 or more build the identities (two passes, the second with the prototypes fixed), the shorter ones
 join the nearest identity they can; identities never longer than 10 s get no number. Starters are
 numbered by zone at the first serve (1 back right ... 6 back middle), the others by first
-appearance. Inside a rally, no labelled track changed player at a cut (0 of 61) while the pieces'
-numbers changed at 16% of the cuts: there each track then holds one number, the one of most of its
-frames, unless a track seen at the same time holds it with more.
+appearance. The pieces are cut at the rallies' starts and ends, each keeping its own number.
 
 | Method | Tuning IDF1 | Held-out IDF1 | Identities / players (tuning, held out) |
 | --- | --- | --- | --- |
@@ -137,12 +135,19 @@ frames, unless a track seen at the same time holds it with more.
 | Colour embedding instead of re-ID (`--baseline colour`) | 0.690 | 0.646 | 22 / 15, 19 / 16 |
 | Average-linkage clustering of the pieces, re-ID (first version) | 0.71-0.72 | - | 36-45 / 15 |
 | Time-ordered assignment, re-ID, whitened | 0.894 | 0.800 | 20 / 15, 21 / 16 |
-| **Same, one number per track inside a rally (`identify`)** | **0.895** | **0.806** | 20 / 15, 21 / 16 |
+| Same, one number per track inside a rally (until 28 Nov) | 0.895 | 0.806 | 20 / 15, 21 / 16 |
 | Same with the squad given (`--squad 8,7`, `--squad 9,7`) | 0.894 | 0.826 | 15 / 15, 16 / 16 |
 
 Per team (white / navy): 0.924 / 0.888 tuning, 0.841 / 0.775 held out. Splits 1.33 and 1.40,
 merges 1.07 and 1.14. Number changes in a rally: 0 of 33 tuning, 4 of 153 held out (1 and 16
 before the rally hold). The page shows no number on 1.8% of the player dots of `side_setend`.
+
+On 28 Nov the rally hold was dropped: on the owner's footage a track's number in a rally (the most of its frames) was more
+often wrong at a touch than its piece's own. Identity rerun alone on the four reviewed matches, wrong players at the touches
+457 -> 402 (65 made right, 10 wrong); holding only pieces under 0.5 s 407, under 2 s 424, of confidence under 0.5 409,
+under 0.9 413; held from 0.33 s before the window (the serve inside it) 473; the vote weighted by confidence 457. Held-out
+answers with the jersey numbers 425 -> 434/567, 230 -> 230/338, 498 -> 512/696, 92 -> 91/140. School clips, tracked again
+on the PC (28 Nov): IDF1 0.880 -> 0.880 and 0.789 -> 0.791, number changes in a rally 8 -> 8 of 126 and 10 -> 11 of 160.
 
 ## Failures
 
@@ -152,7 +157,7 @@ before the rally hold). The page shows no number on 1.8% of the player dots of `
 - **Merges**: two teammates never on court together (a substitution, the libero and the player
   they replace) look alike in the same jersey and can share an identity: nothing forbids it.
 - Short pieces (crowd episodes at the net) are assigned last, with little evidence.
-- The 4 number changes left in a rally are hand-overs: the tracker loses a player at the net and a
+- The 4 number changes left in a rally (with the rally hold) were hand-overs: the tracker loses a player at the net and a
   new track picks them up 1-9 frames later, 2-6 m away on the floor (half-hidden feet), too far to
   join them by position.
 
