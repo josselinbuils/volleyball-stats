@@ -7,6 +7,7 @@ log: one JSON object a line, the body the page sent in its "report". Listed by m
 
 import argparse
 import json
+import math
 import subprocess
 import threading
 import time
@@ -31,6 +32,32 @@ def merge(report: dict, later: dict) -> dict:
     return {**report, **{k: v for k, v in later.items() if k != "received" and v not in (None, "") and not (k == "kind" and v == "flag")}}
 
 
+# A report's text fields, cut to this many characters (the page sends 2 KB at most).
+LONGEST = 2000
+
+
+def clean(report: dict) -> dict | None:
+    """`report` as the page sends it, from the public endpoint: its known fields of the right type alone, None without a
+    match. A crafted one never stops the review that reads it."""
+    finite = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)  # noqa: E731
+    whole = lambda v: v if isinstance(v, int) and not isinstance(v, bool) else None  # noqa: E731
+    text = lambda v: v[:LONGEST] if isinstance(v, str) else None  # noqa: E731
+    if not isinstance(report.get("match"), str):
+        return None
+    out = {k: text(report.get(k)) for k in ("match", "page", "kind", "shown", "comment") if k in report}
+    if finite(report.get("time")):
+        out["time"] = report["time"]
+    if isinstance(report.get("id"), str) and 0 < len(report["id"]) <= 64:
+        out["id"] = report["id"]
+    if "rally" in report:
+        out["rally"] = whole(report["rally"])
+    clip = report.get("clip")
+    if "clip" in report:
+        ok = isinstance(clip, dict) and finite(clip.get("time"))
+        out["clip"] = {"time": clip["time"], "type": text(clip.get("type")), "team": whole(clip.get("team")), "player": whole(clip.get("player")), "name": text(clip.get("name"))} if ok else None
+    return out
+
+
 def read(path: Path) -> list[dict]:
     """The reports of the log at `path`, each with its "received" time, a report's details sent after
     its one-tap flag (same `id`) merged into it; lines that are no report (sent by hand, cut) skipped."""
@@ -42,9 +69,10 @@ def read(path: Path) -> list[dict]:
             report = json.loads(entry["report"])
         except (ValueError, KeyError, TypeError):
             continue
-        if not isinstance(report, dict):
+        report = clean(report) if isinstance(report, dict) else None
+        if report is None:
             continue
-        report = {**report, "received": entry.get("received")}
+        report = {**report, "received": got if isinstance(got := entry.get("received"), str) else None}
         if report.get("id") in by_id:
             out[by_id[report["id"]]] = merge(out[by_id[report["id"]]], report)
         else:

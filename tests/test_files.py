@@ -2,6 +2,7 @@ import os
 
 import pytest
 
+from volleyball_stats import files
 from volleyball_stats.files import replacing, write_changed, write_text
 
 
@@ -29,3 +30,20 @@ def test_write_changed_leaves_the_same_text_untouched(tmp_path):
     assert path.stat().st_mtime_ns == 1_000_000_000
     write_changed(path, "b")
     assert path.read_text(encoding="utf-8") == "b"
+
+
+def test_under_names_only_files_inside_the_folder_its_links_followed(tmp_path):
+    site = tmp_path / "site"
+    (site / "a").mkdir(parents=True)
+    (site / "a" / "b.js").write_text("b", encoding="utf-8")
+    (tmp_path / "secret.js").write_text("no", encoding="utf-8")
+    (tmp_path / "video.mp4").write_bytes(b"v")
+    assert files.under(site, "/a/b.js") == site / "a" / "b.js"
+    try:
+        (site / "video.mp4").symlink_to(tmp_path / "video.mp4")
+    except OSError:  # Windows without the right to make links
+        pass
+    else:
+        assert files.under(site, "video.mp4") == site / "video.mp4"
+    for rel in ("", "/", "a", "../secret.js", "a/../../secret.js", "..\\secret.js", f"{tmp_path}/secret.js", "C:/secret.js", "C:secret.js", "a/b.js:stream", "a/./b.js"):
+        assert files.under(site, rel) is None, rel
