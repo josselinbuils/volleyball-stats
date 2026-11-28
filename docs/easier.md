@@ -303,7 +303,7 @@ Built (26 Nov), everything but what waits on the owner:
   PowerShell 5.1. A 32-bit PowerShell is refused (uv would take a 32-bit Python: no torch). Run again it only starts the
   app; `VOLLEYBALL_STATS_UNINSTALL` removes it (the matches kept unless asked).
 - `packaging/windows/setup.iss` (Inno Setup 7): `volleyball-stats-setup.exe`, 2.2 MB, French or English by Windows'
-  language, no page to click: it runs `install.ps1` in a window showing its steps and uv's bars, then the app opens. Its
+  language, two pages on a first install (the app's folder, the matches'; none again): it runs `install.ps1` in a window showing its steps and uv's bars, then the app opens. Its
   uninstaller (Paramètres > Applications) asks whether the matches go too. Two traps met: Setup is 32-bit (its
   PowerShell is taken from `{sysnative}`), and Inno 7's RedirectionGuard, inherited by a setup that is not elevated,
   made uv's links to its Python fail (`RedirectionGuard=no`).
@@ -508,3 +508,12 @@ One line per session: date, what was done, what is next.
 - 28 Nov, step 8's checks on the PC (above). Every Windows update failed on the running `stats.exe`: the update now
   syncs the libraries only. A second start showed an error: it now writes its own log. `start.ps1` is switched on for
   the shortcut and `install.ps1`.
+- 28 Nov, the folders (the owner's ask): `setup.exe` installs in `%LOCALAPPDATA%\Programs\Volleyball Stats` and the
+  matches in `Documents\Volleyball Stats` (the user's folder when OneDrive keeps Documents), both chosen on two pages of
+  a first install; `outputs` and `data` are junctions to the matches' folder (no admin rights, nothing in the Python
+  changed). Tried on the PC from the workflow's build in a sandboxed profile, silent (`/DIR=` and `/MATCHES=` with
+  spaces): the install, Diagnostics all green, the app's update, `setup.exe` again (the links kept), the uninstaller
+  keeping the matches (the code gone, the matches whole) then deleting them (their folder gone). Not seen: the two pages
+  themselves (silent runs) and a v1.2 install updated by the new `setup.exe` (its folder kept as Inno keeps it: not run,
+  the test would reach the owner's own install, both sharing the AppId). The release's `setup.exe` stays v1.2 until the
+  next release: the owner's to make, the two pages looked at then.

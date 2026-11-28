@@ -6,8 +6,9 @@
 # No admin rights, no git: uv (its own installer), the code from GitHub's archive (updates.py), the libraries, ffmpeg
 # and the models (Diagnostics' download), the launcher, then the app, which puts its shortcut on the desktop and in the
 # Start menu. setup.exe (packaging/windows) runs it. VOLLEYBALL_STATS_DIR: the folder (else ~\volleyball-stats);
-# VOLLEYBALL_STATS_UNINSTALL=1 removes the app and uv's cache (uv too, when it brought it), =matches the matches too;
-# VOLLEYBALL_STATS_PAUSE=1 waits for Enter on a failure (setup.exe's window would close on it). A failure sets
+# VOLLEYBALL_STATS_MATCHES: the matches' own folder, `outputs` and `data` there its junctions (those already there
+# stay); VOLLEYBALL_STATS_UNINSTALL=1 removes the app and uv's cache (uv too, when it brought it), =matches the matches
+# too; VOLLEYBALL_STATS_PAUSE=1 waits for Enter on a failure (setup.exe's window would close on it). A failure sets
 # $VolleyballStatsFailed (`exit` would close the window of a PowerShell it was pasted in).
 #
 # Windows PowerShell 5.1 runs it: no `??`, no `&&`, native commands' failures checked by their exit code. Run in its own
@@ -26,6 +27,16 @@ $global:VolleyballStatsFailed = $false
   function Say($inFrench, $inEnglish) {
     Write-Host ''
     Write-Host $(if ($fr) { $inFrench } else { $inEnglish }) -ForegroundColor Cyan
+  }
+
+  # A junction removed, never what it points to: Remove-Item -Recurse on one empties its folder in PowerShell 5.1.
+  # The folder it pointed to, else none.
+  function Unlink($path) {
+    $link = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+    if (-not ($link -and $link.LinkType)) { return $null }
+    $target = @($link.Target)[0]
+    [IO.Directory]::Delete($link.FullName)
+    return $target
   }
 
   function Check($what) {
@@ -69,6 +80,15 @@ $global:VolleyballStatsFailed = $false
     if ($env:VOLLEYBALL_STATS_UNINSTALL) {
       Say "Désinstallation de $name…" "Uninstalling $name…"
       StopApp
+      # Before anything walks the folder: the matches' own folder (setup.exe's page) out of its reach.
+      foreach ($part in 'outputs', 'data') {
+        $target = Unlink (Join-Path $dir $part)
+        if ($target -and $env:VOLLEYBALL_STATS_UNINSTALL -eq 'matches') {
+          Remove $target
+          $parent = Split-Path $target
+          if ((Test-Path -LiteralPath $parent) -and -not (Get-ChildItem -LiteralPath $parent -Force)) { Remove $parent }
+        }
+      }
       $uvOurs = Test-Path -LiteralPath $ours
       foreach ($folder in 'Desktop', 'Programs', 'LocalApplicationData') {
         $at = [Environment]::GetFolderPath($folder)
@@ -120,6 +140,22 @@ $global:VolleyballStatsFailed = $false
       Set-Location -LiteralPath $work
       & $uv run --no-project --python 3.12 -- python -I "$work\updates.py" install $dir
       Check 'download'
+    }
+
+    if ($env:VOLLEYBALL_STATS_MATCHES) {
+      # A junction needs no admin rights, but a folder on this computer.
+      $drive = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($env:VOLLEYBALL_STATS_MATCHES))
+      if ($drive.StartsWith('\\') -or ([IO.DriveInfo]$drive).DriveType -eq 'Network') {
+        throw $(if ($fr) { 'choisissez pour les matchs un dossier de cet ordinateur, pas du réseau' } else { "choose a folder on this computer for the matches, not on the network" })
+      }
+      foreach ($part in 'outputs', 'data') {
+        $link = Join-Path $dir $part
+        if (-not (Test-Path -LiteralPath $link)) {
+          $target = Join-Path $env:VOLLEYBALL_STATS_MATCHES $part
+          New-Item -ItemType Directory -Force $target | Out-Null
+          New-Item -ItemType Junction -Path $link -Target $target | Out-Null
+        }
+      }
     }
 
     Set-Location -LiteralPath $dir

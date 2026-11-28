@@ -74,10 +74,14 @@ uv run python benchmarks/speed.py VIDEO          # projected processing time of 
 
 Or natively on Windows, no WSL: the installer or `install.ps1` above (in PowerShell, not as administrator).
 
-`install.ps1` installs uv, the code in `~\volleyball-stats` (GitHub's archive: no git), the libraries, ffmpeg 9.1 and
+`install.ps1` installs uv, the code in `~\volleyball-stats` or `VOLLEYBALL_STATS_DIR` (GitHub's archive: no git), the libraries, ffmpeg 9.1 and
 the models, the launcher `~\.local\bin\volleyball-stats.cmd`, then opens the app, which makes its shortcuts. No admin
 rights; run again, it brings the code up to date (a broken install repaired), then opens the app. `setup.exe` (`packaging/windows/setup.iss`, Inno Setup 7) runs it in a window
-of its own; its uninstaller, in Windows' installed apps, removes the app, uv's cache (most of the room: the `.venv` only links to
+of its own, after two pages on a first install: the app's folder (`%LOCALAPPDATA%\Programs\Volleyball Stats`) and the
+matches' (`Documents\Volleyball Stats`, the user's folder when OneDrive keeps Documents: the videos would fill its room
+online; a folder of this computer, not the network). The app's `outputs` and `data` are then junctions to that folder
+(`VOLLEYBALL_STATS_MATCHES`), which nothing in the code knows of; an install made before keeps its folders, `outputs`
+inside. Silent, `/DIR=` and `/MATCHES=` give them. Its uninstaller, in Windows' installed apps, removes the app, uv's cache (most of the room: the `.venv` only links to
 it), uv and its Pythons when the install brought it, and, if asked, the matches. `setup.exe` carries the `install.ps1` of
 its build: run again, from v1.2 it brings the code up to date (v1.0 and v1.1 only opened the app). On a Mac the app's menu
 "Désinstaller Volleyball Stats…" runs `stats uninstall` in Terminal (`volleyball-stats uninstall` on Linux, `--matches`
