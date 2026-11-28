@@ -360,11 +360,9 @@ On a Mac, later: the app's menu "Désinstaller Volleyball Stats…" (built, not 
 started a server), with and without the matches' box.
 
 Left from the 28 Nov review, the owner's calls:
-- Installs follow every push to `main` within the hour, often before it ran on the system it touches (28 Nov:
-  `start.ps1`, written on the Mac, would have killed the app's jobs on Windows). Claude's advice: a `stable` branch the
-  installs follow (`updates.BRANCH`: the archive and the feed come from it), moved by `git push origin main:stable` once a
-  change ran on the owner's machines, at once for an urgent fix. Not the releases: a release builds `setup.exe` again,
-  which starts SmartScreen's reputation over.
+- Installs follow every push to `main` within the hour: kept so while the app is in beta (the owner's call, 28 Nov), not
+  a `stable` branch nor the releases. So code for a system it has not run on (`start.ps1`, written on the Mac) stays
+  switched off until tried there. Later, a `stable` branch would be one constant (`updates.BRANCH`).
 - The released `setup.exe` carries the `install.ps1` of its build: run again, it skips the download where
   `.install.json` is, so it repairs nothing until built again (the one-liner, fetched from GitHub, does).
 - Windows on ARM: `ArchitecturesAllowed=x64compatible` lets `setup.exe` run, then no ARM ffmpeg (`tools.BUILDS`) nor
