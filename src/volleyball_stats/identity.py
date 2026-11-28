@@ -11,9 +11,8 @@ by an optimal assignment on the distance to each identity's prototype, under har
 segments seen at the same time, or too far apart for the time between them, are never one player.
 Identities on court at the first serve are numbered by zone (1 back right, 2 front right, 3 front
 middle, 4 front left, 5 back left, 6 back middle), the later ones by first appearance; a rerun keeps
-the numbers of the previous identities.csv. Inside a rally, where the tracks keep their player
-through crowds, each track then holds one number. See benchmarks/identity/README.md for the numbers
-behind the constants.
+the numbers of the previous identities.csv. See benchmarks/identity/README.md for the numbers behind
+the constants.
 
     uv run python -m volleyball_stats.identity outputs/matches/VIDEO --video VIDEO [--squad N[,N]]
 
@@ -805,36 +804,16 @@ def doubts(segments: list[Segment], v: np.ndarray, weights: np.ndarray, cannot: 
     return out
 
 
-def hold(segments: list[Segment], windows: list[tuple[int, int]]) -> list[Segment]:
-    """The segments cut at the rallies' ends, each track holding one number per team inside a rally:
-    the number of most of its frames there, unless a track seen at the same time in the rally holds
-    it with more frames (then the track's next one, else none). Inside a rally the tracks keep their
-    player through crowds: a segment's number changing there is wrong."""
+def cut(segments: list[Segment], windows: list[tuple[int, int]]) -> list[Segment]:
+    """The segments cut at the rallies' starts and ends. Each piece keeps its own number: holding one
+    number per track inside a rally (its majority) gave more wrong players at the touches on the
+    owner's four matches, 457 against 402 (28 Nov, `docs/corrections_log.md` "The players")."""
     edges = sorted({a for a, _ in windows} | {b + 1 for _, b in windows})
-    starts = [a for a, _ in windows]
     parts = []
-    rallies: dict[tuple[int, int], list[Segment]] = {}
     for s in segments:
         key = np.searchsorted(edges, s.frames, side="right")
         for idx in np.split(np.arange(len(s.frames)), np.nonzero(np.diff(key))[0] + 1):
-            p = replace(s, frames=[s.frames[i] for i in idx], feet=[s.feet[i] for i in idx])
-            parts.append(p)
-            w = bisect_right(starts, p.start) - 1
-            if p.identity and w >= 0 and p.end <= windows[w][1]:
-                rallies.setdefault((w, p.team), []).append(p)
-    for inside in rallies.values():
-        mass: dict[tuple[int, int], int] = {}
-        span: dict[int, tuple[int, int]] = {}
-        for p in inside:
-            mass[p.track, p.identity] = mass.get((p.track, p.identity), 0) + len(p.frames)
-            lo, hi = span.get(p.track, (p.start, p.end))
-            span[p.track] = (min(lo, p.start), max(hi, p.end))
-        chosen: dict[int, int] = {}
-        for t, i in sorted(mass, key=mass.get, reverse=True):
-            if t not in chosen and not any(j == i and span[u][0] <= span[t][1] and span[t][0] <= span[u][1] for u, j in chosen.items()):
-                chosen[t] = i
-        for p in inside:
-            p.identity = chosen.get(p.track, 0)
+            parts.append(replace(s, frames=[s.frames[i] for i in idx], feet=[s.feet[i] for i in idx]))
     return parts
 
 
@@ -849,7 +828,7 @@ def named_numbers(segments: list[Segment], pins: dict[tuple[int, str], list[int]
 
 
 def fill_in(parts: list[Segment], windows: list[tuple[int, int]], named: dict[int, set[int]], answered: dict[int, list[tuple[int, int]]] | None = None, fps: float = 50.0) -> list[Segment]:
-    """The pieces (`hold`'s) holding no named player's number (`named`, by team) given the one named player off court
+    """The pieces (`cut`'s) holding no named player's number (`named`, by team) given the one named player off court
     while they are on, inside a rally whose team has all ON_COURT seen, or between two such rallies seeing the same
     players at most BREAK_S apart: nobody comes in or goes out during a rally, nor between two with the same six. Without
     it a card made of other players' pieces filled the gaps of their tracks (8 min on the fourth match, most between
@@ -1001,16 +980,16 @@ def identify(
         if found:
             touches[found[0]] = touches.get(found[0], 0) + 1
     found = doubts(segments, wv, weights, cannot, fps, touches, answered)
-    held = hold(segments, windows)
+    pieces = cut(segments, windows)
     if names:
         spans: dict[int, list[tuple[int, int]]] = {}
         for k in answered:
             spans.setdefault(segments[k].track, []).append((segments[k].start, segments[k].end))
-        filled = fill_in(held, windows, named_numbers(segments, name_pins(segments, names, before)), spans, fps)
+        filled = fill_in(pieces, windows, named_numbers(segments, name_pins(segments, names, before)), spans, fps)
         # A piece filled in is no longer asked.
         found["segments"] = [q for q in found["segments"] if 2 * sum(len(p.frames) for p in filled if p.track == q["track"] and q["start_frame"] <= p.start <= q["end_frame"]) <= q["end_frame"] - q["start_frame"] + 1]
     part("rest")(1.0)
-    return sorted(held + removed, key=lambda s: (s.start, s.track)), found
+    return sorted(pieces + removed, key=lambda s: (s.start, s.track)), found
 
 
 def write_identities(path: Path, segments: list[Segment]) -> None:

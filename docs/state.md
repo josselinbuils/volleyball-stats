@@ -25,8 +25,8 @@ The pipeline's weak spots and what is left to do, most useful first.
    1/240 ISO 3200 (the 2 Nov settings), 1/500 ISO 6400, 1/1000 ISO 12800 (the Osmo Action 3 offers no 1/480 or 1/960). Compare
    the ball's detection, a spiking arm's sharpness, the grain and flicker, then set [recording.md](recording.md). On 2 Nov the
    camera stood behind the end line, not on the sideline as the guide says: the attacker about 115 px tall at the far net.
-2. Fewer corrections: the players are now the largest share (440 of 1,412 on the four matches, history item 31; their causes
-   and two leads dropped, 28 Nov: `corrections_log.md` "The players");
+2. Fewer corrections: the players are now the largest share (378 of 1,350 on the four matches, after the rally hold dropped,
+   28 Nov; their causes and the leads dropped: `corrections_log.md` "The players");
    [corrections_log.md](corrections_log.md) "Next" is the hand-over. The ball unseen around touches and how rallies end are
    not pursued (22 Nov): every lead measured failed; only a new idea with a credible gain brings them back.
 3. VR (history item 20): standalone in the Quest Browser on the hosted page (HTTPS), once uploaded with the owner; the
