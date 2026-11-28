@@ -34,6 +34,9 @@ Action 3, 4K 50 fps; their processing PC: RTX 5080 under WSL2.
 - A generic project (the owner's rule): it runs on as many operating systems as it can, at least Windows and macOS as today.
   Nothing relies on one of them: no feature, model or step for a single system or machine. A more optimised pipeline on
   some of them is fine.
+- Installs follow `main` within the hour (the owner's call while in beta): code for a system it has not run on (Windows
+  written on the Mac, a Mac app built but not opened) ships switched off until tried there, how to try it and switch it
+  on in `docs/easier.md`.
 - Every action is done in the app (the owner's rule): `uv run stats` (or `install.sh`, or its shortcut) is the
   only command a user types. A new step or command gets its place in the app, for anyone to use without computing knowledge.
 - A review question about who touched the ball always offers every player of both teams: the
