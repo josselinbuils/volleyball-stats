@@ -93,7 +93,7 @@ Il faut un ordinateur avec une carte graphique : une NVIDIA, ou un Mac à puce A
 - **Mac :** téléchargez [`volleyball-stats.dmg`](https://github.com/josselinbuils/volleyball-stats/releases/latest/download/volleyball-stats.dmg), glissez Volleyball Stats dans Applications et ouvrez-la.
   macOS la bloque une fois : **Terminé**, puis **Réglages Système › Confidentialité et sécurité**, en bas, **Ouvrir
   quand même**.
-- **Linux :** dans un terminal, collez cette ligne puis appuyez sur Entrée :
+- **Linux (Ubuntu, Debian) :** dans un terminal, collez cette ligne puis appuyez sur Entrée :
 
   ```bash
   curl -LsSf https://raw.githubusercontent.com/josselinbuils/volleyball-stats/main/install.sh | sh

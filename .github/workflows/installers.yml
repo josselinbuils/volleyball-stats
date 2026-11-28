@@ -28,9 +28,11 @@ jobs:
           }
           if ($failed) { exit 1 }
       - name: setup.exe
+        env:
+          RELEASE: ${{ inputs.release }}
         run: |
           if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup --no-progress -y }
-          $version = "${{ inputs.release }}".TrimStart("v"); if (-not $version) { $version = "dev" }
+          $version = "$env:RELEASE".TrimStart("v"); if (-not $version) { $version = "dev" }
           iscc "/DVersion=$version" packaging\windows\setup.iss
       - uses: actions/upload-artifact@v4
         with:
@@ -41,7 +43,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: volleyball-stats.dmg
-        run: VERSION="$(echo "${{ inputs.release }}" | sed 's/^v//')" sh packaging/macos/build.sh
+        env:
+          RELEASE: ${{ inputs.release }}
+        run: VERSION="${RELEASE#v}" sh packaging/macos/build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: volleyball-stats-dmg

@@ -90,7 +90,7 @@ You need a computer with a graphics card: an NVIDIA one, or a Mac with an Apple 
   unsigned file: **More info**, then **Run anyway**.
 - **Mac:** download [`volleyball-stats.dmg`](https://github.com/josselinbuils/volleyball-stats/releases/latest/download/volleyball-stats.dmg), drag Volleyball Stats to Applications and open it. macOS blocks
   it once: **Done**, then **System Settings › Privacy & Security**, at the bottom, **Open Anyway**.
-- **Linux:** in a terminal, paste this line and press Enter:
+- **Linux (Ubuntu, Debian):** in a terminal, paste this line and press Enter:
 
   ```bash
   curl -LsSf https://raw.githubusercontent.com/josselinbuils/volleyball-stats/main/install.sh | sh

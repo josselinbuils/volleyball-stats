@@ -18,7 +18,7 @@ Glissez Volleyball Stats dans Applications et ouvrez-la. macOS la bloque une foi
 
 <img src="https://raw.githubusercontent.com/josselinbuils/volleyball-stats/main/packaging/release/mac-1.png" width="240"> <img src="https://raw.githubusercontent.com/josselinbuils/volleyball-stats/main/packaging/release/mac-2.png" width="420">
 
-### Linux
+### Linux (Ubuntu, Debian)
 
 Dans un terminal, collez cette ligne puis appuyez sur Entrée :
 
@@ -44,7 +44,7 @@ Drag Volleyball Stats to Applications and open it. macOS blocks it once: **Done*
 
 <img src="https://raw.githubusercontent.com/josselinbuils/volleyball-stats/main/packaging/release/mac-1.png" width="240"> <img src="https://raw.githubusercontent.com/josselinbuils/volleyball-stats/main/packaging/release/mac-2.png" width="420">
 
-### Linux
+### Linux (Ubuntu, Debian)
 
 In a terminal, paste this line and press Enter:
 

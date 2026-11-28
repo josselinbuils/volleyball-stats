@@ -4,7 +4,7 @@
 #
 #   curl -LsSf https://raw.githubusercontent.com/josselinbuils/volleyball-stats/main/install.sh | sh
 #
-# macOS, Linux or Windows' Ubuntu (WSL2): uv (its own installer), the code from GitHub's archive (no git: updates.py,
+# macOS, Ubuntu or Debian (apt), or Windows' Ubuntu (WSL2): uv (its own installer), the code from GitHub's archive (no git: updates.py,
 # the app then updating it by itself), the libraries, ffmpeg and the models (Diagnostics' download); on Linux and WSL2
 # ffmpeg and curl through apt. Run from a developer's git checkout (`./install.sh` in it), it keeps that checkout. The
 # .dmg's app runs it so (packaging/macos). Then the launcher, and the app, which makes its shortcut (shortcut.py).
