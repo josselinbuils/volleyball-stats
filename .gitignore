@@ -12,3 +12,6 @@ branding/*/sponsors/
 .claude/settings.local.json
 .install.json
 packaging/*/dist/
+
+# A backup or export saved at the root (6.9 GB once): never committed.
+/*.zip
