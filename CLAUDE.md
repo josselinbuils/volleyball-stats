@@ -18,12 +18,12 @@ Action 3, 4K 50 fps; their processing PC: RTX 5080 under WSL2.
   caveats about estimates or remarks on what the interface already shows. Write and shorten so by default, without asking.
 - A change done, check that the names around it still fit what they name (titles, buttons, labels, docs, code), and
   propose a new name where one no longer does, e.g. a dialog grown past its title.
-- Never publish, host or share anything without the owner. The hosted page has no password: it
-  never carries real footage or player pictures (nor anything cut from them) without every
+- The hosted page has no password: it never carries real footage or player pictures (nor anything cut from them) without every
   player's consent; the names given in the review stay on it (the owner's choice). Footage may go
   online without that consent only behind a password, unreachable by direct link without it. Never
   republish the YouTube clips in `data/benchmarks/`.
 - Commit with the personal identity (`Josselin BUILS <josselin.buils@gmail.com>`), never a work email.
+- A release (the Installers workflow's) waits for the owner: ask first.
 - A fix or feature done: commit it, push it to `main` and restart the review without asking: `uv run stats stop` (it refuses while an apply runs: wait and retry), then start it again on what was open (`curl -s 127.0.0.1:8765/current` names the match, null for the list). A restart is `uv run stats server [NAME]` (the name `/current` gives), with `--with-window` when the running one has it (`ps -o args= -p "$(lsof -ti tcp:8765 -sTCP:LISTEN)"`: started by `stats`, it stops once its window closes): the page is already open. One with `--with-app` (the Mac app's): stop it only, the app starts it again. Only a first start opens it. Start it with the Bash tool's `run_in_background`, in any shell: `[ -n "$ZSH_VERSION" ] && setopt no_bg_nice; uv run stats server` (zsh lowers background jobs' priority, which the jobs it starts would inherit; it refuses to start so). Then check it runs at nice 0: `ps -o ni= -p "$(lsof -ti tcp:8765 -sTCP:LISTEN)"`.
 - No new Python dependency without asking (no scipy: numpy and what is installed).
 - The review server binds 127.0.0.1 unless the app's "Réseau local" (off by default, `network.py`) opens it to the
