@@ -16,6 +16,17 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      # As users run them: Windows PowerShell 5.1, the text read as UTF-8 (setup.exe and `irm | iex` do).
+      - name: The scripts parse in Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $failed = $false
+          foreach ($file in 'install.ps1', 'packaging\windows\start.ps1') {
+            $errors = $null
+            [Management.Automation.Language.Parser]::ParseInput((Get-Content -Raw -Encoding UTF8 $file), [ref]$null, [ref]$errors) | Out-Null
+            foreach ($e in $errors) { Write-Host "::error file=$file,line=$($e.Extent.StartLineNumber)::$($e.Message)"; $failed = $true }
+          }
+          if ($failed) { exit 1 }
       - name: setup.exe
         run: |
           if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup --no-progress -y }
