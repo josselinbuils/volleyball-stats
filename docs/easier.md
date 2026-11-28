@@ -334,7 +334,10 @@ built right, its open past the warning not yet seen.
 Waits on the owner: the fresh Windows 11 account and the Mac (the download and the double-click to Diagnostics all
 green).
 
-To check on the PC, natively (28 Nov's changes, written on the Mac: no PowerShell ran them):
+Next, on the PC, natively (28 Nov's changes, written on the Mac: no PowerShell ran them, not even to parse them):
+- A friend's fresh Windows PC failed at the download (GitHub's certificate, fixed by `updates.tls()`): their
+  `setup.exe` run again should go through, the first fresh account's test (this step's "Done when").
+- `uv run pytest -q` natively: the new tests (`test_shortcut`, `test_app`'s uninstall, `test_updates`) on Windows.
 - The automatic update with a library changing: `update()` runs `uv sync` inside the running server, which has cv2 and
   numpy loaded. Windows refuses to remove a loaded `.pyd`, so a bump of one of those in `uv.lock` likely fails ("os
   error 5" or "32"): the code is then new, `.install.json` says so, `behind()` sees nothing to do and never tries
@@ -345,6 +348,23 @@ To check on the PC, natively (28 Nov's changes, written on the Mac: no PowerShel
   (a syntax error in the install's `app.py`) shows the message with the log's last lines, "Recommencer" tries again.
 - `install.ps1` run again with the app open: it stops it, writes the new code, opens it through the shortcut.
 - The uninstaller after a `setup.exe` that brought uv: uv, its cache and its Pythons gone; with uv there before, kept.
+
+On a Mac, later: the app's menu "Désinstaller Volleyball Stats…" (built, not clicked: running it here would have
+started a server), with and without the matches' box.
+
+Left from the 28 Nov review, the owner's calls:
+- Installs follow every push to `main` within the hour, untested on Windows and macOS; the latest release's tag instead?
+- Windows on ARM: `ArchitecturesAllowed=x64compatible` lets `setup.exe` run, then no ARM ffmpeg (`tools.BUILDS`) nor
+  likely torch: a resolver's error at "Installation des bibliothèques". `x64os` refuses it at once.
+- `install.sh` needs apt: Ubuntu and Debian only, the release page and the READMEs say "Linux".
+- `installers.yml` puts the release's tag straight into its scripts (lines 22, 33): through `env:` as its release job.
+- `install.ps1` pasted (`irm | iex`) leaves the PowerShell in `~\volleyball-stats` (`Set-Location`), and a failed
+  download its temporary folder.
+- The Mac's ffmpeg comes from Martin Riedl's site at fixed build ids: checked by sha256, but gone if removed there.
+- Installs made before 28 Nov have no `uv-installed`: their uninstall keeps uv and its cache.
+- A Mac cannot run the installer again (the `.dmg`'s app opens the app once installed): its repair is the menu's
+  uninstall then the `.dmg`, or `install.sh`'s line in Terminal.
+- The WSL2 shortcut still fails without a word (`start.ps1` is native Windows only).
 
 ## 9. Share without a server
 
