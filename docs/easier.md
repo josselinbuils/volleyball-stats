@@ -363,14 +363,6 @@ Left from the 28 Nov review, the owner's calls:
 - Installs follow every push to `main` within the hour: kept so while the app is in beta (the owner's call, 28 Nov), not
   a `stable` branch nor the releases. So code for a system it has not run on (`start.ps1`, written on the Mac) stays
   switched off until tried there. Later, a `stable` branch would be one constant (`updates.BRANCH`).
-- The released `setup.exe` carries the `install.ps1` of its build: run again, it skips the download where
-  `.install.json` is, so it repairs nothing until built again (the one-liner, fetched from GitHub, does).
-- Windows on ARM: `ArchitecturesAllowed=x64compatible` lets `setup.exe` run, then no ARM ffmpeg (`tools.BUILDS`) nor
-  likely torch: a resolver's error at "Installation des bibliothèques". `x64os` refuses it at once.
-- `install.sh` needs apt: Ubuntu and Debian only, the release page and the READMEs say "Linux".
-- `installers.yml` puts the release's tag straight into its scripts (lines 22, 33): through `env:` as its release job.
-- `install.ps1` pasted (`irm | iex`) leaves the PowerShell in `~\volleyball-stats` (`Set-Location`), and a failed
-  download its temporary folder.
 - The Mac's ffmpeg comes from Martin Riedl's site at fixed build ids: checked by sha256, but gone if removed there.
 - Installs made before 28 Nov have no `uv-installed`: their uninstall empties uv's cache but keeps uv and its Pythons
   (small; whether the installers brought them cannot be told, and other projects' environments may use them).
@@ -510,3 +502,7 @@ One line per session: date, what was done, what is next.
   uv's cache (most of the room) and removes uv and its Pythons when the installers brought it, and on a Mac the app's
   menu "Désinstaller Volleyball Stats…" runs `stats uninstall` (Linux: `volleyball-stats uninstall`). Next: the PC's
   checks above.
+- 28 Nov: the release `v1.2` (`9a55540`): its `setup.exe` repairs when run again (v1.0 and v1.1 skipped the download
+  where `.install.json` was); Windows on ARM refused before anything installs (`x64os`); "Linux (Ubuntu, Debian)" on the
+  page; the workflow checks `install.ps1` and `start.ps1` parse in Windows PowerShell 5.1 before building, and takes the
+  tag through `env:`; `install.ps1` pasted leaves the PowerShell where it was and no temporary folder.

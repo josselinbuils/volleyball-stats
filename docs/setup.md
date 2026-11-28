@@ -78,8 +78,8 @@ Or natively on Windows, no WSL: the installer or `install.ps1` above (in PowerSh
 the models, the launcher `~\.local\bin\volleyball-stats.cmd`, then opens the app, which makes its shortcuts. No admin
 rights; run again, it brings the code up to date (a broken install repaired), then opens the app. `setup.exe` (`packaging/windows/setup.iss`, Inno Setup 7) runs it in a window
 of its own; its uninstaller, in Windows' installed apps, removes the app, uv's cache (most of the room: the `.venv` only links to
-it), uv and its Pythons when the install brought it, and, if asked, the matches. The released `setup.exe` carries the
-`install.ps1` of its build: run again, it repairs only once built again. On a Mac the app's menu
+it), uv and its Pythons when the install brought it, and, if asked, the matches. `setup.exe` carries the `install.ps1` of
+its build: run again, from v1.2 it brings the code up to date (v1.0 and v1.1 only opened the app). On a Mac the app's menu
 "Désinstaller Volleyball Stats…" runs `stats uninstall` in Terminal (`volleyball-stats uninstall` on Linux, `--matches`
 for the matches too: `app.uninstall`), which removes the same. A Mac's
 `volleyball-stats.dmg` (`packaging/macos/build.sh`, on a Mac) holds the Mac app to drag to Applications: its first open
