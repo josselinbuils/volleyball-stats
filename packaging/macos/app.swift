@@ -1,7 +1,8 @@
 // The Mac app: the app's page in a window of its own, its Dock icon, the server's life its own. It starts the server
 // (`stats server --with-app`) with a pipe on its stdin: the server stops once that pipe ends, when this app quits.
 // Closing the window hides it, the Dock icon shows it again. Not installed yet (the .dmg's first open), it runs
-// install.sh in a Terminal window, which opens it again once done. Built by app.sh.
+// install.sh in a Terminal window, which opens it again once done; its menu's "Désinstaller" runs `stats uninstall` so.
+// Built by app.sh.
 
 import AppKit
 import WebKit
@@ -320,9 +321,29 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
             alert.runModal()
             return NSApp.terminate(nil)
         }
-        let script = FileManager.default.temporaryDirectory.appendingPathComponent("volleyball-stats-install.command")
-        let text = "#!/bin/sh\nVOLLEYBALL_STATS_APP=\(quoted(Bundle.main.bundlePath)) exec /bin/sh \(quoted(installer.path))\n"
-        try? text.write(to: script, atomically: true, encoding: .utf8)
+        inTerminal("VOLLEYBALL_STATS_APP=\(quoted(Bundle.main.bundlePath)) exec /bin/sh \(quoted(installer.path))")
+    }
+
+    /// Asked first, the matches kept unless ticked: `stats uninstall` in a Terminal window, this app quitting meanwhile
+    /// (the server stops with it).
+    @objc func uninstall() {
+        let alert = NSAlert()
+        alert.messageText = tr("Désinstaller Volleyball Stats ?", "Uninstall Volleyball Stats?")
+        alert.informativeText = tr("L'application, ses bibliothèques et ses modèles sont supprimés.", "The app, its libraries and its models are deleted.")
+        alert.showsSuppressionButton = true
+        alert.suppressionButton?.title = tr("Supprimer aussi vos matchs (vidéos et statistiques)", "Also delete your matches (videos and statistics)")
+        alert.addButton(withTitle: tr("Désinstaller", "Uninstall")).hasDestructiveAction = true
+        alert.addButton(withTitle: tr("Annuler", "Cancel"))
+        guard alert.runModal() == .alertFirstButtonReturn else {
+            return
+        }
+        inTerminal("exec \(quoted(launcher)) uninstall" + (alert.suppressionButton?.state == .on ? " --matches" : ""))
+    }
+
+    /// `command` in a Terminal window, its steps shown, then this app quits.
+    func inTerminal(_ command: String) {
+        let script = FileManager.default.temporaryDirectory.appendingPathComponent("volleyball-stats.command")
+        try? "#!/bin/sh\n\(command)\n".write(to: script, atomically: true, encoding: .utf8)
         chmod(script.path, 0o755)
         removexattr(script.path, "com.apple.quarantine", 0)
         let terminal = Process()
@@ -354,6 +375,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
             item(tr("Masquer Volleyball Stats", "Hide Volleyball Stats"), #selector(NSApplication.hide(_:)), "h"),
             item(tr("Masquer les autres", "Hide Others"), #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             item(tr("Tout afficher", "Show All"), #selector(NSApplication.unhideAllApplications(_:))),
+            .separator(),
+            item(tr("Désinstaller Volleyball Stats…", "Uninstall Volleyball Stats…"), #selector(uninstall)),
             .separator(),
             item(tr("Quitter Volleyball Stats", "Quit Volleyball Stats"), #selector(NSApplication.terminate(_:)), "q"),
         ])

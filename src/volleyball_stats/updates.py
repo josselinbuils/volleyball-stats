@@ -9,6 +9,7 @@ code is there.
 """
 
 import functools
+import importlib.util
 import json
 import os
 import re
@@ -156,17 +157,32 @@ def install(root: Path, archive: Path | None = None) -> str:
                 if os.name != "nt" and mode & 0o111:
                     temporary.chmod(0o755)
                 replace(temporary, path)
-    before = installed(root)
-    for name in sorted(set((before or {}).get("files", [])) - set(files)):
-        gone = root / name
-        gone.unlink(missing_ok=True)
-        for folder in gone.parents:
-            if folder == root or any(folder.iterdir()):
-                break
-            folder.rmdir()
+    remove(root, set((installed(root) or {}).get("files", [])) - set(files))
     (root / f"{INSTALLED}.new").write_text(json.dumps({"commit": sha, "files": sorted(files)}) + "\n", encoding="utf-8")
     replace(root / f"{INSTALLED}.new", root / INSTALLED)
     return sha
+
+
+def remove(root: Path, names) -> None:
+    """The files `names` in `root` removed, and the folders they leave empty."""
+    for name in sorted(names):
+        gone = root / name
+        gone.unlink(missing_ok=True)
+        for folder in gone.parents:
+            if folder == root or not folder.is_dir() or any(folder.iterdir()):
+                break
+            folder.rmdir()
+
+
+def uninstall(root: Path) -> None:
+    """The code `install` put in `root` removed (its files, Python's caches beside them, INSTALLED), the rest kept."""
+    found = installed(root)
+    if not found:
+        raise RuntimeError(f"{root} was not installed by the installers")
+    for cache in {(root / name).parent / "__pycache__" for name in found["files"]}:
+        shutil.rmtree(cache, ignore_errors=True)
+    remove(root, found["files"])
+    (root / INSTALLED).unlink()
 
 
 def replace(source: Path, target: Path) -> None:
@@ -184,10 +200,7 @@ def replace(source: Path, target: Path) -> None:
 if __name__ == "__main__":
     if len(sys.argv) != 3 or sys.argv[1] != "install":
         sys.exit(__doc__.split("\n\n")[-1])
-    try:
-        import certifi  # noqa: F401
-    except ImportError:
-        # The installers run this file under uv alone: again with certifi, for tls().
-        if os.environ.get("UV"):
-            sys.exit(subprocess.run([os.environ["UV"], "run", "--no-project", "--with", "certifi", "--python", sys.executable, "--", "python", "-I", *sys.argv]).returncode)
+    # The installers run this file under uv alone: again with certifi, for tls().
+    if importlib.util.find_spec("certifi") is None and os.environ.get("UV"):
+        sys.exit(subprocess.run([os.environ["UV"], "run", "--no-project", "--with", "certifi", "--python", sys.executable, "--", "python", "-I", *sys.argv]).returncode)
     print(f"Code {install(Path(sys.argv[2]))[:7]} in {sys.argv[2]}", flush=True)

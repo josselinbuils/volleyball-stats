@@ -1,12 +1,13 @@
-# Installs volleyball-stats on Windows, then starts it; run again, it only starts it.
+# Installs volleyball-stats on Windows, then starts it; run again, it brings the code up to date (a broken install
+# repaired), then starts it.
 #
 #   irm https://raw.githubusercontent.com/josselinbuils/volleyball-stats/main/install.ps1 | iex
 #
 # No admin rights, no git: uv (its own installer), the code from GitHub's archive (updates.py), the libraries, ffmpeg
 # and the models (Diagnostics' download), the launcher, then the app, which puts its shortcut on the desktop and in the
 # Start menu. setup.exe (packaging/windows) runs it. VOLLEYBALL_STATS_DIR: the folder (else ~\volleyball-stats);
-# VOLLEYBALL_STATS_UNINSTALL=1 removes the app, =matches the matches too; VOLLEYBALL_STATS_PAUSE=1 waits for Enter on a
-# failure (setup.exe's window would close on it). A failure sets $VolleyballStatsFailed (`exit` would close the window
+# VOLLEYBALL_STATS_UNINSTALL=1 removes the app (uv too, when it brought it), =matches the matches too;
+# VOLLEYBALL_STATS_PAUSE=1 waits for Enter on a failure (setup.exe's window would close on it). A failure sets $VolleyballStatsFailed (`exit` would close the window
 # of a PowerShell it was pasted in).
 #
 # Windows PowerShell 5.1 runs it: no `??`, no `&&`, native commands' failures checked by their exit code. Run in its own
@@ -41,9 +42,20 @@ $global:VolleyballStatsFailed = $false
     return $path
   }
 
+  function StopApp {
+    if ((Test-Path -LiteralPath $uv) -and (Test-Path -LiteralPath "$dir\pyproject.toml")) {
+      Push-Location $dir
+      # 5.1 throws on a native command's stderr redirected under 'Stop'.
+      try { & $uv run --no-sync stats stop 2>$null | Out-Null } catch {}
+      Pop-Location
+    }
+  }
+
   $dir = if ($env:VOLLEYBALL_STATS_DIR) { $env:VOLLEYBALL_STATS_DIR } else { Join-Path $HOME 'volleyball-stats' }
   $bin = Join-Path $HOME '.local\bin'
   $launcher = Join-Path $bin 'volleyball-stats.cmd'
+  # Written when this script brought uv: its uninstall removes it too, with its cache and Pythons (app.UV_OURS).
+  $ours = Join-Path $HOME '.local\share\volleyball-stats\uv-installed'
   $found = Get-Command uv -ErrorAction SilentlyContinue
   $uv = if ($found) { $found.Source } else { Join-Path $bin 'uv.exe' }
 
@@ -54,12 +66,8 @@ $global:VolleyballStatsFailed = $false
     }
     if ($env:VOLLEYBALL_STATS_UNINSTALL) {
       Say "Désinstallation de $name…" "Uninstalling $name…"
-      if ((Test-Path -LiteralPath $uv) -and (Test-Path -LiteralPath "$dir\pyproject.toml")) {
-        Push-Location $dir
-        # 5.1 throws on a native command's stderr redirected under 'Stop'.
-        try { & $uv run --no-sync stats stop 2>$null | Out-Null } catch {}
-        Pop-Location
-      }
+      StopApp
+      $uvOurs = Test-Path -LiteralPath $ours
       foreach ($folder in 'Desktop', 'Programs', 'LocalApplicationData') {
         $at = [Environment]::GetFolderPath($folder)
         if ($at) { Remove (Join-Path $at $(if ($folder -eq 'LocalApplicationData') { $name } else { "$name.lnk" })) }
@@ -80,6 +88,14 @@ $global:VolleyballStatsFailed = $false
         Remove "$dir\outputs"
         Remove "$dir\data"
       }
+      # Most of the room: the libraries stay in uv's cache, the .venv only links to them.
+      if ($uvOurs -and (Test-Path -LiteralPath $uv)) {
+        & $uv cache clean
+        $pythons = & $uv python dir
+        if ($pythons) { Remove $pythons }
+        foreach ($program in 'uv.exe', 'uvx.exe', 'uvw.exe') { Remove (Join-Path $bin $program) }
+      }
+      if ((Test-Path -LiteralPath $dir) -and -not (Get-ChildItem -LiteralPath $dir -Force)) { Remove $dir }
       return
     }
 
@@ -87,9 +103,13 @@ $global:VolleyballStatsFailed = $false
       Say 'Installation de uv…' 'Installing uv…'
       powershell.exe -NoProfile -ExecutionPolicy Bypass -Command 'irm https://astral.sh/uv/install.ps1 | iex'
       Check 'uv'
+      New-Item -ItemType Directory -Force (Split-Path $ours) | Out-Null
+      Set-Content -LiteralPath $ours ''
     }
 
-    if (-not (Test-Path -LiteralPath "$dir\.git") -and -not (Test-Path -LiteralPath "$dir\.install.json")) {
+    if (-not (Test-Path -LiteralPath "$dir\.git")) {
+      # Its libraries' files in use would stop uv.
+      StopApp
       Say "Téléchargement de $name…" "Downloading $name…"
       $work = Join-Path ([IO.Path]::GetTempPath()) ('volleyball-stats-' + [guid]::NewGuid())
       New-Item -ItemType Directory $work | Out-Null
@@ -114,8 +134,12 @@ $global:VolleyballStatsFailed = $false
     [IO.File]::WriteAllText($launcher, $text, (New-Object Text.UTF8Encoding $false))
 
     Say "Ouverture de $name : la prochaine fois, son raccourci sur le bureau." "Opening ${name}: next time, its shortcut on the desktop."
-    # As its shortcut starts it: no window but the app's.
-    Start-Process -FilePath "$env:SystemRoot\System32\conhost.exe" -ArgumentList "--headless cmd.exe /c `"$launcher`""
+    # Through its shortcut, made here: no window but the app's, a failure said.
+    & $uv run python -m volleyball_stats.shortcut | Out-Null
+    Check 'shortcut'
+    $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) "$name.lnk"
+    if (-not (Test-Path -LiteralPath $shortcut)) { throw 'shortcut' }
+    Start-Process -FilePath $shortcut
   } catch {
     Write-Host ''
     Write-Host $(if ($fr) { "L'installation a échoué : $_" } else { "The installation failed: $_" }) -ForegroundColor Red

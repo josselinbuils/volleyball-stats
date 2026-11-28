@@ -105,6 +105,9 @@ ferme), sur le bureau ou dans le menu Démarrer sur Windows (fermer sa fenêtre 
 sur Linux. [La page de téléchargement](https://github.com/josselinbuils/volleyball-stats/releases/latest) montre les avertissements en images ; installer depuis un terminal ou
 dans WSL2 : [Setup](docs/setup.md#install) (en anglais).
 
+Pour désinstaller : **Paramètres › Applications** sur Windows, le menu **Volleyball Stats** › **Désinstaller Volleyball
+Stats…** sur Mac, `volleyball-stats uninstall` sur Linux. Vos matchs restent, sauf si vous le demandez.
+
 Le bouton « Diagnostic » de l'application vérifie la carte graphique, la mémoire, l'espace disque et les outils, et dit
 quoi corriger ; il montre aussi le journal de l'application.
 

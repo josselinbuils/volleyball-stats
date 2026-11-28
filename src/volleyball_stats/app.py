@@ -5,6 +5,8 @@
     uv run stats browser [MATCH] [--port PORT]   the app in a browser tab
     uv run stats server [MATCH] [--port PORT]    the app, opening nothing (a restart: the page is open)
     uv run stats stop [--port PORT]              stops it
+    uv run stats uninstall [--matches]           removes what the installers put on a Mac or Linux, the matches if asked
+                                                 (Windows: its installed apps' list)
 
 Opens the list of the matches (the review server, review_server.py), or MATCH's review, and serves under /app/ what used to
 need a command: checking the machine (doctor.py), importing a match from the camera's card, mapping the court,
@@ -67,7 +69,7 @@ LOG = OUTPUTS / "app.log"
 
 # The words after `stats`, and how the page opens for each: a window of its own, a browser tab, nothing.
 OPENING = {None: "window", "browser": "tab", "server": None}
-COMMANDS = ("browser", "server", "stop")
+COMMANDS = ("browser", "server", "stop", "uninstall")
 opening: str | None = "window"
 
 # Browsers that open a page as an app (its own window, without tabs or address bar), the first found taken.
@@ -914,7 +916,8 @@ def auto_update(idle: Callable[[], bool], restart: Callable[[], None], every: fl
     def run() -> None:
         while True:
             try:
-                if updates.installed(git_check.ROOT) and idle() and updates.behind(git_check.ROOT):
+                # idle() last, right before UPDATING: the feed's request takes seconds, a job could start meanwhile.
+                if updates.installed(git_check.ROOT) and updates.behind(git_check.ROOT) and idle():
                     UPDATING.set()
                     update()
                     return restart()
@@ -1306,6 +1309,52 @@ def stop(port: int) -> int:
     return 1
 
 
+# Written when the installers brought uv (install.sh, install.ps1): the uninstall removes it too.
+UV_OURS = Path.home() / ".local/share/volleyball-stats/uv-installed"
+
+
+def uninstall(port: int, matches: bool) -> int:
+    """What the installers put on this Mac or Linux removed (Windows' uninstaller runs install.ps1): the app stopped, its
+    Mac app or menu entry, the launcher, ffmpeg, the code with its libraries and models, uv with its cache and Pythons
+    when the installers brought it (most of the room), the matches if `matches`. Refused in a git checkout or while a job
+    runs; the exit status."""
+    root, home = git_check.ROOT, Path.home()
+    fr = os.environ.get("LANG", "").startswith("fr")
+    if procs.WINDOWS:
+        print("Sous Windows : Paramètres › Applications." if fr else "On Windows: Settings › Apps.", flush=True)
+        return 1
+    if not updates.installed(root):
+        print("Pas une installation des installateurs : rien de supprimé." if fr else "Not an installers' install: nothing removed.", flush=True)
+        return 1
+    running = [j["id"] for j in jobs.state(OUTPUTS) if j["running"]]
+    if running:
+        print(f"Arrêtez d'abord : {', '.join(running)}." if fr else f"Stop it first: {', '.join(running)}.", flush=True)
+        return 1
+    if stop(port):
+        return 1
+    gone = [shortcut.LAUNCHER, shortcut.MADE.parent, home / ".local/share/applications/volleyball-stats.desktop", home / "Library/Logs/Volleyball Stats.log", root / ".venv", root / "models"]
+    gone += [app for app in (shortcut.APPLICATIONS / f"{shortcut.NAME}.app", home / "Applications" / f"{shortcut.NAME}.app") if shortcut.ours(app)]
+    if matches:
+        gone += [root / "outputs", root / "data"]
+    tool = uv()
+    if UV_OURS.exists() and tool:
+        for asked in (["cache", "dir"], ["python", "dir"]):
+            found = subprocess.run([tool, *asked], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.strip()
+            if Path(found).is_absolute():
+                gone.append(Path(found))
+        gone += [Path(tool), Path(tool).with_name("uvx")]
+    updates.uninstall(root)
+    for path in gone:
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path, ignore_errors=True)
+        else:
+            path.unlink(missing_ok=True)
+    if root.is_dir() and not any(root.iterdir()):
+        root.rmdir()
+    print("Volleyball Stats est désinstallé." if fr else "Volleyball Stats is uninstalled.", flush=True)
+    return 0
+
+
 def already_open(port: int) -> bool:
     """Whether the app already answers on `port`: a second start only opens the page."""
     try:
@@ -1348,6 +1397,8 @@ def main() -> None:
     port = int(args[args.index("--port") + 1]) if "--port" in args[:-1] else review_server.PORT
     if command == "stop":
         sys.exit(stop(port))
+    if command == "uninstall":
+        sys.exit(uninstall(port, "--matches" in args))
     opening = OPENING[command]
     mac = shortcut.mac_app() if opening == "window" else None
     if mac:

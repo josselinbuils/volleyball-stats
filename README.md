@@ -101,6 +101,9 @@ Applications on a Mac (closing its window hides it, Quit closes it), on the desk
 (closing its window closes it), in the applications menu on Linux. [The download page](https://github.com/josselinbuils/volleyball-stats/releases/latest) shows the warnings in
 pictures; installing from a terminal or in WSL2: [Setup](docs/setup.md#install).
 
+To uninstall: **Settings › Apps** on Windows, the **Volleyball Stats** menu › **Uninstall Volleyball Stats…** on a Mac,
+`volleyball-stats uninstall` on Linux. Your matches stay unless you ask.
+
 The app's "Diagnostics" button checks the graphics card, the memory, the disk space and the tools, and says what to
 fix; it also shows the app's log.
 

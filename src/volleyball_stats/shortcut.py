@@ -17,7 +17,7 @@ from volleyball_stats import club_settings, doctor, icon
 
 NAME = "Volleyball Stats"
 # Bumped when the shortcut changes: each machine's is made again once.
-VERSION = 5
+VERSION = 6
 # install.sh's, or on Windows the installer's (`uv run stats` in the code's folder).
 LAUNCHER = Path.home() / (".local/bin/volleyball-stats.cmd" if os.name == "nt" else ".local/bin/volleyball-stats")
 MADE = Path.home() / ".local/share/volleyball-stats/shortcut"
@@ -25,6 +25,8 @@ BUNDLE_ID = "io.github.josselinbuils.volleyball-stats"
 APPLICATIONS = Path("/Applications")
 # The Mac app's program and description (packaging/macos/app.sh), and the key giving it the launcher.
 MAC = Path(__file__).resolve().parents[2] / "packaging/macos"
+# What Windows' shortcut runs: the launcher, a failure said in a message.
+START = Path(__file__).resolve().parents[2] / "packaging/windows/start.ps1"
 LAUNCHER_KEY = "VSLauncher"
 ONE_AT_A_TIME = threading.Lock()
 
@@ -35,10 +37,10 @@ def ps_quote(text: str) -> str:
 
 
 def windows_command(distro: str | None, launcher: Path) -> tuple[str, str]:
-    """The program and arguments a Windows shortcut starts: the launcher, in `distro` under WSL2, under a console that
-    shows no window (the app is in the browser, Quitter stops it)."""
+    """The program and arguments a Windows shortcut starts, under a console that shows no window (the app is in the
+    browser, Quitter stops it): START, or the launcher in `distro` under WSL2."""
     if distro is None:
-        return "conhost.exe", f'--headless cmd.exe /c "{launcher}"'
+        return "conhost.exe", f'--headless powershell.exe -NoProfile -Command "iex (Get-Content -Raw -Encoding UTF8 -LiteralPath {ps_quote(str(START))})"'
     return "conhost.exe", f'--headless wsl.exe -d {distro} -- "{launcher}"'
 
 
@@ -87,7 +89,9 @@ def make_windows(pair: tuple[str, str]) -> list[Path]:
 
 
 def run_powershell(script: str) -> str:
-    """What `script` prints, from Windows' PowerShell."""
+    """What `script` prints, from Windows' PowerShell (in UTF-8: else the console's code page, an accented user name's
+    folders read wrong)."""
+    script = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; " + script
     done = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script], cwd=None if native() else "/mnt/c", capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60, encoding="utf-8", errors="replace")
     return done.stdout.replace("\r", "").strip()
 
