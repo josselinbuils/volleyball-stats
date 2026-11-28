@@ -24,6 +24,7 @@ import base64
 from copy import deepcopy
 import csv
 import hashlib
+import html
 import json
 import os
 import shutil
@@ -1434,8 +1435,11 @@ def write_data(site: Path, data: dict) -> None:
     # Its date kept when it stays: an upload skips it.
     if not (site / "data.js").exists() or (site / "data.js").read_text(encoding="utf-8") != text:
         (site / "data.js").write_text(text, encoding="utf-8")
-    index = site / "index.html"
-    index.write_text((TEMPLATE / "index.html").read_text(encoding="utf-8").replace('src="data.js"', f'src="data.js?v={data["v"]}"'), encoding="utf-8")
+    page = (TEMPLATE / "index.html").read_text(encoding="utf-8").replace('src="data.js"', f'src="data.js?v={data["v"]}"')
+    if data.get("videoPage"):
+        # Its head goes there before anything shows when the browser holds the videos' key.
+        page = page.replace("<html ", f'<html data-video-page="{html.escape(data["videoPage"])}" ', 1)
+    (site / "index.html").write_text(page, encoding="utf-8")
 
 
 def page_data(site: Path) -> dict | None:

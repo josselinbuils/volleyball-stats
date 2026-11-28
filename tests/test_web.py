@@ -761,6 +761,9 @@ class TestWriteSite:
         write_site({"fps": 25.0, "rallies": []}, None, video, site, copy=True)
 
         assert f'src="data.js?v={version}"' not in (site / "index.html").read_text(encoding="utf-8")
+        assert "<html data-video-page" not in (site / "index.html").read_text(encoding="utf-8")
+        write_site({"fps": 25.0, "rallies": [], "videoPage": "video/"}, None, video, site, copy=True)
+        assert '<html data-video-page="video/" lang="fr">' in (site / "index.html").read_text(encoding="utf-8")
 
         assert not (site / "positions").exists()
         assert (site / "match.mp4").read_bytes() == b"not a video"
