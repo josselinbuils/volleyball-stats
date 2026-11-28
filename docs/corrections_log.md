@@ -611,6 +611,32 @@ with the identity rerun alone (457 then, `benchmarks/identity/README.md`): holdi
 the server's piece held from before the window 473, the vote weighted by confidence 457. The 289 wrong picks with the truth
 player's box at the ball show no track swap on the four sheets checked: they stay with the learned order.
 
+## The learned order's wrong picks (29 Nov): a video model of the toucher, not kept for now
+
+The learned order held out by group as `ranker.py` (each set of a match, each clip): 3,607 of 3,941 matches' touches
+right (rule 3,440), 101 of the 120 clips' (scripts in the session's scratch, not kept).
+
+- More of the tracks' own features, each as a column of the conditional logit or through a small MLP: the box's rise
+  (a jump), speed before and after, height change, place on the court, a weight set per touch type: -5 to +2.
+- Retraining the shipped weights now that the fourth match has its ball widths: 3,611 before, 3,609 after (fit on
+  everything, scored on everything): the shipped weights already read them. Kept as they are.
+- A video model of the toucher: VideoMAE-base (as `gesture.py`) on a 16-frame clip of each candidate, centred on its box,
+  the rest of the picture dimmed, trained listwise over a touch's candidates (the right one and two wrong among the nearest
+  three), each match scored by a model trained on the other three (11,450 clips, 11 min a training on the 5080, 3 to 4.5
+  min to cut a match's clips). Alone, between the two nearest candidates, it is about as right as the learned order
+  (first / second match: 644 / 870 of 658 / 908, the learned order 633 / 870) but wrong on other touches. Combined, its
+  score in the learned order (the two nearest only, whose clips exist for every touch):
+
+| | first | second | third | fourth | matches |
+| --- | --- | --- | --- | --- | --- |
+| The learned order today | 638 | 874 | 998 | 1,097 | 3,607 |
+| + the video score (stacked, linear) | 647 | 874 | 995 | 1,102 | 3,618 |
+| + the video score (stacked, small MLP) | 646 | 874 | 999 | 1,108 | 3,627 |
+
+  +11 to +20 of the 334 wrong picks, all on two matches; the touches where the two models disagree are not told apart by
+  either's confidence. Not built into the pipeline for now: a third VideoMAE stage (training and a clip per candidate, a
+  few minutes a match on the 5080, far longer on a Mac) for about 5 corrections a match. To reopen with more matches.
+
 ## Next
 
 What is left with the play model in (run `play-eskb`, first / second match: 281 / 351), `breakdown.py`:
