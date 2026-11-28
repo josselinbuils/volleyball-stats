@@ -297,6 +297,9 @@ rsync -rt --delete -e "ssh -i ~/.ssh/id_ed25519_ovh" outputs/hosted/ root@<OVH I
   `matches.install_key` does). Otherwise it redirects to the page with `?video=denied`, wrong keys limited to 10 a minute,
   `Cache-Control: private, no-store` so Cloudflare keeps nothing. Check that a `curl` without it gets 302 before uploading
   a video. The browser keeps the cookie a year on the site's folder: one entry opens every match.
+- With the cookie, the page without the video goes on to `video/` before showing anything: its `<html>` names it
+  (`data-video-page`, `web.write_data`), a script in its head leaves at once (not after `?video=denied`, nor with a
+  shared link's `#key=`, which the page keeps first).
 - The Site tab's "Mot de passe des vidéos" shows and changes it (`matches.set_password`, not while an upload runs): the
   server's key at once, then the app checks the new one opens each video online. The app keeps it in
   `outputs/video_password.json` (owner's rights only, `files.write_secret`; in the backups' shared files, so either
