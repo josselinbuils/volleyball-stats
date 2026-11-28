@@ -18,8 +18,9 @@ The pipeline's weak spots and what is left to do, most useful first.
 
 ## Open
 
-0. Easier for anyone (agreed 25 Nov): the plan, its order and where it stands are in [easier.md](easier.md). Next, on
-   the PC: step 8's "Next, on the PC" (the 28 Nov installer changes, never run on Windows), then its review's leftovers.
+0. Easier for anyone (agreed 25 Nov): the plan, its order and where it stands are in [easier.md](easier.md). Step 8's
+   PC checks were done on 28 Nov (two Windows bugs fixed, `start.ps1` switched on). It waits on the owner: a friend's
+   `setup.exe` run again, the fresh Windows and Mac accounts. Then step 9 waits on Netlify's client id.
 1. Waiting on the owner: the camera's shutter. Three warm-up minutes at the next match, from the match position, WB 4000K:
    1/240 ISO 3200 (the 2 Nov settings), 1/500 ISO 6400, 1/1000 ISO 12800 (the Osmo Action 3 offers no 1/480 or 1/960). Compare
    the ball's detection, a spiking arm's sharpness, the grain and flicker, then set [recording.md](recording.md). On 2 Nov the

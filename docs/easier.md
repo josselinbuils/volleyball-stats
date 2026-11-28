@@ -334,35 +334,34 @@ built right, its open past the warning not yet seen.
 Waits on the owner: the fresh Windows 11 account and the Mac (the download and the double-click to Diagnostics all
 green).
 
-Next, on the PC, natively (28 Nov's changes, written on the Mac: no PowerShell ran them, not even to parse them):
-- A friend's fresh Windows PC failed at the download (GitHub's certificate, fixed by `updates.tls()`): their
-  `setup.exe` run again should go through, the first fresh account's test (this step's "Done when").
-- `uv run pytest -q` natively: the new tests (`test_shortcut`, `test_app`'s uninstall, `test_updates`) on Windows.
-- The automatic update with a library changing: `update()` runs `uv sync` inside the running server, which has cv2 and
-  numpy loaded. Windows refuses to remove a loaded `.pyd`, so a bump of one of those in `uv.lock` likely fails ("os
-  error 5" or "32"): the code is then new, `.install.json` says so, `behind()` sees nothing to do and never tries
-  again, and the server runs old modules beside new files until the next start's `uv run` syncs. To see it: the app
-  open from an install, `uv sync --inexact` there after changing numpy's version in its `uv.lock`. If it fails: on
-  Windows, leave the sync to the restart (`restart_command`'s `uv run`), started once the old server has ended.
-- `packaging/windows/start.ps1`, written for the shortcut so a failed start is said (the log's last lines and
-  "Recommencer"), not switched on: try it first, from a PowerShell in an install, `conhost.exe --headless powershell.exe
-  -NoProfile -Command "iex (Get-Content -Raw -Encoding UTF8 -LiteralPath '<install>\packaging\windows\start.ps1')"`. A
-  normal start shows no message, nor quitting, nor the update's restart; an analysis started in the app outlives
-  quitting it (`Start-Process -Wait` broke that: its job object lets no process out); a broken start (a syntax error
-  in the install's `app.py`) shows the message, "Recommencer" tries again. Then switch it on: `shortcut.windows_command`
-  runs it for native Windows (`ps_quote` its path, `VERSION` bumped), and `install.ps1` opens the app through the
-  Start menu's shortcut (`[Environment]::GetFolderPath('Programs')`) instead of the launcher.
-- `install.ps1` run again with the app open: it stops it, writes the new code, opens it again.
-- The uninstaller: uv's cache emptied; uv and its Pythons gone after a `setup.exe` that brought uv, kept with uv there
-  before.
+Checked on the PC natively on 28 Nov, in a sandboxed profile, with `setup.exe` v1.2 and then `main`:
+- The fresh install, to its end in 50 s with uv's cache warm. The app was running with Diagnostics all green; it had
+  `uv-installed`, `.install.json` and the uninstall key.
+- `uv run pytest -q` natively: 1198 passed, 53 skipped.
+- The update with a library changing: numpy swapped under the running server went through. But every update failed
+  with os error 32, the code rewritten: `uv sync` installed the project again, and Windows refuses to replace the
+  `stats.exe` the server runs from. Fixed (`43251fe`): the update syncs the libraries only (`--no-install-project`), the
+  restart runs `--no-sync` on Windows, and the next start's `uv run` installs the project. Tried: "Mettre à jour" with
+  numpy changing gave 200, and the server came back in 1 s.
+- `start.ps1`, switched on (`43251fe`): the shortcut (`VERSION` 7) and `install.ps1` open the app through it. A normal
+  start, quitting and the update's restart show no message. A broken start (a syntax error in `app.py`) shows the log's
+  last lines, and "Recommencer" starts it once fixed. A start while the app runs said it had stopped on an error (the
+  running launcher holds `start.log`). Fixed: that start writes its own log. Not tried: an analysis outliving the
+  app's quit (no match in the sandbox).
+- `install.ps1` run again with the app open: it stopped the app, wrote the new code, synced, and opened the app again.
+- The uninstaller, with the app open: it stopped the app. It removed the launcher, uv, uvx, its Pythons, both
+  shortcuts and the uninstall key, and emptied uv's cache. It kept `outputs/` (the matches, unless asked).
+- Still waiting: a friend's fresh PC, which failed at the download (GitHub's certificate, fixed by `updates.tls()`).
+  Running their `setup.exe` again should go through; that is this step's first fresh-account test ("Done when").
 
 On a Mac, later: the app's menu "Désinstaller Volleyball Stats…" (built, not clicked: running it here would have
 started a server), with and without the matches' box.
 
 Left from the 28 Nov review, the owner's calls:
 - Installs follow every push to `main` within the hour: kept so while the app is in beta (the owner's call, 28 Nov), not
-  a `stable` branch nor the releases. So code for a system it has not run on (`start.ps1`, written on the Mac) stays
-  switched off until tried there. Later, a `stable` branch would be one constant (`updates.BRANCH`).
+  a `stable` branch nor the releases. So code for a system it has not run on stays switched off until tried there
+  (`start.ps1`, written on the Mac, was switched on once tried on the PC). Later, a `stable` branch would be one
+  constant (`updates.BRANCH`).
 - The Mac's ffmpeg comes from Martin Riedl's site at fixed build ids: checked by sha256, but gone if removed there.
 - Installs made before 28 Nov have no `uv-installed`: their uninstall empties uv's cache but keeps uv and its Pythons
   (small; whether the installers brought them cannot be told, and other projects' environments may use them).
@@ -506,3 +505,6 @@ One line per session: date, what was done, what is next.
   where `.install.json` was); Windows on ARM refused before anything installs (`x64os`); "Linux (Ubuntu, Debian)" on the
   page; the workflow checks `install.ps1` and `start.ps1` parse in Windows PowerShell 5.1 before building, and takes the
   tag through `env:`; `install.ps1` pasted leaves the PowerShell where it was and no temporary folder.
+- 28 Nov, step 8's checks on the PC (above). Every Windows update failed on the running `stats.exe`: the update now
+  syncs the libraries only. A second start showed an error: it now writes its own log. `start.ps1` is switched on for
+  the shortcut and `install.ps1`.
