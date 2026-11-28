@@ -14,8 +14,13 @@ class TestShortcut:
         program, arguments = shortcut.windows_command("Ubuntu-24.04", "/home/a/.local/bin/volleyball-stats")
         assert program == "conhost.exe"
         assert arguments == '--headless wsl.exe -d Ubuntu-24.04 -- "/home/a/.local/bin/volleyball-stats"'
-        # The app on Windows itself: its launcher, a .cmd.
-        assert shortcut.windows_command(None, "C:\\Users\\a b\\.local\\bin\\volleyball-stats.cmd") == ("conhost.exe", '--headless cmd.exe /c "C:\\Users\\a b\\.local\\bin\\volleyball-stats.cmd"')
+        # The app on Windows itself: start.ps1, which runs its launcher and says why it stopped.
+        start = "C:\\Users\\O'Neil\\volleyball-stats\\packaging\\windows\\start.ps1"
+        assert shortcut.windows_command(None, "C:\\Users\\O'Neil\\.local\\bin\\volleyball-stats.cmd", start) == (
+            "conhost.exe",
+            "--headless powershell.exe -NoProfile -Command \"iex (Get-Content -Raw -Encoding UTF8 -LiteralPath 'C:\\Users\\O''Neil\\volleyball-stats\\packaging\\windows\\start.ps1')\"",
+        )
+        assert shortcut.START.is_file()
 
     def test_quotes_for_powershell(self):
         assert shortcut.ps_quote("C:\\Users\\O'Neil\\Desktop") == "'C:\\Users\\O''Neil\\Desktop'"
@@ -102,7 +107,7 @@ class TestShortcut:
         assert (folders["C:\\Local"] / "Volleyball Stats" / "volleyball-stats-2c2b79-d01214.ico").stat().st_size > 0
         assert not (folders["C:\\Desktop"] / "Volleyball Stats.bat").exists()
         assert "C:\\Local\\Volleyball Stats\\volleyball-stats-2c2b79-d01214.ico" in scripts[1] and "conhost.exe" in scripts[1]
-        assert ("cmd.exe" if system == "windows" else "wsl.exe") in scripts[1]
+        assert ("start.ps1" if system == "windows" else "wsl.exe") in scripts[1]
 
     def test_moves_an_older_launcher_to_stats(self, tmp_path, monkeypatch):
         monkeypatch.setattr(shortcut, "LAUNCHER", tmp_path / "volleyball-stats")

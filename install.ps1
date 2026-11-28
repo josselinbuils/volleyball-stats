@@ -135,8 +135,9 @@ $global:VolleyballStatsFailed = $false
     [IO.File]::WriteAllText($launcher, $text, (New-Object Text.UTF8Encoding $false))
 
     Say "Ouverture de $name : la prochaine fois, son raccourci sur le bureau." "Opening ${name}: next time, its shortcut on the desktop."
-    # As its shortcut starts it: no window but the app's.
-    Start-Process -FilePath "$env:SystemRoot\System32\conhost.exe" -ArgumentList "--headless cmd.exe /c `"$launcher`""
+    # As its shortcut starts it (shortcut.windows_command): no window but the app's, a failed start said.
+    $start = "$dir\packaging\windows\start.ps1".Replace("'", "''")
+    Start-Process -FilePath "$env:SystemRoot\System32\conhost.exe" -ArgumentList "--headless powershell.exe -NoProfile -Command `"iex (Get-Content -Raw -Encoding UTF8 -LiteralPath '$start')`""
   } catch {
     Write-Host ''
     Write-Host $(if ($fr) { "L'installation a échoué : $_" } else { "The installation failed: $_" }) -ForegroundColor Red

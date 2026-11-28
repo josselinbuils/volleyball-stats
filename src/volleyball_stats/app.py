@@ -166,7 +166,10 @@ def restart_command(args: list[str]) -> list[str]:
     are."""
     tool = uv()
     if tool:
-        return [tool, "run", "--project", str(git_check.ROOT), "python", "-m", "volleyball_stats.review_server", *args]
+        # On Windows the program this server runs from (`stats.exe`) is in use until it ends: `update` synced the
+        # libraries already, the project's own install waits for the next start (`uv run stats` syncs it first).
+        sync = ["--no-sync"] if procs.WINDOWS else []
+        return [tool, "run", *sync, "--project", str(git_check.ROOT), "python", "-m", "volleyball_stats.review_server", *args]
     return [sys.executable, "-m", "volleyball_stats.review_server", *args]
 
 
@@ -898,7 +901,9 @@ def update() -> None:
         updates.install(git_check.ROOT)
     tool = uv()
     if tool:
-        sync = subprocess.run([tool, "sync", "--inexact", "--project", str(git_check.ROOT)], capture_output=True, text=True, timeout=1800, encoding="utf-8", errors="replace")
+        # The libraries only: the code rewritten, uv would install the project again, and Windows refuses to replace the
+        # `stats.exe` this server runs from (os error 32); `restart_command`'s `uv run`, or the next start, does it.
+        sync = subprocess.run([tool, "sync", "--inexact", "--no-install-project", "--project", str(git_check.ROOT)], capture_output=True, text=True, timeout=1800, encoding="utf-8", errors="replace")
         if sync.returncode:
             raise RuntimeError((sync.stderr.strip().splitlines() or [f"uv sync: exit {sync.returncode}"])[-1])
 

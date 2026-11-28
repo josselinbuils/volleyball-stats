@@ -1,5 +1,6 @@
 import json
 import os
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -287,6 +288,19 @@ class TestApp:
         assert started[-1] == ["volleyball_stats.learn", "--update", str(app.MATCHES), "--only", "m"]
         app.handle("POST", "/app/learn", "", {"here": True}, list, lambda: False)
         assert started[-1] == ["volleyball_stats.learn", "--update", str(app.MATCHES)]
+
+    def test_the_update_leaves_the_running_program_to_the_next_start_on_windows(self, monkeypatch):
+        # Windows refuses to replace the `stats.exe` a server runs from: the libraries synced only, no sync at the restart.
+        runs = []
+        monkeypatch.setattr(app.updates, "git", lambda root: False)
+        monkeypatch.setattr(app.updates, "install", lambda root: "a" * 40)
+        monkeypatch.setattr(app, "uv", lambda: "uv")
+        monkeypatch.setattr(app.subprocess, "run", lambda cmd, **_: runs.append(cmd) or subprocess.CompletedProcess(cmd, 0, "", ""))
+        app.update()
+        assert runs[0][:4] == ["uv", "sync", "--inexact", "--no-install-project"]
+        for windows, synced in ((True, False), (False, True)):
+            monkeypatch.setattr(app.procs, "WINDOWS", windows)
+            assert ("--no-sync" not in app.restart_command(["--port", "1"])) == synced
 
     def test_updates_an_install_by_itself_when_idle(self, monkeypatch, place):
         done, restarted, idle, asked = [], threading.Event(), [False], []
