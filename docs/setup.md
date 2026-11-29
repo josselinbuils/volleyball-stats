@@ -76,7 +76,7 @@ Or natively on Windows, no WSL: the installer or `install.ps1` above (in PowerSh
 
 `install.ps1` installs uv, the code in `~\volleyball-stats` or `VOLLEYBALL_STATS_DIR` (GitHub's archive: no git), the libraries, ffmpeg 9.1 and
 the models, the launcher `~\.local\bin\volleyball-stats.cmd`, then opens the app, which makes its shortcuts. No admin
-rights; run again, it brings the code up to date (a broken install repaired), then opens the app. `setup.exe` (`packaging/windows/setup.iss`, Inno Setup 7) runs it in a window
+rights; run again, it brings the code up to date (a broken install repaired), then opens the app. `setup.exe` (`packaging/windows/setup.iss`, Inno Setup 6.5 or later) runs it in a window
 of its own, after two pages on a first install: the app's folder (`%LOCALAPPDATA%\Programs\Volleyball Stats`) and the
 matches' (`Documents\Volleyball Stats`, the user's folder when OneDrive keeps Documents: the videos would fill its room
 online; a folder of this computer, not the network). The app's `outputs` and `data` are then junctions to that folder

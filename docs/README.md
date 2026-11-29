@@ -6,7 +6,7 @@ Start with the [README's getting started](../README.md#getting-started).
 
 | Guide | What it covers |
 | --- | --- |
-| [Setup](setup.md) | Requirements, install on WSL2 or macOS, processing time and memory |
+| [Setup](setup.md) | Requirements, install on Windows, macOS or Linux, processing time and memory |
 | [Recording](recording.md) | Camera placement, hardware, settings, lens calibration |
 | [Processing a match](processing.md) | Import, court, pipeline, review, page build and hosting, with every option |
 | [The match page](match-page.md) | Each section of the page, how each statistic is counted, changing the page |

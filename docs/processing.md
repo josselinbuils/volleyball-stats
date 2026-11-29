@@ -132,19 +132,16 @@ being processed greyed out; "Changer de match" goes back to it from a review. Ch
 `--outputs` is where the list looks, `--theme` the pages' club, `--port` the server's, `--no-browser` opens no page,
 `--with-window` stops it once the app's last window closes, `--with-app` once the Mac app that started it quits.
 
-`review` opens, on this machine only, on the **"Noms" tab** (below), then asks about the players the
-identity step is least sure of, most at stake first. Each question shows the player outlined on a
-looping video, zoomed on them ("Voir toute l'image" for the whole frame), and pictures of the
-players they could be, with the names already given.
+`review` opens, on this machine only, on the **"Noms" tab** (below), then asks about what the pipeline is least sure
+of, most at stake first. Each question shows the player outlined on a looping video, zoomed on them ("Voir toute
+l'image" for the whole frame), and pictures of the players they could be, with the names already given.
 
-| Key | Answer |
+| Question | Keys |
 | --- | --- |
-| 1, 2 | That number |
-| 3 | Someone else |
-| X | Not a player |
-| S | Don't know |
-
-For two numbers never on court together: 1 for the same person, 2 for two people.
+| Who the outlined player is (a name typed in the field) | X not a player, C the person changes here, S don't know |
+| Two numbers never on court together | 1 the same person, 2 two people, S don't know |
+| Who touched the ball | 1 the player proposed, X nobody in the frame, P not play, S don't know |
+| A stretch with no touch found | 1 a rally, P not play, S don't know |
 
 - **Answers** are saved at once to `identity_answers.json` and hold as hard constraints. Undoing one
   not applied yet is instant.

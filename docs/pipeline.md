@@ -30,23 +30,24 @@ once (`teams.side_bounds`), finds the questions' segments by index (`Refs`) and 
 
 ## Status
 
-Two real matches filmed in 4K at 50 fps, processed and reviewed (October and November 2026), against
-the rallies checked by hand (7 Nov):
+Four real matches filmed in 4K at 50 fps, processed and reviewed (October and November 2026), against
+the rallies checked by hand. The first two on the code of 7 Nov; the fourth on the code of 20 Nov, its play model and
+learned order trained without it:
 
-| Measure | First match (129 rallies) | Second match (150 rallies) |
-| --- | --- | --- |
-| Touches found | 890 of 955 (93%) | 1,073 of 1,199 (89%) |
-| Touches found that are real | 881 of 926 (95%) | 1,065 of 1,136 (94%) |
-| Touch types right | 799 of 890 (90%) | 956 of 1,073 (89%) |
-| Touches given to the right named player | 678 of 769 (88%) | 832 of 932 (89%) |
-| Rally winners right | 117 of 128 (91%) | 127 of 145 (88%) |
+| Measure | First match (129 rallies) | Second match (150 rallies) | Fourth match (181 rallies) |
+| --- | --- | --- | --- |
+| Touches found | 890 of 955 (93%) | 1,073 of 1,199 (89%) | 1,280 of 1,414 (91%) |
+| Touches found that are real | 881 of 926 (95%) | 1,065 of 1,136 (94%) | 1,250 of 1,298 (96%) |
+| Touch types right | 799 of 890 (90%) | 956 of 1,073 (89%) | 1,140 of 1,280 (89%) |
+| Touches given to the right named player | 678 of 769 (88%) | 832 of 932 (89%) | 1,051 of 1,152 (91%) |
+| Rally winners right | 117 of 128 (91%) | 127 of 145 (88%) | 169 of 179 (94%) |
 
-A third match (12 Nov) is processed, not reviewed yet: the first one nothing was tuned or trained on. The corrections left to
-the owner since: [corrections_log.md](corrections_log.md).
+The third match (165 rallies), scored the same way on the code of 15 Nov: 482 corrections, 2.92 a rally (2.39 on the
+fourth). The corrections left to the owner, match by match: [corrections_log.md](corrections_log.md).
 
 The weak spots are rally ends and how a rally ends (in, out, fault), and the ball when it leaves the
 frame or stays unseen near the floor. Most rules were tuned on the first match and the learned
-attribution trains on both: neither is a clean held-out test. For reference, a fixed-camera semi-automatic system reached 77% agreement
+attribution trains on the first two: only the third and fourth are clean held-out tests. For reference, a fixed-camera semi-automatic system reached 77% agreement
 with human scouting ([UFP thesis, 2026](https://bdigital.ufp.pt/bitstreams/9e2cbd9e-89d4-4191-a1bc-7a0533e97f9f/download)).
 
 What is next, with the numbers: [state.md](state.md) and [corrections_log.md](corrections_log.md); what was done,
