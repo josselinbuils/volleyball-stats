@@ -640,11 +640,13 @@ REPORT_BEFORE_S, REPORT_AFTER_S = 3.0, 8.0
 
 def reports(match: Path) -> list[dict]:
     """The viewers' reports about `match` (its folder's name) in the logs fetched beside it
-    (outputs/feedback/*.log), each once with its `key`, by time."""
+    (outputs/feedback/*.log), and those sent from the review's own copy of its page (MATCH/feedback.log), each once with
+    its `key`, by time."""
     found: dict[str, dict] = {}
-    for log in sorted((files.root(match) / "feedback").glob("*.log")):
-        for r in feedback.read(log):
-            if r.get("match") in (match.name, *files.aliases(match)):
+    own = match / "feedback.log"
+    for log in [*sorted((files.root(match) / "feedback").glob("*.log")), own]:
+        for r in feedback.read(log) if log.exists() else []:
+            if log == own or r.get("match") in (match.name, *files.aliases(match)):
                 # A report sent with its `id` (a one-tap flag, then maybe its details) is one, whichever log holds what.
                 said = r["id"] if r.get("id") else [r.get("received"), r.get("time"), r.get("kind"), r.get("comment")]
                 key = hashlib.sha256(json.dumps(said).encode()).hexdigest()[:12]

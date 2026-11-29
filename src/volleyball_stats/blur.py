@@ -89,13 +89,15 @@ def write(match: Path, video: Path, teams: set[int], out: Path) -> None:
     # Boxes tracked on another copy of the video (4K boxes on a 1080p export) would miss the players.
     if len(table) and (table[:, 4].max() > width + 1 or table[:, 5].max() > height + 1 or table[:, 0].max() > count + fps):
         raise ValueError(f"{match / 'players.csv'} was tracked on another video than {video} (larger frames or more of them)")
+    part = out.with_name(f"{out.stem}.part{out.suffix}")
     hidden = boxes(((int(r[0]), int(r[1]), tuple(r[2:])) for r in table if int(r[1]) in blurred), fps)
     command = [
         "ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{width}x{height}", "-r", str(fps), "-i", "-",
-        "-i", str(video), "-map", "0:v", "-map", "1:a?", *encoder(video), "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", str(out),
+        "-i", str(video), "-map", "0:v", "-map", "1:a?", *encoder(video), "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", str(part),
     ]
     out.parent.mkdir(parents=True, exist_ok=True)
     process = decode.popen(command, "stdin")
+    # Whole or not there: a copy cut half way (the app closed) is never taken for one done.
     try:
         for index, image in enumerate(decode.frames(video, width)):
             process.stdin.write(pixelate(image, hidden.get(index, [])).tobytes())
@@ -103,7 +105,9 @@ def write(match: Path, video: Path, teams: set[int], out: Path) -> None:
         process.stdin.close()
         process.wait()
     if process.returncode:
+        part.unlink(missing_ok=True)
         raise RuntimeError(f"ffmpeg could not encode {out}")
+    part.replace(out)
 
 
 def main() -> None:

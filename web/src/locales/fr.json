@@ -1879,6 +1879,7 @@
       "logo": "Logo",
       "changePicture": "Changer",
       "removePicture": "Retirer l'image",
+      "unreadable": "Image illisible : prenez un PNG, un JPEG ou un WebP",
       "accent": "Couleur principale",
       "header": "Bandeau",
       "teams": "Équipes",

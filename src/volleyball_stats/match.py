@@ -163,7 +163,7 @@ def track(
         if stages:
             stages.resumed(first / frame_count if frame_count else 0.0)
     else:
-        resume.start(folder, key, frame_count)
+        resume.start(folder, key, frame_count, [video, court_path, ball.WEIGHTS_PATH, players.MODEL])
     if players_path and tracker is None:
         tracker = players.make_tracker(fps=fps)
     # Since the last part kept.
@@ -269,7 +269,7 @@ def unseen_serves(
     return out, added
 
 
-# The pipeline's stages told to the app (`plan`): what each took here, by second of video, in this file of the outputs.
+# The pipeline's stages told to the app (`plan`): what each took here, by REFERENCE_FPS frames, in this file of the outputs.
 TIMINGS = estimate.TIMINGS
 # A stage no run here measured yet: the RTX 5080's scaled to this machine (`estimate.stages`), else the first ASPOM
 # match's (review.TOOK, its video 4013 s long), the page's guessed.
@@ -501,7 +501,8 @@ def main() -> None:
     plan(
         [*(["tracking"] if new_ball or new_players else []), *(["play"] if playing.wanted(args.video, out) else []), *later],
         args.out.parent if args.out.name == "matches" else None,
-        frame_count / fps if fps else 0.0,
+        # Per REFERENCE_FPS frames: a video of another frame rate is told its time as well (`estimate.seconds`).
+        frame_count / estimate.REFERENCE_FPS,
         keep=new_players or not args.players,
     )
     if new_ball or new_players:

@@ -85,7 +85,7 @@ def read(path: Path) -> list[dict]:
 
 def fetch(folder: Path, upload: str, key: str) -> Path | None:
     """The hosting's report log (beside the site of `upload`, publish.json's "root@HOST:.../site/")
-    copied to `folder`/feedback-DATE.log, which the review reads, then emptied online; None when it
+    copied to `folder`/feedback-DATE.log, which the review reads, then what was copied removed online; None when it
     holds nothing. The copy is kept before the log is emptied."""
     host, site = upload.split(":", 1)
     online = str(PurePosixPath(site.rstrip("/")).parent / "feedback" / "feedback.log")
@@ -98,7 +98,9 @@ def fetch(folder: Path, upload: str, key: str) -> Path | None:
     if not target.stat().st_size:
         target.unlink()
         return None
-    subprocess.run(["ssh", *ssh, host, f": > {shlex.quote(online)}"], check=True, capture_output=True)
+    # Only the bytes copied leave: a report sent since stays for the next fetch (nginx appends to the same file).
+    log, size = shlex.quote(online), target.stat().st_size
+    subprocess.run(["ssh", *ssh, host, f'tail -c +{size + 1} {log} > {log}.rest && cat {log}.rest > {log}; rm -f {log}.rest'], check=True, capture_output=True)
     return target
 
 
@@ -162,7 +164,8 @@ def fetch_all(outputs: Path) -> dict[str, int]:
 def watch(outputs: Path, got=lambda found: None) -> None:
     """Fetches every EVERY_S (`fetch_all`), the first once EVERY_S passed since the last (a server started again fetches
     none at once), telling `got` what came; a failure (offline) waits for the next."""
-    time.sleep(max(0.0, (news(outputs).get("at") or 0) + EVERY_S - time.time()))
+    at = news(outputs).get("at")
+    time.sleep(max(0.0, (at if isinstance(at, (int, float)) else 0) + EVERY_S - time.time()))
     while True:
         try:
             found = fetch_all(outputs)

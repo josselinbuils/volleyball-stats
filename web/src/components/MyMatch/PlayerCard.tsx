@@ -78,9 +78,11 @@ export function PlayerCard({ row: r, g, mvp }: CardProps) {
       cardPicture(card.current, colour).toBlob((blob) => blob && then(blob));
     }
   };
-  // The clipboard takes the picture still being drawn, within the click.
-  const copy = () => void navigator.clipboard.write([new ClipboardItem({ 'image/png': new Promise<Blob>((resolve) => picture(resolve)) })]).catch(() => {});
   const save = (blob: Blob) => saveFile(new File([blob], `carte-${fileName(cardName(t, r.key))}.png`, { type: 'image/png' }));
+  // The clipboard takes the picture still being drawn, within the click; refused (no permission), the card is saved instead.
+  const copy = () => void navigator.clipboard.write([new ClipboardItem({ 'image/png': new Promise<Blob>((resolve) => picture(resolve)) })]).catch(() => picture(save));
+  // A page in plain http (the local network's) has no clipboard for pictures: no Copy then.
+  const copies = typeof ClipboardItem !== 'undefined' && typeof navigator.clipboard?.write === 'function';
   return (
     <div className="grid gap-2">
       <ContextMenu>
@@ -159,7 +161,7 @@ export function PlayerCard({ row: r, g, mvp }: CardProps) {
             <Download aria-hidden />
             {t('players.cards.download')}
           </ContextMenuItem>
-          {typeof ClipboardItem !== 'undefined' && (
+          {copies && (
             <ContextMenuItem onSelect={copy}>
               <Copy aria-hidden />
               {t('players.cards.copy')}

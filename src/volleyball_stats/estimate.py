@@ -1,5 +1,5 @@
-"""How long a match's analysis takes on this machine, said before it starts: each stage's duration here per second of
-video, kept by every full run (TIMINGS), else the RTX 5080's scaled by this machine's speed, measured once at
+"""How long a match's analysis takes on this machine, said before it starts: each stage's duration here per REFERENCE_FPS
+frames (a second of a 50 fps video), kept by every full run (TIMINGS), else the RTX 5080's scaled by this machine's speed, measured once at
 the first import on the video's first seconds (`measure`, kept in SPEED).
 
     python -m volleyball_stats.estimate VIDEO --outputs outputs   # measures this machine, for the app's import
@@ -59,11 +59,13 @@ def planned(video: Path, out: Path) -> list[str]:
     return [s for s in REFERENCE if (s != "play" or play) and (s != "gesture" or gestures)]
 
 
-def seconds(outputs: Path, video: Path, out: Path, duration: float, tracked: float = 0.0) -> float | None:
-    """The analysis of `video` (`duration` seconds long) here, in seconds, the `tracked` share of its tracking kept by a
-    run stopped (`resume.done`); None before any run or measure."""
+def seconds(outputs: Path, video: Path, out: Path, duration: float, tracked: float = 0.0, frames: int = 0) -> float | None:
+    """The analysis of `video` (`duration` seconds long, `frames` frames: 0 when unknown) here, in seconds, the `tracked`
+    share of its tracking kept by a run stopped (`resume.done`); None before any run or measure. The stages go by frame:
+    a 25 fps video takes half the time of a 50 fps one (the times are kept per REFERENCE_FPS frames, `match.plan`)."""
     found = stages(outputs)
-    return None if found is None else duration * sum(found.get(s, 0.0) * (1 - tracked if s == "tracking" else 1) for s in planned(video, out))
+    length = frames / REFERENCE_FPS if frames else duration
+    return None if found is None else length * sum(found.get(s, 0.0) * (1 - tracked if s == "tracking" else 1) for s in planned(video, out))
 
 
 def measure(video: Path, outputs: Path) -> dict:

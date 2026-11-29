@@ -438,7 +438,9 @@ export function Review({
 
   useKeydown((event) => {
     const typing = event.target instanceof HTMLElement && event.target.closest('input, textarea, select');
-    if (event.ctrlKey || event.metaKey || event.altKey || !question || busy || conflict || tab !== 'questions' || typing) {
+    // A dialog over the question (which copy, a confirmation) takes the keys: none answers behind it.
+    const covered = document.querySelector('[role="dialog"], [role="alertdialog"]');
+    if (event.ctrlKey || event.metaKey || event.altKey || !question || busy || conflict || tab !== 'questions' || typing || covered) {
       return;
     }
     const key = { piece: KEYS, merge: MERGE_KEYS, touch: TOUCH_KEYS, rally: RALLY_KEYS, report: REPORT_KEYS }[question.kind][event.key.toLowerCase()];

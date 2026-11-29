@@ -18,29 +18,35 @@ const SPONSOR_PX = 320;
 /** A picture to pick: shown, changed or taken away. */
 function PictureField({ value, label, size, onChange }: { value: string | null; label: string; size: number; onChange: (value: string | null) => void }) {
   const { t } = useTranslation();
+  // A picture the browser cannot read (HEIC on most, a broken file).
+  const [unreadable, setUnreadable] = useState(false);
   return (
-    <div className="flex items-center gap-2">
-      {value && <img src={value.startsWith('data:') ? value : clubFile(value)} alt="" className="h-10 max-w-24 rounded object-contain" />}
-      <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-sm font-medium hover:bg-muted">
-        <ImagePlus aria-hidden className="size-4" />
-        {value ? t('app.club.changePicture') : label}
-        <input
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          className="sr-only"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) {
-              void shrink(file, size).then(onChange);
-            }
-          }}
-        />
-      </label>
-      {value && (
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={t('app.club.removePicture')} onClick={() => onChange(null)}>
-          <Trash2 aria-hidden />
-        </Button>
-      )}
+    <div className="grid gap-1.5">
+      <div className="flex items-center gap-2">
+        {value && <img src={value.startsWith('data:') ? value : clubFile(value)} alt="" className="h-10 max-w-24 rounded object-contain" />}
+        <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-sm font-medium hover:bg-muted">
+          <ImagePlus aria-hidden className="size-4" />
+          {value ? t('app.club.changePicture') : label}
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="sr-only"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) {
+                setUnreadable(false);
+                shrink(file, size).then(onChange, () => setUnreadable(true));
+              }
+            }}
+          />
+        </label>
+        {value && (
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={t('app.club.removePicture')} onClick={() => onChange(null)}>
+            <Trash2 aria-hidden />
+          </Button>
+        )}
+      </div>
+      {unreadable && <ErrorNote text={t('app.club.unreadable')} />}
     </div>
   );
 }
@@ -125,7 +131,8 @@ export function ClubDialog({ onClose }: { onClose: () => void }) {
   };
   useEffect(read, []);
   const set = (change: Partial<ClubForm>) => setForm((f) => ({ ...f, ...change }));
-  const setSponsor = (k: number, change: Partial<ClubForm['sponsors'][number]>) => set({ sponsors: form.sponsors.map((s, j) => (j === k ? { ...s, ...change } : s)) });
+  // From the form as it is then: a picture comes after its shrinking, other changes made meanwhile kept.
+  const setSponsor = (k: number, change: Partial<ClubForm['sponsors'][number]>) => setForm((f) => ({ ...f, sponsors: f.sponsors.map((s, j) => (j === k ? { ...s, ...change } : s)) }));
   const done = (key: string, path: string, body: object) =>
     run(key, async () => {
       setError(null);

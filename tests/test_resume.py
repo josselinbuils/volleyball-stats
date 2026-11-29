@@ -112,6 +112,16 @@ class TestTrack:
         match.track(tmp_path / "video.mp4", None, FPS, tmp_path / "ball.csv", tmp_path / "players.csv", FRAMES)
         assert starts == [0]
 
+    def test_an_update_of_the_tracking_s_files_tells_the_app_it_starts_over(self, tmp_path):
+        weights = tmp_path / "ball.pt"
+        weights.write_bytes(b"a")
+        folder = tmp_path / resume.FOLDER
+        resume.start(folder, "k", 2 * resume.CHUNK, [weights])
+        resume.save(folder, resume.CHUNK, [], [], Counting())
+        assert resume.done(tmp_path) == 0.5
+        weights.write_bytes(b"new weights")
+        assert resume.done(tmp_path) == 0.0
+
     def test_a_part_cut_short_is_left_out(self, tmp_path):
         folder = tmp_path / resume.FOLDER
         resume.start(folder, "k", 100)

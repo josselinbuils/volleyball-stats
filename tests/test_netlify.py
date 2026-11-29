@@ -231,6 +231,22 @@ class TestPages:
         netlify.publish(outputs, ["m"])
         assert api.puts == ["/m/data.js"] and "m" in netlify.published(outputs)["matches"]
 
+    def test_records_a_match_pulled_without_its_review_s_page(self, match, api, monkeypatch):
+        match, _ = match
+        outputs = match.parent.parent
+        (match / "review" / "data.js").unlink()
+        netlify.write(outputs / "netlify" / netlify.ACCOUNT, json.dumps({"token": "secret", "site": "s0", "url": "https://x.netlify.app/"}))
+        monkeypatch.setattr(netlify, "ready", lambda o: [(match, Path("v.mp4"), Path("c.json"), {})])
+        monkeypatch.setattr(netlify.matches, "ensure_review_page", lambda m, *_: (m / "review" / "data.js").write_text("x"))
+
+        def build(outputs, chosen, theme, url, told):
+            (netlify.folder(outputs) / netlify.SITE / "m").mkdir(parents=True)
+            (netlify.folder(outputs) / netlify.SITE / "m" / "data.js").write_text("page")
+
+        monkeypatch.setattr(netlify, "build", build)
+        netlify.publish(outputs, ["m"])
+        assert "m" in netlify.published(outputs)["matches"]
+
     def test_never_deploys_a_video(self, tmp_path, monkeypatch):
         site = tmp_path / "netlify" / netlify.SITE
         (site / "m" / "video").mkdir(parents=True)
