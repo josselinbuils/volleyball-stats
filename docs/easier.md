@@ -12,16 +12,16 @@ The project's rules apply to every step (CLAUDE.md): UX first, light interface t
 the app, Windows and macOS alike, benchmarks before and after a pipeline change, `benchmarks/online.py` before/after any
 Python or page change, commit + push + restart the review once a step is done.
 
-## Where a newcomer stops today (25 Nov)
+## Where a newcomer stopped (25 Nov), before this plan
 
-| Stage | Today | Blocker for a non-tech person |
-|---|---|---|
-| Install | `curl … \| sh` in a terminal; Windows needs WSL2 first (`wsl --install`, reboot, Ubuntu) | terminal, WSL, Homebrew's password prompt |
-| Processing | ~2.5 s of GPU work per second of video on an RTX 5080 (a match ≈ 3.6 h), about twice that on an M4 Pro | nothing keeps the machine awake; a sleep, restart or update loses everything (tracking writes nothing until it ends); no time shown before starting |
-| Recording | `recording.md`: placement, settings, fan; lens calibration is a command (`lens calibrate`) | know-how in a doc, a command outside the app |
-| Framing | discovered at import, after the match | a bad framing costs a whole match |
-| Sharing | your own Linux server (root SSH, nginx), or the zip export | a server, or a host to find for the zip |
-| First run | the list, empty | nothing says what to do first |
+| Stage | On 25 Nov | Blocker for a non-tech person | Since |
+|---|---|---|---|
+| Install | `curl … \| sh` in a terminal; Windows needs WSL2 first (`wsl --install`, reboot, Ubuntu) | terminal, WSL, Homebrew's password prompt | steps 7-8: native Windows, `setup.exe` and the `.dmg` (the fresh accounts wait) |
+| Processing | ~2.5 s of GPU work per second of video on an RTX 5080 (a match ≈ 3.6 h), about twice that on an M4 Pro | nothing keeps the machine awake; a sleep, restart or update loses everything (tracking writes nothing until it ends); no time shown before starting | steps 1-3: kept awake, the time told, a stopped analysis resumed |
+| Recording | `recording.md`: placement, settings, fan; lens calibration is a command (`lens calibrate`) | know-how in a doc, a command outside the app | steps 4 and 6: "Calibrer la caméra", "Filmer un match" |
+| Framing | discovered at import, after the match | a bad framing costs a whole match | step 5: "Tester le cadrage" |
+| Sharing | your own Linux server (root SSH, nginx), or the zip export | a server, or a host to find for the zip | step 9: Netlify, waiting on its client id |
+| First run | the list, empty | nothing says what to do first | step 10: "Premiers pas" (built, checked in step 11) |
 
 ## Order
 

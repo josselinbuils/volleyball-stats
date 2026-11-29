@@ -8,7 +8,7 @@ Read `state.md` first, and `history.md` for what was tried before 11 Nov and don
 
 - 11 Nov: Claude Fable 5.2 planned and reviewed, Sonnet agents executed, each pipeline one in its own git worktree. 12 Nov: one
   session did the rest itself, no agents; the reruns one at a time (`flock /tmp/vb-rerun.lock`), two heavy jobs at most (WSL has 15 GB).
-- The two reviewed matches in `outputs/matches/` are never written to: every rerun happens on a scratch copy.
+- The reviewed matches in `outputs/matches/` are never written to: every rerun happens on a scratch copy.
 - A change is kept only if the corrections it saves show on both matches (see "Harness").
 
 ## Where the corrections are (7 Nov, `learn.json`, before this work)
@@ -498,7 +498,9 @@ window 37 (5 checked rallies without one, 15 touches), no player at the ball 15 
 corrections, 15 of them a pipeline floor; types: relance and attack confused both ways 30, attack -> set 11, block -> attack 10;
 players: 87 of 101 another named player, 81 on the right team.
 
-## State (13 Nov): hand-over
+## State (13 Nov): the hand-over then
+
+Past: the third and fourth matches are reviewed since; what is next today is in "Next (29 Nov)".
 
 Today's code with the play model's weights: 281 and 351 corrections (294 and 410 at the start, 283 and 389 on 11 Nov); 279
 and 345 since the blocks away from the net are dropped (12 Nov, evening); 271 and 339 with the ball's width (13 Nov).
@@ -637,9 +639,9 @@ right (rule 3,440), 101 of the 120 clips' (scripts in the session's scratch, not
   either's confidence. Not built into the pipeline for now: a third VideoMAE stage (training and a clip per candidate, a
   few minutes a match on the 5080, far longer on a Mac) for about 5 corrections a match. To reopen with more matches.
 
-## Next
+## Next, as of 13 Nov (done or dropped since)
 
-What is left with the play model in (run `play-eskb`, first / second match: 281 / 351), `breakdown.py`:
+What was left with the play model in (run `play-eskb`, first / second match: 281 / 351), `breakdown.py`:
 
 - To add (62 / 62): the ball seen under half of ±0.4 s 30 / 39; ball seen, no contact 16 / 13; outside every window 8 / 2
   (26 / 53 before); a contact with no player at the ball 5 / 6.
@@ -674,3 +676,17 @@ What is left with the play model in (run `play-eskb`, first / second match: 281 
 7. Done (13 Nov, day): the two leads on the wrong names, the side check near the net and the attacker's hole, both dropped
    offline ("The wrong names, again"). A rerun, when one is wanted: `bench.py run NAME MATCH --play runs/play-main/MATCH/play.npz`
    through `flock /tmp/vb-rerun.lock`, then `score NAME MATCH --compare block-net`; about 3 min a match.
+
+## Next (29 Nov)
+
+Run `nohold-28nov`, the four matches: 1,350 corrections, players 378, types 329, the rest (touches to add or remove,
+winners) 643.
+
+1. The players, the largest share ("The players"): most are the learned order's 334 wrong picks (held out by group); a
+   video model of the toucher gains +11 to +20 of them, not built for now ("The learned order's wrong
+   picks"), to reopen with more matches. Re-identification models were dropped end to end ("Re-identification").
+2. Each new reviewed match: `bench.py freeze`, then `bench.py score` held out before any retraining; the play model and the
+   learned order then retrain on it, each checked before it replaces its weights (item 5 of the 13 Nov list).
+3. Not pursued (22 Nov): the ball unseen around touches and how rallies end; only a new idea with a credible gain brings
+   them back. The fine-tuned ball model is ruled out for good.
+4. The play model on someone else's footage: `state.md`, item 4.

@@ -147,7 +147,7 @@ La documentation détaillée est en anglais.
 
 | Guide | Ce qu'il couvre |
 | --- | --- |
-| [Setup](docs/setup.md) | Prérequis, installation sous WSL2 ou macOS, temps de traitement et mémoire |
+| [Setup](docs/setup.md) | Prérequis, installation sous Windows, macOS ou Linux, temps de traitement et mémoire |
 | [Recording](docs/recording.md) | Placement de la caméra, matériel, réglages, calibration de l'objectif |
 | [Processing a match](docs/processing.md) | Import, terrain, analyse, relecture, construction de la page et hébergement, avec chaque option |
 | [The match page](docs/match-page.md) | Chaque partie de la page, comment chaque statistique est comptée, modifier la page |

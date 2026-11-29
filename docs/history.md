@@ -56,7 +56,7 @@ What was left to do on the pipeline, most useful first, kept up to 13 Nov. Settl
     model held out. VideoMAE-base fine-tuned on the reviewed matches (base weights CC BY-NC 4.0: fine for a
     non-commercial project, the owner, 12 Nov), 345 MB in `outputs/learned/play/`, shared between the machines by the
     backup; "Apprendre de mes réponses" on a fully checked match trains it again (`play_training.py`). About 10 min a
-    match on the 5080, 1 h 30 on the Mac's GPU (the same P(play)), 7 hours on a processor alone. Left (`corrections_log.md` "Next"): a
+    match on the 5080, 1 h 30 on the Mac's GPU (the same P(play)), 7 hours on a processor alone. Left (`corrections_log.md` "Next, as of 13 Nov"): a
     check that a retrained model is better, someone else's footage (worse windows on the one other match: the stage stays on
     the camera's 4K footage, the weights are not published), and the ends themselves (it only carries them on: cutting them back where
     P(play) falls loses the last floor contact).
@@ -542,7 +542,7 @@ The items `state.md` listed until 25 Nov, with their numbers, which other notes 
     RMS, its 3D heights were 0.9 m low); the net's height asked at import ("Hauteur du filet"): no attack height under it, and a
     match whose flights cross under the net's top over a quarter of the time (a court placed wrong) shows no 3D, speed, height
     or jump.
-30. Fewer corrections (20 Nov, [corrections_log.md](corrections_log.md) "Kept", "Next" 5): an attack or relance with no flight
+30. Fewer corrections (20 Nov, [corrections_log.md](corrections_log.md) "Kept", "Next, as of 13 Nov" 5): an attack or relance with no flight
     to the next contact typed by its height alone, a rally's end carried on by the play model up to 30 s (15 s before):
     281, 338, 463, 419 corrections (280, 338, 468, 433 before; the fourth held out; the first two said 328 and 432 until
     the benchmark followed a player renamed after its freeze, `corrections_log.md` "A renamed player in the truth"). A

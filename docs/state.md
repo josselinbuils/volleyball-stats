@@ -28,7 +28,7 @@ The pipeline's weak spots and what is left to do, most useful first.
 2. Fewer corrections: the players are now the largest share (378 of 1,350 on the four matches, after the rally hold dropped,
    28 Nov; their causes and the leads dropped: `corrections_log.md` "The players"; a video model of the toucher in the
    learned order, +11 to +20 of its 334 wrong picks, not built for now: "The learned order's wrong picks");
-   [corrections_log.md](corrections_log.md) "Next" is the hand-over. The ball unseen around touches and how rallies end are
+   [corrections_log.md](corrections_log.md) "Next (29 Nov)" is the hand-over. The ball unseen around touches and how rallies end are
    not pursued (22 Nov): every lead measured failed; only a new idea with a credible gain brings them back.
 3. VR (history item 20): standalone in the Quest Browser on the hosted page (HTTPS), once uploaded with the owner; the
    comfort of the teleport and snap turn (`ARC_SPEED`, `FADE_S`, `SNAP` in `scene3d/scene.ts`), the video panel on the left

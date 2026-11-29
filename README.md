@@ -136,7 +136,7 @@ Developers start it with `uv run stats` (`uv run stats --help` for the others). 
 
 | Guide | What it covers |
 | --- | --- |
-| [Setup](docs/setup.md) | Requirements, install on WSL2 or macOS, processing time and memory |
+| [Setup](docs/setup.md) | Requirements, install on Windows, macOS or Linux, processing time and memory |
 | [Recording](docs/recording.md) | Camera placement, hardware, settings, lens calibration |
 | [Processing a match](docs/processing.md) | Import, court, pipeline, review, page build and hosting, with every option |
 | [The match page](docs/match-page.md) | Each section of the page, how each statistic is counted, changing the page |
