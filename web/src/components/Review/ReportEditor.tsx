@@ -50,6 +50,7 @@ import { labelled, noBall } from '@/helpers/contacts';
 import { Tip } from '@/components/Tip';
 import { ask } from '@/components/ask';
 import { SLOW_BEFORE_S } from '@/helpers/slow';
+import { did } from '@/components/Review/helpers/did';
 
 export const TYPES = ['serve', 'pass', 'set', 'attack', 'relance', 'block', 'dig', 'fault', 'missed'] as const;
 /** Outside the fields, a key gives the touch named over the video its action, by its French name's letter. */
@@ -326,12 +327,26 @@ export function ReportEditor({
       edit(row, c);
     }
   };
+  // Each fix the owner makes, by the rally it is in (`did`, the owner's time).
+  const fixed = (what: string, k: number) => did.fix(what, shown[k]?.key);
   // A playing fault is always one, its player's.
-  const setType = (row: Row, type: string) => changeRow(row, { type, ...(noBall({ type }) ? { result: 'error', cause: 0 } : {}) });
+  const setType = (row: Row, type: string) => {
+    fixed('type', row.rally);
+    changeRow(row, { type, ...(noBall({ type }) ? { result: 'error', cause: 0 } : {}) });
+  };
   // A touch added takes its player's team.
-  const setPlayer = (row: Row, who: string) => (row.added ? editAdded(row.frame, { player: who, team: teamOf(who) }) : changeRow(row, { player: who }));
+  const setPlayer = (row: Row, who: string) => {
+    fixed('player', row.rally);
+    return row.added ? editAdded(row.frame, { player: who, team: teamOf(who) }) : changeRow(row, { player: who });
+  };
+  // A touch's result or the touch its fault came from.
+  const setResult = (row: Row, said: Fix) => {
+    fixed(said.cause !== undefined ? 'cause' : 'result', row.rally);
+    changeRow(row, said);
+  };
   // A fault shared with a second player of its team, '' for no one.
   const setPartner = (row: Row, who: string) => {
+    fixed('partner', row.rally);
     setSharing((all) => all.filter((f) => f !== row.frame));
     return row.added ? editAdded(row.frame, { partner: who || 'none' }) : edit(row, { partner: who || 'none' });
   };
@@ -467,6 +482,7 @@ export function ReportEditor({
   const add = () => {
     const frame = freeFrame([...contacts.map((c) => c.f ?? frameOf(c.t)), ...added.map((a) => a.frame)], frameOf(timeOf()));
     const time = frame / match.fps;
+    fixed('add', rallyAt(shown, time));
     // What follows the touch before it in its rally; with none, a serve by the last rally's winner.
     const before = rows.filter((row) => !row.removed && row.time <= time).at(-1);
     const follows = before && before.rally === rallyAt(shown, time) && time - before.time < NEXT_TOUCH_S;
@@ -505,6 +521,7 @@ export function ReportEditor({
   // A rally's last touch removed, the touch now last ends it as it ended: a point if its team won it, else a fault
   // (a touch in play said none: the rally's winner given).
   const remove = (row: Row) => {
+    fixed('remove', row.rally);
     const k = joinStart(row.rally, joins);
     const mine = mineOf(k);
     const won = winnerOf(k);
@@ -520,6 +537,7 @@ export function ReportEditor({
   };
   // Put back as its rally's last touch ending it, the touch before it is in play again, as when it was removed.
   const restore = (row: Row) => {
+    fixed('restore', row.rally);
     const k = joinStart(row.rally, joins);
     const last = mineOf(k).at(-1);
     if (last && last.time < row.time && row.result !== 'play' && last.result !== 'play' && !noBall(last) && !calledWrong(k)) {
@@ -532,6 +550,7 @@ export function ReportEditor({
   const startHere = () => {
     const frame = freeFrame([...contacts.map((c) => c.f ?? frameOf(c.t)), ...added.map((a) => a.frame)], frameOf(timeOf()));
     const time = frame / match.fps;
+    fixed('start', rallyAt(shown, time));
     if (!shown.some((r) => r.key === frame || frameOf(r.start) === frame)) {
       setSplits((all) => [...all, frame]);
       if (!allRows.some((row) => !row.removed && row.type === 'serve' && Math.abs(row.time - time) < SERVE_NEAR_S)) {
@@ -557,6 +576,7 @@ export function ReportEditor({
 
   // The rally's touches after its new end go to a new rally, started at the first of them.
   const endHere = () => {
+    fixed('end', here);
     const at = Math.round(timeOf() * 100) / 100;
     editRally(here, { end: at });
     const frame = splitAfter(
@@ -642,6 +662,7 @@ export function ReportEditor({
   };
   // A winner picked makes the rally's last touch a point for them or a fault of the other team.
   const pickWinner = (k: number, w: Group) => {
+    fixed('winner', k);
     const last = lastOf(k);
     if (last) {
       setLastResult(k, last.team === w ? 'point' : 'error');
@@ -650,12 +671,14 @@ export function ReportEditor({
   };
   // To replay: nobody gets the point, its last touch stays in play.
   const pickReplay = (k: number) => {
+    fixed('replay', k);
     setLastResult(k, 'play');
     editRally(k, { winner: undefined, redo: true, wrong: false });
   };
   // The referee's error: the winner stays the team that got the point, the last touch says what
   // really happened (the other team won it); taken back, it says the winner won it.
   const markWrongCall = (k: number, on: boolean) => {
+    fixed('wrongCall', k);
     const w = winnerOf(k);
     const last = lastOf(k);
     if (w === null) {
@@ -686,6 +709,7 @@ export function ReportEditor({
   };
   // A rally the review started goes away; one of the page's is said no play.
   const deleteRally = async (k: number) => {
+    fixed('noPlay', k);
     const key = keyOf(k);
     if (splits.includes(key)) {
       return apply({ ...changes, splits: splits.filter((f) => f !== key), rallies: otherRallies(key) }, { unchecked: [key] });
@@ -695,12 +719,14 @@ export function ReportEditor({
     }
   };
   const restoreRally = (k: number) => {
+    fixed('restoreRally', k);
     const key = keyOf(k);
     const { play: _, ...rest } = changes.rallies?.find((r) => r.start === key) ?? { start: key };
     return apply({ ...changes, rallies: [...otherRallies(key), ...(Object.keys(rest).length > 1 ? [rest] : [])] }, { unchecked: [key] });
   };
   // A rally an edit unchecked, back as it was when last checked, and checked again.
   const putBack = (k: number) => {
+    fixed('putBack', k);
     const key = keyOf(k);
     return apply(restored(changes, key, restorable[String(key)]), { checked: [key] });
   };
@@ -766,6 +792,7 @@ export function ReportEditor({
     if (text && !(await ask({ title: t('review.validateWarned', { n: k + 1 }), text, confirm: t('review.validateAnyway') }))) {
       return;
     }
+    fixed('check', k);
     if ((await run(String(keyOf(k)), () => send({ changes, checked: [keyOf(k)] }))) && k === here) {
       onOnward(keyOf(k));
     }
@@ -788,7 +815,7 @@ export function ReportEditor({
             player: named.player,
             likely: likelyFor(named),
             setType: named.removed ? undefined : (type) => setType(named, type),
-            setResult: named.removed ? undefined : (result) => changeRow(named, { result }),
+            setResult: named.removed ? undefined : (result) => setResult(named, { result }),
             setPlayer: named.removed ? undefined : (who) => setPlayer(named, who),
             validate:
               closing === null ? undefined : { label: t('review.validateRally', { n: closing + 1 }), busy: busyOn(closing), disabled: saving !== null, run: () => void validateRef.current(closing) },
@@ -853,6 +880,7 @@ export function ReportEditor({
   // The reports under their rally's header; those in no rally between the rallies, as the timeouts.
   // The corrections waiting go first, a rally checked they change unchecked.
   const handled = (q: Question, wrong = false) => {
+    fixed('report', rallyOfReport(q));
     void autosave();
     void onHandled(q, changes, wrong);
   };
@@ -1045,7 +1073,10 @@ export function ReportEditor({
                                   aria-label={t('review.uncheckRally', { n: k + 1 })}
                                   busy={busyOn(k)}
                                   disabled={saving !== null}
-                                  onClick={() => void run(String(keyOf(k)), () => send({ changes, unchecked: [keyOf(k)] }))}
+                                  onClick={() => {
+                                    fixed('uncheck', k);
+                                    void run(String(keyOf(k)), () => send({ changes, unchecked: [keyOf(k)] }));
+                                  }}
                                 >
                                   <CircleOff aria-hidden />
                                   {t('review.uncheck')}
@@ -1091,7 +1122,6 @@ export function ReportEditor({
                     ...rows
                       .filter((row) => row.rally === k)
                       .flatMap((row) => {
-                        const change = (said: Fix) => changeRow(row, said);
                         // A fault may be put on one of the team's two touches just before it (and on one picked before, kept
                         // shown). A playing fault is always its player's.
                         const earlier = (
@@ -1153,7 +1183,7 @@ export function ReportEditor({
                                     // A playing fault is always one.
                                     disabled={noBall(row)}
                                     onChange={(e) => {
-                                      change({ result: e.target.value });
+                                      setResult(row, { result: e.target.value });
                                     }}
                                   >
                                     {RESULTS.map((result) => (
@@ -1248,7 +1278,7 @@ export function ReportEditor({
                                 className={cn(SELECT, 'w-full flex-none')}
                                 aria-label={t('review.cause')}
                                 value={causes.some((r) => r.frame === row.cause) ? row.cause : 0}
-                                onChange={(e) => change({ cause: Number(e.target.value) })}
+                                onChange={(e) => setResult(row, { cause: Number(e.target.value) })}
                               >
                                 <option value={0}>{t('review.causeSelf')}</option>
                                 {causes.map((r) => (
@@ -1347,7 +1377,15 @@ export function ReportEditor({
               </label>
             </Tip>
             <label className={cn('flex items-center gap-2', !canJoin && 'text-muted-foreground')}>
-              <input type="checkbox" checked={fix.join === true} disabled={!canJoin} onChange={(e) => editRally(here, { join: e.target.checked ? true : undefined })} />
+              <input
+                type="checkbox"
+                checked={fix.join === true}
+                disabled={!canJoin}
+                onChange={(e) => {
+                  fixed('join', here);
+                  editRally(here, { join: e.target.checked ? true : undefined });
+                }}
+              />
               {t('review.reportJoin', { n: here + 2 })}
             </label>
             {/* The rally's two buttons together, beside the checkboxes while they fit; a comment's field a line of its own under them all. */}
@@ -1357,7 +1395,14 @@ export function ReportEditor({
                 {t('review.reportEndHere', { time: clock(now) })}
               </Button>
               {fix.end !== undefined && (
-                <Button variant="ghost" size="sm" onClick={() => editRally(here, { end: undefined })}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    fixed('endBack', here);
+                    editRally(here, { end: undefined });
+                  }}
+                >
                   <Undo2 aria-hidden />
                   {t('review.reportEndReset', { time: clock(rally.end) })}
                 </Button>

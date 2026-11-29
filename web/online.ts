@@ -17,7 +17,7 @@ const LOCAL = [
   /^components\/(Review|Setup|Progress)\//,
   /^components\/(AppMatches|SiteTab|Tasks|Behind|NewReports|Update|ExportSite|VideoPassword|NetlifyCard)\.tsx$/,
   /^(reviewApp|appPanel)\.tsx$/,
-  /^lib\/(review|tasks|openMatch|remoteMatches|sheet)\.ts$/,
+  /^lib\/(review|tasks|openMatch|remoteMatches|sheet|pageErrors)\.ts$/,
 ];
 // An import or a re-export, and its source: type-only ones load nothing.
 const IMPORT = /^\s*(?:import|export)\s+(type\s+)?(?:([^'";]*?)\s+from\s+)?['"]([^'"]+)['"]/gm;
