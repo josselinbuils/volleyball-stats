@@ -376,7 +376,7 @@ export async function post(
 ): Promise<Saved> {
   const text = JSON.stringify(body);
   // An answer sent as the page goes (a reload, the window closed) still lands: `keepalive` takes up to 64 kB.
-  const keepalive = path === 'answer' && text.length < 60_000;
+  const keepalive = (path === 'answer' || path === 'comment') && text.length < 60_000;
   const response = await tracked('saving', fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text, keepalive }));
   // An answer joining two players of different names: saved only once the user confirms.
   if (response.status === 409) {

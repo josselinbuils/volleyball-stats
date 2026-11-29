@@ -494,11 +494,11 @@ def swap_photo(match: Path, video: Path, site: Path, team: int, number: int, fra
     return {"photo": person["photo"], "look": person.get("look")}
 
 
-def kept_photos(people: dict[int, dict], site: Path, match: Path, kept: tuple[str, ...] = ("photo", "look")) -> None:
+def kept_photos(people: dict[int, dict], site: Path, match: Path, kept: tuple[str, ...] = ("photo", "look"), record: Path | None = None) -> None:
     """`people` with the pictures the page at `site` shows and the looks that go with them (`kept`), each on
     the player it shows now: the (team, number) whose piece holds where it was taken (PHOTO_SHOWN), else
     the player of the same name; none for the others until the new pictures come. An apply moves numbers
-    between players."""
+    between players. The pictures kept are moved to their players' keys, where they were taken told to `record`."""
     path = match / PHOTO_SHOWN
     taken = files.read_json(path, {})
     find = finder(read_identities(match / "identities.csv")) if taken and (match / "identities.csv").exists() else None
@@ -515,11 +515,26 @@ def kept_photos(people: dict[int, dict], site: Path, match: Path, kept: tuple[st
                 by_card.setdefault(now, p)
         elif p.get("name"):
             by_name.setdefault(p["name"], p)
-    for person in people.values():
+    moved: dict[int, tuple[bytes, dict | None]] = {}
+    for key, person in people.items():
         found = by_card.get((person["team"], person["number"])) or by_name.get(person.get("name") or "")
         for field in kept:
             if found and found.get(field):
                 person[field] = found[field]
+        if "photo" in kept and found and found.get("photo"):
+            file = found["photo"].split("?")[0]
+            moved[key] = ((site / file).read_bytes(), taken.get(file))
+    if moved:
+        # Each picture under its new player's key: the new pictures (refresh_photos) are written by key, over another
+        # player's kept one else. Read before any is written, the keys swapping between players.
+        folder = site / "players"
+        for old in folder.glob("*.webp"):
+            old.unlink()
+        for key, (picture, at) in moved.items():
+            (folder / f"{key}.webp").write_bytes(picture)
+            people[key]["photo"] = versioned(folder / f"{key}.webp", folder.name)
+        if record:
+            files.write_changed(record, json.dumps({f"{folder.name}/{key}.webp": at for key, (_, at) in moved.items() if at}))
 
 
 def refresh_photos(match: Path, video: Path, site: Path, stop: Callable[[], bool] = lambda: False) -> dict:

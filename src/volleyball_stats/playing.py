@@ -7,6 +7,7 @@ Without the weights the stage does not run and the pipeline is as before. The we
 (`outputs/learned/play/`, shared between the machines by the backup) and are trained on the reviewed matches (`play_training`).
 """
 
+import subprocess
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
@@ -161,7 +162,7 @@ def device() -> str:
 def frames(video: Path) -> Iterator[np.ndarray]:
     """The video at FPS, each frame WIDTH wide and the top HEIGHT rows of FULL_HEIGHT (RGB), streamed from ffmpeg."""
     hardware = decode.hardware(video)
-    if hardware[1:] == ("cuda",):
+    if hardware[1:] == ("cuda",) and decode.scale_cuda():
         # Scaled on the card: no 4K frame leaves it.
         hardware, scale = (*hardware, "-hwaccel_output_format", "cuda"), f"scale_cuda={WIDTH}:{FULL_HEIGHT},hwdownload,format=nv12"
     else:
@@ -171,6 +172,9 @@ def frames(video: Path) -> Iterator[np.ndarray]:
     with decode.popen(command) as process:
         while (buf := process.stdout.read(size)) and len(buf) == size:
             yield np.frombuffer(buf, np.uint8).reshape(FULL_HEIGHT, WIDTH, 3)[:HEIGHT]
+        # A decode cut short would be saved (play.npz, the training's cache) as the whole match.
+        if process.wait():
+            raise subprocess.CalledProcessError(process.returncode, command)
 
 
 def predict(video: Path, out: Path, folder: Path, batch: int = 32, on: str | None = None, seconds: float = 0.0, share: jobs.Share = jobs.quiet) -> None:

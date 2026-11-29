@@ -2,13 +2,15 @@ import { useState } from 'react';
 import { Clapperboard, Download } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { filmKey } from '@/lib/films';
 import { match } from '@/lib/match';
 
-/** The film `name` of the match, on a page that has the video: its button among those around it, the film on a line of its own below them. */
-export function Film({ name, label, wide = false }: { name: string | undefined; label: string; wide?: boolean }) {
+/** The film `name` (of `team`'s player, none for the match's) of the match, on a page that has the video: its button among those around it, the film on a line of its own below them. */
+export function Film({ name, team, label, wide = false }: { name: string | undefined; team?: number; label: string; wide?: boolean }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const src = name ? match.films?.[name] : undefined;
+  const key = team === undefined ? name : filmKey(Object.keys(match.films ?? {}), name, team);
+  const src = key ? match.films?.[key] : undefined;
   if (!src) {
     return null;
   }

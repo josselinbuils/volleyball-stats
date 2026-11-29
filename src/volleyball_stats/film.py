@@ -26,7 +26,7 @@ import numpy as np
 from volleyball_stats import ball as tracker
 from volleyball_stats import decode, files, jobs, tables
 from volleyball_stats.court import Calibration, distort, undistort
-from volleyball_stats.web import BALL_R, HALF_X, HALF_Y
+from volleyball_stats.web import BALL_R, HALF_X, HALF_Y, film_keys
 from volleyball_stats.ball_path import BALL_CACHE, FPS, SOURCE_H, SOURCE_W, closed, decoder, film_path, frame_times, read_picture, search_ball
 from volleyball_stats.points import set_scores
 
@@ -524,17 +524,16 @@ def file_name(name: str, team: int) -> str:
 
 
 def plan(page: dict, site: Path, stamp: str = "") -> dict[str, dict]:
-    """What each player's film shows, by name: all a film is made from, so that it is made again only when this changes.
+    """What each player's film shows, by its key (`film_keys`): all a film is made from, so that it is made again only when this changes.
     `stamp` says which tracking it stands on."""
     rallies, contacts = page["rallies"], page["contacts"]
     people = page.get("people") or {}
     voice = voice_index(site)
     picks = picked(contacts, read_picks(site.parent), page.get("fps", FPS))
     out = {}
-    names = dict.fromkeys(q["name"] for q in people.values() if q.get("name"))
-    for name in names:
-        first = next(q for q in people.values() if q.get("name") == name)
-        key = {int(p) for p, q in people.items() if q.get("name") == name and q.get("team") == first["team"] and q.get("number") is not None}
+    for (team, name), film_key in film_keys(people).items():
+        first = next(q for q in people.values() if q.get("name") == name and q.get("team") == team)
+        key = {int(p) for p, q in people.items() if q.get("name") == name and q.get("team") == team and q.get("number") is not None}
         mine = [c for c in contacts if c.get("person") in key]
         moments = moments_of(rallies, key, mine, [c for c in picks if c in mine])
         if len(moments) < LEAST_MOMENTS:
@@ -572,7 +571,7 @@ def plan(page: dict, site: Path, stamp: str = "") -> dict[str, dict]:
         }
         film["hash"] = hashlib.sha256(json.dumps(film, sort_keys=True).encode()).hexdigest()[:12]
         film["file"] = file_name(name, first["team"])
-        out[name] = film
+        out[film_key] = film
     match_film = highlight_film(page, site, stamp)
     if match_film:
         out[HIGHLIGHTS] = match_film

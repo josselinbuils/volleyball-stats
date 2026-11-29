@@ -1,3 +1,4 @@
+import { filmKey } from '@/lib/films';
 import { useEffect, useState } from 'react';
 import { Check, Clapperboard, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -45,7 +46,7 @@ function focusCard(from: Element | null, step: number) {
 /** The players of both teams to name, those without a name when the page loaded first, then longest
  * on court first, each unnamed one showing the name proposed, saved by its own button; each name is saved as it is typed,
  * `onNamed` given the names and numbers saved by `team:identity`, `onSaved` what the server tells
- * after each name or picture saved. A player whose film is out of date (`staleFilms`, by name) can
+ * after each name or picture saved. A player whose film is out of date (`staleFilms`, by key: `filmKey`) can
  * have it made alone (`onFilm`). */
 export function Names({
   players,
@@ -180,7 +181,7 @@ export function Names({
                   roster={offered(g)}
                   otherTeam={groupName(t, (3 - g) as Group)}
                   saved={saved.get(keyOf(p))!}
-                  film={staleFilms.includes(saved.get(keyOf(p))!.name.trim()) ? () => onFilm(saved.get(keyOf(p))!.name.trim()) : undefined}
+                  film={((key) => (key ? () => onFilm(key) : undefined))(filmKey(staleFilms, saved.get(keyOf(p))!.name.trim(), p.team))}
                   busy={busy}
                   others={mine.filter((o) => o !== p).map((o) => ({ identity: o.identity, name: fold(given.get(keyOf(o))!.name) }))}
                   absent={[...absent].flatMap((a) => (a.startsWith(`${g}:`) ? [a.slice(2)] : []))}

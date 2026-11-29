@@ -21,6 +21,8 @@ export function useLeave(flush: () => Promise<boolean>, waiting: boolean) {
     if (!waiting) {
       return;
     }
+    // New corrections: losing the earlier ones was agreed to (a leave then called off, an update cancelled), not these.
+    leaving.current = false;
     const onLeave = (event: BeforeUnloadEvent) => {
       if (!leaving.current) {
         void flushNow.current();

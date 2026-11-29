@@ -1235,6 +1235,13 @@ def linked(source: Path, target: Path) -> None:
 FILM_HIGHLIGHTS = "*"
 
 
+def film_keys(people: dict) -> dict[tuple[int, str], str]:
+    """Each named player's (team, name) and their film's key: the name, with its team ("2:Thomas") when both teams have it."""
+    named = dict.fromkeys((q.get("team"), q["name"]) for q in people.values() if q.get("name"))
+    both = {n for t, n in named if t in (1, 2) and (3 - t, n) in named}
+    return {(t, n): f"{t}:{n}" if n in both else n for t, n in named}
+
+
 def copy_films(films: Path | None, site: Path, names: set[str] = frozenset()) -> dict[str, str]:
     """The films of the folder `films`, the match's and those of the players `names`, in SITE/films/, unchanged ones left there,
     by name their addresses. A film of a name no longer on the page (a renamed player's) is deleted from `films` too."""
@@ -1400,7 +1407,7 @@ def write_site(data: dict, players: dict | None, video: Path | None, site: Path,
         (site / "voice" / "index.js").write_text(voice_js, encoding="utf-8")
         data["voice"] = True
     # Real footage: only beside a page that has the video, which the hosted one keeps behind its password.
-    shown_films = copy_films(films if video else None, site, {q["name"] for q in data.get("people", {}).values() if q.get("name")})
+    shown_films = copy_films(films if video else None, site, set(film_keys(data.get("people", {})).values()))
     if shown_films:
         data["films"] = shown_films
     data["format"] = FORMAT
@@ -1528,7 +1535,7 @@ def build(
         shutil.rmtree(site / "players", ignore_errors=True)
         photos(match, video, data["people"], site / "players", pictured, match / PHOTO_SHOWN if review else None)
     else:
-        kept_photos(data["people"], site, match, ("photo",))
+        kept_photos(data["people"], site, match, ("photo",), match / PHOTO_SHOWN if review else None)
     # The looks the review made and corrected; only beside the video (the hosted one behind its password),
     # never for a blurred team.
     if not review:

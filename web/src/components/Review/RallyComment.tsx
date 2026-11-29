@@ -4,7 +4,7 @@ import { MessageSquareText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/Tip';
 
-/** The owner's note on a rally, behind a button (its icon) until it has text, saved on leaving the field or when the rally goes out of view. Render
+/** The owner's note on a rally, behind a button (its icon) until it has text, saved a moment after typing stops, on leaving the field, when the rally goes out of view or the page goes. Render
  * it keyed by the rally. `onSave` tells whether it was saved: if not, the next save tries again. */
 export function RallyComment({ text, onFocus, onSave }: { text: string; onFocus: () => void; onSave: (text: string) => Promise<boolean> }) {
   const { t } = useTranslation();
@@ -23,7 +23,16 @@ export function RallyComment({ text, onFocus, onSave }: { text: string; onFocus:
       });
     }
   };
-  useEffect(() => save, []);
+  const typing = useRef(0);
+  useEffect(() => {
+    // A reload or a closed window runs neither the blur nor the cleanup.
+    window.addEventListener('pagehide', save);
+    return () => {
+      window.removeEventListener('pagehide', save);
+      window.clearTimeout(typing.current);
+      save();
+    };
+  }, []);
   if (!draft.trim() && !adding) {
     return (
       <Tip label={t('review.reportCommentAdd')}>
@@ -53,6 +62,8 @@ export function RallyComment({ text, onFocus, onSave }: { text: string; onFocus:
         onChange={(e) => {
           latest.current.draft = e.target.value;
           setDraft(e.target.value);
+          window.clearTimeout(typing.current);
+          typing.current = window.setTimeout(save, 1000);
         }}
       />
     </label>
