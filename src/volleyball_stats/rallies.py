@@ -136,8 +136,8 @@ def ball_runs(track: np.ndarray, fps: float, scale: float = 1.0) -> list[Rally]:
 
 def read_audio(video: Path, seconds: float = 0.0, share: jobs.Share = jobs.quiet) -> np.ndarray:
     """Mono float PCM at SAMPLE_RATE, through ffmpeg; with the video's `seconds`, the share of the samples read is told
-    to `share` as it goes."""
-    cmd = ["ffmpeg", "-v", "error", "-i", str(video), "-vn", "-ac", "1", "-ar", str(SAMPLE_RATE), "-f", "s16le", "-"]
+    to `share` as it goes; none for a video without sound (the rallies then come from the ball alone)."""
+    cmd = ["ffmpeg", "-v", "error", "-i", str(video), "-vn", "-map", "0:a:0?", "-ac", "1", "-ar", str(SAMPLE_RATE), "-f", "s16le", "-"]
     chunks, size, total = [], 0, seconds * SAMPLE_RATE * 2
     with tempfile.TemporaryFile() as errors, subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=errors) as process:
         while chunk := process.stdout.read(1 << 20):
@@ -147,7 +147,9 @@ def read_audio(video: Path, seconds: float = 0.0, share: jobs.Share = jobs.quiet
                 share(size / total)
         if process.wait():
             errors.seek(0)
-            raise subprocess.CalledProcessError(process.returncode, cmd, stderr=errors.read())
+            said = errors.read()
+            if b"does not contain any stream" not in said:
+                raise subprocess.CalledProcessError(process.returncode, cmd, stderr=said)
     share(1.0)
     pcm = b"".join(chunks)
     return np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768

@@ -926,8 +926,9 @@ def auto_update(idle: Callable[[], bool], restart: Callable[[], None], every: fl
                     UPDATING.set()
                     update()
                     return restart()
-            except (RuntimeError, OSError, subprocess.SubprocessError) as error:
-                print(f"Automatic update failed: {error}", flush=True)
+            # Any failure (a download cut short, a broken zip): UPDATING left set would refuse every action until a restart.
+            except Exception as error:
+                print(f"Automatic update failed: {error!r}", flush=True)
             UPDATING.clear()
             time.sleep(every)
 
@@ -1100,7 +1101,7 @@ def handle(
         if route == "pick":
             return reply({"source": pick(str(body.get("what", "files")))})
         if route == "scan":
-            return reply(scan(str(body["source"])))
+            return reply(scan(body["source"]))
         if route == "import":
             name, day, steps, total = import_steps(body)
             jobs.start(OUTPUTS, name, "import", steps, total=total, teams=[{"name": t["name"].strip(), "colour": t.get("colour")} for t in body["teams"]], date=day)
