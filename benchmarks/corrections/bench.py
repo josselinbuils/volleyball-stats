@@ -122,6 +122,18 @@ def in_rally(rally: dict) -> list[dict]:
     return [c for c in rally["touches"] if c["frame"] <= rally["end_frame"]]
 
 
+def pair(truth: list[int], found: list[int], within: int) -> dict[int, int]:
+    """Truth index -> found index, one to one, the nearest pairs first, within `within` frames: one pipeline touch never
+    stands for two of the review's."""
+    near = sorted((abs(f - t), i, j) for i, t in enumerate(truth) for j, f in enumerate(found) if abs(f - t) <= within)
+    out, taken = {}, set()
+    for _, i, j in near:
+        if i not in out and j not in taken:
+            out[i] = j
+            taken.add(j)
+    return out
+
+
 def corrections(folder: Path, truth: dict) -> tuple[dict, list[dict], dict[int, int]]:
     """The checked metrics, every correction and each rally's count, `folder`'s pipeline output against the frozen truth."""
     fps = truth["fps"]
@@ -143,15 +155,16 @@ def corrections(folder: Path, truth: dict) -> tuple[dict, list[dict], dict[int, 
         def add(kind: str, **fields) -> None:
             mine_here.append({"rally": r["key"], "kind": kind, **fields})
 
-        for c in touches:
-            f = learn.near(c["frame"], frames, within)
-            if f is None:
+        paired = pair([c["frame"] for c in touches], frames, within)
+        for i, c in enumerate(touches):
+            if i not in paired:
                 nearest = learn.near(c["frame"], frames, 10**6)
                 add("add", frame=c["frame"], t=c["t"], truth_type=c["type"], truth_team=c["team"], truth_name=c["name"], nearest_s=None if nearest is None else round(abs(nearest - c["frame"]) / fps, 2))
                 continue
             found += 1
-            matched.add(f)
-            x = auto[frames.index(f)]
+            matched.add(paired[i])
+            x = auto[paired[i]]
+            f = frames[paired[i]]
             same = x["type"] == c["type"]
             typed += same
             if not same:
@@ -165,8 +178,8 @@ def corrections(folder: Path, truth: dict) -> tuple[dict, list[dict], dict[int, 
                     add("player", frame=c["frame"], t=c["t"], truth_type=c["type"], pipe_type=x["type"], truth_name=c["name"], truth_team=c["person_team"], pipe_team=x["team"],
                         pipe_identity=None if unknown else int(x["identity"]), pipe_name=None if unknown else names.get((int(x["team"]), int(x["identity"])) if x["team"] else None), track=x.get("track"))
         kept += len(matched)
-        for x in auto:
-            if int(x["frame"]) not in matched:
+        for j, x in enumerate(auto):
+            if j not in matched:
                 nearest = learn.near(int(x["frame"]), [c["frame"] for c in touches], 10**6)
                 add("remove", frame=int(x["frame"]), t=round(int(x["frame"]) / fps, 2), pipe_type=x["type"], pipe_team=x["team"], nearest_s=None if nearest is None else round(abs(nearest - int(x["frame"])) / fps, 2))
         w = overlapping(windows, r["start_frame"], r["end_frame"])

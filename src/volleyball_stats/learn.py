@@ -270,9 +270,14 @@ def rerun(
     replaced = {k: v for k, v in scores(match, video, court).items() if k not in from_training(match)}
     before = match / "before-rerun"
     before.mkdir(exist_ok=True)
-    shutil.copy2(match / "rallies.csv", before / "rallies.csv")
-    if (match / "review" / "data.js").exists():
-        shutil.copy2(match / "review" / "data.js", before / "review-data.js")
+    # A rerun failed or stopped after writing its rallies: the windows the answers name are still the ones kept then.
+    pending = before / "pending"
+    if not pending.exists():
+        shutil.copy2(match / "rallies.csv", before / "rallies.csv")
+        (before / "review-data.js").unlink(missing_ok=True)
+        if (match / "review" / "data.js").exists():
+            shutil.copy2(match / "review" / "data.js", before / "review-data.js")
+        pending.touch()
     with subprocess.Popen(
         [sys.executable, "-m", "volleyball_stats.match", str(video), "--court", str(court), "--players", "--no-page", "--out", str(match.parent)],
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True, bufsize=1, encoding="utf-8", errors="replace",
@@ -290,6 +295,7 @@ def rerun(
     fps = decode.fps(video)
     path = match / files.ANSWERS
     if not path.exists():
+        pending.unlink()
         return record(match, video, court, replaced, update)
     shutil.copy2(path, before / files.ANSWERS)
     lead = round(actions.LEAD_S * fps)
@@ -304,6 +310,7 @@ def rerun(
     if (before / "review-data.js").exists():
         page, _ = web.match_data(match, video, Calibration.load(court))
         review_answers.save(path, rekey.with_reports(log, rekey.renamed_reports(rekey.read_page(before / "review-data.js"), page)))
+    pending.unlink()
     return record(match, video, court, replaced, update)
 
 

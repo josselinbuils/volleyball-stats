@@ -63,16 +63,23 @@ def rename_match(match: Path, new: str, data: Path | None = None) -> Path:
         raise ValueError(f"{', '.join(missing)} missing")
 
     home = (data / old).resolve()
-    # Its folder holds what belongs to the match; else its video files are found by name.
-    if video.resolve().parent == home:
-        (data / old).rename(folder)
-        video = folder / video.name
-    else:
-        moved(video, folder)
-        video = folder / video.name
-        for other in sorted(data.glob(f"{old}_*")):
-            moved(other, folder)
-    video = video.rename(folder / f"{new}{video.suffix}")
+    own = files.root(match) / "court"
+    # First: a file of it still open (Windows) refuses it here, before anything else moved.
+    match.rename(target)
+    try:
+        # Its folder holds what belongs to the match; else its video files are found by name.
+        if video.resolve().parent == home:
+            (data / old).rename(folder)
+            video = folder / video.name
+        else:
+            moved(video, folder)
+            video = folder / video.name
+            for other in sorted(data.glob(f"{old}_*")):
+                moved(other, folder)
+        video = video.rename(folder / f"{new}{video.suffix}")
+    except OSError:
+        target.rename(match)
+        raise
     for key in copies:
         path = Path(config[key]).expanduser().resolve()
         if not path.exists():  # moved with its folder or the video's files
@@ -81,8 +88,6 @@ def rename_match(match: Path, new: str, data: Path | None = None) -> Path:
             path = moved(path, folder / video_copies.FOLDER)
         config[key] = str(path.resolve())
     # A court of its own goes with it; a gym's, in the library, stays for the next matches.
-    own = files.root(match) / "court"
-    match.rename(target)
     if court.resolve().parent == (outputs / old).resolve():
         court = target / court.name
     elif court.resolve().parent == own.resolve() and court.stem == old:

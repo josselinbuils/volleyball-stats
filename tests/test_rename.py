@@ -45,6 +45,35 @@ class TestRename:
         # Another match whose name starts alike stays.
         assert (tmp_path / "outputs" / "court" / "older.json").exists()
 
+    def test_a_video_that_cannot_move_leaves_the_match_where_it_was(self, tmp_path, monkeypatch):
+        # A file still open on Windows: the match stays openable under its name.
+        from volleyball_stats import rename
+
+        match = self.match(tmp_path, monkeypatch)
+
+        def refused(*_, **__):
+            raise PermissionError("in use")
+
+        monkeypatch.setattr(rename, "moved", refused)
+        with pytest.raises(PermissionError):
+            rename_match(match, "new", tmp_path / "data")
+        assert (match / files.SOURCE).exists() and not (tmp_path / "outputs" / "matches" / "new").exists() and (tmp_path / "data" / "old.mp4").exists()
+
+    def test_a_match_folder_still_open_moves_nothing(self, tmp_path, monkeypatch):
+        # A file of it open on Windows: its video stays where its source.json says.
+        match = self.match(tmp_path, monkeypatch)
+        rename_path = Path.rename
+
+        def refused(self, target):
+            if self == match:
+                raise PermissionError("in use")
+            return rename_path(self, target)
+
+        monkeypatch.setattr(Path, "rename", refused)
+        with pytest.raises(PermissionError):
+            rename_match(match, "new", tmp_path / "data")
+        assert (tmp_path / "data" / "old.mp4").exists() and not (tmp_path / "data" / "new").exists()
+
     def test_renames_again_from_the_match_s_own_folder_keeping_every_alias(self, tmp_path, monkeypatch):
         match = self.match(tmp_path, monkeypatch)
         data = tmp_path / "data"

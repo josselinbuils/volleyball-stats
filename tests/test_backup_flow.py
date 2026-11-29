@@ -121,6 +121,19 @@ class TestBackupFlow:
         assert sorted(p.name for p in root.iterdir() if backup.COPY.fullmatch(p.name)) == ["2026-01-01T12"]
         assert (root / "2026-01-01T12" / "m" / "answers.json").read_text(encoding="utf-8") == "first"
 
+    def test_a_push_goes_into_the_newest_copy_even_one_of_a_later_hour(self, place):
+        # The other machine's clock ahead (or the hour turned during the push): its newer copy is the one pulled.
+        tmp_path, root, _, hour = place
+        a = self.machine(tmp_path, "a")
+        m = self.match(a)
+        hour["id"] = "2026-01-01T11"
+        sync.push(m)
+        hour["id"] = "2026-01-01T10"
+        (m / "answers.json").write_text("second", encoding="utf-8")
+        sync.push(m)
+        assert (root / "2026-01-01T11" / "m" / "answers.json").read_text(encoding="utf-8") == "second" and not (root / "2026-01-01T10").exists()
+        assert sync_remote.newest(str(root))["m"] == "2026-01-01T11"
+
     def test_two_processes_of_one_machine_send_a_match_one_after_the_other(self, place, monkeypatch):
         # 21 Nov: the review's timer and the app's "Sauvegarder maintenant" sent the same matches together.
         tmp_path, root, _, _ = place

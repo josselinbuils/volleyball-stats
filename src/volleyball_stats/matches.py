@@ -791,10 +791,12 @@ def removed_code(itemized: str, retired: list[str]) -> list[str]:
     return sorted({path.split("/")[1].removesuffix(".gz") for path in gone if path.startswith(f"{ASSETS}/") and path.count("/") == 1} - set(retired) - {RETIRED})
 
 
-def removed_pages(itemized: str, rebuilt: list[str]) -> list[str]:
-    """The match folders, other than the `rebuilt` ones, whose page a dry run's output (--itemize-changes) deletes."""
+def removed_pages(itemized: str, rebuilt: list[str], redirects: dict[str, str] | None = None) -> list[str]:
+    """The match folders, other than the `rebuilt` ones, whose page a dry run's output (--itemize-changes) deletes. A rebuilt
+    page's old address in `redirects` (a team renamed, the date fixed) keeps only its redirect: its page goes, rightly."""
     gone = [line.split(" ", 1)[1].strip() for line in itemized.splitlines() if line.startswith("*deleting ")]
-    return sorted({path.split("/")[0] for path in gone if path.endswith("/data.js") and path.count("/") == 1} - set(rebuilt))
+    moved = {old for old, new in (redirects or {}).items() if new in rebuilt}
+    return sorted({path.split("/")[0] for path in gone if path.endswith("/data.js") and path.count("/") == 1} - set(rebuilt) - moved)
 
 
 def made_from(match: Path, video: Path, court: Path, theme: str, config: dict) -> str:
@@ -1016,7 +1018,7 @@ def send(hosted: list[tuple[Path, Path, Path, dict]], config: dict, site: Path, 
     copied = [paths[match.name].rstrip("/") for match, *_ in hosted if match not in renewed]
     # Pages another machine put online since the mirror (`mirror`) stay.
     dry = subprocess.run(transfer.local(upload_command(config, site, copied, dry=True)), check=True, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    missing = removed_pages(dry.stdout, rebuilt)
+    missing = removed_pages(dry.stdout, rebuilt, files.read_json(site / REDIRECTS, {}))
     if missing:
         raise RuntimeError(f"online but not here: {', '.join(missing)}: not uploaded")
     # The code another machine put online since stays: its pages name it.

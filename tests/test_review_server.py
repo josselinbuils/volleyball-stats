@@ -255,3 +255,37 @@ class TestWithReview:
             html = f'<script defer src="{src}"></script><script defer src="./assets/index.js"></script>'
 
             assert with_review(html) == f'<script defer src="{src}"></script><script defer src="review.js"></script><script defer src="./assets/index.js"></script>'
+
+
+class TestTeamRename:
+    @staticmethod
+    def review(tmp_path, monkeypatch, code):
+        import subprocess as sp
+
+        from volleyball_stats import review_server as rs
+
+        r = rs.Review.__new__(rs.Review)
+        r.match, r.progress = tmp_path / "old", None
+        r.stopped, r.later, r.wake = threading.Event(), threading.Event(), threading.Event()
+        r.side = [threading.Thread(target=r.stopped.wait, daemon=True)]
+        r.side[0].start()
+        opened = []
+        r.opens = lambda name: lambda: opened.append(name)
+        seen = []
+        monkeypatch.setattr(rs, "set_team", lambda *_: None)
+        monkeypatch.setattr(rs.rename, "target_name", lambda _: "new")
+        monkeypatch.setattr(rs.jobs, "state", lambda _: [])
+        monkeypatch.setattr(rs.subprocess, "run", lambda cmd, **_: seen.append(r.side[0].is_alive()) or sp.CompletedProcess(cmd, code, "", "in use"))
+        return r, seen, opened
+
+    def test_the_work_beside_the_requests_ends_before_its_files_move(self, tmp_path, monkeypatch):
+        r, seen, opened = self.review(tmp_path, monkeypatch, 0)
+        got = r.post_team(None, {"team": 1, "name": "B"})
+        got.then()
+        assert seen == [False] and json.loads(got.body) == {"renamed": "new"} and opened == ["new"]
+
+    def test_a_rename_that_fails_opens_the_match_again_under_its_name(self, tmp_path, monkeypatch):
+        r, seen, opened = self.review(tmp_path, monkeypatch, 1)
+        got = r.post_team(None, {"team": 1, "name": "B"})
+        got.then()
+        assert got.status == 400 and json.loads(got.body) == {"error": "in use"} and opened == ["old"]
