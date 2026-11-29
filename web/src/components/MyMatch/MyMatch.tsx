@@ -144,7 +144,7 @@ function Player({ player }: { player: string }) {
           <div className="flex flex-wrap gap-2">
             <Replay picked={line.stats.touches} title={title} label={t('myMatch.replayAll', { count: line.stats.touches.length })} primary />
             {line.stats.points.length > 0 && <Replay picked={line.stats.points} title={title} label={t('myMatch.replayPoints', { count: line.stats.points.length })} />}
-            <Film key={player} name={match.people[line.id]?.name ?? undefined} label={t('myMatch.film.watch')} />
+            <Film key={player} name={match.people[line.id]?.name ?? undefined} team={match.people[line.id]?.team} label={t('myMatch.film.watch')} />
           </div>
           {(leads.length > 0 || chips.length > 0) && (
             <div className="flex flex-wrap gap-1">

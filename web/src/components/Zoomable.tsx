@@ -66,7 +66,17 @@ export function Zoomable({ children, className, controls }: { children: ReactNod
     <div
       ref={box}
       className={cn('relative touch-none overflow-hidden bg-muted select-none', full ? 'bg-black' : 'rounded-md', zoom.scale > 1 && 'cursor-grab active:cursor-grabbing', className)}
-      onDoubleClick={(e) => (zoom.scale > 1 ? setZoom({ scale: 1, x: 0, y: 0 }) : zoomBy(DOUBLE, at(e.clientX, e.clientY)))}
+      onDoubleClick={(e) => {
+        // Two quick clicks on its own buttons (zoom, play) are no double-click on the picture.
+        if ((e.target as HTMLElement).closest('button, input')) {
+          return;
+        }
+        if (zoom.scale > 1) {
+          setZoom({ scale: 1, x: 0, y: 0 });
+        } else {
+          zoomBy(DOUBLE, at(e.clientX, e.clientY));
+        }
+      }}
       onPointerDown={(e) => {
         if ((e.target as HTMLElement).closest('button, input')) {
           return;

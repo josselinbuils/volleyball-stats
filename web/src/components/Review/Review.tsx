@@ -641,7 +641,11 @@ export function Review({
         )}
         {tab === 'names' ? (
           <Names
-            players={players}
+            // The names saved since the page came: Names is made again on each visit of its tab.
+            players={players.map((p) => {
+              const g = given.get(`${p.team}:${p.identity}`);
+              return g ? { ...p, name: g.name.trim() || null, jersey: g.jersey === '' ? null : Number(g.jersey) } : p;
+            })}
             roster={roster}
             staleFilms={films.players.stale}
             busy={busy !== null}

@@ -1097,6 +1097,10 @@ export function mount(element: HTMLElement, sponsors: Sponsor[] = [], events: Sc
       }
       try {
         await renderer.xr.setSession(session);
+      } catch (error) {
+        // A session granted but not taken (no 'local-floor' space) holds the headset: the next try would be refused.
+        void session.end().catch(() => {});
+        throw error;
       } finally {
         if (layers) {
           Object.defineProperty(binding, 'createProjectionLayer', layers);

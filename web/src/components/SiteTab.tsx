@@ -162,15 +162,28 @@ export function SiteTab() {
   // The action running: saving, testing, starting a job, switching the automatic copies, a count or a copy removed.
   const [doing, run] = useRunning();
   const removing = doing === 'keep' || !!doing?.startsWith('delete:');
+  // Each state applied only when newer than the one shown: a slow poll's answer, sent before an action, comes after its own.
+  const sent = useRef(0);
+  const shown = useRef(0);
+  const newer = useCallback(() => {
+    const id = ++sent.current;
+    return (r: ServerState) => {
+      if (id >= shown.current) {
+        shown.current = id;
+        setState(r);
+      }
+    };
+  }, []);
   const refresh = useCallback(async () => {
+    const show = newer();
     const r = await call<ServerState>('server');
     if (r.ok) {
-      setState(r);
+      show(r);
       const newest = r.matches.find(due)?.name ?? (r.code?.behind ? CODE : null);
       setPicked((p) => p ?? new Set(newest ? [newest] : []));
     }
     return r;
-  }, []);
+  }, [newer]);
   // `asked`: the request already sent, the tab's first one.
   const listCopies = useCallback(async (asked?: ReturnType<typeof call<Copies>>) => {
     setListing(true);
@@ -235,9 +248,10 @@ export function SiteTab() {
   const save = (event: FormEvent) => {
     event.preventDefault();
     void run('save', async () => {
+      const show = newer();
       const r = await call<ServerState>('server', form);
       if (r.ok) {
-        setState(r);
+        show(r);
         setForm(r.server ?? EMPTY);
       }
       setNote(r.ok ? { ok: true, text: t('server.saved') } : { ok: false, error: r.error === 'network' ? explain(t, r.error) : { text: t('server.invalid'), detail: null, log: false } });
@@ -255,9 +269,10 @@ export function SiteTab() {
     });
   const setAuto = (on: boolean) =>
     run('auto', async () => {
+      const show = newer();
       const r = await call<ServerState>('server/auto', { on });
       if (r.ok) {
-        setState(r);
+        show(r);
       }
       setBackupError(r.ok ? null : explain(t, r.error));
     });
@@ -296,9 +311,10 @@ export function SiteTab() {
   const start = (key: 'host' | 'backup' | 'verify', choice?: HostBody) =>
     run(key, async () => {
       const body = key !== 'host' ? {} : chosen.length ? { matches: chosen, ...choice } : { code: true };
+      const show = newer();
       const r = await call<ServerState>(`server/${key}`, body);
       if (r.ok) {
-        setState(r);
+        show(r);
       }
       (key === 'host' ? setHostError : setBackupError)(r.ok ? null : explain(t, r.error));
     });
@@ -312,10 +328,13 @@ export function SiteTab() {
         if (!(await ask({ title: t('server.replace', { count: r.changed.length }), text: t('server.replaceText', { count: r.changed.length, names }), confirm: t('server.replaceConfirm') }))) {
           return;
         }
+        const show = newer();
         r = await call<ServerState & { due: number; changed: Named[] }>('server/pull', { apply: true });
+        if (r.ok) {
+          show(r);
+        }
       }
       if (r.ok) {
-        setState(r);
         setNothingNewer(!r.due);
       }
       setBackupError(r.ok ? null : explain(t, r.error));
@@ -655,7 +674,7 @@ export function SiteTab() {
             matches={state.matches.flatMap((m) => (m.video && m.url ? [{ name: m.name, label: nameOf(m), url: m.url }] : []))}
             list={saved?.url || null}
             busy={hosting}
-            onState={(next) => setState(next as ServerState)}
+            onState={(next) => newer()(next as ServerState)}
           />
         </Card>
         <Card className="gap-3 px-4 py-3.5">

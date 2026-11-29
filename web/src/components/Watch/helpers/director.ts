@@ -21,7 +21,7 @@ export interface ReplayMoment {
 
 // After a rally the score is told: nothing cuts in for this long, a set's end being a longer sentence.
 const TOLD_S = 4.2;
-const SET_TOLD_S = 5.5;
+export const SET_TOLD_S = 5.5;
 // A replay shows the touch from BEFORE to AFTER, slowed down.
 const BEFORE_S = 1.8;
 const AFTER_S = 1;

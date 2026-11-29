@@ -69,7 +69,7 @@ class TestKeptPhotos:
         (tmp_path / "data.js").write_text(f"window.MATCH = {json.dumps({'people': people})};\n", encoding="utf-8")
         (tmp_path / "players").mkdir()
         for key in people:
-            (tmp_path / "players" / f"{key}.webp").write_bytes(b"x")
+            (tmp_path / "players" / f"{key}.webp").write_bytes(b"x" + key.encode())
 
     def test_keeps_each_picture_on_the_player_it_shows(self, tmp_path):
         # An apply moved the player of #3's picture to #8, and #3 to someone else.
@@ -80,7 +80,9 @@ class TestKeptPhotos:
 
         pictures.kept_photos(built, tmp_path, tmp_path)
 
-        assert built == {5: {"team": 1, "number": 3}, 6: {"team": 1, "number": 8, "photo": "players/0.webp?v=a"}, 7: {"team": 2, "number": 4, "photo": "players/1.webp?v=b"}}
+        # Each under its new player's key, so a new picture written by key never lands on another player's.
+        assert {k: p.get("photo", "").split("?")[0] for k, p in built.items()} == {5: "", 6: "players/6.webp", 7: "players/7.webp"}
+        assert (tmp_path / "players" / "6.webp").read_bytes() == b"x0" and not (tmp_path / "players" / "0.webp").exists()
 
     def test_without_where_it_was_taken_keeps_a_named_players_picture_only(self, tmp_path):
         self.site(tmp_path, {"0": {"team": 1, "number": 3, "name": "Ana", "photo": "players/0.webp?v=a"}, "1": {"team": 2, "number": 4, "photo": "players/1.webp?v=b"}})
@@ -89,4 +91,4 @@ class TestKeptPhotos:
 
         pictures.kept_photos(built, tmp_path, tmp_path)
 
-        assert built == {5: {"team": 1, "number": 6, "name": "Ana", "photo": "players/0.webp?v=a"}, 6: {"team": 2, "number": 4}}
+        assert built[5]["photo"].startswith("players/5.webp?v=") and "photo" not in built[6]
