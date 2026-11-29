@@ -59,6 +59,7 @@ import { useFullscreen } from '@/hooks/useFullscreen';
 import { useKeydown } from '@/hooks/useKeydown';
 import { useAppUpdate } from '@/components/Review/hooks/useAppUpdate';
 import { useLeave } from '@/components/Review/hooks/useLeave';
+import { did } from '@/components/Review/helpers/did';
 import { useReviewTime } from '@/components/Review/hooks/useReviewTime';
 import { rallyAt } from '@/components/Review/helpers/beat';
 import { useRunProgress } from '@/components/Review/hooks/useRunProgress';
@@ -673,7 +674,10 @@ export function Review({
             picks={picks}
             onPick={(frame, picked) => void savePick(frame, picked)}
             timeouts={timeouts}
-            onTimeout={(change) => void saveTimeout(change)}
+            onTimeout={(change) => {
+              did.fix('timeout', null);
+              void saveTimeout(change);
+            }}
             reports={reports}
             restorable={restorable}
             onSend={saveEdit}

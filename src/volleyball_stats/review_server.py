@@ -398,6 +398,7 @@ class Review:
         }
         self.posts: dict[str, Callable[[dict], Reply]] = {
             "/seen": self.post_seen,
+            "/did": self.post_did,
             "/failure": self.post_failure,
             "/backup": self.post_backup,
             "/autoBackup": self.post_auto_backup,
@@ -909,6 +910,12 @@ class Review:
         review_time.note(self.match, review_time.beat(body))
         return Reply(b"", "text/plain", 204)
 
+    def post_did(self, body: dict) -> Reply:
+        """What the owner did on the page meanwhile (`review_time.events`)."""
+        for at, event in review_time.events(body):
+            review_time.note(self.match, event, at)
+        return Reply(b"", "text/plain", 204)
+
     def post_failure(self, body: dict) -> Reply:
         self.failure.clear()
         return reply({})
@@ -1347,6 +1354,14 @@ class Server(ThreadingHTTPServer):
             super().handle_error(request, client_address)
 
 
+def page_error(body: dict) -> Reply:
+    """A failure a page of the app met or showed (`lib/pageErrors.ts`), in the app's log: bugs no one tells of."""
+    text = lambda key, size: str(body.get(key) or "")[:size].replace("\n", "\n  ")  # noqa: E731
+    detail = text("detail", 2000)
+    print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} page {text('kind', 20)} on {text('page', 200)}: {text('text', 500)}" + (f"\n  {detail}" if detail else ""), file=sys.stderr, flush=True)
+    return Reply(b"", "text/plain", 204)
+
+
 class Handler(BaseHTTPRequestHandler):
     """The review's requests: the list's and the app's, the match's to its `Review`."""
 
@@ -1444,6 +1459,8 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(raw or b"{}")
         except ValueError:
             return reply({"error": "not json"}, 400)
+        if path == "/app/page-error":
+            return page_error(body)
         if path.startswith("/app/"):
             answer = network_route("POST", path, body, s.port) or app.handle("POST", path, "", body, lambda: match_list(s.out), **self.app_context()) or NOT_FOUND
 

@@ -42,6 +42,13 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   `helpers/beat.ts`), with its tab and, on the Match tab, the rally its video is on; every save is noted too (its
   rallies checked, how many corrections it holds by kind). One line each in `outputs/matches/MATCH/review_time.jsonl`
   (`review_time.py`), backed up with the match; `uv run python benchmarks/review_time/summary.py` sums it per match.
+  What was done is noted with the beats (`helpers/did.ts`, `/did`): each fix on the Match tab (its kind, the key, mouse or
+  touch it came by, the seconds since the fix or pause before it), the video's plays, pauses, seeks (a burst of frame steps
+  one) and speeds the owner made (an input under a second before: the page's own loops and slowdowns left out). The
+  summary gives each fix's cost and share by key, the rewinds and frame steps, the questions' answers by kind (the time
+  since the save before each), and the fixes per checked rally match after match (the pipeline better or worse).
+- A failure a page of the app meets or shows (an uncaught error, a rejection, an `ErrorNote`) lands in `outputs/app.log`
+  ("page error on /review: …", `lib/pageErrors.ts`, `/app/page-error`), 20 a page at most, each once; off on the hosted page.
 - `outputs/feedback/feedback-conflicts.log` is no viewer's: Claude's note on two answers that disagreed (merged).
 
 ## Applying and learning

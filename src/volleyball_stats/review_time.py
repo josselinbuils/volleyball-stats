@@ -1,9 +1,12 @@
-"""The owner's time in the review: the page's beats while someone works on it and every save, one line each in the match's
-`review_time.jsonl`, the measure "time spent correcting a match" is judged by (`benchmarks/review_time.py` sums it)."""
+"""The owner's time in the review: the page's beats while someone works on it, what they did (each fix with the input it came
+by and its cost, the videos' plays, pauses, seeks and speeds: the page's `did.ts`) and every save, one line each in the
+match's `review_time.jsonl`, the measure "time spent correcting a match" is judged by (`benchmarks/review_time/summary.py`)."""
 
 from __future__ import annotations
 
 import json
+import math
+import re
 import threading
 import time
 from pathlib import Path
@@ -12,12 +15,18 @@ FILE = "review_time.jsonl"
 TABS = ("names", "questions", "match")
 # A beat covers at most this long: a page asleep (a laptop closed) sends a late one that counts no more.
 BEAT_MAX_S = 30.0
+ACTS = ("fix", "video")
+INPUTS = ("key", "mouse", "touch")
+# The page's clock is the machine's or a phone's on the local network: one further off than this is not trusted.
+CLOCK_OFF_S = 3600.0
+MAX_EVENTS = 500
 _lock = threading.Lock()
+_name = re.compile(r"[A-Za-z]{1,24}")
 
 
-def note(match: Path, event: dict) -> None:
-    """`event` appended with the time; never raises (a lost line costs a measure, not the save)."""
-    line = json.dumps({"t": round(time.time(), 1), **event}, ensure_ascii=False)
+def note(match: Path, event: dict, at: float | None = None) -> None:
+    """`event` appended with its time (`at`, else now); never raises (a lost line costs a measure, not the save)."""
+    line = json.dumps({"t": round(time.time() if at is None else at, 1), **event}, ensure_ascii=False)
     try:
         with _lock, open(match / FILE, "a", encoding="utf-8") as f:
             f.write(line + "\n")
@@ -41,6 +50,32 @@ def beat(body: dict) -> dict:
         **({"playing": True} if body.get("playing") else {}),
         **({"busy": True} if body.get("busy") else {}),
     }
+
+
+def events(body: dict, now: float | None = None) -> list[tuple[float, dict]]:
+    """What the page says was done (`did.ts`), as (time, line): the ones it cannot read left out."""
+    now = time.time() if now is None else now
+    tab = body.get("tab") if body.get("tab") in TABS else None
+    out = []
+    for e in body.get("events", [])[:MAX_EVENTS] if isinstance(body.get("events"), list) else []:
+        if not isinstance(e, dict) or e.get("act") not in ACTS or not isinstance(e.get("what"), str) or not _name.fullmatch(e["what"]):
+            continue
+        t = _number(e.get("t"))
+        line = {e["act"]: e["what"], **({"tab": tab} if tab else {})}
+        if e.get("by") in INPUTS:
+            line["by"] = e["by"]
+        for k in ("since", "at", "from", "rate"):
+            if _number(e.get(k)) is not None:
+                line[k] = round(_number(e[k]), 2)
+        for k in ("rally", "n"):
+            if isinstance(e.get(k), int) and not isinstance(e[k], bool):
+                line[k] = e[k]
+        out.append((t if t is not None and abs(t - now) <= CLOCK_OFF_S else now, line))
+    return out
+
+
+def _number(x) -> float | None:
+    return float(x) if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) else None
 
 
 def save_event(path: str, body: dict, status: int) -> dict:

@@ -29,3 +29,31 @@ def test_the_log_sums_the_beats_by_tab_waiting_apart(tmp_path):
     total = review_time.totals(events)
     assert total["seconds"] == 20 and total["by"] == {"match": 10, "waiting": 10} and len(total["days"]) == 1
     assert json.loads((tmp_path / review_time.FILE).read_text().splitlines()[2])["save"] == "apply"
+
+
+def test_what_the_page_did_keeps_the_fields_it_can_read_and_its_clock_when_near():
+    body = {
+        "tab": "match",
+        "events": [
+            {"t": 1000.5, "act": "fix", "what": "player", "by": "key", "since": 4.25, "rally": 341},
+            {"t": 1001, "act": "video", "what": "seek", "from": 10, "at": 10.06, "n": 3, "rally": True},
+            {"t": 1e9, "act": "video", "what": "pause", "at": float("nan")},
+            {"act": "fix", "what": "rm -rf"},
+            {"act": "other", "what": "x"},
+            "junk",
+        ],
+    }
+    assert review_time.events(body, now=1010) == [
+        (1000.5, {"fix": "player", "tab": "match", "by": "key", "since": 4.25, "rally": 341}),
+        (1001, {"video": "seek", "tab": "match", "at": 10.06, "from": 10.0, "n": 3}),
+        (1010, {"video": "pause", "tab": "match"}),
+    ]
+    assert review_time.events({"events": "no"}) == []
+
+
+def test_a_page_error_lands_in_the_app_log(capsys):
+    from volleyball_stats import review_server
+
+    assert review_server.page_error({"kind": "error", "text": "x is undefined", "detail": "at a\nat b", "page": "/review"}).status == 204
+    err = capsys.readouterr().err
+    assert "page error on /review: x is undefined" in err and "\n  at a\n  at b" in err
