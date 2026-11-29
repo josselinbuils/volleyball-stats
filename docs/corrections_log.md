@@ -699,5 +699,16 @@ winners) 643.
 5. The owner's time, not the corrections' count, is the goal from 29 Nov: half of it (about 2 hours a match, not
    measured until then). Measured from the next review on (`review_time.jsonl`, docs/review.md "Running it"); then the
    time by tab and by rally, against the rallies' corrections, says where it goes: watching rallies with nothing to fix,
-   fixing, or waiting on applies. A confidence score per rally comes next, shown while every rally is still watched, its
-   record checked against the owner's corrections before any rally goes unwatched (the owner's call).
+   fixing, or waiting on applies. A confidence score per rally (the owner's idea, to stop watching the sure ones) was
+   tried the same day ("A confidence score per rally"): not shown in the review, as it would skip almost no time.
+
+## A confidence score per rally (29 Nov): not kept, the sure rallies are the short ones
+
+`benchmarks/corrections/confidence.py nohold-28nov`: each checked rally read on the pipeline's window over it (its
+touches, `doubts.doubtful`, the learned order's margins, the identities' confidence, the ball seen, P(play) at its
+edges, how it ends: 30 measures), a logistic fit on three matches scoring the fourth. 613 rallies, 157 needing nothing
+(26%); AUC 0.83-0.85 on each held-out match. The surest 30 still hold 3 wrong rallies (5 corrections), the surest 100,
+30 (41); and the sure ones are serve-only rallies (the surest 30 all have one touch: 0.9% of the play time, the surest
+150 only 10%). No threshold is "always right", and what it would skip takes seconds to watch. The errors left among
+the sure ones are those no measure sees: a winner, a pass missed after a serve, a type. So the owner's time is cut
+by fixing faster, not by watching less: the next review's `review_time.jsonl` says how the time splits.
