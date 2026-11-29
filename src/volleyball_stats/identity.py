@@ -1161,7 +1161,8 @@ def rerun(match: Path, video: Path, squad: tuple[int, int] | None = None, share:
     table = run(match, video, rows, windows, left, fps, squad, [(int(r["frame"]), int(r["track"])) for r in typed if r.get("track")], part("run"))
     find = finder(table)
     for r in typed:
-        found = find(int(r["track"]), int(r["frame"])) if r.get("track") else None
+        # As the first run (`match`): a piece with no identity takes its track's nearest one with one.
+        found = (find(int(r["track"]), int(r["frame"])) or touch_identity(table, int(r["track"]), int(r["frame"]), fps)) if r.get("track") else None
         r["identity"] = "" if found is None or str(found[0]) != r.get("team") else found[1]
     with files.replacing(actions, newline="") as f:
         writer = csv.DictWriter(f, fieldnames=[*[k for k in typed[0] if k != "identity"], "identity"] if typed else ["identity"])

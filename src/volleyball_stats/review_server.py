@@ -1316,9 +1316,10 @@ class Server(ThreadingHTTPServer):
         return [*([str(review.match)] if review else []), "--outputs", str(self.out), "--theme", self.theme, "--port", str(self.port), "--roster", str(self.roster), "--no-browser", *(["--with-window"] if presence.ON else []), *(["--with-app"] if presence.APP else [])]
 
     def may_stop(self) -> bool:
-        """Whether the app may stop now (`presence`): no match being opened, no job, no apply nor what it leaves for later."""
+        """Whether the app may stop now (`presence`): no match being opened, no update, no job, no apply nor what it leaves
+        for later."""
         review = self.review
-        return not self.opening and (review.may_stop() if review else not any(j["running"] for j in jobs.state(app.OUTPUTS)))
+        return not self.opening and not app.UPDATING.is_set() and (review.may_stop() if review else not any(j["running"] for j in jobs.state(app.OUTPUTS)))
 
     def reports_came(self, found: dict[str, int]) -> None:
         review = self.review
