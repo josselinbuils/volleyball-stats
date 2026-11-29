@@ -1149,8 +1149,11 @@ def main() -> None:
         told.start("mirror")
         from volleyball_stats import hosted
 
-        # Each page as the upload begins: a change made while it runs stays late.
-        taken = {m: hosted.page_taken(m) for m, *_ in found if (m / "review" / "data.js").exists()}
+        # Each page as the upload begins: a change made while it runs stays late. One pulled from the other machine comes
+        # without it: made first, its upload is recorded too.
+        for match, video, court, _ in found:
+            ensure_review_page(match, video, court, args.theme)
+        taken = {m: hosted.page_taken(m) for m, *_ in found}
         if config:
             mirror(config, told.share_of_stage)
         host_all(found, args.theme, mirrored=config is not None, told=told, config=config)

@@ -58,10 +58,21 @@ def kept(folder: Path, key: str) -> tuple[int, list[list], list, object | None]:
     return end, positions, rows, tracker
 
 
-def start(folder: Path, key: str, frames: int) -> None:
-    """A new pass on `frames` frames under `key` (kept for `done`)."""
+def light(sources: list[str]) -> str:
+    """`stamp`'s inputs as the app can see them without loading the models: the `sources` (video, court, weights) and this
+    package's files by size and date, the locked dependencies. An update changing the tracking's code changes it."""
+    package = Path(__file__).parent
+    paths = [Path(p) for p in sources] + sorted(package.glob("*.py"))
+    found = [f"{p}:{p.stat().st_size}:{p.stat().st_mtime_ns}" if p.exists() else str(p) for p in paths]
+    lock = package.parents[1] / "uv.lock"
+    return files.cache_stamp(None, [lock], "\n".join(found))
+
+
+def start(folder: Path, key: str, frames: int, sources: list[Path] = ()) -> None:
+    """A new pass on `frames` frames under `key`, its `sources` (`light`, kept for `done`)."""
     folder.mkdir(parents=True, exist_ok=True)
-    files.write_text(folder / KEY, json.dumps({"key": key, "frames": frames}) + "\n")
+    named = [str(p) for p in sources if p is not None]
+    files.write_text(folder / KEY, json.dumps({"key": key, "frames": frames, "sources": named, "light": light(named)}) + "\n")
 
 
 def save(folder: Path, end: int, positions: list[list], rows: list, tracker) -> None:
@@ -76,7 +87,11 @@ def done(out: Path) -> float:
     """The share of the video a stopped pass on the match in `out` tracked (0 when none), as the app tells it before it
     starts again."""
     folder = out / FOLDER
-    frames = files.read_json(folder / KEY, {}).get("frames") or 0
+    given = files.read_json(folder / KEY, {})
+    frames = given.get("frames") or 0
+    # The app updated since, its tracking changed: the run starts again from the first frame (`kept`).
+    if "light" in given and light(given.get("sources", [])) != given["light"]:
+        return 0.0
     end = 0
     while part(folder, end + CHUNK).exists():
         end += CHUNK

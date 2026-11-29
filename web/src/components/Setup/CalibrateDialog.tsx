@@ -82,7 +82,8 @@ export function CalibrateDialog({ onClose }: { onClose: () => void }) {
 
   const result = job && !job.running && !job.failed && !again ? job.result : null;
   const failed = job && !job.running && job.failed && !again && !['stopped', 'interrupted'].includes(job.error ?? '');
-  const picking = !job?.running && !result && !failed;
+  // Not before the state comes (a loader shows meanwhile), nor without it.
+  const picking = state && state !== 'failed' && !job?.running && !result && !failed;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>

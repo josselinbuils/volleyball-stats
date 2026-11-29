@@ -154,7 +154,8 @@ export function SiteTab() {
   const [copiesError, setCopiesError] = useState(false);
   // A copy to restore from, and what of it.
   const [restoring, setRestoring] = useState<{ day: string; matches: string[]; what: string } | null>(null);
-  const [restored, setRestored] = useState<boolean | null>(null);
+  // Done, or why not.
+  const [restored, setRestored] = useState<true | Explained | null>(null);
   // The matches to put online, late or new ones only: at first the newest.
   const [picked, setPicked] = useState<Set<string> | null>(null);
   // The first upload's choice asked for the new matches picked.
@@ -343,7 +344,7 @@ export function SiteTab() {
     setRestoring(null);
     return run(`restore:${body.day}`, async () => {
       const r = await call('server/restore', { copy: body.day, what: body.what });
-      setRestored(r.ok);
+      setRestored(r.ok ? true : explain(t, r.error));
       await refresh();
     });
   };
@@ -364,6 +365,8 @@ export function SiteTab() {
   // The new matches picked without their first upload's choice ask it first.
   const host = () => (fresh.some((m) => !m.chosen) ? setChoosing(true) : void start('host'));
   const hosting = doing === 'host' || !!state?.hosting?.running;
+  // A job on the server (a copy, its check, a pull, an upload) or an action here: another waits.
+  const serverBusy = running || doing !== null;
   const pick = (name: string, on: boolean) =>
     setPicked((p) => {
       const next = new Set(p);
@@ -471,20 +474,15 @@ export function SiteTab() {
                 )}
               </Status>
             )}
-            {restored !== null && <Status ok={restored}>{t(restored ? 'server.restored' : 'error.failed')}</Status>}
+            {restored === true && <Status ok>{t('server.restored')}</Status>}
+            {restored && restored !== true && <ErrorNote {...restored} />}
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              className="bg-card"
-              busy={doing === 'backup' || (backupRunning && !autoRunning)}
-              disabled={!saved || backupRunning || pulling || doing === 'pull'}
-              onClick={() => void start('backup')}
-            >
+            <Button variant="outline" className="bg-card" busy={doing === 'backup' || (backupRunning && !autoRunning)} disabled={!saved || serverBusy} onClick={() => void start('backup')}>
               <DatabaseBackup aria-hidden />
               {t('server.backUp')}
             </Button>
-            <Button variant="outline" className="bg-card" busy={doing === 'verify' || !!state.verify?.running} disabled={!saved} onClick={() => void start('verify')}>
+            <Button variant="outline" className="bg-card" busy={doing === 'verify' || !!state.verify?.running} disabled={!saved || serverBusy} onClick={() => void start('verify')}>
               <ShieldCheck aria-hidden />
               {t('server.verify')}
             </Button>

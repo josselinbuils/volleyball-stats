@@ -172,32 +172,33 @@ export function MatchTimeline({
         {width > 0 && (
           <svg width={total} height={HEIGHT} className="block cursor-pointer select-none" onClick={seekTo} aria-label={t('review.timeline')}>
             {timeouts.map((o) => (
-              <rect
-                key={o.start}
-                x={(o.start / match.fps) * scale}
-                y={14}
-                width={Math.max(3, ((o.end - o.start) / match.fps) * scale)}
-                height={26}
-                fill="var(--muted-foreground)"
-                fillOpacity={0.2}
-                stroke="var(--muted-foreground)"
-                strokeDasharray="3 2"
-              >
-                <title>{`${t('review.timeout')} · ${clock(o.start / match.fps)}${o.team ? ` · ${groupName(t, o.team)}` : ''}`}</title>
-              </rect>
+              <Tip key={o.start} label={`${t('review.timeout')} · ${clock(o.start / match.fps)}${o.team ? ` · ${groupName(t, o.team)}` : ''}`}>
+                <rect
+                  x={(o.start / match.fps) * scale}
+                  y={14}
+                  width={Math.max(3, ((o.end - o.start) / match.fps) * scale)}
+                  height={26}
+                  fill="var(--muted-foreground)"
+                  fillOpacity={0.2}
+                  stroke="var(--muted-foreground)"
+                  strokeDasharray="3 2"
+                />
+              </Tip>
             ))}
             {rallies.map((r) => (
               <g key={r.key}>
-                <rect
-                  x={r.start * scale}
-                  y={14}
-                  width={Math.max(3, (r.end - r.start) * scale)}
-                  height={26}
-                  rx={Math.min(3, ((r.end - r.start) * scale) / 2)}
-                  className={warned.has(r.key) ? 'fill-amber-400 dark:fill-amber-600' : green.has(r.key) ? 'fill-emerald-300 dark:fill-emerald-800' : 'fill-muted-foreground/25'}
+                <Tip
+                  label={`${t('review.reportRally', { n: r.n, from: clock(r.start), to: clock(r.end) })}${r.winner ? ` · ${t('review.wonBy', { team: groupName(t, r.winner) })}` : r.redo ? ` · ${t('review.reportRedo')}` : ''}${r.wrongCall ? ` · ${t('review.reportWrongCall')}` : ''}`}
                 >
-                  <title>{`${t('review.reportRally', { n: r.n, from: clock(r.start), to: clock(r.end) })}${r.winner ? ` · ${t('review.wonBy', { team: groupName(t, r.winner) })}` : r.redo ? ` · ${t('review.reportRedo')}` : ''}${r.wrongCall ? ` · ${t('review.reportWrongCall')}` : ''}`}</title>
-                </rect>
+                  <rect
+                    x={r.start * scale}
+                    y={14}
+                    width={Math.max(3, (r.end - r.start) * scale)}
+                    height={26}
+                    rx={Math.min(3, ((r.end - r.start) * scale) / 2)}
+                    className={warned.has(r.key) ? 'fill-amber-400 dark:fill-amber-600' : green.has(r.key) ? 'fill-emerald-300 dark:fill-emerald-800' : 'fill-muted-foreground/25'}
+                  />
+                </Tip>
                 {r.winner && <rect x={r.start * scale} y={36} width={Math.max(1, (r.end - r.start) * scale)} height={4} fill={teamColor(r.winner)} stroke={teamEdge(r.winner)} strokeWidth={0.75} />}
                 {/* Its number, where the band has room for it. */}
                 {(r.end - r.start) * scale >= 22 && (
@@ -217,19 +218,18 @@ export function MatchTimeline({
             ))}
             {touches.map((c) => (
               // Outlined: a white jersey's touch stands out from the bar.
-              <rect
-                key={c.key}
-                x={c.time * scale - (scale > 4 ? 1.5 : 1)}
-                y={26}
-                width={scale > 4 ? 3 : 2}
-                height={9}
-                fill={c.removed ? 'none' : teamColor(c.team)}
-                stroke={c.removed ? 'var(--muted-foreground)' : teamEdge(c.team)}
-                strokeWidth={0.75}
-                strokeDasharray={c.removed ? '2 1' : undefined}
-              >
-                <title>{`${clock(c.time)} · ${c.label}`}</title>
-              </rect>
+              <Tip key={c.key} label={`${clock(c.time)} · ${c.label}`}>
+                <rect
+                  x={c.time * scale - (scale > 4 ? 1.5 : 1)}
+                  y={26}
+                  width={scale > 4 ? 3 : 2}
+                  height={9}
+                  fill={c.removed ? 'none' : teamColor(c.team)}
+                  stroke={c.removed ? 'var(--muted-foreground)' : teamEdge(c.team)}
+                  strokeWidth={0.75}
+                  strokeDasharray={c.removed ? '2 1' : undefined}
+                />
+              </Tip>
             ))}
             {marks.map((time, k) => (
               <circle key={k} cx={time * scale} cy={7} r={2.5} className="fill-muted-foreground" />
@@ -237,9 +237,9 @@ export function MatchTimeline({
             {rallies.flatMap((r) =>
               comments[r.key]
                 ? [
-                    <path key={`c${r.key}`} d={`M ${((r.start + r.end) / 2) * scale} 3 l 4 4 l -4 4 l -4 -4 z`} className="fill-sky-500">
-                      <title>{comments[r.key]}</title>
-                    </path>,
+                    <Tip key={`c${r.key}`} label={comments[r.key]}>
+                      <path d={`M ${((r.start + r.end) / 2) * scale} 3 l 4 4 l -4 4 l -4 -4 z`} className="fill-sky-500" />
+                    </Tip>,
                   ]
                 : [],
             )}

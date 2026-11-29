@@ -69,6 +69,13 @@ class TestReports:
 
         assert [(r["time"], len(r["key"])) for r in found] == [(41.0, 12)]
 
+    def test_reads_the_reports_sent_from_the_review_s_own_copy_of_the_page(self, tmp_path):
+        (tmp_path / "matches" / "m").mkdir(parents=True)
+        report = {"match": "m", "time": 12.0, "kind": "player", "comment": "Paul"}
+        (tmp_path / "matches" / "m" / "feedback.log").write_text(json.dumps({"received": "t", "report": json.dumps(report)}) + "\n", encoding="utf-8")
+
+        assert [r["comment"] for r in reports(tmp_path / "matches" / "m")] == ["Paul"]
+
     def test_a_report_asks_about_its_rally_s_touches_by_the_touch_replayed_or_its_time(self):
         question, ref = report_question({"time": 52.0, "clip": None, "kind": "result", "shown": "x", "comment": "Pas de faute"}, self.page, 50.0)
 

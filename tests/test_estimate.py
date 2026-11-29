@@ -43,3 +43,12 @@ def test_a_stopped_run_counts_only_the_tracking_left(tmp_path, monkeypatch):
     monkeypatch.setattr(gesture, "wanted", lambda video, out: True)
     whole = estimate.seconds(tmp_path, tmp_path / "v.mp4", tmp_path, 100.0)
     assert abs(whole - estimate.seconds(tmp_path, tmp_path / "v.mp4", tmp_path, 100.0, 0.25) - 25 * estimate.REFERENCE["tracking"]) < 1e-9
+
+
+def test_a_25_fps_video_takes_half_the_time_of_a_50_fps_one(tmp_path, monkeypatch):
+    (tmp_path / estimate.SPEED).write_text(json.dumps({"frame_s": estimate.REFERENCE_FRAME_S}), encoding="utf-8")
+    monkeypatch.setattr(playing, "wanted", lambda video, out: True)
+    monkeypatch.setattr(gesture, "wanted", lambda video, out: True)
+    at_50 = estimate.seconds(tmp_path, tmp_path / "v.mp4", tmp_path, 100.0, frames=5000)
+    at_25 = estimate.seconds(tmp_path, tmp_path / "v.mp4", tmp_path, 100.0, frames=2500)
+    assert abs(at_50 - estimate.seconds(tmp_path, tmp_path / "v.mp4", tmp_path, 100.0)) < 1e-9 and abs(at_25 - at_50 / 2) < 1e-9

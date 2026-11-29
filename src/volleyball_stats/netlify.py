@@ -324,7 +324,10 @@ def publish(outputs: Path, names: list[str], theme: str = matches.CLUB) -> None:
     chosen = [by_name[n] for n in names]
     told = jobs.Stages(outputs / TIMINGS, [*(f"match:{n}" for n in names), "deploy"], TOOK)
     try:
-        taken = {m: hosted.page_taken(m) for m, *_ in chosen if (m / "review" / "data.js").exists()}
+        # A match pulled from the other machine comes without its review's page: made first, its deploy is recorded too.
+        for match, video, court in chosen:
+            matches.ensure_review_page(match, video, court, theme)
+        taken = {m: hosted.page_taken(m) for m, *_ in chosen}
         build(outputs, chosen, theme, found["url"], told)
         told.start("deploy")
         deploy(found["token"], found["site"], folder(outputs) / SITE, told.share_of_stage)

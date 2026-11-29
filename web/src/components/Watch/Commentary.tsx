@@ -126,8 +126,10 @@ export function Commentary({ time, rally, replay }: { time: number; rally: numbe
       clip.addEventListener('ended', () => duck.current(false));
       audio.current = clip;
     }
+    // A jump (Prev, a loop, the timeline) cuts the line; back on it, it is said again.
     if (jumped) {
       audio.current.pause();
+      playing.current = null;
     }
     if (video?.paused) {
       return;

@@ -42,6 +42,33 @@ class TestWrite:
         assert not (tmp_path / "out.mp4").exists()
 
 
+    def test_a_copy_cut_half_way_is_never_left_as_the_copy(self, tmp_path, monkeypatch):
+        from volleyball_stats import blur, decode
+
+        video = tmp_path / "clip.mp4"
+        writer = cv2.VideoWriter(str(video), cv2.VideoWriter_fourcc(*"mp4v"), 10, (64, 48))
+        for _ in range(5):
+            writer.write(np.zeros((48, 64, 3), np.uint8))
+        writer.release()
+        (tmp_path / "tracks.csv").write_text("track,team\n1,1\n", encoding="utf-8")
+        (tmp_path / "players.csv").write_text("frame,track,team,x1,y1,x2,y2,conf,feet_x,feet_y,court_x,court_y\n0,1,left,10,10,20,40,1,15,40,0,0\n", encoding="utf-8")
+        monkeypatch.setattr(blur, "encoder", lambda _: ["-c:v", "mpeg4"])
+
+        def cut(*_):
+            yield np.zeros((48, 64, 3), np.uint8)
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr(decode, "frames", cut)
+        with pytest.raises(KeyboardInterrupt):
+            write(tmp_path, video, {1}, tmp_path / "out.mp4")
+        assert not (tmp_path / "out.mp4").exists()
+
+        monkeypatch.undo()
+        monkeypatch.setattr(blur, "encoder", lambda _: ["-c:v", "mpeg4"])
+        write(tmp_path, video, {1}, tmp_path / "out.mp4")
+        assert (tmp_path / "out.mp4").stat().st_size and not (tmp_path / "out.part.mp4").exists()
+
+
 class TestPixelate:
     def test_hides_the_boxes_details_and_leaves_the_rest(self):
         rng = np.random.default_rng(0)

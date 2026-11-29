@@ -513,8 +513,9 @@ def analysis_time(name: str, tracked: float = 0.0) -> dict:
     stamp = lambda p: p.stat().st_mtime_ns if p.exists() else None  # noqa: E731
     key = (str(video), stamp(video), stamp(OUTPUTS / estimate.SPEED), stamp(OUTPUTS / estimate.TIMINGS), tracked)
     if key not in ESTIMATES:
-        duration = probed([video])[0].duration if video.exists() else 0.0
-        seconds = estimate.seconds(OUTPUTS, video, out, duration, tracked) if duration else None
+        found = probed([video])[0] if video.exists() else None
+        duration = found.duration if found else 0.0
+        seconds = estimate.seconds(OUTPUTS, video, out, duration, tracked, found.frames) if duration else None
         ESTIMATES[key] = {"seconds": seconds, "slow": seconds is not None and seconds > estimate.SLOW * duration}
     return ESTIMATES[key]
 

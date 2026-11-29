@@ -1879,6 +1879,7 @@
       "logo": "Logo",
       "changePicture": "Change",
       "removePicture": "Remove the picture",
+      "unreadable": "Unreadable picture: pick a PNG, JPEG or WebP",
       "accent": "Main colour",
       "header": "Header",
       "teams": "Teams",

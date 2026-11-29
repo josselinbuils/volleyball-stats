@@ -57,6 +57,11 @@ describe('plays', () => {
     it('needs 2 points', () => {
       expect(serveRun([rally(0, [touch(0, 'serve', 1)], [1, 0])], ALEX, people)).toBeNull();
     });
+
+    it('ends with its set', () => {
+      const rallies = [rally(0, [touch(0, 'serve', 1)], [24, 22]), rally(1, [touch(1, 'serve', 1)], [25, 22]), { ...rally(2, [touch(2, 'serve', 1)], [1, 0]), set: 2 }];
+      expect(serveRun(rallies, ALEX, people)).toEqual({ rallies: [0, 1], from: [0, 0], to: [25, 22] });
+    });
   });
 
   describe('scoringTouch', () => {

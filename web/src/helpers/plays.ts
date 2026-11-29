@@ -62,16 +62,22 @@ export function scoresBefore(rallies: Pick<Rally, 'i' | 'set' | 'score'>[]): Map
   return out;
 }
 
-/** `key`'s longest run of points on their serve, 2 or more, null without one. A rally to replay
+/** `key`'s longest run of points on their serve within a set, 2 or more, null without one. A rally to replay
  * neither counts nor ends it. */
 export function serveRun(rallies: Rally[], key: string, people: Record<string, Person>): ServeRun | null {
   const before = scoresBefore(rallies);
   let best: ServeRun | null = null;
   let going: number[] = [];
   let from: [number, number] = [0, 0];
+  let set: number | null = null;
   for (const r of rallies) {
     if (r.redo) {
       continue;
+    }
+    // A run ends with its set.
+    if (r.set !== set) {
+      set = r.set;
+      going = [];
     }
     const serve = r.contacts.find((c) => c.type === 'serve');
     if (!serve || playerKey(serve.person, people) !== key || r.winner !== serve.g || !r.score) {

@@ -1,5 +1,9 @@
 import json
+import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 from volleyball_stats.feedback import read
 
@@ -68,7 +72,8 @@ class TestFetch:
 
         assert got is not None and got.parent == tmp_path and got.name.startswith("feedback-")
         assert calls[0][-2] == "root@host:/srv/vbs/feedback/feedback.log"
-        assert calls[1][-2:] == ["root@host", ": > /srv/vbs/feedback/feedback.log"]
+        log = "/srv/vbs/feedback/feedback.log"
+        assert calls[1][-2:] == ["root@host", f"tail -c +18 {log} > {log}.rest && cat {log}.rest > {log}; rm -f {log}.rest"]
 
     def test_two_hostings_fetched_in_the_same_second_keep_both_logs(self, tmp_path, monkeypatch):
         from volleyball_stats import feedback
@@ -136,3 +141,46 @@ class TestFetchAll:
 
         assert feedback.fetch_all(tmp_path) == {}
         assert not (tmp_path / "feedback").exists()
+
+
+@pytest.mark.skipif(not shutil.which("sh") or not shutil.which("tail"), reason="the hosting's shell")
+def test_a_report_sent_while_a_fetch_copies_the_log_stays_online(tmp_path, monkeypatch):
+    from volleyball_stats import feedback
+
+    online = tmp_path / "feedback" / "feedback.log"
+    online.parent.mkdir()
+    online.write_text("copied\n", encoding="utf-8")
+
+    real = subprocess.run
+
+    def run(cmd, **_):
+        if cmd[0] == "scp":
+            Path(cmd[-1]).write_bytes(online.read_bytes())
+            # Sent between the copy and the emptying.
+            with open(online, "a", encoding="utf-8") as f:
+                f.write("later\n")
+        else:
+            real(["sh", "-c", cmd[-1]], check=True)
+
+    monkeypatch.setattr(feedback.subprocess, "run", run)
+    got = feedback.fetch(tmp_path / "here", f"root@host:{tmp_path}/site/", "~/key")
+    monkeypatch.undo()
+
+    assert got.read_text(encoding="utf-8") == "copied\n" and online.read_text(encoding="utf-8") == "later\n"
+
+
+def test_a_bad_time_in_the_news_never_stops_the_watch(tmp_path, monkeypatch):
+    from volleyball_stats import feedback
+
+    (tmp_path / "feedback").mkdir()
+    (tmp_path / "feedback" / feedback.NEW).write_text(json.dumps({"at": "yesterday"}), encoding="utf-8")
+    waits = []
+
+    def sleep(seconds):
+        waits.append(seconds)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(feedback.time, "sleep", sleep)
+    with pytest.raises(KeyboardInterrupt):
+        feedback.watch(tmp_path)
+    assert waits == [0.0]
