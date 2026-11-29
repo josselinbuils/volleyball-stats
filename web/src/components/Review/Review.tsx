@@ -50,7 +50,7 @@ import { MatchTab } from '@/components/Review/MatchTab';
 import { JobProgress } from '@/components/JobProgress';
 import { Tasks } from '@/components/Tasks';
 import { startUpdate, UpdateProgress, type Due } from '@/components/Update';
-import { matchFinished, unwarnedReports } from '@/components/Review/helpers/report';
+import { matchFinished, pageSpans, unwarnedReports } from '@/components/Review/helpers/report';
 import { ACTIONS, ReviewHeader, type Action } from '@/components/Review/ReviewHeader';
 import { ReviewTabs } from '@/components/Review/ReviewTabs';
 import { windowTitle } from '@/lib/appServer';
@@ -59,6 +59,8 @@ import { useFullscreen } from '@/hooks/useFullscreen';
 import { useKeydown } from '@/hooks/useKeydown';
 import { useAppUpdate } from '@/components/Review/hooks/useAppUpdate';
 import { useLeave } from '@/components/Review/hooks/useLeave';
+import { useReviewTime } from '@/components/Review/hooks/useReviewTime';
+import { rallyAt } from '@/components/Review/helpers/beat';
 import { useRunProgress } from '@/components/Review/hooks/useRunProgress';
 import { cn } from '@/lib/utils';
 
@@ -216,6 +218,8 @@ export function Review({
   const flush = useRef<(() => Promise<boolean>) | null>(null);
   const { mayLeave, leaving } = useLeave(() => flush.current?.() ?? Promise.resolve(true), unsaved > 0);
   const matchTime = useRef(0);
+  // The owner's time on the review, measured (`review_time.py`).
+  useReviewTime(tab, () => (tab === 'match' ? { at: matchTime.current, rally: rallyAt(pageSpans(rallies, match.fps), matchTime.current) } : null), busy !== null);
   const show = async (next: Tab) => {
     if (next !== tab && !(await mayLeave())) {
       return;

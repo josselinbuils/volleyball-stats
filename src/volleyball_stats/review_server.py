@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 import cv2
 
-from volleyball_stats import app, applog, awake, decode, feedback, film, files, first_steps, git_check, hosted, identity, jobs, matches, netlify, network, pictures, presence, rename, sync, timeouts, web
+from volleyball_stats import app, applog, awake, decode, feedback, film, files, first_steps, git_check, hosted, identity, jobs, matches, netlify, network, pictures, presence, rename, review_time, sync, timeouts, web
 from volleyball_stats.review import APPLIED, STALE_PHOTOS, TIMINGS, TOOK, applied_too, commented, due, eta, locked, pinned, read_comments, undo, unlocked, waiting, write_comments
 from volleyball_stats.review_answers import (
     ROSTER,
@@ -397,6 +397,7 @@ class Review:
             "/page": lambda q: Reply((self.site / "index.html").read_bytes(), "text/html; charset=utf-8"),
         }
         self.posts: dict[str, Callable[[dict], Reply]] = {
+            "/seen": self.post_seen,
             "/failure": self.post_failure,
             "/backup": self.post_backup,
             "/autoBackup": self.post_auto_backup,
@@ -899,7 +900,14 @@ class Review:
             questions.avoid = {questions.segment_of(o) for entry in log for o in entry.get("odd", [])}
             edit = Edit(path, log, list(log))
             change = self.edits.get(path)
-            return (change and change(edit, body)) or self.commit(path, body, edit)
+            saved = (change and change(edit, body)) or self.commit(path, body, edit)
+        review_time.note(self.match, review_time.save_event(path, body, saved.status))
+        return saved
+
+    def post_seen(self, body: dict) -> Reply:
+        """A beat of the page while the owner works on it (`review_time`)."""
+        review_time.note(self.match, review_time.beat(body))
+        return Reply(b"", "text/plain", 204)
 
     def post_failure(self, body: dict) -> Reply:
         self.failure.clear()

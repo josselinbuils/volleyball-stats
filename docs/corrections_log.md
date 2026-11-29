@@ -696,3 +696,8 @@ winners) 643.
 3. Not pursued (22 Nov): the ball unseen around touches and how rallies end; only a new idea with a credible gain brings
    them back. The fine-tuned ball model is ruled out for good.
 4. The play model on someone else's footage: `state.md`, item 4.
+5. The owner's time, not the corrections' count, is the goal from 29 Nov: half of it (about 2 hours a match, not
+   measured until then). Measured from the next review on (`review_time.jsonl`, docs/review.md "Running it"); then the
+   time by tab and by rally, against the rallies' corrections, says where it goes: watching rallies with nothing to fix,
+   fixing, or waiting on applies. A confidence score per rally comes next, shown while every rally is still watched, its
+   record checked against the owner's corrections before any rally goes unwatched (the owner's call).
