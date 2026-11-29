@@ -639,6 +639,12 @@ right (rule 3,440), 101 of the 120 clips' (scripts in the session's scratch, not
   either's confidence. Not built into the pipeline for now: a third VideoMAE stage (training and a clip per candidate, a
   few minutes a match on the 5080, far longer on a Mac) for about 5 corrections a match. To reopen with more matches.
 
+## The benchmark pairs touches one to one (29 Nov)
+
+A pipeline touch used to stand for every truth touch within `SAME_S` (found above kept on every match). Now one to one,
+nearest first: `score real`, total before / after: 291 / 285, 428 / 420, 480 / 465, 498 / 487 (adds +8 to +32, types and
+players lower as many). Older runs' numbers are on the old count.
+
 ## Next, as of 13 Nov (done or dropped since)
 
 What was left with the play model in (run `play-eskb`, first / second match: 281 / 351), `breakdown.py`:

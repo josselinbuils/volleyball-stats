@@ -92,9 +92,9 @@ describe('defenders', () => {
       { position: 2, spot: [3, 1.5] },
     ]);
     expect(spotsOf(0, 'right', 2, 3)).toEqual(spotsOf(0, 'right', 2));
-    // A player numbered 3 at the net is 2 with the setter at 3.
+    // A player at 3 on the net: on their spot with the setter at 3 (drawn there, numbered 3), off it with the setter at 2.
     const blocking = Array.from({ length: 4 }, () => attack(3, [1, 0.5, 3, 3]));
-    expect(defenders(blocking, 1, people, 0, 3)[0].played[0].position).toBe(2);
-    expect(defenders(blocking, 1, people, 0)[0].played[0].position).toBe(3);
+    expect(defenders(blocking, 1, people, 0, 3)[0].played.map((p) => [p.position, p.off.length])).toEqual([[3, 0]]);
+    expect(defenders(blocking, 1, people, 0)[0].played.map((p) => [p.position, p.off.length])).toEqual([[3, 4]]);
   });
 });

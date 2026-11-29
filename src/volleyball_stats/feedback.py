@@ -8,6 +8,7 @@ log: one JSON object a line, the body the page sent in its "report". Listed by m
 import argparse
 import json
 import math
+import shlex
 import subprocess
 import threading
 import time
@@ -90,12 +91,14 @@ def fetch(folder: Path, upload: str, key: str) -> Path | None:
     online = str(PurePosixPath(site.rstrip("/")).parent / "feedback" / "feedback.log")
     ssh = ssh_options(key)
     folder.mkdir(parents=True, exist_ok=True)
-    target = folder / f"feedback-{time.strftime('%Y%m%d-%H%M%S')}.log"
+    # Never one already there: two hostings fetched within the same second.
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    target = next(t for n in range(1000) if not (t := folder / f"feedback-{stamp}{f'-{n}' if n else ''}.log").exists())
     subprocess.run(["scp", *ssh, f"{host}:{online}", str(target)], check=True, capture_output=True)
     if not target.stat().st_size:
         target.unlink()
         return None
-    subprocess.run(["ssh", *ssh, host, f": > {online}"], check=True, capture_output=True)
+    subprocess.run(["ssh", *ssh, host, f": > {shlex.quote(online)}"], check=True, capture_output=True)
     return target
 
 

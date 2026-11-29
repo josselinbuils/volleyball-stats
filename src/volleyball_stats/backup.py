@@ -244,6 +244,8 @@ def upload(own: list[Path], beside: list[Path], config: dict, name: str | None, 
         return run.stdout
 
     free, settings, days = listed(remote(listing(root)))
+    # A later copy already there (the other machine's clock ahead, an hour turned): the newest copies are the ones read.
+    day = max([day, *days])
     before = [d for d in sorted(days) if d < day]
     # What the copy adds: the files changed since the copy it starts as, measured against that one.
     start = day if day in days or not before else before[-1]
@@ -258,12 +260,19 @@ def upload(own: list[Path], beside: list[Path], config: dict, name: str | None, 
     if before and day not in days:
         snapshot(host, ssh, root, day, before[-1])
         days[day] = set(days[before[-1]])
-    for paths, merge in ((own, False), (beside, True)):
-        if not paths:
-            continue
-        run = subprocess.run(transfer.local(rsync_command(paths, host, ssh, root, day, merge)), capture_output=True, text=True, timeout=TIMEOUT_S, encoding="utf-8", errors="replace")
-        if run.returncode not in (0, VANISHED) and not vanished(run.stderr):
-            raise RuntimeError(run.stderr.strip() or f"rsync: {run.returncode}")
+    for _ in range(3):
+        for paths, merge in ((own, False), (beside, True)):
+            if not paths:
+                continue
+            run = subprocess.run(transfer.local(rsync_command(paths, host, ssh, root, day, merge)), capture_output=True, text=True, timeout=TIMEOUT_S, encoding="utf-8", errors="replace")
+            if run.returncode not in (0, VANISHED) and not vanished(run.stderr):
+                raise RuntimeError(run.stderr.strip() or f"rsync: {run.returncode}")
+        # A copy made from this one meanwhile (the next hour's, the other machine's) holds what was there before: sent again into it.
+        _, _, now = listed(remote(listing(root)))
+        later = [d for d in now if d > day]
+        if not later:
+            break
+        days, day = now, max(later)
     days.setdefault(day, set()).update([name] if name else [])
     old = stale(days, kept(settings))
     # The copy's folder touched: its time is its last save's (`server.copies`), the hour naming it only its first's.

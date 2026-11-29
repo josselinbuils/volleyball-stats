@@ -70,6 +70,20 @@ class TestFetch:
         assert calls[0][-2] == "root@host:/srv/vbs/feedback/feedback.log"
         assert calls[1][-2:] == ["root@host", ": > /srv/vbs/feedback/feedback.log"]
 
+    def test_two_hostings_fetched_in_the_same_second_keep_both_logs(self, tmp_path, monkeypatch):
+        from volleyball_stats import feedback
+
+        def run(cmd, **_):
+            if cmd[0] == "scp":
+                Path(cmd[-1]).write_text(f'{{"report": "{cmd[-2]}"}}\n', encoding="utf-8")
+
+        monkeypatch.setattr(feedback.subprocess, "run", run)
+        monkeypatch.setattr(feedback.time, "strftime", lambda _: "20261129-120000")
+        first = feedback.fetch(tmp_path, "root@one:/srv/vbs/site/", "~/key")
+        second = feedback.fetch(tmp_path, "root@two:/srv/vbs/site/", "~/key")
+
+        assert first != second and "one" in first.read_text(encoding="utf-8") and "two" in second.read_text(encoding="utf-8")
+
     def test_an_empty_log_leaves_nothing(self, tmp_path, monkeypatch):
         from volleyball_stats import feedback
 

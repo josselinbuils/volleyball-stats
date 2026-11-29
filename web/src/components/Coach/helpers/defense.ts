@@ -79,7 +79,8 @@ export function defenders(contacts: Contact[], g: Group, people: Record<string, 
       }
       const player = found.get(key) ?? { person, at: new Map() };
       const [side, block] = [sideOf(c), c.block === 2 ? 2 : 1];
-      const at = `${moved(setter, side, block)(position)} ${side} ${block}`;
+      // By the position played, as the court draws its spots: `spotsOf` makes the setter's swap (once).
+      const at = `${position} ${side} ${block}`;
       player.at.set(at, [...(player.at.get(at) ?? []), { c, place: [depth, across] }]);
       found.set(key, player);
     }

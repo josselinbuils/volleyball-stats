@@ -450,8 +450,9 @@ class Review:
 
     def start(self) -> None:
         """The work beside the requests: the pictures cut ahead, what applies leave for later, the copies."""
-        threading.Thread(target=self.warm, daemon=True).start()
-        threading.Thread(target=self.afterwards, daemon=True).start()
+        self.side = [threading.Thread(target=self.warm, daemon=True), threading.Thread(target=self.afterwards, daemon=True)]
+        for thread in self.side:
+            thread.start()
         if self.can_back_up:
             threading.Thread(target=self.backing, daemon=True).start()
 
@@ -977,11 +978,18 @@ class Review:
         set_team(match, int(body["team"]), body.get("name"), body.get("colour"))
         # Its name follows its teams, the folders and the video with it: the review opens again on them.
         new = rename.target_name(match)
-        if new and new != match.name and not self.progress and not (match.parent / new).exists():
+        if new and new != match.name and not self.progress and not (match.parent / new).exists() and not any(j["running"] for j in jobs.state(app.OUTPUTS)):
+            # Its pictures given up first (`close`, the lock held here): nothing writes in its folders while they move.
+            self.stopped.set()
+            self.later.set()
+            self.wake.set()
+            for thread in self.side:
+                thread.join(60)
             # In its own process, with the code as it now is, whenever this server started.
             run = subprocess.run([sys.executable, "-m", "volleyball_stats.rename", str(match), new, "--from-review"], capture_output=True, text=True, encoding="utf-8", errors="replace")
             if run.returncode:
-                raise ValueError(run.stderr.strip())
+                # Opened again under its name, the work given up taken up again.
+                return reply({"error": run.stderr.strip()}, 400, then=self.opens(match.name))
             return reply({"renamed": new}, then=self.opens(new))
         self.run_steps(self.pages(pictures=False))
         self.later.set()

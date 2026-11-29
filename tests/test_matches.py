@@ -532,6 +532,12 @@ class TestSharedCode:
 
         assert matches.removed_code(itemized, ["index-old.js"]) == ["index-theirs.js"]
 
+    def test_a_renamed_match_s_old_page_goes_but_another_machine_s_stays(self):
+        itemized = "*deleting   old-name/data.js\n*deleting   theirs/data.js\n"
+
+        assert matches.removed_pages(itemized, ["new-name"], {"old-name": "new-name", "older": "theirs"}) == ["theirs"]
+        assert matches.removed_pages(itemized, ["new-name"]) == ["old-name", "theirs"]
+
     def test_tells_code_online_from_an_app_this_one_does_not_come_after(self, tmp_path, monkeypatch):
         from volleyball_stats import git_check
 

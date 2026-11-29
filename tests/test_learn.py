@@ -129,3 +129,33 @@ class TestUpdate:
         monkeypatch.setattr(learn, "train", lambda outputs, share=None: pytest.fail("trained"))
 
         learn.update(tmp_path)
+
+
+class TestRerunFailed:
+    def test_a_failed_rerun_keeps_the_windows_the_answers_name(self, tmp_path, monkeypatch):
+        # The pipeline writes its rallies, then fails (a stage out of memory, stopped): the next rerun moves the answers
+        # from the windows they were given on, not from the half-done run's.
+        import subprocess
+
+        match = tmp_path / "m"
+        match.mkdir()
+        (match / "rallies.csv").write_text("original", encoding="utf-8")
+
+        class Failed:
+            args, returncode, stdout = ["match"], 1, iter([])
+
+            def __init__(self, *_, **__):
+                (match / "rallies.csv").write_text("new", encoding="utf-8")
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+        monkeypatch.setattr(learn, "scores", lambda *_, **__: {})
+        monkeypatch.setattr(learn.subprocess, "Popen", Failed)
+        for _ in range(2):
+            with pytest.raises(subprocess.CalledProcessError):
+                learn.rerun(match, tmp_path / "v.mp4", tmp_path / "c.json")
+        assert (match / "before-rerun" / "rallies.csv").read_text(encoding="utf-8") == "original"
