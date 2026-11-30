@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Download, FolderInput, Frame, ListChecks, Shield, Stethoscope, TriangleAlert, Video, Wifi } from 'lucide-react';
+import { Download, FolderInput, Frame, ListChecks, Shield, Stethoscope, TriangleAlert, Video, Wifi, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { ErrorNote } from '@/components/ErrorNote';
+import { Tip } from '@/components/Tip';
 import { Button } from '@/components/ui/button';
 import { useRunning } from '@/hooks/useRunning';
 import { ClubDialog } from '@/components/ClubDialog';
@@ -120,7 +121,18 @@ export function Setup({ first: given, onReview, reviewing }: { first?: FirstStat
   };
 
   // The code's version has its own notice (Behind), the machine's load only matters when a pipeline starts.
-  const problems = (Array.isArray(checks) ? checks : []).filter((c) => c.status !== 'ok' && c.id !== 'code' && c.id !== 'busy');
+  const problems = (Array.isArray(checks) ? checks : []).filter((c) => c.status !== 'ok' && !c.closed && c.id !== 'code' && c.id !== 'busy');
+  // A warning closed stays in Diagnostics only; an error stays here.
+  const [closing, runClose] = useRunning<Check['id']>();
+  const [closeError, setCloseError] = useState<{ id: Check['id']; error: Explained } | null>(null);
+  const close = (check: Check) =>
+    runClose(check.id, async () => {
+      const r = await call('doctor', { id: check.id, status: check.status });
+      setCloseError(r.ok ? null : { id: check.id, error: explain(t, r.error) });
+      if (r.ok) {
+        setChecks((all) => (Array.isArray(all) ? all.map((c) => (c.id === check.id ? { ...c, closed: true } : c)) : all));
+      }
+    });
 
   return (
     <section className="grid gap-3" aria-label={t('app.setup')}>
@@ -139,9 +151,18 @@ export function Setup({ first: given, onReview, reviewing }: { first?: FirstStat
         </Alert>
       )}
       {problems.map((check) => (
-        <Alert key={check.id} variant={check.status === 'error' ? 'destructive' : 'warning'}>
+        <Alert key={check.id} variant={check.status === 'error' ? 'destructive' : 'warning'} className="has-data-[slot=alert-action]:pr-11">
           <TriangleAlert aria-hidden />
           <AlertTitle>{t(`app.doctor.name.${check.id}`)}</AlertTitle>
+          {check.status === 'warn' && (
+            <AlertAction>
+              <Tip label={t('app.doctor.close')}>
+                <Button variant="ghost" size="icon-sm" aria-label={t('app.doctor.close')} busy={closing === check.id} disabled={!!closing} onClick={() => void close(check)}>
+                  <X aria-hidden />
+                </Button>
+              </Tip>
+            </AlertAction>
+          )}
           <AlertDescription className="grid gap-2">
             <span>{checkText(t, check)}</span>
             {check.command && <code className="w-fit rounded-md bg-muted px-2 py-1 font-mono text-xs select-all">{check.command}</code>}
@@ -165,6 +186,7 @@ export function Setup({ first: given, onReview, reviewing }: { first?: FirstStat
             )}
             {modelsError && downloads(check) && <ErrorNote {...modelsError} />}
             {state?.models?.failed && !modelsRunning && downloads(check) && <ErrorNote text={t('app.doctor.downloadFailed')} />}
+            {closeError?.id === check.id && <ErrorNote {...closeError.error} />}
           </AlertDescription>
         </Alert>
       ))}

@@ -13,7 +13,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from volleyball_stats import git_check, procs
+from volleyball_stats import files, git_check, procs
 
 # A 2-hour match: about 8 GB of RAM at its peak (docs/setup.md), its 4K video about 60 GB, twice that while it is imported.
 RAM_GB, WARN_RAM_GB = 12, 16
@@ -136,6 +136,22 @@ def speed(outputs: Path = Path("outputs")) -> dict:
     found = estimate.stages(outputs)
     hour = None if found is None else 3600 * sum(found[k] for k in estimate.REFERENCE)
     return {"id": "speed", "status": "warn" if hour and hour > 3600 * estimate.SLOW else "ok", "hour": hour}
+
+
+# The warnings closed on the list, each check's id with its status then: a worse one shows again.
+CLOSED = "closed_checks.json"
+
+
+def close(outputs: Path, check: str, status: str) -> None:
+    """The list's warning of `check` (at `status`) closed: only Diagnostics shows it now."""
+    path = outputs / CLOSED
+    files.write_text(path, json.dumps({**files.read_json(path, {}), check: status}, indent=2) + "\n")
+
+
+def closed(outputs: Path, found: list[dict]) -> list[dict]:
+    """`found` with `closed` on the warnings closed at their status."""
+    shut = files.read_json(outputs / CLOSED, {})
+    return [{**c, "closed": c["status"] == "warn" and shut.get(c["id"]) == "warn"} for c in found]
 
 
 def checks(data: Path = Path("data")) -> list[dict]:

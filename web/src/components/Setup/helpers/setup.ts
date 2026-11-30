@@ -5,6 +5,8 @@ import type { Team } from '@/lib/match';
 export interface Check {
   id: 'tools' | 'gpu' | 'memory' | 'disk' | 'models' | 'speed' | 'code' | 'busy';
   status: 'ok' | 'warn' | 'error';
+  // A warning closed on the list: only Diagnostics shows it.
+  closed?: boolean;
   missing?: string[] | number;
   command?: string | null;
   // tools: ffmpeg missing comes with the models' download; the version found.

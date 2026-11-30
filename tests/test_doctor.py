@@ -62,3 +62,13 @@ def test_memory_judges_the_gigabytes_shown(monkeypatch):
     assert doctor.memory()["status"] == "warn"
     monkeypatch.setattr(procs, "total_memory", lambda: 10 * 2**30)
     assert doctor.memory()["status"] == "error"
+
+
+def test_a_closed_warning_stays_closed_until_it_turns_worse(tmp_path):
+    found = [{"id": "memory", "status": "warn"}, {"id": "disk", "status": "error"}]
+    assert [c["closed"] for c in doctor.closed(tmp_path, found)] == [False, False]
+
+    doctor.close(tmp_path, "memory", "warn")
+    doctor.close(tmp_path, "disk", "error")
+    assert [c["closed"] for c in doctor.closed(tmp_path, found)] == [True, False]
+    assert not doctor.closed(tmp_path, [{"id": "memory", "status": "error"}])[0]["closed"]

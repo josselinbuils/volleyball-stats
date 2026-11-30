@@ -1019,7 +1019,7 @@ def handle(
             if route == "tasks":
                 return reply(tasks(review(), open_match))
             if route == "doctor":
-                return reply(doctor.checks(DATA.parent))
+                return reply(doctor.closed(OUTPUTS, doctor.checks(DATA.parent)))
             if route == "log":
                 return reply({"text": jobs.tail(LOG)})
             if route == "lens":
@@ -1093,6 +1093,9 @@ def handle(
             raise ValueError(name)
         if route in ("alive", "leaving"):
             (presence.PAGES.seen if route == "alive" else presence.PAGES.left)(str(body["id"]))
+            return reply({})
+        if route == "doctor":
+            doctor.close(OUTPUTS, str(body["id"]), str(body["status"]))
             return reply({})
         if route == "first":
             first_steps.mark(OUTPUTS, str(body.get("seen")), body.get("value", True) is not False)

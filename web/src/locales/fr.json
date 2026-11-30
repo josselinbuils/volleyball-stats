@@ -1782,6 +1782,7 @@
       "title": "Diagnostic",
       "checking": "Vérification…",
       "again": "Vérifier à nouveau",
+      "close": "Masquer (reste dans Diagnostic)",
       "failed": "Vérification impossible : {{detail}}",
       "download": "Télécharger",
       "downloading": "Téléchargement…",
