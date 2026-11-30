@@ -86,10 +86,11 @@ def memory() -> dict:
     found = procs.total_memory()
     if found is None:
         return {"id": "memory", "status": "ok", "gb": None}
-    # In GiB, as memory is sold: 8 GiB are 8.6 GB.
-    total = found / 2**30
+    # In GiB, as memory is sold: 8 GiB are 8.6 GB. Rounded before the thresholds, as shown: the kernel keeps a share,
+    # so WSL given 16 GB (or a 16 GB PC) sees 15.6.
+    total = round(found / 2**30)
     status = "error" if total < RAM_GB else "warn" if total < WARN_RAM_GB else "ok"
-    return {"id": "memory", "status": status, "gb": round(total), "wsl": system() == "wsl"}
+    return {"id": "memory", "status": status, "gb": total, "wsl": system() == "wsl"}
 
 
 def disk(data: Path) -> dict:
