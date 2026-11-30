@@ -1782,6 +1782,7 @@
       "title": "Diagnostics",
       "checking": "Checking…",
       "again": "Check again",
+      "close": "Hide (still in Diagnostics)",
       "failed": "Check failed: {{detail}}",
       "download": "Download",
       "downloading": "Downloading…",
