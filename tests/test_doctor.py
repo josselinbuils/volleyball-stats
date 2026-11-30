@@ -50,3 +50,15 @@ def test_tools_offers_the_download_where_the_app_installs_ffmpeg(monkeypatch, tm
     monkeypatch.setattr(tools, "fetchable", lambda: False)
     found = doctor.tools()
     assert found["missing"] == ["ffmpeg", "ffprobe", "git"] and not found["fetch"] and found["command"]
+
+
+def test_memory_judges_the_gigabytes_shown(monkeypatch):
+    from volleyball_stats import procs
+
+    # WSL given memory=16GB sees 15.6 GiB: the 16 GB asked are enough.
+    monkeypatch.setattr(procs, "total_memory", lambda: 16770785280)
+    assert doctor.memory()["status"] == "ok"
+    monkeypatch.setattr(procs, "total_memory", lambda: 14 * 2**30)
+    assert doctor.memory()["status"] == "warn"
+    monkeypatch.setattr(procs, "total_memory", lambda: 10 * 2**30)
+    assert doctor.memory()["status"] == "error"
