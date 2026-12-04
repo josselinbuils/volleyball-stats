@@ -2,7 +2,8 @@
 
     uv run python -m volleyball_stats.import_match SOURCE --teams "NAME_1[:COLOUR],NAME_2[:COLOUR]" [--from TIME] [--to TIME] [--date DATE] [--recording N]
 
-Joins a recording's chapters without re-encoding, from --from to --to in the joined video, into data/matches/MATCH/MATCH.mp4, and starts
+Joins a recording's chapters, from --from to --to in the joined video, into data/matches/MATCH/MATCH.mp4, re-encoded smaller on
+an NVIDIA GPU (`decode.compact`), else as they are, and starts
 outputs/matches/MATCH/ with teams.json, start.jpg to check the sides and the camera that filmed it (lens.CAMERA). The first team is
 the one on the left at the first rally. The cut starts on the keyframe before --from. SOURCE is only read.
 """
@@ -109,22 +110,36 @@ def frame_at(chapters: list[Chapter], at: float, width: int = PREVIEW_WIDTH) -> 
     raise LookupError("frame")
 
 
-# What the copy and the index's move to the front of the file (+faststart, a second pass ffmpeg tells nothing of) took
-# here, by second of video, kept beside the matches; before any, a camera card's (about 90 MB/s).
-TIMINGS, TOOK = "import_timings.json", {"copy": 0.09, "index": 0.02}
+# What the copy (or the re-encoding) and the index's move to the front of the file (+faststart, a second pass ffmpeg tells
+# nothing of) took here, by second of video, kept beside the matches; before any, a camera card's (about 90 MB/s), the 5080's.
+TIMINGS, TOOK = "import_timings.json", {"copy": 0.09, "encode": 0.4, "index": 0.02}
+# The re-encoded video's size at most, a share of the card's (0.13 measured on the camera's 4K).
+COMPACT_SHARE = 0.25
+
+
+def compacting(chapters: list[Chapter]) -> list[str] | None:
+    """ffmpeg's flags re-encoding the chapters smaller, None when they are copied (`decode.compact`)."""
+    seconds = sum(c.duration for c in chapters)
+    return decode.compact(8 * sum(c.path.stat().st_size for c in chapters) / seconds if seconds > 0 else 0.0)
+
+
+def needed(chapters: list[Chapter]) -> float:
+    """The bytes free the import needs: the video twice, as its index moves to the front."""
+    return 2 * sum(c.path.stat().st_size for c in chapters) * (COMPACT_SHARE if compacting(chapters) else 1)
 
 
 def copied(command: list[str], expected: float, stages: jobs.Stages) -> None:
-    """Runs ffmpeg's `command`, telling the copy's share done from its time over the `expected` seconds of video, then
-    the index's move by its last duration (`stages`)."""
+    """Runs ffmpeg's `command`, telling its share done (the plan's first stage, copy or encode) from its time over the
+    `expected` seconds of video, then the index's move by its last duration (`stages`)."""
     process = subprocess.Popen([*command[:1], "-progress", "pipe:1", "-nostats", *command[1:]], stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
-    stages.start("copy")
+    first = stages.plan[0]
+    stages.start(first)
     for line in process.stdout:
         key, _, value = line.strip().partition("=")
         if key == "out_time_us" and value.isdigit() and expected > 0:
             stages.share_of_stage(int(value) / 1e6 / expected)
             # Written to the end: the index moves to the front.
-            if int(value) / 1e6 >= expected - 1 and stages.key == "copy":
+            if int(value) / 1e6 >= expected - 1 and stages.key == first:
                 stages.start("index")
     if process.wait():
         raise subprocess.CalledProcessError(process.returncode, command)
@@ -132,19 +147,21 @@ def copied(command: list[str], expected: float, stages: jobs.Stages) -> None:
 
 
 def join(chapters: list[Chapter], target: Path, start: float | None, end: float | None, timings: Path | None = None) -> None:
-    """Writes the chapters as one video from `start` to `end`, checked, without re-encoding, telling its progress (each
-    step's last duration kept in `timings`); `target` only appears once whole."""
+    """Writes the chapters as one video from `start` to `end`, checked, re-encoded smaller where it can (`compacting`),
+    telling its progress (each step's last duration kept in `timings`); `target` only appears once whole."""
     part = target.with_name(f"{target.stem}.part.mp4")
     listing = target.with_name(f"{target.stem}.part.txt")
     listing.write_text(concat_list(chapters, start, end), encoding="utf-8")
     total = sum(c.duration for c in chapters)
     length = min(end or total, total) - (start or 0.0)
+    flags = compacting(chapters)
+    reading = [*decode.hardware(chapters[0].path), "-f", "concat", "-safe", "0", "-i", str(listing)] if flags else ["-f", "concat", "-safe", "0", "-i", str(listing)]
     try:
         copied(
-            ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(listing)]
-            + ["-map", "0:v:0", "-map", "0:a:0?", "-c", "copy", "-map_metadata", "0", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", "-y", str(part)],
+            ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", *reading, "-map", "0:v:0", "-map", "0:a:0?", *([*flags, "-c:a", "copy"] if flags else ["-c", "copy"])]
+            + ["-map_metadata", "0", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", "-y", str(part)],
             length,
-            jobs.Stages(timings, ["copy", "index"], TOOK, scale=length),
+            jobs.Stages(timings, ["encode" if flags else "copy", "index"], TOOK, scale=length),
         )
         made = probe(part)
         expected = min(end or total, total) - (start or 0.0)
@@ -207,11 +224,9 @@ def main() -> None:
     if target.exists():
         parser.error(f"{target} already exists")
     target.parent.mkdir(parents=True, exist_ok=True)
-    # The video may need its size again while its index moves to the front.
-    needed = 2 * sum(c.path.stat().st_size for c in chapters)
     free, drive = doctor.room(target.parent)
-    if free < needed:
-        parser.error(f"{needed / 1e9:.0f} GB free needed in {drive or target.parent}")
+    if free < needed(chapters):
+        parser.error(f"{needed(chapters) / 1e9:.0f} GB free needed in {drive or target.parent}")
 
     # Read on the card's own file: the joined one only names ffmpeg.
     filmed = lens.camera(chapters[0].path)

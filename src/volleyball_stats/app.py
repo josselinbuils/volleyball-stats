@@ -468,7 +468,7 @@ def import_steps(body: dict) -> tuple[str, str, list, float]:
     if target.exists() or (MATCHES / name).exists():
         raise FileExistsError(name)
     DATA.mkdir(parents=True, exist_ok=True)
-    needed = 2 * sum(c.path.stat().st_size for c in chapters)
+    needed = import_match.needed(chapters)
     free, drive = doctor.room(DATA)
     if free < needed:
         raise OSError(f"disk:{round(needed / 1e9)}{':' + drive if drive else ''}")

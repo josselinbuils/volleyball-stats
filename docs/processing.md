@@ -21,10 +21,15 @@ uv run python -m volleyball_stats.import_match /Volumes/SD_CARD --teams "NAME_1[
 The source is the card, a folder of chapters, or one or more videos; `--recording` picks one when the card holds several,
 `--net` gives the net's height in metres (2.43 men, 2.24 women).
 
-It joins the camera's chapters without re-encoding, cut at the times given in the joined video, into
+It joins the camera's chapters, cut at the times given in the joined video, into
 `data/matches/MATCH/MATCH.mp4`, where `MATCH` is the name of the match's hosted page (date and teams), and starts
 `outputs/matches/MATCH/` with `teams.json`. The first team is the one on the left at the first rally: check
 `outputs/matches/MATCH/start.jpg`. The card is only read.
+
+On an NVIDIA GPU a video above 40 Mb/s (the camera's 4K is 95) is re-encoded in HEVC at the same size, frames and
+timestamps (`decode.compact`): 7.5x smaller, 2.6x quicker than the match lasts on an RTX 5080, the analysis as good (4 Dec,
+4 matches against their review: 355 of 399 touches found against 357). Elsewhere it is copied as it is (a Mac: see
+[easier.md](easier.md#8-installers)).
 
 In the app, the import plays the recording (`RecordingPlayer`: the camera's own files, chapter after chapter; a browser
 that cannot decode HEVC gets the pictures of a slider, `import_match.frame_at` through `/app/preview`) and sets the start and
