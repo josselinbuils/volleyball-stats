@@ -21,10 +21,11 @@ The pipeline's weak spots and what is left to do, most useful first.
 0. Easier for anyone (agreed 25 Nov): the plan, its order and where it stands are in [easier.md](easier.md). Step 8's
    PC checks were done on 28 Nov (two Windows bugs fixed, `start.ps1` switched on). It waits on the owner: a friend's
    `setup.exe` run again, the fresh Windows and Mac accounts. Then step 9 waits on Netlify's client id.
-1. Waiting on the owner: the camera's shutter. Three warm-up minutes at the next match, from the match position, WB 4000K:
-   1/240 ISO 3200 (the 2 Nov settings), 1/500 ISO 6400, 1/1000 ISO 12800 (the Osmo Action 3 offers no 1/480 or 1/960). Compare
-   the ball's detection, a spiking arm's sharpness, the grain and flicker, then set [recording.md](recording.md). On 2 Nov the
-   camera stood behind the end line, not on the sideline as the guide says: the attacker about 115 px tall at the far net.
+1. The camera's shutter, settled on 3 Dec: 1/500 ISO 6400 (in [recording.md](recording.md)). Three warm-up clips at WB 4000K, filmed
+   from the floor at the net post: 1/200 ISO 3200 smears the ball, 1/500 ISO 6400 keeps its seams sharp with barely more grain
+   (noise sigma 1.7 vs 1.3 on the floor), 1/1000 ISO 12800 doubles the grain (2.2) and the camera's cleanup turns faces and text
+   waxy. No flicker at any of them. The ball model was not compared (clips not from the match position). Left: on 2 Nov the
+   camera stood behind the end line, not on the sideline as the guide says (the attacker about 115 px tall at the far net).
 2. Fewer corrections: the players are now the largest share (378 of 1,350 on the four matches, after the rally hold dropped,
    28 Nov; their causes and the leads dropped: `corrections_log.md` "The players"; a video model of the toucher in the
    learned order, +11 to +20 of its 334 wrong picks, not built for now: "The learned order's wrong picks");
