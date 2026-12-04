@@ -469,8 +469,9 @@ def import_steps(body: dict) -> tuple[str, str, list, float]:
         raise FileExistsError(name)
     DATA.mkdir(parents=True, exist_ok=True)
     needed = 2 * sum(c.path.stat().st_size for c in chapters)
-    if shutil.disk_usage(DATA).free < needed:
-        raise OSError(f"disk:{round(needed / 1e9)}")
+    free, drive = doctor.room(DATA)
+    if free < needed:
+        raise OSError(f"disk:{round(needed / 1e9)}{':' + drive if drive else ''}")
     net = float(body.get("net") or 0) or None
     if net is not None and not import_match.NET_RANGE[0] <= net <= import_match.NET_RANGE[1]:
         raise ValueError("net")

@@ -6,9 +6,11 @@ code's version. Each check gives an `id`, a `status` (ok, warn, error) and the v
 """
 
 import argparse
+import functools
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -19,6 +21,8 @@ from volleyball_stats import files, git_check, procs
 RAM_GB, WARN_RAM_GB = 12, 16
 DISK_GB, WARN_DISK_GB = 60, 150
 MODELS = Path("models")
+# Where Windows lists WSL's systems, each with its folder (`BasePath`, holding its disk: ext4.vhdx).
+LXSS = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Lxss"
 
 
 def system() -> str:
@@ -93,13 +97,48 @@ def memory() -> dict:
     return {"id": "memory", "status": status, "gb": total, "wsl": system() == "wsl"}
 
 
+@functools.cache
+def host_drive() -> Path | None:
+    """Under WSL2, the Windows drive holding this system's disk (its ext4.vhdx) as WSL mounts it; None elsewhere or when
+    it cannot be told. That disk grows on the drive: Linux's free space is not all there is (C: full on 4 Dec, 586 GB
+    of vhdx on it, froze WSL in the middle of an import)."""
+    name = os.environ.get("WSL_DISTRO_NAME")
+    if system() != "wsl" or not name:
+        return None
+    try:
+        text = subprocess.run(["reg.exe", "query", LXSS, "/s"], capture_output=True, timeout=10, text=True, encoding="utf-8", errors="replace").stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    for block in text.split("HKEY_"):
+        if re.search(rf"^\s*DistributionName\s+REG_SZ\s+{re.escape(name)}\s*$", block, re.M):
+            found = re.search(r"BasePath\s+REG_SZ\s+(?:\\\\\?\\)?([A-Za-z]):", block)
+            drive = Path(f"/mnt/{found[1].lower()}") if found else None
+            return drive if drive and drive.is_dir() else None
+    return None
+
+
+def room(path: Path) -> tuple[int, str | None]:
+    """The bytes that can still be written in `path`, and the Windows drive ("C:") when that is what limits them: under
+    WSL2 a folder of Linux's own fills its disk, which grows on `host_drive`."""
+    free = shutil.disk_usage(path).free
+    drive = host_drive()
+    if drive is None or str(path.resolve()).startswith("/mnt/"):
+        return free, None
+    try:
+        host = shutil.disk_usage(drive).free
+    except OSError:
+        return free, None
+    return (host, f"{drive.name.upper()}:") if host < free else (free, None)
+
+
 def disk(data: Path) -> dict:
     data.mkdir(parents=True, exist_ok=True)
-    free = shutil.disk_usage(data).free / 1e9
+    free, drive = room(data)
+    free /= 1e9
     status = "error" if free < DISK_GB else "warn" if free < WARN_DISK_GB else "ok"
     # Windows' disks read from WSL2 are several times slower.
     slow = system() == "wsl" and str(data.resolve()).startswith("/mnt/")
-    return {"id": "disk", "status": "warn" if slow and status == "ok" else status, "gb": round(free), "slow": slow}
+    return {"id": "disk", "status": "warn" if slow and status == "ok" else status, "gb": round(free), "slow": slow, "drive": drive}
 
 
 def model_files() -> list[Path]:

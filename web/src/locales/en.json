@@ -1592,6 +1592,13 @@
       "court": "looking for the court",
       "pipeline": "analysis"
     },
+    "why": {
+      "disk": "The disk was full.",
+      "disk_drive": "The {{drive}} drive was full.",
+      "restart": "The computer stopped during this step.",
+      "closed": "The program closed before the end."
+    },
+    "importAgain": "Delete this match, then import it again.",
     "check": {
       "sides": "{{left}} on the left at the first rally, {{right}} on the right?",
       "swap": "Swap",
@@ -1631,6 +1638,7 @@
       "start": "Import",
       "exists": "This match is already imported.",
       "disk": "Not enough space: {{gb}} GB free needed.",
+      "disk_drive": "Not enough space on {{drive}}: {{gb}} GB free needed.",
       "badTimes": "The start is after the end.",
       "failed": "Import failed.",
       "unreadable": "Unreadable video: {{name}}. It may have been cut (empty battery).",
@@ -1824,8 +1832,11 @@
       },
       "disk": {
         "ok": "{{gb}} GB free.",
+        "ok_drive": "{{gb}} GB free on {{drive}}.",
         "warn": "{{gb}} GB free: room to import one or two matches.",
+        "warn_drive": "{{gb}} GB free on {{drive}}: enough to import one or two matches.",
         "error": "{{gb}} GB free: too little to import a match (60 GB per 4K match).",
+        "error_drive": "{{gb}} GB free on {{drive}}: too little to import a match (60 GB per match in 4K).",
         "slow": "{{gb}} GB free, but on Windows' disk: reading there is much slower. Install in the Ubuntu folder."
       },
       "models": {

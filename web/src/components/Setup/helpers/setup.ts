@@ -17,6 +17,8 @@ export interface Check {
   gb?: number | null;
   wsl?: boolean;
   slow?: boolean;
+  /** disk: the Windows drive WSL's disk grows on, when it has less room than Linux sees. */
+  drive?: string | null;
   total?: number;
   behind?: number;
   load?: number;
@@ -35,6 +37,9 @@ export interface Job {
   step?: string | null;
   failed?: string;
   error?: string | null;
+  /** Why it failed or was interrupted, when told (jobs.why); `drive` the Windows drive that filled. */
+  why?: 'disk' | 'restart' | 'closed';
+  drive?: string | null;
   progress?: number | null;
   /** The share done of the stage running, when the command tells it. */
   part?: number | null;
@@ -169,7 +174,9 @@ export function importError(error: string | undefined): [string, Record<string, 
     return ['app.import.unreadable', { name: error.slice('unreadable:'.length) }];
   }
   if (error?.startsWith('disk:')) {
-    return ['app.import.disk', { gb: error.slice('disk:'.length) }];
+    // "disk:120", or "disk:120:C:" when WSL's disk grows on a fuller Windows drive.
+    const [gb, drive] = error.slice('disk:'.length).split(/:(.*)/);
+    return ['app.import.disk', drive ? { gb, drive, context: 'drive' } : { gb }];
   }
   const known: Record<string, string> = {
     missing: 'app.import.noFolder',

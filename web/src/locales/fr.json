@@ -1592,6 +1592,13 @@
       "court": "recherche du terrain",
       "pipeline": "analyse"
     },
+    "why": {
+      "disk": "Le disque était plein.",
+      "disk_drive": "Le disque {{drive}} était plein.",
+      "restart": "L'ordinateur s'est arrêté pendant cette étape.",
+      "closed": "Le programme s'est fermé avant la fin."
+    },
+    "importAgain": "Supprimez ce match, puis importez-le à nouveau.",
     "check": {
       "sides": "{{left}} à gauche au premier échange, {{right}} à droite ?",
       "swap": "Inverser",
@@ -1631,6 +1638,7 @@
       "start": "Importer",
       "exists": "Ce match est déjà importé.",
       "disk": "Pas assez de place : {{gb}} Go libres nécessaires.",
+      "disk_drive": "Pas assez de place sur {{drive}} : {{gb}} Go libres nécessaires.",
       "badTimes": "Le début est après la fin.",
       "failed": "Import impossible.",
       "unreadable": "Vidéo illisible : {{name}}. Elle a peut-être été coupée (batterie vide).",
@@ -1824,8 +1832,11 @@
       },
       "disk": {
         "ok": "{{gb}} Go libres.",
+        "ok_drive": "{{gb}} Go libres sur {{drive}}.",
         "warn": "{{gb}} Go libres : de quoi importer un ou deux matchs.",
+        "warn_drive": "{{gb}} Go libres sur {{drive}} : de quoi importer un ou deux matchs.",
         "error": "{{gb}} Go libres : trop peu pour importer un match (60 Go par match en 4K).",
+        "error_drive": "{{gb}} Go libres sur {{drive}} : trop peu pour importer un match (60 Go par match en 4K).",
         "slow": "{{gb}} Go libres, mais sur le disque de Windows : la lecture y est bien plus lente. Installez dans le dossier Ubuntu."
       },
       "models": {

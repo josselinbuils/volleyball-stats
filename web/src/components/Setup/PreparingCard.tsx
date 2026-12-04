@@ -93,6 +93,11 @@ export function PreparingCard({ item, onChange }: { item: Preparing; onChange: (
         <p className={(item.state === 'failed' && !stopped) || item.fitFailed ? 'text-destructive' : undefined}>{status}</p>
       )}
       {item.state === 'failed' && job?.error && !stopped && <p className="text-xs [overflow-wrap:anywhere] text-muted-foreground">{job.error}</p>}
+      {item.state === 'failed' && (job?.why || job?.failed === 'import') && (
+        <p className="text-sm">
+          {[job.why && t(`app.why.${job.why}`, { drive: job.drive, context: job.drive ? 'drive' : undefined }), job.failed === 'import' && t('app.importAgain')].filter(Boolean).join(' ')}
+        </p>
+      )}
       {item.state === 'check' && (
         <div className="grid gap-3 sm:grid-cols-2">
           {item.start && names && (

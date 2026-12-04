@@ -100,6 +100,15 @@ def key(pid: int) -> str | None:
     return f"{boot}:{ticks}"
 
 
+def boot_time() -> float | None:
+    """When the system last started, in seconds since the epoch (Linux, WSL2: its own start); None elsewhere.
+    ponytail: Windows' GetTickCount64 and macOS' `sysctl kern.boottime` would tell it, untried there."""
+    try:
+        return float(next(line.split()[1] for line in Path("/proc/stat").read_text(encoding="utf-8").splitlines() if line.startswith("btime ")))
+    except (OSError, StopIteration, IndexError, ValueError):
+        return None
+
+
 def started(pid: int) -> str | None:
     """When the process `pid` started, as `ps` tells it (POSIX); None on Windows, whose `key` is exact."""
     if WINDOWS:

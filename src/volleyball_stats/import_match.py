@@ -10,13 +10,12 @@ the one on the left at the first rally. The cut starts on the keyframe before --
 import argparse
 import json
 import re
-import shutil
 import subprocess
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from volleyball_stats import decode, files, jobs, lens, matches, teams
+from volleyball_stats import decode, doctor, files, jobs, lens, matches, teams
 
 CAMERA_NAME = re.compile(r"(\d{14})_\d+_")
 # Chapters of one recording follow each other within this long.
@@ -210,8 +209,9 @@ def main() -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     # The video may need its size again while its index moves to the front.
     needed = 2 * sum(c.path.stat().st_size for c in chapters)
-    if shutil.disk_usage(target.parent).free < needed:
-        parser.error(f"{needed / 1e9:.0f} GB free needed in {target.parent}")
+    free, drive = doctor.room(target.parent)
+    if free < needed:
+        parser.error(f"{needed / 1e9:.0f} GB free needed in {drive or target.parent}")
 
     # Read on the card's own file: the joined one only names ffmpeg.
     filmed = lens.camera(chapters[0].path)

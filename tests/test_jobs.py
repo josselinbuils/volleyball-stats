@@ -73,12 +73,44 @@ class TestJobs:
         assert jobs.alive(os.getpid(), "Fri Nov 13 11:04:55 2026", key)
         assert not jobs.alive(os.getpid(), None, key.rsplit(":", 1)[0] + ":1")
 
-    def test_a_dead_runner_is_interrupted(self, tmp_path):
+    def test_a_dead_runner_is_interrupted_and_says_why_for_good(self, tmp_path, monkeypatch):
+        from volleyball_stats import doctor, procs
+
+        room = [(int(1e9), "C:")]
+        monkeypatch.setattr(doctor, "room", lambda path: room[0])
+        monkeypatch.setattr(procs, "boot_time", lambda: 5.0)
         folder = jobs.folder(tmp_path)
         folder.mkdir()
-        (folder / "x.json").write_text(json.dumps({"id": "x", "kind": "pipeline", "steps": [], "started": 1.0, "pid": 999999999, "step": "pipeline"}), encoding="utf-8")
+        (folder / "x.json").write_text(json.dumps({"id": "x", "kind": "pipeline", "steps": [], "started": 1.0, "stepStarted": 2.0, "pid": 999999999, "step": "pipeline"}), encoding="utf-8")
         found = jobs.state(tmp_path)[0]
         assert not found["running"] and found["failed"] == "pipeline" and found["error"] == "interrupted"
+        assert (found["why"], found["drive"]) == ("disk", "C:")
+        # Kept: the disk freed since, it still tells the full one.
+        room[0] = (int(1e12), None)
+        assert jobs.state(tmp_path)[0]["why"] == "disk"
+
+    def test_an_interruption_without_a_full_disk_is_a_restart_or_a_closed_program(self, tmp_path, monkeypatch):
+        from volleyball_stats import doctor, procs
+
+        monkeypatch.setattr(doctor, "room", lambda path: (int(1e12), None))
+        job = {"error": "interrupted", "stepStarted": 100.0}
+        monkeypatch.setattr(procs, "boot_time", lambda: 200.0)
+        assert jobs.why(tmp_path, job, "") == {"why": "restart"}
+        monkeypatch.setattr(procs, "boot_time", lambda: 50.0)
+        assert jobs.why(tmp_path, job, "") == {"why": "closed"}
+        # A failure that said ENOSPC is a full disk whatever the room now.
+        assert jobs.why(tmp_path, {"error": "boom"}, "OSError: [Errno 28] No space left on device")["why"] == "disk"
+        assert jobs.why(tmp_path, {"error": "boom"}, "Traceback ... ValueError") == {}
+
+    def test_a_job_not_yet_given_its_runner_is_left_as_it_is(self, tmp_path, monkeypatch):
+        from volleyball_stats import doctor
+
+        monkeypatch.setattr(doctor, "room", lambda path: (0, None))
+        folder = jobs.folder(tmp_path)
+        folder.mkdir()
+        (folder / "x.json").write_text(json.dumps({"id": "x", "kind": "pipeline", "steps": [], "started": 1.0, "step": "pipeline"}), encoding="utf-8")
+        jobs.state(tmp_path)
+        assert "ended" not in json.loads((folder / "x.json").read_text(encoding="utf-8"))
 
 
 class TestStages:
