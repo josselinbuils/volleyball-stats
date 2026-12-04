@@ -1680,7 +1680,7 @@
       "loading": "Reading the last test…",
       "start": "Test",
       "running": "Finding the court",
-      "place": "Unknown gym: place the court once, its matches will find it alone. Click each point the small court shows, roughly.",
+      "place": "Unknown gym: place the court once, its matches will find it alone. Click each point the small court shows.",
       "picture": "The court as the camera sees it",
       "ok": "Framing fine.",
       "better": "Framing to improve:",
@@ -1761,7 +1761,7 @@
     "court": {
       "open": "Place the court",
       "title": "Place the court",
-      "intro": "Click each point the small court shows, roughly: the lines are found around it. Skip a hidden point.",
+      "intro": "Click each point the small court shows, on the line's middle. Skip a hidden point.",
       "click": "Click: {{point}}",
       "allDone": "Every point is placed.",
       "hidden": "Hidden point",

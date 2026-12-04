@@ -1680,7 +1680,7 @@
       "loading": "Lecture du dernier test…",
       "start": "Tester",
       "running": "Recherche du terrain",
-      "place": "Gymnase inconnu : placez le terrain une fois, ses matchs le trouveront seuls. Cliquez sur chaque point montré sur le petit terrain, à peu près.",
+      "place": "Gymnase inconnu : placez le terrain une fois, ses matchs le trouveront seuls. Cliquez sur chaque point montré sur le petit terrain.",
       "picture": "Le terrain vu par la caméra",
       "ok": "Cadrage bon.",
       "better": "Cadrage à améliorer :",
@@ -1761,7 +1761,7 @@
     "court": {
       "open": "Placer le terrain",
       "title": "Placer le terrain",
-      "intro": "Cliquez sur chaque point montré sur le petit terrain, à peu près : les lignes sont trouvées autour. Un point caché se passe.",
+      "intro": "Cliquez sur chaque point montré sur le petit terrain, au milieu de la ligne. Un point caché se passe.",
       "click": "Cliquez : {{point}}",
       "allDone": "Tous les points sont placés.",
       "hidden": "Point caché",
