@@ -17,8 +17,8 @@ const ZOOM = 4;
 /** Where the court's points are on the court sketch, in its SVG units (1 per metre, the far side up). */
 const sketch = (x: number, y: number) => ({ cx: x + 10.5, cy: y + 6.5 });
 
-/** The court placed by hand, the first time in a gym: a click on each point the sketch shows (rough is fine, the lines
- * are found around it), then the gym's name, for its next matches to find it alone. */
+/** The court placed by hand, the first time in a gym: a click on each point the sketch shows (on the line: a click snaps
+ * only a few pixels, court.CLICK_REACH), then the gym's name, for its next matches to find it alone. */
 export function CourtDialog({ match, onClose }: { match: string; onClose: (placed: boolean) => void }) {
   const { t } = useTranslation();
   const fit = async (clicks: Clicks, court: string) => {

@@ -4,6 +4,7 @@ import cv2
 import numpy as np
 import pytest
 
+from volleyball_stats import court
 from volleyball_stats.court import LANDMARKS, LINES, UNSNAPPED, Calibration, Clicks, calibrate, distort, draw_grid, fit, magnifier, match, overlay, pinhole, refine, undistort
 
 
@@ -262,3 +263,23 @@ class TestDrawGrid:
 def test_undistorts_no_points(model):
     # OpenCV answers None to none: `match` sliding a court over a picture where a line is found nowhere.
     assert undistort(np.empty((0, 2)), {"model": model, "K": TestLens.K, "D": [0.0] * 4}).shape == (0, 2)
+
+
+def test_clicks_placed_by_hand_do_not_snap_onto_a_line_beside_and_posts_leave_a_lined_fit(monkeypatch):
+    """3 Dec match at Bègles: two far clicks snapped 56-71 px at 4K onto another sport's line, the court drawn there; and a
+    gym's posts stand further out than POST."""
+    clicks = {n: (100.0 * x + 1000, 40.0 * y + 500) for n, (x, y) in court.LANDMARKS.items() if not n.startswith("center")}
+    clicks["post_near"] = (1000.0, 500 + 40 * (court.WIDTH / 2 + 1.2))  # the posts 1.2 m out, not POST
+    wrong = {"corner_left_far": (clicks["corner_left_far"][0], clicks["corner_left_far"][1] - 25)}
+    seen = {}
+
+    def refine(image, guesses, lens, colour, reach):
+        seen["reach"] = reach
+        return (wrong if reach > court.CLICK_REACH else {}), np.ones(3), np.empty((0, 2))
+
+    monkeypatch.setattr(court, "refine", refine)
+    image = np.zeros((720, 1280, 3), np.uint8)
+    loose = court.calibrate(image, clicks)
+    tight = court.calibrate(image, clicks, reach=court.CLICK_REACH)
+    assert seen["reach"] == court.CLICK_REACH and loose.points == {n: list(p) for n, p in wrong.items()}
+    assert tight.points == {} and tight.error < 0.01 and "post_near" in tight.clicks
