@@ -368,6 +368,10 @@ Left from the 28 Nov review, the owner's calls:
 - A Mac cannot run the installer again (the `.dmg`'s app opens the app once installed): its repair is the menu's
   uninstall then the `.dmg`, or `install.sh`'s line in Terminal.
 - The WSL2 shortcut fails without a word (`start.ps1` is for native Windows).
+- The import's compression (`decode.compact`, 4 Dec) runs on NVIDIA's encoder only: a Mac copies the camera's video as
+  it is. To try `hevc_videotoolbox` there: import one reviewed match with its flags in `COMPACT` (`-c:v hevc_videotoolbox
+  -q:v 50 -tag:v hvc1`, tuned to about 13 Mb/s at 4K), run it, compare its touches with the review's
+  (`benchmarks/corrections`) and its speed with the match's length; as good, switch it on in `compact` for VideoToolbox.
 
 ## 9. Share without a server
 

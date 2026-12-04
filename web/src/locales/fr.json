@@ -1573,6 +1573,7 @@
     "cancel": "Annuler",
     "state": {
       "importing": "Copie de la vidéo…",
+      "importing_encode": "Compression de la vidéo…",
       "measuring": "Mesure de la vitesse de l'ordinateur…",
       "searching": "Recherche du terrain…",
       "court": "Terrain inconnu : placez-le une fois pour ce gymnase.",
@@ -1587,7 +1588,7 @@
       "stalled": "Analyse arrêtée avant la fin"
     },
     "step": {
-      "import": "copie de la vidéo",
+      "import": "import de la vidéo",
       "speed": "mesure de la vitesse",
       "court": "recherche du terrain",
       "pipeline": "analyse"

@@ -54,6 +54,27 @@ class TestImport:
         assert stages == ["::stage copy", "::stage index"]
         assert shares and shares == sorted(shares) and shares[-1] > 0.5
 
+    def test_re_encodes_smaller_where_it_can_keeping_every_frame_and_the_sound(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.setattr(import_match.decode, "compact", lambda bitrate: ["-c:v", "libx264", "-preset", "ultrafast", "-fps_mode", "passthrough"])
+        card = self.card(tmp_path)
+        chapters = [probe(p) for p in videos(card)]
+        assert import_match.needed(chapters) == 2 * sum(c.path.stat().st_size for c in chapters) * import_match.COMPACT_SHARE
+        self.run(monkeypatch, tmp_path, str(card), "--teams", "A,B")
+
+        stages = [line for line in capsys.readouterr().out.splitlines() if line.startswith("::stage ")]
+        assert stages == ["::stage encode", "::stage index"]
+        video = tmp_path / "data" / "2026-11-02-a-vs-b" / "2026-11-02-a-vs-b.mp4"
+        assert probe(video).frames == 150
+        streams = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(video)], capture_output=True, text=True).stdout.split()
+        assert streams == ["video", "audio"]
+
+    def test_copies_where_it_cannot_re_encode(self, monkeypatch):
+        monkeypatch.setattr(import_match.decode, "nvenc", lambda codec: False)
+        assert import_match.decode.compact(95e6) is None
+        monkeypatch.setattr(import_match.decode, "nvenc", lambda codec: codec == "hevc")
+        assert import_match.decode.compact(95e6) == import_match.decode.COMPACT
+        assert import_match.decode.compact(20e6) is None
+
     def test_joins_videos_picked_together(self, tmp_path, monkeypatch):
         card = self.card(tmp_path)
         picked = sorted(p for p in (card / "DCIM" / "DJI_001").glob("*.MP4") if not p.name.startswith("."))

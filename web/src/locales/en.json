@@ -1573,6 +1573,7 @@
     "cancel": "Cancel",
     "state": {
       "importing": "Copying the video…",
+      "importing_encode": "Compressing the video…",
       "measuring": "Timing this computer…",
       "searching": "Looking for the court…",
       "court": "Unknown court: place it once for this gym.",
@@ -1587,7 +1588,7 @@
       "stalled": "Analysis stopped before the end"
     },
     "step": {
-      "import": "copying the video",
+      "import": "importing the video",
       "speed": "timing",
       "court": "looking for the court",
       "pipeline": "analysis"

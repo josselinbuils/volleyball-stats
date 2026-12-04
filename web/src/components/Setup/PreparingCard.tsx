@@ -58,7 +58,7 @@ export function PreparingCard({ item, onChange }: { item: Preparing; onChange: (
       await onChange();
     });
   const status = {
-    importing: t('app.state.importing'),
+    importing: t('app.state.importing', { context: job?.stage === 'encode' ? 'encode' : undefined }),
     measuring: t('app.state.measuring'),
     court: item.searching ? t('app.state.searching') : item.placing ? t('app.state.placing') : item.fitFailed ? t('app.state.fitFailed') : t('app.state.court'),
     check: t('app.state.check', { context: item.seconds == null ? 'unknown' : undefined }),

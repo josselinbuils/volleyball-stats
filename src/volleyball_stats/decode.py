@@ -76,12 +76,28 @@ def cuda(video: Path) -> bool:
 
 @functools.cache
 def nvenc(codec: str) -> bool:
-    """Whether ffmpeg encodes `codec` ("h264", "av1") on an NVIDIA GPU here: listed is not enough, AV1 needs an RTX 40 or later."""
+    """Whether ffmpeg encodes `codec` ("h264", "hevc", "av1") on an NVIDIA GPU here: listed is not enough, AV1 needs an RTX 40 or later."""
     probe = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=256x256:d=0.1", "-frames:v", "1", "-c:v", f"{codec}_nvenc", "-f", "null", "-"]
     try:
         return subprocess.run(probe, capture_output=True).returncode == 0
     except OSError:
         return False
+
+
+# The import's copy re-encoded on an NVIDIA GPU (HEVC, same size, frames and timestamps): 7.5x smaller than the camera's
+# 4K at 95 Mb/s, the analysis as good (4 Dec, 4 matches: 355 of 399 reviewed touches found against 357, the ball seen in
+# 1.2% fewer frames, 2.6x quicker than the video lasts on the 5080). Tagged hvc1 as the camera does, which Apple plays.
+# Only above COMPACT_MBPS, where it was measured.
+COMPACT = ["-c:v", "hevc_nvenc", "-preset", "p5", "-tune", "hq", "-rc", "vbr", "-cq", "32", "-b:v", "0", "-g", "100", "-fps_mode", "passthrough", "-tag:v", "hvc1"]
+COMPACT_MBPS = 40
+
+
+def compact(bitrate: float) -> list[str] | None:
+    """ffmpeg's flags re-encoding an imported video of `bitrate` bits per second smaller (COMPACT), None where it is only
+    copied: a lighter video, or no NVIDIA encoder."""
+    # ponytail: no Mac compacts yet (hevc_videotoolbox, its quality not measured on the analysis: docs/easier.md), nor
+    # AMD's or Intel's encoders; the CPU's libx265 takes hours.
+    return COMPACT if bitrate > COMPACT_MBPS * 1e6 and nvenc("hevc") else None
 
 
 @functools.cache
