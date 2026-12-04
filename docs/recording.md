@@ -51,8 +51,7 @@ In short: one fixed camera on a sideline, aligned with the net, framing both end
 
 ## Camera settings (Osmo Action 3)
 
-In short: 4K (2.7K minimum) at 50 fps, Standard field of view, everything locked, shutter 1/250 or
-faster.
+In short: 4K (2.7K minimum) at 50 fps, Standard field of view, everything locked, shutter 1/500.
 
 | Setting | Réglage | Where | Value | Why |
 | --- | --- | --- | --- | --- |
@@ -62,8 +61,8 @@ faster.
 | Stabilisation | Stabilisation | Swipe up, top right | Off (no RockSteady, no HorizonBalancing) | Fixed camera; stabilisation warps each frame |
 | Mode | Mode | Parameters icon | PRO | Locked exposure |
 | Field of view | Champ de vision | PRO | Standard; Wide or Ultra Wide only if the stand is too close to frame the court | 6 m from the sideline it frames the whole court; wider ones shrink the players and bend the lines |
-| Shutter speed | Vitesse d'obturation | PRO, Exposure: Manual | 1/250, 1/500 if the gym is bright | Sharp ball |
-| ISO | ISO | PRO, Exposure: Manual | Lowest correct one, set at the gym (often 800–3200) | Locked exposure |
+| Shutter speed | Vitesse d'obturation | PRO, Exposure: Manual | 1/500 | Sharp ball and arms: at 1/200 the ball is a smear; at 1/1000 the ISO it needs (12800) makes the camera's grain cleanup wipe out detail (test of 3 Dec) |
+| ISO | ISO | PRO, Exposure: Manual | The one that exposes 1/500 correctly, set at the gym (6400 at Bègles) | Locked exposure |
 | White balance | Balance des blancs | PRO | Manual, set at the gym (often 4500–5500 K under LEDs) | Stable jersey colours for the teams |
 | Colour | Couleur | PRO | Normal, not D-Cinelike | Natural colours for the teams |
 | Enhanced image quality | Qualité d'image améliorée | PRO | Off, On only facing sunlit windows | Made for strong light contrast; more power and heat |

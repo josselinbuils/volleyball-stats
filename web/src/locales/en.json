@@ -1734,7 +1734,7 @@
         "stabilisation": "off",
         "fov": "the narrowest that frames the whole court",
         "exposure": "manual, fixed ISO",
-        "shutter": "1/250 or faster",
+        "shutter": "1/500",
         "white": "manual",
         "flicker": "50 Hz",
         "loop": "off"
