@@ -72,3 +72,32 @@ def test_a_closed_warning_stays_closed_until_it_turns_worse(tmp_path):
     doctor.close(tmp_path, "disk", "error")
     assert [c["closed"] for c in doctor.closed(tmp_path, found)] == [True, False]
     assert not doctor.closed(tmp_path, [{"id": "memory", "status": "error"}])[0]["closed"]
+
+
+def test_under_wsl_the_windows_drive_its_disk_grows_on_limits_the_room(tmp_path, monkeypatch):
+    drive = tmp_path / "c"
+    drive.mkdir()
+    usage = {str(drive): 1e9, str(tmp_path): 500e9}
+    monkeypatch.setattr(doctor.shutil, "disk_usage", lambda p: type("U", (), {"free": int(usage.get(str(p), 500e9))})())
+    monkeypatch.setattr(doctor, "host_drive", lambda: drive)
+    assert doctor.room(tmp_path) == (int(1e9), "C:")
+    usage[str(drive)] = 900e9
+    assert doctor.room(tmp_path) == (int(500e9), None)
+    monkeypatch.setattr(doctor, "host_drive", lambda: None)
+    assert doctor.room(tmp_path) == (int(500e9), None)
+
+
+def test_the_drive_is_found_by_the_distribution_name(monkeypatch):
+    listing = (
+        "\r\nHKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss\\{a}\r\n    BasePath    REG_SZ    D:\\wsl\\debian\r\n    DistributionName    REG_SZ    Debian\r\n"
+        "\r\nHKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss\\{b}\r\n    BasePath    REG_SZ    \\\\?\\C:\\Users\\Jérôme\\wsl\r\n    DistributionName    REG_SZ    Ubuntu-24.04\r\n"
+    )
+    monkeypatch.setattr(doctor, "system", lambda: "wsl")
+    monkeypatch.setenv("WSL_DISTRO_NAME", "Ubuntu-24.04")
+    monkeypatch.setattr(doctor.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": listing})())
+    monkeypatch.setattr(doctor.Path, "is_dir", lambda self: True)
+    doctor.host_drive.cache_clear()
+    try:
+        assert doctor.host_drive() == doctor.Path("/mnt/c")
+    finally:
+        doctor.host_drive.cache_clear()

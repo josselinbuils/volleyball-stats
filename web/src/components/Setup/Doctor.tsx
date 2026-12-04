@@ -26,7 +26,7 @@ export function checkText(t: TFunction, check: Check): string {
     case 'memory':
       return t(`app.doctor.memory.${check.status}${check.status !== 'ok' && check.wsl ? 'Wsl' : ''}`, { gb: check.gb });
     case 'disk':
-      return check.slow ? t('app.doctor.disk.slow', { gb: check.gb }) : t(`app.doctor.disk.${check.status}`, { gb: check.gb });
+      return check.slow ? t('app.doctor.disk.slow', { gb: check.gb }) : t(`app.doctor.disk.${check.status}`, { gb: check.gb, drive: check.drive, context: check.drive ? 'drive' : undefined });
     case 'models':
       return check.status === 'ok' ? t('app.doctor.models.ok') : t('app.doctor.models.missing', { count: check.missing as number });
     case 'speed':

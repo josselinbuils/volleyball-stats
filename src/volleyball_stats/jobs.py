@@ -342,8 +342,32 @@ def error_of(text: str) -> str | None:
     return lines[-1] if lines else None
 
 
+# A disk with less than this left is the likely cause of a job that ended without a word.
+FULL_BYTES = 5e9
+# A full disk's words: POSIX's ENOSPC, Windows' own.
+FULL = re.compile(r"No space left on device|Errno 28|not enough space on the disk", re.I)
+
+
+def why(outputs: Path, job: dict, text: str) -> dict:
+    """Why a job failed or was interrupted, when it can be told: `why` "disk" (and the Windows `drive` that filled,
+    `doctor.room`), "restart" (the system started again since its step did) or "closed" (its process ended without a
+    word: killed, or out of memory)."""
+    from volleyball_stats import doctor
+
+    if FULL.search(text):
+        return {"why": "disk", "drive": doctor.room(outputs)[1]}
+    if job.get("error") != "interrupted":
+        return {}
+    free, drive = doctor.room(outputs)
+    if free < FULL_BYTES:
+        return {"why": "disk", "drive": drive}
+    boot = procs.boot_time()
+    return {"why": "restart" if boot and boot > job.get("stepStarted", job.get("started", 0)) else "closed"}
+
+
 def state(outputs: Path) -> list[dict]:
-    """Every job as the app shows it: running, done or failed (with its step and error), its progress and stage."""
+    """Every job as the app shows it: running, done or failed (with its step and error, and `why`), its progress and
+    stage."""
     found = []
     for record in sorted(folder(outputs).glob("*.json")):
         try:
@@ -354,10 +378,16 @@ def state(outputs: Path) -> list[dict]:
         job["running"] = running(job)
         if not job["running"] and "ended" not in job:
             job.update(ended=job.get("started"), failed=job.get("step"), error="interrupted")
+            # Kept once told: the disk freed or the system started again since, the cause would change. Not before
+            # its runner is known (`start` writes it just after the record).
+            if job.get("pid"):
+                job.update(why(outputs, job, text))
+                update(record, **{k: job[k] for k in ("ended", "failed", "error", "why", "drive") if k in job})
         if job["running"]:
             job.update(told(text, job.get("total") if job.get("step") == job["steps"][0]["name"] else None))
         elif job.get("failed") and not job.get("error"):
             job["error"] = error_of(text)
+            job.update(why(outputs, job, text))
         job.pop("steps")
         found.append(job)
     return found
