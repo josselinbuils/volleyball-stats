@@ -36,6 +36,10 @@ Action 3, 4K 50 fps; their processing PC: RTX 5080 under WSL2.
   "Placement en défense", "Placement en réception" and "Le saut d'attaque" (the owner's call, for now). Its text only:
   the clips it plays name their players, as every playlist does (the video shows them anyway; the owner, 28 Nov).
 - Benchmark-driven: change a step, run its benchmark, report the numbers before and after.
+- The natural action gives the right result (the owner's rule, 5 Dec, after it happened more than once): when the
+  obvious action (naming a player by their name, the right answer) gives a wrong result, that is a bug to fix now, never
+  a workaround to hand the owner ("empty the name instead"). A fix whose own measures show it worsens something (a card
+  pushed out, touches lost) is not done: fix that too or drop it, never accept it in its notes.
 - A generic project (the owner's rule): it runs on as many operating systems as it can, at least Windows and macOS as today.
   Nothing relies on one of them: no feature, model or step for a single system or machine. A more optimised pipeline on
   some of them is fine.
