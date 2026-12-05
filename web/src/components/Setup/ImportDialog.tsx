@@ -90,7 +90,11 @@ export function ImportDialog({ onClose }: { onClose: (started: boolean) => void 
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose(false)}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
+      <DialogContent
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl"
+        // A click beside it keeps what was typed or clicked: it closes by its cross or Escape.
+        onInteractOutside={(event) => event.preventDefault()}
+      >
         <DialogHeader>
           <DialogTitle>{t('app.import.title')}</DialogTitle>
           <DialogDescription>{t('app.import.where')}</DialogDescription>
@@ -173,6 +177,7 @@ export function ImportDialog({ onClose }: { onClose: (started: boolean) => void 
                         className={cn('h-9 w-12 shrink-0 cursor-pointer rounded-md border border-input bg-transparent p-1', !team.colour && 'opacity-50')}
                       />
                     </div>
+                    {/[,:]/.test(team.name) && <span className={cn('text-sm text-muted-foreground', k === 1 && 'sm:text-right')}>{t('app.import.nameChars')}</span>}
                   </div>
                 ))}
               </div>

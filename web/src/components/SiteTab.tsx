@@ -34,6 +34,7 @@ import type { PageChange } from '@/lib/hostedChanges';
 import { ask } from '@/components/ask';
 import { useRunning } from '@/hooks/useRunning';
 import { openMatch } from '@/lib/openMatch';
+import { reloadWhenFree } from '@/lib/reload';
 import { useQuickTasks } from '@/lib/tasks';
 
 /** The hosting server as server.py reads it. */
@@ -241,7 +242,7 @@ export function SiteTab() {
   const wasPulling = useRef(false);
   useEffect(() => {
     if (wasPulling.current && !pulling && !state?.pull?.failed) {
-      location.reload();
+      reloadWhenFree();
     }
     wasPulling.current = pulling;
   }, [pulling, state?.pull?.failed]);

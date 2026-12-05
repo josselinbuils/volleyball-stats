@@ -1649,7 +1649,8 @@
       "failed": "Import failed.",
       "unreadable": "Unreadable video: {{name}}. It may have been cut (empty battery).",
       "running": "This match is already being imported.",
-      "mountFailed": "Drive unreachable: check the card is inserted."
+      "mountFailed": "Drive unreachable: check the card is inserted.",
+      "nameChars": "No “,” or “:”"
     },
     "lens": {
       "open": "Calibrate the camera",
@@ -1792,7 +1793,8 @@
         "post_far": "foot of the far post",
         "post_near": "foot of the near post"
       },
-      "noPicture": "The court's picture can't be read: is the video whole?"
+      "noPicture": "The court's picture can't be read: is the video whole?",
+      "nameChars": "No “,”, “:” or “/”"
     },
     "doctor": {
       "open": "Diagnostics",
@@ -1928,7 +1930,13 @@
       "removeSponsor": "Remove this sponsor",
       "addSponsor": "Add a sponsor",
       "save": "Save",
-      "loading": "Loading…"
+      "loading": "Loading…",
+      "replaceTitle": "Start from {{name}}?",
+      "replaceText": "The current club (name, logo, colours, sponsors) will be replaced.",
+      "replace": "Replace",
+      "removeTitle": "Remove the club?",
+      "removeText": "Its name, logo, colours and sponsors will be erased.",
+      "remove": "Remove"
     },
     "confirm": "Confirm",
     "save": "Save",

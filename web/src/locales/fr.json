@@ -1649,7 +1649,8 @@
       "failed": "Import impossible.",
       "unreadable": "Vidéo illisible : {{name}}. Elle a peut-être été coupée (batterie vide).",
       "running": "Ce match est déjà en cours d'import.",
-      "mountFailed": "Lecteur inaccessible : vérifiez que la carte est bien insérée."
+      "mountFailed": "Lecteur inaccessible : vérifiez que la carte est bien insérée.",
+      "nameChars": "Sans « , » ni « : »"
     },
     "lens": {
       "open": "Calibrer la caméra",
@@ -1792,7 +1793,8 @@
         "post_far": "pied du poteau du fond",
         "post_near": "pied du poteau de devant"
       },
-      "noPicture": "Image du terrain illisible : la vidéo est-elle complète ?"
+      "noPicture": "Image du terrain illisible : la vidéo est-elle complète ?",
+      "nameChars": "Sans « , », « : » ni « / »"
     },
     "doctor": {
       "open": "Diagnostic",
@@ -1928,7 +1930,13 @@
       "removeSponsor": "Retirer ce sponsor",
       "addSponsor": "Ajouter un sponsor",
       "save": "Enregistrer",
-      "loading": "Chargement…"
+      "loading": "Chargement…",
+      "replaceTitle": "Partir de {{name}} ?",
+      "replaceText": "Le club actuel (nom, logo, couleurs, sponsors) sera remplacé.",
+      "replace": "Remplacer",
+      "removeTitle": "Retirer le club ?",
+      "removeText": "Son nom, son logo, ses couleurs et ses sponsors seront effacés.",
+      "remove": "Retirer"
     },
     "confirm": "Confirmer",
     "save": "Enregistrer",

@@ -43,7 +43,11 @@ export function CourtDialog({ match, onClose }: { match: string; onClose: (place
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose(false)}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-5xl">
+      <DialogContent
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-5xl"
+        // A click beside it keeps what was typed or clicked: it closes by its cross or Escape.
+        onInteractOutside={(event) => event.preventDefault()}
+      >
         <DialogHeader>
           <DialogTitle>{t('app.court.title')}</DialogTitle>
           <DialogDescription>{t(gyms?.length ? 'app.court.introKnown' : 'app.court.intro')}</DialogDescription>
@@ -180,6 +184,7 @@ export function CourtPlacer({ src, gyms, onFit }: { src: string; gyms: Gym[] | n
                 <option key={gym.name} value={gymLabel(gym.name)} />
               ))}
             </datalist>
+            {/[,:/]/.test(name) && <span className="text-sm font-normal text-muted-foreground">{t('app.court.nameChars')}</span>}
           </label>
           <Button type="submit" busy={!!fitting} disabled={!enough || !name.trim() || /[,:/]/.test(name)}>
             <Check aria-hidden />

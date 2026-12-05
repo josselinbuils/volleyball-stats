@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ImagePlus, LoaderCircle, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { ask } from '@/components/ask';
 import { ErrorNote } from '@/components/ErrorNote';
 import { Button } from '@/components/ui/button';
 import { Combobox, ComboboxChip, ComboboxChips, ComboboxChipsInput, ComboboxContent, ComboboxItem, ComboboxList, ComboboxValue, useComboboxAnchor } from '@/components/ui/combobox';
@@ -143,6 +144,21 @@ export function ClubDialog({ onClose }: { onClose: () => void }) {
       }
       setError(explain(t, r.error));
     });
+  // A theme, or none, replaces the club saved: asked first.
+  const start = async (id: string, name?: string) => {
+    const club = state !== null && state !== 'failed' && state.club;
+    if (
+      club &&
+      !(await ask(
+        name
+          ? { title: t('app.club.replaceTitle', { name }), text: t('app.club.replaceText'), confirm: t('app.club.replace'), danger: true }
+          : { title: t('app.club.removeTitle'), text: t('app.club.removeText'), confirm: t('app.club.remove'), danger: true },
+      ))
+    ) {
+      return;
+    }
+    await done(id === 'none' ? 'none' : `theme:${id}`, 'club/theme', { id });
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     void done('save', 'club', {
@@ -158,12 +174,8 @@ export function ClubDialog({ onClose }: { onClose: () => void }) {
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg"
-        // The names' list opens outside the dialog: picking in it does not close it.
-        onInteractOutside={(event) => {
-          if ((event.target as Element | null)?.closest('[data-slot=combobox-content]')) {
-            event.preventDefault();
-          }
-        }}
+        // A click beside it (the names' list among them, which opens outside it) keeps the form: it closes by its cross or Escape.
+        onInteractOutside={(event) => event.preventDefault()}
       >
         <DialogHeader>
           <DialogTitle>{t('app.club.title')}</DialogTitle>
@@ -189,11 +201,11 @@ export function ClubDialog({ onClose }: { onClose: () => void }) {
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-muted-foreground">{t('app.club.from')}</span>
               {state.themes.map((p) => (
-                <Button key={p.id} size="sm" variant="outline" busy={saving === `theme:${p.id}`} disabled={!!saving} onClick={() => void done(`theme:${p.id}`, 'club/theme', { id: p.id })}>
+                <Button key={p.id} size="sm" variant="outline" busy={saving === `theme:${p.id}`} disabled={!!saving} onClick={() => void start(p.id, p.name)}>
                   {p.name}
                 </Button>
               ))}
-              <Button size="sm" variant="outline" busy={saving === 'none'} disabled={!!saving} onClick={() => void done('none', 'club/theme', { id: 'none' })}>
+              <Button size="sm" variant="outline" busy={saving === 'none'} disabled={!!saving} onClick={() => void start('none')}>
                 {t('app.club.none')}
               </Button>
             </div>
