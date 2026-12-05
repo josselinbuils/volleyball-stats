@@ -82,7 +82,7 @@ const plain = (text: string) =>
     .toLocaleLowerCase();
 
 /** The entries whose label holds `text` (no accents, no case), the one it spells first, then those
- * wearing it; all of them for no text. */
+ * wearing it, ranked on the label's part before " · " (the player, not their team); all of them for no text. */
 export function matching<T extends { label: string; jersey?: number | null }>(entries: T[], text: string): T[] {
   const typed = plain(text);
   // What it spells, the jersey it gives, then a whole word or number ("5" in "Joueur 5", before "Joueur 15"), then a word's
@@ -90,8 +90,9 @@ export function matching<T extends { label: string; jersey?: number | null }>(en
   const sought = typed.trim();
   const inWord = (c: string | undefined) => c !== undefined && /[\p{L}\p{N}]/u.test(c);
   const rank = (e: T) => {
-    const label = plain(e.label);
-    if (label === typed) {
+    // The player's part only: a team's name ("BLANQUEFORT 2") would put all its players level with "Joueur 2".
+    const label = plain(e.label.split(' · ')[0]);
+    if (plain(e.label) === typed || label === typed) {
       return 0;
     }
     if (e.jersey != null && String(e.jersey) === sought) {

@@ -580,9 +580,11 @@ def set_name(match: Path, questions: "Questions", team: int, number: int, given:
     """player_names.json with identity `number` of `team` named `given` and its `jersey` number:
     the entries giving it its name renamed in place, the first holding the number; both None removes
     them. Entries of another name on it (two people joined) stay. A new entry refers to the
-    identity's longest piece not marked as someone else."""
+    identity's longest piece not marked as someone else. Named as another card of its team is
+    (`joined`), every piece of it is pinned to the name."""
     entries = identity.read_names(match)
-    shown = identity.named(questions.table, entries).get((team, number))
+    named = identity.named(questions.table, entries)
+    shown = named.get((team, number))
     mine = [e for e in entries if shown and identity.lookup(questions.table, e["ref"]["track"], e["ref"]["frame"]) == (team, number) and (e.get("name") or None) == shown["name"]]
     given = (given or "").strip() or None
     if not given and jersey is None:
@@ -592,7 +594,33 @@ def set_name(match: Path, questions: "Questions", team: int, number: int, given:
             e.update(name=given, jersey=jersey if k == 0 else None)
     else:
         entries.append({"ref": questions.ref(team, number), "name": given, "jersey": jersey})
+    if given and any(t == team and n != number and (v.get("name") or "").strip().casefold() == given.casefold() for (t, n), v in named.items()):
+        entries += joined(questions, team, number, given, entries)
     write_names(match, entries)
+
+
+def joined(questions: "Questions", team: int, number: int, given: str, entries: list[dict]) -> list[dict]:
+    """Entries pinning `given` on every piece of identity `number` of `team`, named as another of its cards is: one pin,
+    its longest piece, took only the pieces of the card seen at no moment the name's other card is, and the rest came
+    back unnamed at each apply, proposed another name (a card holding other people's pieces at those moments, 5 Dec).
+    Not the pieces marked as someone else, already pinned, or seen at once with a piece pinned to the name: an earlier
+    naming stands."""
+    rows: dict[int, list] = defaultdict(list)
+    for r in questions.table:
+        rows[r[0]].append(r)
+    held = set()
+    for e in entries:
+        ref = e["ref"]
+        if (e.get("name") or "").strip().casefold() == given.casefold() and rows[ref["track"]]:
+            held.add(tuple(min(rows[ref["track"]], key=lambda r: max(r[1] - ref["frame"], ref["frame"] - r[2], 0))[:3]))
+    out = []
+    for track, start, end, _, _ in questions.pieces(team, number):
+        if (track, start, end) in held or (track, start, end) in questions.avoid:
+            continue
+        if any(t != track and a <= end and start <= b for t, a, b in held):
+            continue
+        out.append({"ref": {"track": track, "frame": (start + end) // 2}, "name": given, "jersey": None})
+    return out
 
 
 def read_absent(match: Path) -> list[tuple[int, str]]:

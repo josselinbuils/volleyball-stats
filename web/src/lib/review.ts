@@ -56,6 +56,8 @@ export interface Question {
   rally?: number | null;
   touches?: ReportTouch[];
   winner?: Group | null;
+  /** A piece question's piece, for who it looks like (`likeliest`). */
+  piece?: Piece;
 }
 
 /** A touch of a reported rally: its player as "TEAM:IDENTITY" when known. */
@@ -428,9 +430,10 @@ export async function nearestPlayers(frame: number, type: string): Promise<strin
 }
 
 /** For each of a card's pieces (`pieceKey`), the other players ("TEAM:IDENTITY") with their chance to be in it, likeliest
- * first. */
-export async function likeliest(owner: { team: Group; identity: number }, pieces: Piece[]): Promise<Record<string, [string, number][]>> {
-  const response = await fetch(`likely?team=${owner.team}&identity=${owner.identity}&p=${pieces.map(pieceKey).join(',')}`);
+ * first; every player for no card (`identity` null: a question's piece). */
+export async function likeliest(owner: { team: Group; identity: number | null }, pieces: Piece[]): Promise<Record<string, [string, number][]>> {
+  const card = owner.identity === null ? '' : `&identity=${owner.identity}`;
+  const response = await fetch(`likely?team=${owner.team}${card}&p=${pieces.map(pieceKey).join(',')}`);
   if (!response.ok) {
     throw new Error(`likely: ${response.status}`);
   }

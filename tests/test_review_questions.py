@@ -237,3 +237,5 @@ def test_likely_gives_each_player_a_chance_less_for_one_on_court_meanwhile():
     assert [k for k, _ in found] == ["1:3", "1:2", "2:1"]
     assert sum(c for _, c in found) == pytest.approx(1, abs=0.01) and found[-1][1] < 0.01
     assert q.likely({"track": 9, "frame": 50}, (1, 1)) == []
+    # A question's piece, no card to leave out: its own card's player too.
+    assert [k for k, _ in q.likely({"track": 1, "frame": 50}, None)][0] == "1:1"

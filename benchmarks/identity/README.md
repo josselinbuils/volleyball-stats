@@ -179,3 +179,10 @@ has all six seen or in a break of 30 s or less between two seeing the same six (
 467 -> 480 and 488 -> 498/696, fourth 81 -> 82 and 89 -> 90/138. With every answer and the previous run, 3.8 to 7.0 min
 filled per match, 4 to 13 touches moved; the fourth's card made of other players' pieces 5.4 -> 3.6 min. Inside rallies
 only: 4.0 min there, the card 4.7 min (most of it between rallies).
+
+On 5 Dec, a card named as another card of its team is gets a pin on every piece (`review_answers.joined`), not one on
+its longest: on the 3 Dec match, Killian's second card (496 s, 370 s of it seen at once with his first one, other people
+there), re-run on a copy. With one pin, 237 s went to Killian and 258 s came back as a card of no one, proposed another
+name; with every piece pinned, all 496 s are his, and his first card gives up the 434 s that were other people at those
+moments (to two new cards). Taking a card's pieces by likeness to its pins rather than by length (`kept_cards`) changed
+nothing there (336 s unnamed either way) and lost 43 s of named pieces against 3: not kept.

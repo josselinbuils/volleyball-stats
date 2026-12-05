@@ -125,6 +125,21 @@ class TestNames:
 
         assert [(e["name"], e["jersey"]) for e in read_names(tmp_path)] == [("Paul", 7), ("Jean", 9), ("Paul", None)]
 
+    def test_named_as_another_card_every_piece_is_pinned(self, tmp_path):
+        # Killian named on card 3 (track 1); card 4 named Killian too: one pin took only its pieces seen at no moment
+        # card 3's are, the rest came back unnamed and proposed another name at each apply.
+        table = [(1, 0, 100, 1, 3), (2, 200, 300, 1, 4), (3, 50, 80, 1, 4), (4, 400, 450, 1, 4), (5, 500, 520, 1, 4)]
+        pieces = lambda team, number: sorted((r for r in table if r[3] == team and r[4] == number), key=lambda r: r[1] - r[2])
+        questions = SimpleNamespace(table=table, avoid={(5, 500, 520)}, pieces=pieces, ref=lambda team, number: {"track": 2, "frame": 250})
+        write_names(tmp_path, [{"ref": {"track": 1, "frame": 50}, "name": "Killian", "jersey": None}])
+
+        set_name(tmp_path, questions, 1, 4, "killian", None)
+
+        # Not the piece seen with Killian's pin (track 3), nor the one marked as someone else (track 5).
+        assert [e["ref"] for e in read_names(tmp_path)] == [{"track": 1, "frame": 50}, {"track": 2, "frame": 250}, {"track": 4, "frame": 425}]
+        set_name(tmp_path, questions, 1, 4, "", None)
+        assert [e["ref"] for e in read_names(tmp_path)] == [{"track": 1, "frame": 50}]
+
 
     def test_a_name_removed_or_proposal_cleared_is_absent_until_given_again(self, tmp_path):
         table = [(1, 0, 10, 1, 3), (2, 0, 10, 1, 4)]

@@ -472,8 +472,8 @@ class Questions:
             out.append({"track": track, "frame": frame, "crop": self.crop(track, frame)})
         return out
 
-    def likely(self, ref: Ref, owner: tuple[int, int]) -> list[tuple[str, float]]:
-        """The identities ("TEAM:IDENTITY") but `owner`, each with its chance to be the person in `ref`'s piece, likeliest
+    def likely(self, ref: Ref, owner: tuple[int, int] | None) -> list[tuple[str, float]]:
+        """The identities ("TEAM:IDENTITY") but `owner` (if any), each with its chance to be the person in `ref`'s piece, likeliest
         first: by how its card looks like the piece, less if it is on court meanwhile (nobody is in two places). Of 395
         pictures marked as someone else in five matches, 73% then had their player first, 85% in the first three; the
         chances said 28%, 49%, 71%, 87% were right 27%, 66%, 84%, 99% of the time."""
@@ -568,6 +568,8 @@ class Questions:
                 "seconds": c["seconds"], "contacts": c["contacts"], "clip": self.clip(track, start, end),
                 "crops": [self.crop(track, f) for f in picks],
                 "choices": [{"identity": n, **self.faces(c["team"], n)} for n in options],
+                # For who it looks like (`likely`).
+                "piece": {"track": track, "frame": mid(start, end)},
             })
             refs[qid] = {"piece": {"track": track, "frame": mid(start, end)}, "choices": [self.ref(c["team"], n) for n in options]}
         for c in self.candidates["merges"]:

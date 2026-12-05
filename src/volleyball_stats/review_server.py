@@ -882,8 +882,9 @@ class Review:
         return reply(found)
 
     def get_likely(self, q: dict) -> Reply:
-        """For each piece ("TRACK:FRAME", `p`) of a card, the other players likeliest to be in it first."""
-        owner = (int(q["team"][0]), int(q["identity"][0]))
+        """For each piece ("TRACK:FRAME", `p`) of a card, the other players likeliest to be in it first: every player
+        without a card (`identity`), as for a question's piece."""
+        owner = (int(q["team"][0]), int(q["identity"][0])) if "identity" in q else None
         refs = [dict(zip(("track", "frame"), map(int, k.split(":")))) for k in q.get("p", [""])[0].split(",") if k]
         with self.free():
             return reply({f"{r['track']}:{r['frame']}": self.questions.likely(r, owner) for r in refs})
