@@ -7,7 +7,8 @@ landmarks are the painted line intersections, taken at the line centers (lines a
 the model is off by up to 2.5 cm), plus the net post bases.
 
 A court is calibrated once from rough clicks, snapped to the painted lines of the video's median
-frame (players removed) and stored by name; later videos of the same court find it on their own.
+frame (players removed) and stored under its gym's name, a view per camera placement (`courts/GYM/VIDEO.json`); later
+videos of the same court find it on their own.
 
     uv run python -m volleyball_stats.court click VIDEO [--out CLICKS_JSON]
     uv run python -m volleyball_stats.court fit CLICKS_JSON VIDEO [--lens LENS_JSON] [--court NAME | --out PATH]
@@ -516,18 +517,31 @@ def match(image: np.ndarray, court: Calibration) -> tuple[Calibration | None, fl
     return calibration, found, accepted
 
 
+def views(courts: Path) -> list[Path]:
+    """The stored courts: each view of each gym (`GYM/VIDEO.json`, or `GYM.json` as stored before views). A court moved
+    into a gym's folder leaves `{"moved": GYM}` at its old place: newer than the backups' copy, it replaces it there
+    and on the other machine (the shared files are merged newest first, none removed)."""
+    return [p for p in sorted(courts.rglob("*.json")) if "moved" not in json.loads(p.read_text(encoding="utf-8"))]
+
+
+def gyms(courts: Path) -> list[str]:
+    """The gyms' names in `courts`, for a new view to join its gym's others."""
+    return sorted({p.relative_to(courts).parts[0].removesuffix(".json") for p in views(courts)})
+
+
 def find(image: np.ndarray, courts: Path, say=lambda _: None) -> Calibration | None:
-    """The stored court in `courts` that `image` matches best (`match`), None when none does; each court's score told
-    to `say`."""
+    """The stored court in `courts` that `image` matches best (`match`), None when none does: each of its `views`, its
+    score told to `say`."""
     best, best_found = None, 0.0
-    for path in sorted(courts.glob("*.json")):
+    for path in views(courts):
         court = Calibration.load(path)
         calibration, found, accepted = match(image, court)
+        name = path.relative_to(courts).with_suffix("").as_posix()
         if calibration is None:
-            say(f"{path.stem}: other frame size")
+            say(f"{name}: other frame size")
             continue
         say(
-            f"{path.stem}: line samples on lines {found:.0%}, {len(calibration.points)} landmarks snapped "
+            f"{name}: line samples on lines {found:.0%}, {len(calibration.points)} landmarks snapped "
             f"({len(court.points)} when calibrated), RMS {calibration.error:.1f} px -> {'match' if accepted else 'no match'}"
         )
         if accepted and found > best_found:
@@ -733,7 +747,7 @@ def main() -> None:
     fit_parser.add_argument("clicks", type=Path)
     fit_parser.add_argument("video", type=Path)
     fit_parser.add_argument("--lens", type=Path)
-    fit_parser.add_argument("--court", help="Name in the court library, defaults to the video name")
+    fit_parser.add_argument("--court", help="The gym's name in the court library: this video's view joins its others (defaults to the video's name)")
     fit_parser.add_argument("--courts", type=Path, default=COURTS)
     fit_parser.add_argument("--out", type=Path, help="Instead of the court library, or beside it with --court; its lines drawn on a .jpg beside it")
     fit_parser.add_argument("--background", type=Path, help="The median frame `auto --background` saved, instead of reading the video again")
@@ -772,7 +786,8 @@ def main() -> None:
             print(f"{name:20} {moved} {np.hypot(*(back - (point or click))):8.1f}")
         painted = f", attack lines painted at {calibration.attack:.2f} m" if calibration.attack != ATTACK else ""
         print(f"{len(calibration.points)}/{len(clicks)} snapped to the lines, RMS {calibration.error:.1f} px{painted}")
-        for out in [args.courts / f"{args.court or args.video.stem}.json"] * bool(args.court or not args.out) + [args.out] * bool(args.out):
+        library = [args.courts / args.court / f"{args.video.stem}.json"] if args.court else [args.courts / f"{args.video.stem}.json"] * (not args.out)
+        for out in library + [args.out] * bool(args.out):
             calibration.save(out)
             print(out)
         if args.out:

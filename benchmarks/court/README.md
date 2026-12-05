@@ -12,13 +12,13 @@ hand-located landmarks of two clips.
 ```bash
 uv run python -m volleyball_stats.court click data/match.mp4            # window: click the landmarks it names
 uv run python -m volleyball_stats.court fit outputs/court/match_clicks.json data/match.mp4 --court gym
-uv run python -m volleyball_stats.court auto data/next_match.mp4        # tries every outputs/courts/*.json
+uv run python -m volleyball_stats.court auto data/next_match.mp4        # tries every view of every gym in outputs/courts
 ```
 
 `click` shows the median frame (players removed) with a court sketch marking the landmark to click;
 `s` skips a hidden one, `u` undoes, Enter saves. `fit` prints, per landmark, how far it snapped or
-that it kept the click, and stores the court in `outputs/courts/<name>.json` (`--out` for another
-path) with the clicks, the snapped landmarks, the lines' colour and line samples for `auto`.
+that it kept the click, and stores the court in `outputs/courts/<gym>/<video>.json`, a view of that gym beside its
+others (`--out` for another path) with the clicks, the snapped landmarks, the lines' colour and line samples for `auto`.
 `grid` still writes a frame with a pixel grid for reading coordinates without a display.
 
 ## Run

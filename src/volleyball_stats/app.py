@@ -1028,6 +1028,10 @@ def handle(
                 return reply({"text": jobs.tail(LOG)})
             if route == "lens":
                 return reply(lens_state())
+            if route == "courts":
+                from volleyball_stats import court
+
+                return reply({"gyms": court.gyms(COURTS) if COURTS.is_dir() else []})
             if route == "board":
                 return board(), "image/png", 200
             if route == "placement":
