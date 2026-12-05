@@ -20,6 +20,9 @@ export function checkText(t: TFunction, check: Check): string {
       if (check.status === 'ok') {
         return check.version ? t('app.doctor.tools.ok', { version: check.version }) : t('app.doctor.tools.okPlain');
       }
+      if (check.status === 'warn') {
+        return t('app.doctor.tools.other', { version: check.version, wanted: check.wanted });
+      }
       return check.fetch && !check.command ? t('app.doctor.tools.fetch') : t('app.doctor.tools.missing', { tools: (check.missing as string[]).join(', ') });
     case 'gpu':
       return t(`app.doctor.gpu.${check.kind}`, { name: check.name });

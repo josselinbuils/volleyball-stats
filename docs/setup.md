@@ -40,8 +40,8 @@ To develop: `git clone https://github.com/josselinbuils/volleyball-stats && cd v
 
 `install.sh` does it all and starts the app (the `.dmg`'s app runs it too, or `./install.sh` in a developer's git
 checkout, which it keeps): uv (its own installer), the code from GitHub's archive
-(no git: the app then updates it by itself), the libraries, the models, and ffmpeg 9.1 on a Mac (no Homebrew, no
-password); on Linux and WSL2 ffmpeg and curl through apt. The code in `~/volleyball-stats` (`VOLLEYBALL_STATS_DIR` for another place),
+(no git: the app then updates it by itself), the libraries, the models, and ffmpeg 9.1 (no Homebrew, no
+password); on Linux and WSL2 curl through apt, and ffmpeg on ARM. The code in `~/volleyball-stats` (`VOLLEYBALL_STATS_DIR` for another place),
 `~/.local/bin/volleyball-stats` (`uv run stats`, carrying the PATH the tools were found on: a Mac's shortcut opens
 without Homebrew's). The app's start and the club's changes make the shortcut on that launcher again when
 `shortcut.VERSION` or the icon's colours change (`shortcut.py`), replacing the older `.bat` or `.command`: under WSL2 a
@@ -64,7 +64,7 @@ On a Windows PC with an NVIDIA GPU:
 ```bash
 wsl --install -d Ubuntu-24.04                     # in PowerShell, then reboot
 # in Ubuntu:
-sudo apt update && sudo apt install -y ffmpeg git
+sudo apt update && sudo apt install -y git         # ffmpeg: Diagnostics' download
 curl -LsSf https://astral.sh/uv/install.sh | sh
 git clone https://github.com/josselinbuils/volleyball-stats.git && cd volleyball-stats
 uv sync
@@ -106,10 +106,11 @@ pipes (`decode.popen`, 1 MB), files replaced while another process reads them (`
 Developer Mode, which nothing needs. Its ffmpeg gives pixels slightly unlike Ubuntu's 6.1: the same match can come
 out a rally apart ([easier.md](easier.md), step 7).
 
-ffmpeg where the system has none, on Windows and a Mac (`tools.py`): 9.1, Gyan's full build on Windows and Martin
-Riedl's on a Mac, each file checked by its sha256, in `~/.local/share/volleyball-stats/ffmpeg` and first on the PATH.
-Both GPL (x264). Diagnostics offers it with the models (`uv run python -m volleyball_stats.tools` by hand); Linux has
-apt's.
+ffmpeg where the system has none or another version, on Windows, a Mac and Linux on x86-64 (`tools.py`): 9.1, Gyan's
+full build on Windows, Martin Riedl's on a Mac, BtbN's on Linux and WSL2, each file checked by its sha256, in
+`~/.local/share/volleyball-stats/ffmpeg` and first on the PATH. All GPL (x264). Another version's scaler gives other
+pixels, enough to split a rally: Diagnostics warns of one and offers 9.1 with the models (`uv run python -m
+volleyball_stats.tools` by hand). Linux on ARM keeps apt's.
 
 On a Mac, by hand with Homebrew:
 
@@ -132,7 +133,7 @@ pipeline runs on its rules alone.
   from WSL2 is several times slower.
 - **One reading of the video:** `ffmpeg` decodes it once for both the ball and the players, on the
   graphics card (NVDEC) when it can, shrinking the frames to 1280 px before the models.
-  `sudo apt install ffmpeg` in WSL2 is enough for NVDEC.
+  The app's ffmpeg (Diagnostics' download) has NVDEC, in WSL2 too.
 - **Numbers read on the graphics card:** the jerseys and the score board (RapidOCR) run on it through
   `onnxruntime-gpu`, which `uv sync` installs on Linux and Windows in place of `onnxruntime`, with torch's CUDA
   libraries.

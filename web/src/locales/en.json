@@ -1814,6 +1814,7 @@
       "tools": {
         "ok": "ffmpeg {{version}} installed.",
         "okPlain": "ffmpeg installed.",
+        "other": "ffmpeg {{version}}: {{wanted}} to download, for the same results on every computer.",
         "fetch": "ffmpeg to download before the first analysis.",
         "missing": "Missing: {{tools}}. Install it in a terminal:"
       },

@@ -50,18 +50,20 @@ def install_command(packages: list[str]) -> str:
 
 def tools() -> dict:
     """ffmpeg, and git in a git checkout (an install without it updates from GitHub's archive). An ffmpeg the app
-    installs (Windows, macOS) comes with the models' download, no command."""
+    installs (`tools.wanted`) comes with the models' download, no command; another version than its own is a warning
+    (`wanted`: the version it brings)."""
     from volleyball_stats import tools as fetched
 
     # Fetched since this process started (the models' download).
     fetched.add_to_path()
     needed = ("ffmpeg", "ffprobe", "git") if (git_check.ROOT / ".git").exists() else ("ffmpeg", "ffprobe")
     missing = [t for t in needed if not shutil.which(t)]
-    fetch = any(t != "git" for t in missing) and fetched.fetchable()
+    fetch = fetched.wanted()
     packages = sorted({"git" if t == "git" else "ffmpeg" for t in missing if t == "git" or not fetch})
     return {
         "id": "tools",
-        "status": "error" if missing else "ok",
+        "status": "error" if missing else "warn" if fetch else "ok",
+        "wanted": fetched.VERSION,
         "missing": missing,
         "fetch": fetch,
         "version": None if "ffmpeg" in missing else fetched.version(),
@@ -204,13 +206,13 @@ def checks(data: Path = Path("data")) -> list[dict]:
 
 
 def fetch_models() -> None:
-    """ffmpeg where the app installs it and it is missing (`tools`), then each model missing, downloaded where the
+    """ffmpeg where the app installs it and it is missing or another version (`tools.wanted`), then each model missing, downloaded where the
     pipeline looks for it. The share told as it goes is the items done of those missing, ffmpeg's by its bytes (the
     libraries downloading the models show none)."""
     from volleyball_stats import ball, identity, jobs, pictures, tools as fetched
 
     missing = [p for p in model_files() if not p.exists()]
-    ffmpeg = fetched.fetchable() and not (shutil.which("ffmpeg") and shutil.which("ffprobe"))
+    ffmpeg = fetched.wanted()
     items = len(missing) + ffmpeg
     if ffmpeg:
         print(f"Downloading ffmpeg {fetched.VERSION}", flush=True)

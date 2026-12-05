@@ -6,7 +6,7 @@
 #
 # macOS, Ubuntu or Debian (apt), or Windows' Ubuntu (WSL2): uv (its own installer), the code from GitHub's archive (no git: updates.py,
 # the app then updating it by itself), the libraries, ffmpeg and the models (Diagnostics' download); on Linux and WSL2
-# ffmpeg and curl through apt. Run from a developer's git checkout (`./install.sh` in it), it keeps that checkout. The
+# curl through apt, and ffmpeg on ARM. Run from a developer's git checkout (`./install.sh` in it), it keeps that checkout. The
 # .dmg's app runs it so (packaging/macos). Then the launcher, and the app, which makes its shortcut (shortcut.py).
 set -e
 
@@ -32,10 +32,12 @@ else
 fi
 export PATH="$HOME/.local/bin:$PATH"
 
-# Linux and WSL2: ffmpeg (the app brings its own on a Mac and Windows) and curl through apt.
+# Linux and WSL2: curl through apt, and ffmpeg on ARM (the app brings its own elsewhere: tools.py).
 if [ "$(uname -s)" != Darwin ]; then
   missing=""
-  for tool in ffmpeg curl; do
+  needed=curl
+  [ "$(uname -m)" = x86_64 ] || needed="ffmpeg curl"
+  for tool in $needed; do
     command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
   done
   if [ -n "$missing" ]; then

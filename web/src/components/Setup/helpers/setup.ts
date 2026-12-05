@@ -9,9 +9,10 @@ export interface Check {
   closed?: boolean;
   missing?: string[] | number;
   command?: string | null;
-  // tools: ffmpeg missing comes with the models' download; the version found.
+  // tools: ffmpeg missing or another version comes with the models' download; the version found, the one it brings.
   fetch?: boolean;
   version?: string | null;
+  wanted?: string;
   kind?: 'cuda' | 'mps' | 'cpu' | 'driver' | 'torch';
   name?: string | null;
   gb?: number | null;
