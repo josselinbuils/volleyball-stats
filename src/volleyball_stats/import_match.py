@@ -155,14 +155,27 @@ def join(chapters: list[Chapter], target: Path, start: float | None, end: float 
     total = sum(c.duration for c in chapters)
     length = min(end or total, total) - (start or 0.0)
     flags = compacting(chapters)
-    reading = [*decode.hardware(chapters[0].path), "-f", "concat", "-safe", "0", "-i", str(listing)] if flags else ["-f", "concat", "-safe", "0", "-i", str(listing)]
-    try:
+
+    def write(flags: list[str] | None) -> None:
+        reading = [*decode.hardware(chapters[0].path), "-f", "concat", "-safe", "0", "-i", str(listing)] if flags else ["-f", "concat", "-safe", "0", "-i", str(listing)]
         copied(
             ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", *reading, "-map", "0:v:0", "-map", "0:a:0?", *([*flags, "-c:a", "copy"] if flags else ["-c", "copy"])]
             + ["-map_metadata", "0", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", "-y", str(part)],
             length,
             jobs.Stages(timings, ["encode" if flags else "copy", "index"], TOOK, scale=length),
         )
+
+    try:
+        try:
+            write(flags)
+        except subprocess.CalledProcessError:
+            if not flags:
+                raise
+            # The encoder passed its small test (`decode.nvenc`) but refused the match (the card's memory taken, an old
+            # driver): the camera's video copied as it is, as where nothing compacts.
+            print("The GPU could not compress the video: copied as it is", flush=True)
+            part.unlink(missing_ok=True)
+            write(None)
         made = probe(part)
         expected = min(end or total, total) - (start or 0.0)
         if abs(made.duration - expected) > CUT_TOLERANCE_S:
