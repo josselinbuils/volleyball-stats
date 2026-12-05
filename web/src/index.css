@@ -178,6 +178,10 @@
     scrollbar-gutter: auto;
     overflow: hidden;
   }
+  /* In a frame, the kept room shows as a bar of the frame's background: a frame leaves it unpainted. */
+  html.embedded {
+    scrollbar-gutter: auto;
+  }
   body {
     @apply bg-background text-foreground antialiased;
   }

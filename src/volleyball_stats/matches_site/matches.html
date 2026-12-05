@@ -15,6 +15,8 @@
         var dark = theme === 'dark' || theme === 'haikyu' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.classList.toggle('dark', dark);
         document.documentElement.classList.toggle('haikyu', theme === 'haikyu');
+        // In a frame (the portfolio's window), index.css drops the scrollbar's kept room: a frame leaves it unpainted.
+        document.documentElement.classList.toggle('embedded', window.self !== window.top);
         document.querySelector('meta[name="color-scheme"]').content = dark ? 'dark' : 'light';
       })();
     </script>
@@ -26,7 +28,7 @@
     <title>Statistiques</title>
     <script defer src="matches.js"></script>
     <script defer src="./assets/matches-CuOik3Uh.js"></script>
-    <link rel="stylesheet" href="./assets/style-CdWu_4S6.css">
+    <link rel="stylesheet" href="./assets/style-DJd7ybv3.css">
   </head>
   <body>
     <div id="root"></div>
