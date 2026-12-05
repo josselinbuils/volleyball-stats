@@ -499,7 +499,7 @@ export function Review({
     // In full screen's narrower column, the (at most three) pictures share its width: about as large as out of it.
     <div className={cn('flex flex-wrap gap-2', full && 'lg:grid lg:grid-cols-3 lg:items-start')} aria-label={t('review.outlined')}>
       {question.crops.map((src) => (
-        <img key={src} src={src} alt="" className={cn('h-56 rounded-md bg-muted ring-2 ring-[#ffd400]', full && 'lg:h-auto lg:w-full')} />
+        <img key={src} src={src} alt="" className={cn('h-64 rounded-md bg-muted ring-2 ring-[#ffd400]', full && 'lg:h-auto lg:w-full')} />
       ))}
     </div>
   );
@@ -707,7 +707,7 @@ export function Review({
                 {!full && header}
                 <CardContent
                   className={cn(
-                    'grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]',
+                    'grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]',
                     full && 'px-0 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,var(--video-w,1fr))_minmax(18rem,22rem)] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch lg:justify-center lg:gap-4',
                   )}
                 >
