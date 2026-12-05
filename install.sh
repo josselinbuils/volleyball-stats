@@ -48,7 +48,11 @@ if [ "$(uname -s)" != Darwin ]; then
 fi
 if ! command -v uv >/dev/null 2>&1; then
   say "Installation de uv…" "Installing uv…"
-  curl -LsSf https://astral.sh/uv/install.sh | sh
+  # Downloaded first: a cut download stops here (piped, `sh` would run what came and hide it).
+  curl -LsSf https://astral.sh/uv/install.sh -o "${TMPDIR:-/tmp}/uv-install.sh"
+  sh "${TMPDIR:-/tmp}/uv-install.sh"
+  rm -f "${TMPDIR:-/tmp}/uv-install.sh"
+  command -v uv >/dev/null 2>&1 || { say "uv n'a pas pu être installé." "uv could not be installed."; exit 1; }
   # Brought here: `stats uninstall` removes it too, with its cache and Pythons (app.UV_OURS).
   mkdir -p "$HOME/.local/share/volleyball-stats" && : >"$HOME/.local/share/volleyball-stats/uv-installed"
 fi

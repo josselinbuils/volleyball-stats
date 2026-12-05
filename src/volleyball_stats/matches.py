@@ -686,8 +686,9 @@ def feedback_address(url: str | None) -> str | None:
 
 def ssh_options(key: str) -> list[str]:
     """ssh's options for the server: its key, never a question (a server's host key is taken the first time, as after a
-    move to a new server, and refused if it changes later)."""
-    return ["-i", str(Path(key).expanduser()), "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=10"]
+    move to a new server, and refused if it changes later), a connection silent a minute dropped (else a stalled one
+    holds an upload, a backup or the reports' fetch for ever)."""
+    return ["-i", str(Path(key).expanduser()), "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=4"]
 
 
 def ssh_shell(key: str) -> str:

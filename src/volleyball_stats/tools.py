@@ -87,6 +87,7 @@ def unpack(archive: Path, into: Path) -> None:
         with zipfile.ZipFile(archive) as z:
             z.extractall(into)
     else:
+        into.mkdir(parents=True, exist_ok=True)
         subprocess.run(["tar", "-xf", str(archive), "-C", str(into)], check=True, capture_output=True, stdin=subprocess.DEVNULL)
 
 

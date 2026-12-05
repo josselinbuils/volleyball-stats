@@ -50,7 +50,13 @@ def write(path: Path, text: str) -> None:
 
 
 def account(outputs: Path) -> dict:
-    return files.read_json(folder(outputs) / ACCOUNT, {})
+    return json.loads(files.read_secret(folder(outputs) / ACCOUNT) or "{}")
+
+
+def write_account(outputs: Path, found: dict) -> None:
+    """ACCOUNT, which holds the token: only this user may read it (`files.write_secret`), as the videos' password."""
+    folder(outputs).mkdir(parents=True, exist_ok=True)
+    files.write_secret(folder(outputs) / ACCOUNT, json.dumps(found, indent=1) + "\n")
 
 
 def request(method: str, path: str, token: str | None = None, body: dict | None = None, data: bytes | None = None, timeout: float = TIMEOUT_S):
@@ -95,7 +101,7 @@ def connect(outputs: Path) -> str:
     if not CLIENT_ID:
         raise LookupError("netlify")
     ticket = request("POST", f"/oauth/tickets?client_id={urllib.parse.quote(CLIENT_ID)}")
-    write(folder(outputs) / ACCOUNT, json.dumps({"ticket": ticket["id"]}) + "\n")
+    write_account(outputs, {"ticket": ticket["id"]})
     return AUTHORIZE.format(ticket=urllib.parse.quote(ticket["id"]))
 
 
@@ -117,7 +123,7 @@ def check(outputs: Path) -> dict:
     token = request("POST", f"/oauth/tickets/{urllib.parse.quote(found['ticket'])}/exchange")["access_token"]
     made = make_site(token, club_name(outputs))
     found = {"token": token, "site": made["id"], "url": (made.get("ssl_url") or made["url"]).rstrip("/") + "/", "name": made["name"]}
-    write(folder(outputs) / ACCOUNT, json.dumps(found, indent=1) + "\n")
+    write_account(outputs, found)
     return found
 
 

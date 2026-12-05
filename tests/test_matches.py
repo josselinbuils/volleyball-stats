@@ -961,6 +961,7 @@ class TestSsh:
         """After a move, the first upload takes the new server's host key instead of failing (BatchMode never asks)."""
         options = matches.ssh_options("~/key")
         assert "StrictHostKeyChecking=accept-new" in options and "BatchMode=yes" in options and "~" not in options[1]
+        assert "ServerAliveInterval=15" in options, "a stalled connection is dropped"
 
     def test_rsync_keeps_a_key_path_with_spaces_whole(self, tmp_path):
         command = matches.upload_command({"key": "/Users/A B/key", "upload": "root@h:/site/"}, tmp_path, [])
