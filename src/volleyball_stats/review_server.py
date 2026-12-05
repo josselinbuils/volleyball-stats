@@ -487,8 +487,9 @@ class Review:
         """The review's page written: whether the online one is late read again."""
         self.online.update({k: v for k, v in hosted.read_hosted(self.match).items() if k in PAGE_STATE})
 
-    def picture(self, frame: int, box: tuple[int, int, int, int]) -> bytes:
-        path = self.kept / f"{CROP_PX}_{frame}_{'_'.join(map(str, box))}.jpg"
+    def picture(self, frame: int, box: tuple[int, int, int, int], card: bool = False) -> bytes:
+        """The player in `box` at `frame`, whole; or (`card`) framed as a card's picture (`pictures.face`), not upscaled."""
+        path = self.kept / f"{'card_' if card else ''}{CROP_PX}_{frame}_{'_'.join(map(str, box))}.jpg"
         if path.exists():
             return path.read_bytes()
         with decode.reader():
@@ -497,7 +498,11 @@ class Review:
             return b""
         x1, y1, x2, y2 = box
         mx, my = round((x2 - x1) * CROP_MARGIN), round((y2 - y1) * CROP_MARGIN)
-        part = image[max(0, y1 - my) : max(0, y2 + my), max(0, x1 - mx) : max(0, x2 + mx)]
+        if card:
+            scored = files.read_json(self.match / pictures.PHOTO_SCORES, {}).get("scores", {}).get(f"{frame}:{','.join(map(str, box))}")
+            part = pictures.face(image, box, scored[4] if scored and len(scored) == 6 else None)
+        else:
+            part = image[max(0, y1 - my) : max(0, y2 + my), max(0, x1 - mx) : max(0, x2 + mx)]
         if not part.size:
             return b""
         part = cv2.resize(part, (max(1, round(part.shape[1] * CROP_PX / part.shape[0])), CROP_PX), interpolation=cv2.INTER_CUBIC)
@@ -767,7 +772,7 @@ class Review:
         ones failed."""
         offered = self.match / pictures.PHOTO_CANDIDATES
         photos = {
-            who: [{**m, "crop": f"crop?f={m['frame']}&b={','.join(map(str, m['box']))}"} for m in found]
+            who: [{**m, "crop": f"crop?f={m['frame']}&b={','.join(map(str, m['box']))}&card=1"} for m in found]
             for who, found in (files.read_json(offered, {})).items()
         }
         return {"photos": photos, "photosPending": self.stale_photos.exists() and not self.photos_error, "photosError": self.photos_error}
@@ -876,7 +881,7 @@ class Review:
         return reply(found)
 
     def get_crop(self, q: dict) -> Reply:
-        body = self.picture(int(q["f"][0]), tuple(int(v) for v in q["b"][0].split(",")))
+        body = self.picture(int(q["f"][0]), tuple(int(v) for v in q["b"][0].split(",")), card="card" in q)
         return Reply(body, "image/jpeg") if body else Reply(b"", "text/plain", 404)
 
     def feedback(self, raw: bytes) -> Reply:
