@@ -87,6 +87,7 @@ export function MatchTab({
   const [now, setNow] = useState(0);
   const [seek, setSeek] = useState<{ time: number; n: number; play?: boolean }>();
   const [caption, setCaption] = useState<Caption | null>(null);
+  const [rallyLabel, setRallyLabel] = useState<string | null>(null);
   // The rallies as they stand with the corrections, on both bars.
   const [spans, setSpans] = useState<Span[]>(() => pageSpans(rallies, match.fps));
   const playing = useRef(false);
@@ -232,6 +233,7 @@ export function MatchTab({
               warned={warned}
               comments={comments}
               timeouts={timeouts}
+              title={rallyLabel}
               onSeek={(time) => go(time)}
             />
           </div>
@@ -261,6 +263,7 @@ export function MatchTab({
             checked={new Set(checked)}
             restorable={restorable}
             onCaption={setCaption}
+            onRallyLabel={setRallyLabel}
             questions={reports}
             onHandled={onHandled}
             saved={saved}

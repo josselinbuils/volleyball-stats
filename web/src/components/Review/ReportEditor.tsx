@@ -168,6 +168,7 @@ export function ReportEditor({
   checked,
   restorable,
   onCaption,
+  onRallyLabel,
   questions,
   onHandled,
   onWarnings,
@@ -224,6 +225,8 @@ export function ReportEditor({
   onRallies?: (rallies: Span[]) => void;
   /** The touch the video is on in its rally, as it stands with the corrections: to show over the video. */
   onCaption?: (caption: Caption | null) => void;
+  /** The video's rally, its number and times: the timeline's title. */
+  onRallyLabel?: (label: string | null) => void;
   saved: Partial<ReportChanges>;
   /** The owner's notes on the rallies, by their key. */
   comments: Record<number, string>;
@@ -632,6 +635,9 @@ export function ReportEditor({
     (splits.includes(shown[k].key) ? ` · ${t('review.reportRallyNew')}` : '') +
     (toReplay(k) ? ` · ${t('review.reportRedo')}` : '') +
     (calledWrong(k) ? ` · ${t('review.reportWrongCall')}` : '');
+  const hereLabel = rally ? rallyLabel(here) : null;
+  useEffect(() => onRallyLabel?.(hereLabel), [hereLabel]);
+  useEffect(() => () => onRallyLabel?.(null), []);
   // Joined only to the next rally of its set.
   const canJoin = shown[here + 1]?.set === rally?.set;
 
@@ -1345,7 +1351,6 @@ export function ReportEditor({
       </div>
       {rally && (
         <div className="grid gap-3">
-          <p className="text-sm font-medium">{rallyLabel(here)}</p>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
             <span className="flex flex-wrap items-center gap-2">
               {t('review.reportWinner')}
