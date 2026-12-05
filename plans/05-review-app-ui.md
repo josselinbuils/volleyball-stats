@@ -50,6 +50,8 @@ for `web/src/components/Review/`.
 
 ## REV-03 "Annuler" after a server restart empties every waiting correction
 
+- **State**: done 5 Dec (`undo_lost`: refused with a message, e7aab54f)
+
 - **Type**: data-loss
 - **Impact**: high — one click on the undo arrow loses all the Match tab's corrections since the last apply, while their rallies stay ticked as checked.
 - **Effort**: S (under an hour)
@@ -94,6 +96,8 @@ for `web/src/components/Review/`.
 - **Check**: correct a touch, reload within two seconds: the correction is there; `npm test`, `uv run pytest -q`.
 
 ## REV-05 The review's requests lose the server's reason: one generic failure for everything
+
+- **State**: done 5 Dec for `post` and `Review` (reasons, 409 shapes, no answer: e7aab54f, 904e7f55); `Names`, `Pictures`, `ReviewHeader`, `Elsewhere`, `SiteTab` still say the generic failure
 
 - **Type**: bug
 - **Impact**: medium — "busy", "updating" and "no answer" all read as the same unexplained failure, so the owner retries blindly; against the `ErrorNote` + `explain` rule.
