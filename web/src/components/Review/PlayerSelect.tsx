@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { GROUPS, groupName, match, type Group } from '@/lib/match';
 import type { Named } from '@/lib/review';
+import { useFormat } from '@/lib/format';
 import { OptionList, useFieldPlace } from '@/components/Review/OptionList';
 import { jerseyOf, matching, pictureOf, playerOptions, type NameOf } from '@/components/Review/helpers/players';
 
@@ -19,6 +20,7 @@ export function PlayerSelect({
   nameOf,
   exclude,
   likely = [],
+  chances,
   notPlayer = false,
   autoFocus = false,
   openOnFocus = true,
@@ -35,6 +37,8 @@ export function PlayerSelect({
   exclude?: { team: Group; identity: number };
   /** Players ("TEAM:IDENTITY") listed first, in this order: those likely on court. */
   likely?: string[];
+  /** Each player's chance ("TEAM:IDENTITY": 0 to 1) to be the one, shown beside them from 1%. */
+  chances?: Record<string, number>;
   notPlayer?: boolean;
   autoFocus?: boolean;
   /** Whether the list opens with the focus, or only once typing starts (the field focused first). */
@@ -50,6 +54,7 @@ export function PlayerSelect({
   onChange: (value: string) => void;
 }) {
   const { t } = useTranslation();
+  const { pct } = useFormat();
   const list = useId();
   const field = useRef<HTMLInputElement>(null);
   const { options, value: shown } = playerOptions(players, nameOf, exclude, value);
@@ -58,7 +63,7 @@ export function PlayerSelect({
     const k = likely.indexOf(key);
     return k < 0 ? likely.length : k;
   };
-  const entries: { key: string; label: string; picture?: string; jersey?: number | null }[] = [
+  const entries: { key: string; label: string; picture?: string; jersey?: number | null; aside?: string }[] = [
     ...(notPlayer ? [{ key: 'not_player', label: t('review.notPlayer') }] : []),
     ...GROUPS.flatMap((g) =>
       options
@@ -66,8 +71,10 @@ export function PlayerSelect({
         .map((p) => {
           const name = nameOf(p.team, p.identity);
           const jersey = jerseyOf(p, players, nameOf);
+          const chance = chances?.[`${p.team}:${p.identity}`] ?? 0;
           return {
             key: `${p.team}:${p.identity}`,
+            aside: chance >= 0.01 ? pct(chance) : undefined,
             picture: pictureOf(p, nameOf, Object.values(match.people)),
             jersey,
             label: `${jersey === null ? '' : `#${jersey} `}${name ?? t('player', { n: p.identity })} · ${groupName(t, g)}`,

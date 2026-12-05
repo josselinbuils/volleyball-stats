@@ -84,7 +84,7 @@ export function Pictures({
   const gone = pieces.length > 0 && pieces.every((p) => odd.has(pieceKey(p)));
   useEffect(() => onGone?.(gone), [gone, onGone]);
   // Who each picture likely shows, first in its list: without, the list keeps its order.
-  const [likely, setLikely] = useState<Record<string, string[]>>({});
+  const [likely, setLikely] = useState<Record<string, [string, number][]>>({});
   const keys = pieces.map(pieceKey).join(',');
   useEffect(() => {
     let mounted = true;
@@ -138,7 +138,8 @@ export function Pictures({
                   players={players}
                   nameOf={nameOf}
                   exclude={owner}
-                  likely={likely[key]}
+                  likely={likely[key]?.map(([who]) => who)}
+                  chances={likely[key] && Object.fromEntries(likely[key])}
                   notPlayer
                   autoFocus={typing === key}
                   tall

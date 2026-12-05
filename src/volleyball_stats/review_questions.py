@@ -58,6 +58,12 @@ def mid(start: int, end: int) -> int:
     return (start + end) // 2
 
 
+# A picture's chance to show a player (`Questions.likely`): a softmax of how alike they look over LIKENESS_SPREAD, less
+# BUSY_PENALTY for one on court meanwhile; both fitted on 395 past marks, the same leaving out any one of the five matches.
+LIKENESS_SPREAD = 0.025
+BUSY_PENALTY = 2.0
+
+
 class Questions:
     """The review's questions from a match folder's identities, candidates and player tracks."""
 
@@ -466,20 +472,26 @@ class Questions:
             out.append({"track": track, "frame": frame, "crop": self.crop(track, frame)})
         return out
 
-    def likely(self, ref: Ref, owner: tuple[int, int]) -> list[str]:
-        """The identities ("TEAM:IDENTITY") but `owner`, the likeliest to be the person in `ref`'s piece first: those
-        on court at no moment of it first (nobody is in two places), each by how its card looks like the piece. Of
-        249 pictures marked as someone else in five matches, 71% then had their player first, 84% in the first three."""
+    def likely(self, ref: Ref, owner: tuple[int, int]) -> list[tuple[str, float]]:
+        """The identities ("TEAM:IDENTITY") but `owner`, each with its chance to be the person in `ref`'s piece, likeliest
+        first: by how its card looks like the piece, less if it is on court meanwhile (nobody is in two places). Of 395
+        pictures marked as someone else in five matches, 73% then had their player first, 85% in the first three; the
+        chances said 28%, 49%, 71%, 87% were right 27%, 66%, 84%, 99% of the time."""
         piece, rows = self.segment_of(ref), self.look_rows.get(ref["track"])
-        if not piece or not rows:
+        if not piece or not rows or not self.vectors:
             return []
         # The embedded piece holding the frame, else the nearest: a split in the review cuts one in several.
         frame = ref["frame"]
         look = self.looks[min(rows, key=lambda r: max(r[0] - frame, frame - r[1], 0))[2]].astype(np.float32)
         track, start, end = piece
         busy = {(t, n) for k, a, b, t, n in self.table if n and k != track and a <= end and start <= b}
-        scores = {k: float(v @ look) for k, v in self.vectors.items() if k != owner}
-        return [f"{t}:{n}" for t, n in sorted(scores, key=lambda k: (k in busy, -scores[k]))]
+        keys = [k for k in self.vectors if k != owner]
+        if not keys:
+            return []
+        logits = np.array([float(self.vectors[k] @ look) / LIKENESS_SPREAD - BUSY_PENALTY * (k in busy) for k in keys])
+        chances = np.exp(logits - logits.max())
+        chances /= chances.sum()
+        return [(f"{t}:{n}", round(float(c), 3)) for c, (t, n) in sorted(zip(chances, keys), key=lambda x: -x[0])]
 
     def together(self, team: int, number: int, names: dict) -> set[str]:
         """The names of this match's named players on court during more than TOGETHER of identity

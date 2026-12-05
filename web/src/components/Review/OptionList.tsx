@@ -8,6 +8,8 @@ export interface Option {
   picture?: string;
   /** Shown after the label, fainter. */
   hint?: string;
+  /** Shown at the row's end, fainter: a number, aligned with the other rows'. */
+  aside?: string;
 }
 
 /** Where the list of the `field` goes while `open`: it sits over the page, under the field, and
@@ -80,6 +82,7 @@ export function OptionList({
             ))}
           {o.label}
           {o.hint && <span className="text-muted-foreground">{o.hint}</span>}
+          {o.aside && <span className="ml-auto pl-2 text-muted-foreground tabular-nums">{o.aside}</span>}
         </li>
       ))}
     </ul>,
