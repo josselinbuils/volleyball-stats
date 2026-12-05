@@ -578,9 +578,22 @@ def plan(page: dict, site: Path, stamp: str = "") -> dict[str, dict]:
     return out
 
 
-def tracking_stamp(match: Path) -> str:
-    """Which tracking the films stand on: another run of the pipeline moves them."""
-    return "-".join(f"{p.stat().st_size}:{p.stat().st_mtime_ns}" for p in (match / "players.csv", match / "ball.csv") if p.exists())
+def tracking_stamp(match: Path, legacy: bool = False) -> str:
+    """Which tracking the films stand on: another run of the pipeline moves them. By the files' sizes and times to the
+    second, all a pull keeps (the Mac's openrsync drops the nanoseconds): a film made on one machine stays made on the
+    other. `legacy`: to the nanosecond, the stamp of the films made until 6 Dec."""
+    return "-".join(f"{p.stat().st_size}:{p.stat().st_mtime_ns if legacy else int(p.stat().st_mtime)}" for p in (match / "players.csv", match / "ball.csv") if p.exists())
+
+
+def is_made(made: dict, name: str, film: dict, folder: Path, legacy: str) -> bool:
+    """Whether the film `name` as planned is the one in `folder` its manifest (`made`) names: by its hash, or the hash it
+    had on the tracking's `legacy` stamp.
+    ponytail: `legacy` goes once the films made before 6 Dec are made again."""
+    hashed = made.get(name, {}).get("hash")
+    if not (folder / film["file"]).exists() or not hashed:
+        return False
+    before = {k: v for k, v in film.items() if k not in ("hash", "file")} | {"stamp": legacy}
+    return hashed in (film["hash"], hashlib.sha256(json.dumps(before, sort_keys=True).encode()).hexdigest()[:12])
 
 
 def manifest(match: Path) -> dict:
@@ -599,10 +612,10 @@ def status(match: Path) -> dict:
     page = read_page(match / "review")
     if not page or not page.get("positions"):
         return out
-    made = manifest(match)
+    made, legacy = manifest(match), tracking_stamp(match, legacy=True)
     for name, film in plan(page, match / "review", tracking_stamp(match)).items():
         out[kind_of(name)]["total"] += 1
-        if made.get(name, {}).get("hash") != film["hash"] or not (match / FILMS / film["file"]).exists():
+        if not is_made(made, name, film, match / FILMS, legacy):
             out[kind_of(name)]["stale"].append(name)
     return out
 
@@ -1445,7 +1458,8 @@ def build(match: Path, video: Path, court: Path, staged: Callable[[str | None], 
     made = manifest(match)
     folder = match / FILMS
     folder.mkdir(exist_ok=True)
-    todo = [n for n, f in films.items() if kind in (None, kind_of(n)) and (n in names if names else made.get(n, {}).get("hash") != f["hash"] or not (folder / f["file"]).exists())]
+    legacy = tracking_stamp(match, legacy=True)
+    todo = [n for n, f in films.items() if kind in (None, kind_of(n)) and (n in names if names else not is_made(made, n, f, folder, legacy))]
     if not todo:
         return []
     staged("filmsBall")

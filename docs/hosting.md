@@ -163,7 +163,8 @@ The app's "Site" tab (on the list, `#site`, `server.py`, `SiteTab.tsx` in `app.j
   in, data.js's `v` renewed, 0.1 s against 18-28 s for the Haillan match; byte for byte its rebuild's, on 18 Nov). Its
   inputs are one digest in the hosted folder's `made.json` (`matches.made_from`, 1.5 s): the Python code, the match's
   folder (what hosting, syncing and opening the review write aside), the review's page data without its `v`, the video,
-  court, copies, `publish.json` and the club's theme. Online with the pages, the mirror brings it back with those another
+  court, copies, `publish.json` and the club's theme; files of 8 MB or more by their size and time to the second, all a
+  pull keeps (the Mac's openrsync drops the nanoseconds). Online with the pages, the mirror brings it back with those another
   machine built. A change of the page alone (31 of the last 80 commits) or of another match no longer rebuilds them; a
   change of the Python code still rebuilds all.
 - A match rebuilt computes its data once for both pages (`web.computed`, `build`'s `made`): on the Haillan match 8.7 s
@@ -322,7 +323,8 @@ rsync -rt --delete -e "ssh -i ~/.ssh/id_ed25519_ovh" outputs/hosted/ root@<OVH I
   the speed (3.3 s), still and pushing in on it, with the page's "Dedans" / "Dehors" card (`Maker.call_card`).
 - Only behind the page's password (the owner's rule): `web.copy_films` puts them only beside a page with the video, and
   `matches.host` refuses to upload a video outside a `video/` folder or a film that opens without the password.
-- Files in `outputs/matches/MATCH/films/`, in the backup (a pull brings them); a film of a name no longer on the page (a
+- Files in `outputs/matches/MATCH/films/`, in the backup (a pull brings them; the tracking they stand on is stamped by its
+  files' sizes and times to the second, `film.tracking_stamp`, so a pulled match's films stay made); a film of a name no longer on the page (a
   renamed player's) is deleted at the next page build (`web.copy_films`).
 - The commentary's voice: each upload first makes the missing audio in `outputs/matches/MATCH/voice/`
   (`matches.make_voice`), the build takes it (a line no longer true of the match is left out).
