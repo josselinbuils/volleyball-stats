@@ -549,9 +549,15 @@ def overlay(image: np.ndarray, calibration: Calibration) -> np.ndarray:
 OUTSIDE = 0.2
 
 
-def check_image(image: np.ndarray, calibration: Calibration, width: int = 1280) -> np.ndarray:
+# Pixels at 720p: a click placed by hand the drawn court misses by more is ringed in red on the check picture, a line to where
+# the court puts it (a good one: 1-2 px; Bègles' attack lines fitted at 3 m, 7).
+MISSED_PX = 3.0
+
+
+def check_image(image: np.ndarray, calibration: Calibration, width: int = 1280, clicks: Points | None = None) -> np.ndarray:
     """`overlay` on a copy `width` pixels wide, its lines thick enough to see there; a line leaving the picture goes on
-    in red over a grey margin around it, as far as OUTSIDE."""
+    in red over a grey margin around it, as far as OUTSIDE. Of `clicks` (placed by hand), those the lines miss by MISSED_PX
+    are ringed in red: what to place again, rather than lines that seem moved."""
     scale = width / image.shape[1]
     shrunk = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
     h, w = shrunk.shape[:2]
@@ -567,6 +573,13 @@ def check_image(image: np.ndarray, calibration: Calibration, width: int = 1280) 
         for (p, q), a, b in zip(zip(path, path[1:]), seen, seen[1:]):
             colour = (0, 255, 255) if a and b else (60, 60, 255)
             cv2.line(out, tuple((p + origin).astype(int)), tuple((q + origin).astype(int)), colour, 2 if a and b else 3, cv2.LINE_AA)
+    lined = [n for n in clicks or {} if not n.startswith("post")]
+    for name, back in zip(lined, calibration.to_image(calibration.landmarks(lined)) if lined else []):
+        click = np.asarray(calibration.points.get(name) or clicks[name], float)
+        if np.hypot(*(back - click)) * 720 / image.shape[0] > MISSED_PX:
+            at, to = tuple((click * scale + origin).astype(int)), tuple((back * scale + origin).astype(int))
+            cv2.line(out, at, to, (60, 60, 255), 2, cv2.LINE_AA)
+            cv2.circle(out, at, 9, (60, 60, 255), 2, cv2.LINE_AA)
     return out
 
 
@@ -763,7 +776,7 @@ def main() -> None:
             calibration.save(out)
             print(out)
         if args.out:
-            cv2.imwrite(str(args.out.with_suffix(".jpg")), check_image(image, calibration))
+            cv2.imwrite(str(args.out.with_suffix(".jpg")), check_image(image, calibration, clicks=clicks))
     elif args.command == "auto":
         image = background(args.video)
         if args.background:

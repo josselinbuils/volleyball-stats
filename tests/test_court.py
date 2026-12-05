@@ -316,3 +316,15 @@ def test_a_gym_s_attack_lines_are_drawn_where_they_are_painted():
         found = court.fit_painted(clicks, lens)
         assert found.attack == pytest.approx(painted, abs=0.006) and found.error < 0.5
         assert court.fit_painted(clicks).attack == court.ATTACK
+
+
+def test_the_check_picture_rings_the_clicks_the_lines_miss():
+    """A click the fitted court misses is shown, in red, rather than lines that seem moved away from it."""
+    view = court.Calibration(np.array([[60.0, -10.0, 640.0], [0.0, -20.0, 400.0], [0.0, -0.01, 1.0]]))
+    clicks = {n: tuple(view.to_image(np.array([xy]))[0]) for n, xy in court.LANDMARKS.items() if not n.startswith("post")}
+    image = np.zeros((720, 1280, 3), np.uint8)
+    red = lambda picture: int(((picture[..., 2] > 200) & (picture[..., 0] < 100) & (picture[..., 1] < 100)).sum())  # noqa: E731
+    assert red(court.check_image(image, view, clicks=clicks)) == 0
+    clicks["attack_left_near"] = (clicks["attack_left_near"][0] + 15, clicks["attack_left_near"][1])
+    assert red(court.check_image(image, view, clicks=clicks)) > 50
+
