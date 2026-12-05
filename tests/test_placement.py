@@ -88,7 +88,7 @@ class TestTest:
         assert placement.test(tmp_path / "clip.mp4", tmp_path) == {"found": False}
         assert (tmp_path / placement.FOLDER / placement.BACKGROUND).exists() and not (tmp_path / placement.FOLDER / placement.VERDICT).exists()
 
-        monkeypatch.setattr(court, "calibrate", lambda image, clicks, lens, reach: found)
+        monkeypatch.setattr(court, "calibrate", lambda image, clicks, lens, hand: found)
         verdict = placement.fit({"corner_left_far": [1, 2]}, "gym", tmp_path)
         assert verdict["found"] and verdict["ok"] and (tmp_path / "courts" / "gym.json").exists()
         assert json.loads((tmp_path / placement.FOLDER / placement.VERDICT).read_text(encoding="utf-8")) == verdict
