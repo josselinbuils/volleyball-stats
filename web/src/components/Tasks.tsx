@@ -26,7 +26,9 @@ function detail(t: TFunction, task: Task): string | null {
   if (!task.stage) {
     return null;
   }
-  return task.kind === 'review' ? t(`review.stage.${task.stage}`, { defaultValue: task.stage }) : t(`server.stage.${task.stage}`, { n: task.n, of: task.of, defaultValue: '' }) || null;
+  // The analysis tells the review's stages (its card says them so), the update its own.
+  const words = task.kind === 'review' || task.kind === 'pipeline' ? 'review' : task.kind === 'learn' ? 'update' : 'server';
+  return t(`${words}.stage.${task.stage}`, { n: task.n, of: task.of, defaultValue: '' }) || null;
 }
 
 /** The share done, as the bars say it: never 100 % before the end. */

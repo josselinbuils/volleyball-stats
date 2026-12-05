@@ -1946,6 +1946,8 @@
     "logEmpty": "Nothing written yet.",
     "video": "The video could not load.",
     "updating": "The matches are being updated: try again once it ends.",
+    "running": "Already running: try again once it ends.",
+    "undoLost": "Can't undo since the review restarted: correct the rally by hand.",
     "newerCode": "The code online comes from a newer app: update the app."
   },
   "tasks": {

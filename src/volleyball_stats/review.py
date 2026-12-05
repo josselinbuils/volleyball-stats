@@ -309,6 +309,13 @@ def rebuilt(match: Path, video: Path, court: Path, theme: str = web.CLUB) -> Non
     files.write_text(match / APPLIED, json.dumps(state(match, log)))
 
 
+def undo_lost(log: list[dict], history: list[dict]) -> bool:
+    """Whether undoing now would lose corrections: without `history` (the server restarted), the last answer is the Match
+    tab's save not applied, which carries every correction waiting (`superseded` emptied the earlier ones)."""
+    last = log[-1] if log else {}
+    return not history and last.get("choice") == "report" and any((last.get("changes") or {}).values()) and not last.get("applied", True)
+
+
 def undo(log: list[dict], history: list[dict]) -> tuple[list[dict], list[dict] | None, str | None, bool]:
     """The answers as they were before the last change of `history` ({"log", "names": None unless
     it moved names, "applied": whether an apply followed it}, popped), else (`history` empty: the

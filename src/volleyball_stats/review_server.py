@@ -27,7 +27,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 import cv2
 
 from volleyball_stats import app, applog, awake, decode, feedback, film, files, first_steps, git_check, hosted, identity, jobs, matches, netlify, network, pictures, presence, rename, review_time, sync, timeouts, web
-from volleyball_stats.review import APPLIED, STALE_PHOTOS, TIMINGS, TOOK, applied_too, commented, due, eta, locked, pinned, read_comments, undo, unlocked, waiting, write_comments
+from volleyball_stats.review import APPLIED, STALE_PHOTOS, TIMINGS, TOOK, applied_too, commented, due, eta, locked, pinned, read_comments, undo, undo_lost, unlocked, waiting, write_comments
 from volleyball_stats.review_answers import (
     ROSTER,
     checked,
@@ -1234,7 +1234,10 @@ class Review:
         files.write_text(self.computed, json.dumps(state(match, log)))
         return self.answered(log, rebuilt=True)
 
-    def post_undo(self, e: Edit, body: dict) -> None:
+    def post_undo(self, e: Edit, body: dict) -> Reply | None:
+        # Refused rather than every correction waiting lost (`undo_lost`).
+        if undo_lost(e.log, self.history):
+            return reply({"error": "undoLost"}, 400)
         if self.history or e.log:
             e.log, e.renamed, e.undone, e.undo_applied = undo(e.log, self.history)
 

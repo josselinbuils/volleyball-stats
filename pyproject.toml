@@ -38,6 +38,10 @@ voice = [
     "soundfile>=0.14.0",
 ]
 
+[tool.pytest.ini_options]
+# A passed test's folders go at once: three runs kept took 230 MB of /tmp (and more on the matches' drive).
+tmp_path_retention_policy = "failed"
+
 [tool.uv]
 # One onnxruntime per machine: both packages install the same module.
 override-dependencies = ["onnxruntime; sys_platform != 'linux' and (sys_platform != 'win32' or platform_machine != 'AMD64')"]

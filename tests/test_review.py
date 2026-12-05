@@ -21,6 +21,7 @@ from volleyball_stats.review import (
     read_comments,
     to_apply,
     undo,
+    undo_lost,
     unlocked,
     waiting,
     write_comments,
@@ -527,6 +528,14 @@ class TestUndo:
         # After a restart; answers saved before the flag count as applied.
         assert undo([self.a, self.b], []) == ([self.a], None, "odd:1:0", False)
         assert undo([{"id": "piece:2:0"}], []) == ([], None, "piece:2:0", True)
+
+    def test_refuses_after_a_restart_to_take_away_the_save_carrying_every_correction(self):
+        """Each Match tab save empties the earlier ones: dropping the last after a restart lost them all."""
+        carrier = {"id": "report:edit", "choice": "report", "changes": {"touches": [{"rally": 1}]}, "applied": False}
+        assert undo_lost([self.a, carrier], [])
+        assert not undo_lost([self.a, carrier], [{"log": [self.a], "names": None, "applied": False}])
+        assert not undo_lost([self.a, {**carrier, "applied": True}], []) and not undo_lost([self.a, {**carrier, "changes": {"touches": []}}], [])
+        assert not undo_lost([], []) and not undo_lost([self.a, self.b], [])
 
 
 class TestPooledRuns:

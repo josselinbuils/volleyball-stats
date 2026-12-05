@@ -49,3 +49,15 @@ describe('serverBusy', () => {
     expect(seen.at(-1)).toBeNull();
   });
 });
+
+describe('post', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('throws a refusal with its reason, a 409 without players to join included', async () => {
+    const answer = (status: number, body: object) => ({ ok: false, status, json: async () => body, clone: () => answer(status, body) });
+    vi.stubGlobal('fetch', async () => answer(409, { error: 'updating' }));
+    await expect(post('answer', {})).rejects.toMatchObject({ refused: 'updating' });
+    vi.stubGlobal('fetch', async () => answer(400, { error: 'undoLost' }));
+    await expect(post('undo', {})).rejects.toMatchObject({ refused: 'undoLost' });
+  });
+});
