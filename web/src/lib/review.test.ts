@@ -59,5 +59,9 @@ describe('post', () => {
     await expect(post('answer', {})).rejects.toMatchObject({ refused: 'updating' });
     vi.stubGlobal('fetch', async () => answer(400, { error: 'undoLost' }));
     await expect(post('undo', {})).rejects.toMatchObject({ refused: 'undoLost' });
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    await expect(post('answer', {})).rejects.toMatchObject({ refused: 'network' });
   });
 });
