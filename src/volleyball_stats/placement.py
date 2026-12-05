@@ -10,6 +10,7 @@ for the near players not to hide the far ones (recording.md: on the net's line, 
 
 import argparse
 import json
+from datetime import date
 from pathlib import Path
 
 import cv2
@@ -140,8 +141,8 @@ def test(video: Path, outputs: Path, tell: jobs.Share = jobs.quiet) -> dict:
 
 
 def fit(clicks: dict, name: str, outputs: Path) -> dict:
-    """The court of the test placed from rough `clicks` on its picture, fitted with its camera's lens, stored as `name`
-    in the courts (the match filmed there finds it alone) and judged."""
+    """The court of the test placed from rough `clicks` on its picture, fitted with its camera's lens, stored as a view of
+    the gym `name` in the courts (the match filmed there finds it alone) and judged."""
     from volleyball_stats import lens
 
     folder = outputs / FOLDER
@@ -154,7 +155,7 @@ def fit(clicks: dict, name: str, outputs: Path) -> dict:
     if known and list(known["camera"]["size"]) != [image.shape[1], image.shape[0]]:
         known = None
     calibration = court.calibrate(image, {n: tuple(p) for n, p in clicks.items()}, known, hand=True)
-    calibration.save(outputs / "courts" / f"{name}.json")
+    calibration.save(outputs / "courts" / name / f"test-{date.today().isoformat()}.json")
     return verdict(folder, image, calibration)
 
 

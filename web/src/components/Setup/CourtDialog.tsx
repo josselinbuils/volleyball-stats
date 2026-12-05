@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { Check, EyeOff, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
@@ -55,6 +55,11 @@ export function CourtPlacer({ src, onFit }: { src: string; onFit: (clicks: Click
   const [unreadable, setUnreadable] = useState(false);
   const [lens, setLens] = useState<{ x: number; y: number } | null>(null);
   const [name, setName] = useState('');
+  // The gyms already stored, offered as the name: the same name adds this view to that gym's others.
+  const [gyms, setGyms] = useState<string[]>([]);
+  useEffect(() => {
+    void call<{ gyms?: string[] }>('courts').then((r) => setGyms(r.gyms ?? []));
+  }, []);
   const [error, setError] = useState<Explained | null>(null);
   const current = nextLandmark(done.length);
   const clicks: Clicks = Object.fromEntries(done.flatMap((p, k) => (p ? [[LANDMARKS[k][0], p]] : [])));
@@ -153,7 +158,12 @@ export function CourtPlacer({ src, onFit }: { src: string; onFit: (clicks: Click
         <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
           <label className="grid min-w-0 flex-1 gap-1 font-medium">
             {t('app.court.name')}
-            <input required value={name} onChange={(e) => setName(e.target.value)} className={INPUT} />
+            <input required list="gyms" value={name} onChange={(e) => setName(e.target.value)} className={INPUT} />
+            <datalist id="gyms">
+              {gyms.map((gym) => (
+                <option key={gym} value={gym} />
+              ))}
+            </datalist>
           </label>
           <Button type="submit" busy={!!fitting} disabled={!enough || !name.trim() || /[,:/]/.test(name)}>
             <Check aria-hidden />

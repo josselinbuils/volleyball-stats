@@ -1,11 +1,12 @@
 import json
+from dataclasses import replace
 
 import cv2
 import numpy as np
 import pytest
 
 from volleyball_stats import court
-from volleyball_stats.court import LANDMARKS, LINES, UNSNAPPED, Calibration, Clicks, calibrate, distort, draw_grid, fit, magnifier, match, overlay, pinhole, refine, undistort
+from volleyball_stats.court import LANDMARKS, LINES, UNSNAPPED, Calibration, Clicks, calibrate, distort, draw_grid, find, fit, gyms, magnifier, match, overlay, pinhole, refine, undistort
 
 
 class TestFit:
@@ -172,6 +173,19 @@ class TestSnapping:
         other = cv2.warpPerspective(image, cv2.getPerspectiveTransform(np.float32([[0, 0], [1280, 0], [0, 720], [1280, 720]]), np.float32([[300, 100], [980, 100], [0, 720], [1280, 720]])), (1280, 720))
         assert not match(other, court)[2]
         assert not match(np.full_like(image, 128), court)[2]
+
+    def test_finds_a_court_among_its_gym_s_views_and_the_courts_stored_before_views(self, tmp_path):
+        image, truth = self.image()
+        court = calibrate(image, self.clicks(truth))
+        court.save(tmp_path / "gym" / "match.json")
+        replace(court, size=[3840, 2160]).save(tmp_path / "gym" / "other_camera.json")
+        replace(court, size=[3840, 2160]).save(tmp_path / "hall.json")
+        (tmp_path / "old.json").write_text('{"moved": "gym"}', encoding="utf-8")
+        said = []
+
+        assert find(image, tmp_path, said.append) is not None
+        assert [s.split(":")[0] for s in said] == ["gym/match", "gym/other_camera", "hall"]
+        assert gyms(tmp_path) == ["gym", "hall"]
 
     def test_a_snap_beyond_the_reach_keeps_the_click(self):
         image, truth = self.image()

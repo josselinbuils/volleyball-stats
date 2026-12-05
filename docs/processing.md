@@ -47,7 +47,8 @@ uv run python -m volleyball_stats.court auto VIDEO           # next matches on a
 uv run python -m volleyball_stats.court grid VIDEO [--frame N] [--crop X,Y,W,H] [--scale N]   # a frame with a labelled pixel grid
 ```
 
-- **First match on a court:** `click`, then `fit`. It writes `outputs/courts/NAME.json`.
+- **First match on a court:** `click`, then `fit`. It writes `outputs/courts/NAME/VIDEO.json`, a view of that gym: a
+  camera placed elsewhere in the same gym adds another, under the same name.
 - **Next matches on that court:** `auto` recognises it, even when the stand moved a little. It
   writes `outputs/court/VIDEO.json`.
 
