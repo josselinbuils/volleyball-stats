@@ -405,6 +405,10 @@ match (the owner's rule, 8 Nov: no machine holds one).
 - A push stopped once the server moved its version on, before this machine noted it (the review stopped or restarted
   mid-copy, 15 Nov: the PC then "changed on both sides" against itself): a `sending` mark left in `.sync.json` before
   the commit lets the next check or push take the server's version as this machine's own (`sync.settle`).
+- A pull cut off (wifi, the app closed) leaves the folder part old, part new: a `pulling` mark in `.sync.json`, written
+  before the copy, makes the next check or push bring it again (this machine's changes still set aside), and the match
+  never reads as changed here, so "Celle d'ici" can never send it over the server's. Its files go in place together at
+  the end (`--delay-updates`).
 - One process of a machine sends or brings a match at a time, the others waiting (`sync.alone`: a lock in
   `outputs/.sync_locks/`, freed by the system when its process stops); the server tells machines apart, not processes. On
   21 Nov the review's timer and the Site tab's "Sauvegarder maintenant" sent the same matches together: one refused as

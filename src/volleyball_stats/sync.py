@@ -138,8 +138,10 @@ def own(match: Path) -> bool:
 
 
 def changed(match: Path) -> bool:
-    """Whether the match changed here since this machine last pushed or pulled it."""
-    return match.exists() and any(match.iterdir()) and local(match)["signature"] != list(backup.signature([match]))
+    """Whether the match changed here since this machine last pushed or pulled it. Not while a bringing cut off left it
+    half replaced (`pulling`): the server's copy is the one to bring again, never this one to send over it."""
+    state = local(match)
+    return match.exists() and any(match.iterdir()) and not state.get("pulling") and state["signature"] != list(backup.signature([match]))
 
 
 def remember(match: Path, version: int, signature: tuple[int, float] | None) -> None:
@@ -176,6 +178,9 @@ def check(match: Path) -> dict | None:
     if config is None or not own(match):
         return None
     try:
+        if cut := local(match).get("pulling"):
+            pull(match.name, files.root(match), cut.get("copy"))
+            return None
         found = remote(config, "status", match.name, timeout=CHECK_S)
         if not found["day"] or found["version"] == local(match)["version"] or settle(match, found):
             return None
@@ -229,6 +234,9 @@ def push(match: Path, force: bool = False, changed_only: bool = False) -> bool:
     processes may have just sent it). Whether it was sent."""
     if not own(match):
         raise RuntimeError(f"a copy of {local(match)['folder']}: only that one is sent")
+    if cut := local(match).get("pulling"):
+        pull(match.name, files.root(match), cut.get("copy"))
+        return False
     with alone(match):
         if changed_only and not changed(match):
             return False
@@ -491,9 +499,14 @@ def pull(name: str, outputs: Path = DEFAULT_OUTPUTS, copy: str | None = None) ->
         if name not in found:
             raise LookupError(name)
         match.mkdir(parents=True, exist_ok=True)
-        aside = ["--backup", f"--backup-dir=backup-sync-{time.strftime('%Y%m%d-%H%M%S')}"] if copy or changed(match) else []
+        cut = local(match).get("pulling") or {}
+        set_aside = bool(copy or cut.get("aside") or changed(match))
+        aside = ["--backup", f"--backup-dir=backup-sync-{time.strftime('%Y%m%d-%H%M%S')}"] if set_aside else []
         day = f"{backup.ROOT}/{copy or found[name]['day']}"
-        rsync(config, f"{day}/{name}/", match, "--delete", *[f"--exclude={p}" for p in backup.SKIP], *aside)
+        # A bringing cut off (wifi, the app closed) leaves the folder part old, part new: marked, it is brought again
+        # (`check`, `push`), never sent as this machine's (`changed`). The files changed go in place together at the end.
+        files.write_text(match / STATE, json.dumps({**local(match), "pulling": {"copy": copy, "aside": set_aside}}) + "\n")
+        rsync(config, f"{day}/{name}/", match, "--delete", "--delay-updates", *[f"--exclude={p}" for p in backup.SKIP], *aside)
         remember(match, found[name]["version"], None if copy else backup.signature([match]))
     relative_copies(match)
     merge_shared(outputs, config, copy or found[name]["day"], roster=False)

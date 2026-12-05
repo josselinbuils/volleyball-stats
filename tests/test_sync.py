@@ -335,3 +335,49 @@ class TestServer:
         assert sync.server(tmp_path) == {"upload": "root@h:/site/", "key": "k2", "url": "https://x/"}
         (tmp_path / sync.SERVER).write_text(json.dumps({"upload": "root@h:/other/", "key": "k2"}), encoding="utf-8")
         assert sync.server(tmp_path)["upload"] == "root@h:/other/"
+
+
+class TestCutPull:
+    @staticmethod
+    def setup(tmp_path, monkeypatch, fail: bool):
+        match = tmp_path / "outputs" / "matches" / "m"
+        match.mkdir(parents=True)
+        (match / "answers.json").write_text("old", encoding="utf-8")
+        sync.remember(match, 2, backup.signature([match]))
+        (match / "answers.json").write_text("changed here", encoding="utf-8")
+        calls = []
+
+        def rsync(config, source, target, *options, times=True):
+            calls.append(options)
+            (target / "answers.json").write_text("server's", encoding="utf-8")
+            if fail:
+                raise RuntimeError("connection closed")
+
+        monkeypatch.setattr(sync, "server", lambda outputs: {"upload": "root@host:/site/"})
+        monkeypatch.setattr(sync, "remote", lambda *a, **k: {"matches": {"m": {"day": "2026-11-08", "version": 3}}})
+        monkeypatch.setattr(sync, "rsync", rsync)
+        monkeypatch.setattr(sync, "merge_shared", lambda *a, **k: None)
+        monkeypatch.setattr(sync, "merge_roster", lambda *a, **k: None)
+        return match, calls
+
+    def test_a_bringing_cut_off_is_brought_again_never_sent_as_this_machines(self, tmp_path, monkeypatch):
+        match, calls = self.setup(tmp_path, monkeypatch, fail=True)
+        with pytest.raises(RuntimeError):
+            sync.pull("m", match.parent.parent)
+
+        assert not sync.changed(match) and sync.local(match)["version"] == 2
+        assert "--delay-updates" in calls[0] and any(o.startswith("--backup-dir") for o in calls[0])
+        brought = []
+        monkeypatch.setattr(sync, "pull", lambda name, outputs, copy=None: brought.append(name))
+        assert sync.push(match) is False and sync.check(match) is None and brought == ["m", "m"]
+
+    def test_brought_again_it_still_sets_this_machines_changes_aside(self, tmp_path, monkeypatch):
+        match, calls = self.setup(tmp_path, monkeypatch, fail=True)
+        with pytest.raises(RuntimeError):
+            sync.pull("m", match.parent.parent)
+        monkeypatch.setattr(sync, "rsync", lambda config, source, target, *options, times=True: calls.append(options))
+
+        sync.pull("m", match.parent.parent)
+
+        assert any(o.startswith("--backup-dir") for o in calls[1])
+        assert "pulling" not in sync.local(match) and sync.local(match)["version"] == 3 and not sync.changed(match)
