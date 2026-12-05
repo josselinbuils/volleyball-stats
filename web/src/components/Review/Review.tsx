@@ -39,6 +39,7 @@ import {
 import { Status } from '@/components/Review/Status';
 import { ClipVideo } from '@/components/Review/ClipVideo';
 import { Pictures } from '@/components/Review/Pictures';
+import { PictureRow } from '@/components/Review/PictureRow';
 import { Conflicts } from '@/components/Review/Conflicts';
 import { PieceConflict } from '@/components/Review/PieceConflict';
 import { RunFailure } from '@/components/Review/RunFailure';
@@ -476,7 +477,7 @@ export function Review({
   const failed = error && <ErrorNote {...(error === true ? {} : error)} className="rounded-lg border border-destructive px-3 py-2 text-sm" />;
   // Above the video, or in full screen atop the answers.
   const who = question && (question.kind === 'piece' || question.kind === 'touch') && (
-    <label className={cn('grid max-w-md gap-1 text-sm font-medium', !full && 'lg:col-span-2')}>
+    <label className={cn('grid gap-1 text-sm font-medium', !full && 'max-w-md')}>
       {t('review.whoIs')}
       <PlayerSelect
         key={question.id}
@@ -494,14 +495,92 @@ export function Review({
     </label>
   );
   const note = question && <p className="text-[13px] text-muted-foreground">{t(question.reason === 'ace' ? 'review.aceNote' : `review.${question.kind}Note`)}</p>;
-  // Beside the video under the answers, or on a narrow screen (out of full screen) under the video, seen before answering.
-  const crops = question && question.crops.length > 0 && (
-    // In full screen's narrower column, the (at most three) pictures share its width: about as large as out of it.
-    <div className={cn('flex flex-wrap gap-2', full && 'lg:grid lg:grid-cols-3 lg:items-start')} aria-label={t('review.outlined')}>
-      {question.crops.map((src) => (
-        <img key={src} src={src} alt="" className={cn('h-64 rounded-md bg-muted ring-2 ring-[#ffd400]', full && 'lg:h-auto lg:w-full')} />
-      ))}
-    </div>
+  // As tall as the column's width allows, up to a third of the screen in full screen: what tells the player.
+  const crops = question && question.crops.length > 0 && <PictureRow crops={question.crops} max={full ? '45vh' : '20rem'} label={t('review.outlined')} />;
+  // Beside the video: who, the pictures; the answers under the video then, else beside it (in full screen too).
+  const side = Boolean(who || crops || question?.kind === 'merge');
+  const stacked = full || !side;
+  // The answers at their labels' width, wrapping; one under the other in a column beside the video.
+  const answerRow = cn('flex flex-wrap gap-2 *:grow', stacked && 'lg:grid lg:grid-cols-1');
+  // The answers' buttons.
+  const answers = question && (
+    <>
+      {question.kind === 'rally' ? (
+        <div className={answerRow}>
+          <AnswerButton icon={<Check aria-hidden />} label={t('review.isRally')} hint="1" choice={'rally'} answering={answering} onAnswer={(c) => void answer(c)} />
+          <AnswerButton icon={<CirclePause aria-hidden />} label={t('review.notPlay')} hint="P" choice={'not_play'} answering={answering} onAnswer={(c) => void answer(c)} />
+          <AnswerButton icon={<HelpCircle aria-hidden />} label={t('review.skip')} hint="S" choice={'skip'} answering={answering} onAnswer={(c) => void answer(c)} />
+        </div>
+      ) : question.kind === 'touch' ? (
+        <div className={answerRow}>
+          {question.proposed != null && (
+            <AnswerButton
+              icon={<Check aria-hidden />}
+              label={t('review.touchProposed', { name: nameOf(question.team, question.proposed) ?? t('player', { n: question.proposed }) })}
+              hint="1"
+              choice={`player:${question.team}:${question.proposed}`}
+              answering={answering}
+              onAnswer={(c) => void answer(c)}
+            />
+          )}
+          <AnswerButton
+            icon={<CircleOff aria-hidden />}
+            label={t(question.reason === 'ace' ? 'review.aceNobody' : 'review.nobody')}
+            hint="X"
+            choice={'nobody'}
+            answering={answering}
+            onAnswer={(c) => void answer(c)}
+          />
+          <AnswerButton icon={<CirclePause aria-hidden />} label={t('review.notPlay')} hint="P" choice={'not_play'} answering={answering} onAnswer={(c) => void answer(c)} />
+          <AnswerButton icon={<HelpCircle aria-hidden />} label={t('review.skip')} hint="S" choice={'skip'} answering={answering} onAnswer={(c) => void answer(c)} />
+        </div>
+      ) : question.kind === 'piece' ? (
+        <div className="grid gap-3">
+          <div className={answerRow}>
+            <AnswerButton icon={<UserX aria-hidden />} label={t('review.notPlayer')} hint="X" choice={'not_player'} answering={answering} onAnswer={(c) => void answer(c)} />
+            <AnswerButton icon={<Scissors aria-hidden />} label={t('review.cut')} hint="C" choice={'cut'} answering={answering} onAnswer={(c) => void answer(c)} />
+            <AnswerButton icon={<HelpCircle aria-hidden />} label={t('review.skip')} hint="S" choice={'skip'} answering={answering} onAnswer={(c) => void answer(c)} />
+          </div>
+          <p className="m-0 text-[13px] text-muted-foreground">{t('review.cutNote')}</p>
+        </div>
+      ) : (
+        <div className={answerRow}>
+          <AnswerButton icon={<Check aria-hidden />} label={t('review.same')} hint="1" choice={'same'} answering={answering} onAnswer={(c) => void answer(c)} />
+          <AnswerButton icon={<Users aria-hidden />} label={t('review.different')} hint="2" choice={'different'} answering={answering} onAnswer={(c) => void answer(c)} />
+          <AnswerButton icon={<HelpCircle aria-hidden />} label={t('review.skip')} hint="S" choice={'skip'} answering={answering} onAnswer={(c) => void answer(c)} />
+        </div>
+      )}
+    </>
+  );
+  // A merge's two players' pictures.
+  const pictures =
+    question?.kind === 'merge' ? (
+      <>
+        {question.choices.map((c) => (
+          <div key={c.identity} className="grid gap-2 rounded-lg border bg-card p-3">
+            <Pictures crops={c.crops} pieces={c.pieces} owner={{ team: question.team, identity: c.identity }} players={current} nameOf={nameOf} onSaved={onSaved} onError={() => setError(true)} />
+            <p className="m-0 text-sm font-medium">{nameOf(question.team, c.identity) ?? t('player', { n: c.identity })}</p>
+          </div>
+        ))}
+      </>
+    ) : (
+      crops
+    );
+  const video = question && (
+    <ClipVideo
+      key={`${question.id}${showOther}`}
+      clip={showOther && question.other ? question.other : question.clip}
+      width={width}
+      height={height}
+      timeRef={clipTime}
+      extra={
+        document.fullscreenEnabled && (
+          <VideoButton label={t(full ? 'review.exitFullScreen' : 'review.fullScreen')} onClick={toggleFull}>
+            {full ? <Minimize aria-hidden /> : <Maximize aria-hidden />}
+          </VideoButton>
+        )
+      }
+    />
   );
   // Atop the card, or in full screen atop the column beside the video.
   const header = question && (
@@ -707,102 +786,40 @@ export function Review({
                 {!full && header}
                 <CardContent
                   className={cn(
-                    'grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]',
-                    full && 'px-0 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,var(--video-w,1fr))_minmax(18rem,22rem)] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch lg:justify-center lg:gap-4',
+                    'grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]',
+                    full &&
+                      'px-0 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,var(--video-w,1fr))_minmax(22rem,min(36rem,38vw))] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch lg:justify-center lg:gap-4',
                   )}
                 >
-                  {!full && who}
-                  <div className={cn('grid min-w-0 gap-3', full && 'max-lg:mx-auto max-lg:w-full max-lg:max-w-[calc((100vh-14rem)*16/9)] lg:min-h-0 lg:grid-rows-[minmax(0,1fr)]')}>
-                    <ClipVideo
-                      key={`${question.id}${showOther}`}
-                      clip={showOther && question.other ? question.other : question.clip}
-                      width={width}
-                      height={height}
-                      timeRef={clipTime}
-                      extra={
-                        document.fullscreenEnabled && (
-                          <VideoButton label={t(full ? 'review.exitFullScreen' : 'review.fullScreen')} onClick={toggleFull}>
-                            {full ? <Minimize aria-hidden /> : <Maximize aria-hidden />}
-                          </VideoButton>
-                        )
-                      }
-                    />
-                    {!full && (
-                      <div className="grid gap-3">
+                  {/* On a narrow screen out of full screen, both columns' parts in one: who, the video, the pictures, the answers. */}
+                  <div className={cn('grid min-w-0 gap-3', full ? 'max-lg:mx-auto max-lg:w-full max-lg:max-w-[calc((100vh-14rem)*16/9)] lg:min-h-0 lg:grid-rows-[minmax(0,1fr)]' : 'max-lg:contents')}>
+                    {full ? (
+                      video
+                    ) : (
+                      <div className="grid min-w-0 gap-3 max-lg:order-2">
+                        {video}
                         {shows}
-                        {crops && <div className="lg:hidden">{crops}</div>}
+                      </div>
+                    )}
+                    {!full && side && (
+                      <div className="grid gap-3 max-lg:order-4">
+                        {answers}
                         {note}
                       </div>
                     )}
                   </div>
                   {/* Its scroll would cut the fields' focus ring: room for it, the column where it was. */}
-                  <div className={cn('grid content-start gap-3', full && 'lg:-m-1 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:p-1')}>
+                  <div className={cn('grid content-start gap-3', full ? 'lg:-m-1 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:p-1' : 'max-lg:contents')}>
                     {full && header}
                     {full && shows}
-                    {full && who}
-                    {question.kind === 'rally' ? (
-                      <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-1">
-                        <AnswerButton icon={<Check aria-hidden />} label={t('review.isRally')} hint="1" choice={'rally'} answering={answering} onAnswer={(c) => void answer(c)} />
-                        <AnswerButton icon={<CirclePause aria-hidden />} label={t('review.notPlay')} hint="P" choice={'not_play'} answering={answering} onAnswer={(c) => void answer(c)} />
-                        <AnswerButton icon={<HelpCircle aria-hidden />} label={t('review.skip')} hint="S" choice={'skip'} answering={answering} onAnswer={(c) => void answer(c)} />
+                    {who && <div className="grid max-lg:order-1">{who}</div>}
+                    {pictures && <div className="grid gap-3 max-lg:order-3">{pictures}</div>}
+                    {(full || !side) && (
+                      <div className="grid gap-3 max-lg:order-4">
+                        {answers}
+                        {note}
                       </div>
-                    ) : question.kind === 'touch' ? (
-                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
-                        {question.proposed != null && (
-                          <AnswerButton
-                            icon={<Check aria-hidden />}
-                            label={t('review.touchProposed', { name: nameOf(question.team, question.proposed) ?? t('player', { n: question.proposed }) })}
-                            hint="1"
-                            choice={`player:${question.team}:${question.proposed}`}
-                            answering={answering}
-                            onAnswer={(c) => void answer(c)}
-                          />
-                        )}
-                        <AnswerButton
-                          icon={<CircleOff aria-hidden />}
-                          label={t(question.reason === 'ace' ? 'review.aceNobody' : 'review.nobody')}
-                          hint="X"
-                          choice={'nobody'}
-                          answering={answering}
-                          onAnswer={(c) => void answer(c)}
-                        />
-                        <AnswerButton icon={<CirclePause aria-hidden />} label={t('review.notPlay')} hint="P" choice={'not_play'} answering={answering} onAnswer={(c) => void answer(c)} />
-                        <AnswerButton icon={<HelpCircle aria-hidden />} label={t('review.skip')} hint="S" choice={'skip'} answering={answering} onAnswer={(c) => void answer(c)} />
-                      </div>
-                    ) : question.kind === 'piece' ? (
-                      <div className="grid gap-3">
-                        <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-1">
-                          <AnswerButton icon={<UserX aria-hidden />} label={t('review.notPlayer')} hint="X" choice={'not_player'} answering={answering} onAnswer={(c) => void answer(c)} />
-                          <AnswerButton icon={<Scissors aria-hidden />} label={t('review.cut')} hint="C" choice={'cut'} answering={answering} onAnswer={(c) => void answer(c)} />
-                          <AnswerButton icon={<HelpCircle aria-hidden />} label={t('review.skip')} hint="S" choice={'skip'} answering={answering} onAnswer={(c) => void answer(c)} />
-                        </div>
-                        <p className="m-0 text-[13px] text-muted-foreground">{t('review.cutNote')}</p>
-                      </div>
-                    ) : (
-                      <>
-                        {question.choices.map((c) => (
-                          <div key={c.identity} className="grid gap-2 rounded-lg border bg-card p-3">
-                            <Pictures
-                              crops={c.crops}
-                              pieces={c.pieces}
-                              owner={{ team: question.team, identity: c.identity }}
-                              players={current}
-                              nameOf={nameOf}
-                              onSaved={onSaved}
-                              onError={() => setError(true)}
-                            />
-                            <p className="m-0 text-sm font-medium">{nameOf(question.team, c.identity) ?? t('player', { n: c.identity })}</p>
-                          </div>
-                        ))}
-                        <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-1">
-                          <AnswerButton icon={<Check aria-hidden />} label={t('review.same')} hint="1" choice={'same'} answering={answering} onAnswer={(c) => void answer(c)} />
-                          <AnswerButton icon={<Users aria-hidden />} label={t('review.different')} hint="2" choice={'different'} answering={answering} onAnswer={(c) => void answer(c)} />
-                          <AnswerButton icon={<HelpCircle aria-hidden />} label={t('review.skip')} hint="S" choice={'skip'} answering={answering} onAnswer={(c) => void answer(c)} />
-                        </div>
-                      </>
                     )}
-                    {full && note}
-                    {full ? crops : crops && <div className="max-lg:hidden">{crops}</div>}
                   </div>
                 </CardContent>
               </Card>
