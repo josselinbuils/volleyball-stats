@@ -305,7 +305,7 @@ export function ReviewHeader({
           {/* On the club's band when there is one. */}
           {!match.club && <Settings />}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <Tip label={t('review.undo')}>
             <Button
               variant="ghost"
@@ -408,7 +408,13 @@ export function ReviewHeader({
                 ) : undefined
               }
             >
-              <Button busy={busy === 'apply'} disabled={busy !== null} onClick={() => run('apply')}>
+              {/* Two lines on a phone rather than past the screen's edge. */}
+              <Button
+                className="max-sm:h-auto max-sm:min-h-8 max-sm:shrink max-sm:py-1 max-sm:text-left max-sm:whitespace-normal"
+                busy={busy === 'apply'}
+                disabled={busy !== null}
+                onClick={() => run('apply')}
+              >
                 <Check aria-hidden />
                 {busy === 'apply'
                   ? t('review.applying')
