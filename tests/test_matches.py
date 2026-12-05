@@ -990,6 +990,21 @@ class TestMadeFrom:
         (match / "rallies.csv").write_text("start_frame\n2\n", encoding="utf-8")
         assert made() != first
 
+    def test_a_big_file_brought_by_a_pull_without_its_nanoseconds_changes_nothing(self, tmp_path, monkeypatch):
+        match, court = tmp_path / "m", tmp_path / "court.json"
+        match.mkdir()
+        monkeypatch.setattr(matches, "MADE_BIG", 4)
+        (match / "players.csv").write_text("frame\n1\n", encoding="utf-8")
+        os.utime(match / "players.csv", ns=(1_700_000_000_123_456_789,) * 2)
+        made = lambda: matches.made_from(match, tmp_path / "m.mp4", court, "aspom", {"video": False})  # noqa: E731
+        first = made()
+
+        os.utime(match / "players.csv", ns=(1_700_000_000_000_000_000,) * 2)
+
+        assert made() == first
+        os.utime(match / "players.csv", ns=(1_700_000_001_000_000_000,) * 2)
+        assert made() != first
+
 
 class TestUpdateAll:
     def test_puts_a_new_match_online_its_video_copies_made_first(self, tmp_path, monkeypatch):

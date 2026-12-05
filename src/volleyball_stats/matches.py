@@ -68,7 +68,7 @@ KEY = re.compile(r"[0-9a-f]{64}")
 MADE = "made.json"
 # What `made_from` leaves out of a match folder: what hosting, syncing and opening the review write without a change of the
 # match, and the review page's copy of the page's code (its data counts, without its `v`); files from MADE_BIG bytes count
-# by their size and time, not their content.
+# by their size and time to the second, not their content.
 MADE_SKIP = (PASSWORD, "hosted.json", "hosted_page.json", ".sync.json", "review_timings.json", *tables.CACHES, "photos_stale", "site", "before-rerun", "backup-*", "*.tmp", "tracking_parts")
 MADE_REVIEW = ("assets", "scene3d.js", "review-app.js", "index.html", "data.js")
 MADE_BIG = 8 << 20
@@ -802,13 +802,14 @@ def removed_pages(itemized: str, rebuilt: list[str], redirects: dict[str, str] |
 
 def made_from(match: Path, video: Path, court: Path, theme: str, config: dict) -> str:
     """What a match's hosted pages are built from, as one digest: the Python code, the match's folder (`MADE_SKIP` aside), the
-    review's page data, its video and court, the copies and the settings of `config`, the club's theme."""
+    review's page data, its video and court, the copies and the settings of `config`, the club's theme. Its big files by
+    their times to the second, all a pull keeps (the Mac's openrsync drops the nanoseconds)."""
     digest = hashlib.sha256()
 
     def add(path: Path, name: str) -> None:
-        size = path.stat().st_size
-        digest.update(f"{name}\0{size}\0".encode())
-        digest.update(str(path.stat().st_mtime_ns).encode() if size >= MADE_BIG else path.read_bytes())
+        stat = path.stat()
+        digest.update(f"{name}\0{stat.st_size}\0".encode())
+        digest.update(str(int(stat.st_mtime)).encode() if stat.st_size >= MADE_BIG else path.read_bytes())
 
     for path in sorted(Path(web.__file__).parent.glob("*.py")):
         add(path, path.name)

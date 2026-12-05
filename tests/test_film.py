@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 
 import numpy as np
@@ -146,6 +147,29 @@ class TestPlan:
         assert film.status(tmp_path) == {"players": {"total": 1, "stale": []}, "highlights": none}
         page["people"]["1"]["jersey"] = 9
         assert film.status(tmp_path) == {"players": {"total": 1, "stale": ["Élodie"]}, "highlights": none}
+
+    def test_a_film_stays_made_when_a_pull_drops_its_tracking_s_nanoseconds(self, tmp_path, monkeypatch):
+        page = self.page()
+        (tmp_path / "review").mkdir()
+        monkeypatch.setattr(film, "read_page", lambda _: page)
+        (tmp_path / "players.csv").write_text("frame\n1\n", encoding="utf-8")
+        os.utime(tmp_path / "players.csv", ns=(1_700_000_000_123_456_789,) * 2)
+        (tmp_path / "films").mkdir()
+
+        def made(stamp):
+            planned = film.plan(page, tmp_path / "review", stamp)["Élodie"]
+            (tmp_path / "films" / planned["file"]).write_bytes(b"film")
+            (tmp_path / "films" / "manifest.json").write_text(json.dumps({"Élodie": {"hash": planned["hash"], "file": planned["file"]}}), encoding="utf-8")
+
+        fresh = {"players": {"total": 1, "stale": []}, "highlights": {"total": 0, "stale": []}}
+        made(film.tracking_stamp(tmp_path))
+        os.utime(tmp_path / "players.csv", ns=(1_700_000_000_000_000_000,) * 2)
+        assert film.status(tmp_path) == fresh
+        # Made before 6 Dec, on the stamp to the nanosecond: still made.
+        made(film.tracking_stamp(tmp_path, legacy=True))
+        assert film.status(tmp_path) == fresh
+        os.utime(tmp_path / "players.csv", ns=(1_700_000_005_000_000_000,) * 2)
+        assert film.status(tmp_path)["players"]["stale"] == ["Élodie"]
 
 
 def called(page):
