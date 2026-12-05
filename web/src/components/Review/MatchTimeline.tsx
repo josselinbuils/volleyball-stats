@@ -34,6 +34,7 @@ export function MatchTimeline({
   warned,
   comments,
   timeouts,
+  title,
   onSeek,
 }: {
   /** As they stand with the corrections. */
@@ -50,6 +51,8 @@ export function MatchTimeline({
   comments: Record<number, string>;
   /** Each a grey dashed band. */
   timeouts: Timeout[];
+  /** The video's rally, else the match. */
+  title?: string | null;
   onSeek: (time: number) => void;
 }) {
   const { t } = useTranslation();
@@ -137,7 +140,7 @@ export function MatchTimeline({
   return (
     <div className="grid gap-1.5">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-medium">{t('review.timeline')}</span>
+        <span className="text-sm font-medium tabular-nums">{title ?? t('review.timeline')}</span>
         <div className="flex items-center gap-1">
           <Tip label={t('review.previousToCheck')}>
             <Button variant="outline" size="icon" className="size-8 bg-card" aria-label={t('review.previousToCheck')} disabled={!previous} onClick={() => previous && onSeek(previous.start)}>
