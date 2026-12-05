@@ -50,13 +50,13 @@ export function PhotoPicker({ player, stale, onPicked, onError }: { player: Name
       <div className="flex items-end gap-3">
         {stale ? (
           <Tip label={t('review.photoUpdating')}>
-            <div className="relative grid h-24 w-18 place-items-center overflow-hidden rounded-md bg-muted" role="img" aria-label={t('review.photoUpdating')}>
+            <div className="relative grid h-32 w-24 place-items-center overflow-hidden rounded-md bg-muted" role="img" aria-label={t('review.photoUpdating')}>
               {current && <img src={current} alt="" className="absolute inset-0 size-full object-cover object-top opacity-40" />}
               <LoaderCircle aria-hidden className="relative size-5 animate-spin text-foreground" />
             </div>
           </Tip>
         ) : (
-          current && <img src={current} alt={t('review.currentPhoto')} className="h-24 w-18 rounded-md bg-muted object-cover object-top" />
+          current && <img src={current} alt={t('review.currentPhoto')} className="h-32 w-24 rounded-md bg-muted object-cover object-top" />
         )}
         {found.length > 0 && (
           <Button variant="outline" size="sm" className="bg-card" disabled={saving || stale} onClick={() => setOpen((o) => !o)}>

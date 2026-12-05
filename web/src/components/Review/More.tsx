@@ -95,7 +95,7 @@ export function More({ player, label, onSaved, onError }: { player: Named; label
                       onClick={() => toggle(p)}
                       className={cn('relative rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50', isOdd && 'ring-2 ring-destructive')}
                     >
-                      <img src={p.crop} alt="" loading="lazy" className={cn('h-40 max-w-none rounded-md bg-muted', isOdd && 'opacity-40')} />
+                      <img src={p.crop} alt="" loading="lazy" className={cn('h-52 max-w-none rounded-md bg-muted sm:h-64', isOdd && 'opacity-40')} />
                       {isOdd && <X aria-hidden className="absolute inset-0 m-auto size-10 text-destructive" />}
                     </button>
                   </Tip>

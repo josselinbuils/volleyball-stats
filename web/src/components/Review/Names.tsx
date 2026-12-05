@@ -173,7 +173,7 @@ export function Names({
                 <span className="text-sm text-muted-foreground">{t('review.namedCount', { count, total })}</span>
               </div>
             )}
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {mine.map((p) => (
                 <NameCard
                   key={keyOf(p)}

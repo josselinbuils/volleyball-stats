@@ -54,8 +54,9 @@ export function OptionList({
       id={id}
       role="listbox"
       aria-label={label}
-      style={{ left: place.left, top: place.bottom + 4, minWidth: place.width }}
-      className="fixed z-50 m-0 max-h-80 w-max max-w-[90vw] list-none overflow-auto rounded-md border bg-popover p-1 text-[13px] text-popover-foreground shadow-md"
+      // Down to the screen's bottom edge, a few rows at least.
+      style={{ left: place.left, top: place.bottom + 4, minWidth: place.width, maxHeight: Math.max(160, Math.min(448, window.innerHeight - place.bottom - 12)) }}
+      className="fixed z-50 m-0 w-max max-w-[90vw] list-none overflow-auto rounded-md border bg-popover p-1 text-[13px] text-popover-foreground shadow-md"
     >
       {options.map((o, k) => (
         <li
@@ -73,9 +74,9 @@ export function OptionList({
         >
           {pictured &&
             (o.picture ? (
-              <img src={o.picture} alt="" loading="lazy" className="size-8 shrink-0 rounded-sm bg-muted object-cover object-top" />
+              <img src={o.picture} alt="" loading="lazy" className="h-16 w-12 shrink-0 rounded-sm bg-muted object-cover object-top" />
             ) : (
-              <span aria-hidden className="size-8 shrink-0 rounded-sm bg-muted" />
+              <span aria-hidden className="h-16 w-12 shrink-0 rounded-sm bg-muted" />
             ))}
           {o.label}
           {o.hint && <span className="text-muted-foreground">{o.hint}</span>}
