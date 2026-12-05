@@ -22,6 +22,7 @@ export function PlayerSelect({
   notPlayer = false,
   autoFocus = false,
   openOnFocus = true,
+  tall = false,
   onDone,
   value,
   empty,
@@ -38,6 +39,8 @@ export function PlayerSelect({
   autoFocus?: boolean;
   /** Whether the list opens with the focus, or only once typing starts (the field focused first). */
   openOnFocus?: boolean;
+  /** A taller field, its player's picture big enough to tell them. */
+  tall?: boolean;
   /** Called once a player is picked or the typing given up, to move the focus back. */
   onDone?: () => void;
   value: string;
@@ -105,8 +108,10 @@ export function PlayerSelect({
 
   return (
     <>
-      <span className={cn('relative block h-8 text-[13px]', className)}>
-        {picture && <img src={picture} alt="" className="pointer-events-none absolute top-1/2 left-1 size-6 -translate-y-1/2 rounded-sm bg-muted object-cover object-top" />}
+      <span className={cn('relative block text-[13px]', tall ? 'h-12' : 'h-8', className)}>
+        {picture && (
+          <img src={picture} alt="" className={cn('pointer-events-none absolute top-1/2 left-1 -translate-y-1/2 rounded-sm bg-muted object-cover object-top', tall ? 'h-10 w-7.5' : 'size-6')} />
+        )}
         <input
           ref={field}
           role="combobox"
@@ -159,7 +164,7 @@ export function PlayerSelect({
               setText(current);
             }
           }}
-          className={cn(FIELD, picture && 'pl-8')}
+          className={cn(FIELD, picture && (tall ? 'pl-10' : 'pl-8'))}
         />
       </span>
       {open && place && found.length > 0 && <OptionList id={list} label={label} place={place} options={found} active={active} onPick={pick} onActive={setActive} />}

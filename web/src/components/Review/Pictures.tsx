@@ -116,7 +116,7 @@ export function Pictures({
                   onClick={() => toggle(pieces[k])}
                   className={cn('relative rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50', isOdd && 'ring-2 ring-destructive')}
                 >
-                  <img src={src} alt="" loading="lazy" className={cn('h-52 max-w-none rounded-md bg-muted', isOdd && 'opacity-40')} />
+                  <img src={src} alt="" loading="lazy" className={cn('h-64 max-w-none rounded-md bg-muted sm:h-80', isOdd && 'opacity-40')} />
                   {isOdd && <X aria-hidden className="absolute inset-0 m-auto size-10 text-destructive" />}
                 </button>
               </Tip>
@@ -127,6 +127,7 @@ export function Pictures({
                   exclude={owner}
                   notPlayer
                   autoFocus={typing === key}
+                  tall
                   onDone={() => buttons.current.get(key)?.focus()}
                   value={odd.get(key) ?? ''}
                   empty={t('review.other')}
