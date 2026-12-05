@@ -7,9 +7,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: checks-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   python:
     # A system users run (macOS): its torch is the small one, where Linux's carries CUDA.
