@@ -377,7 +377,10 @@ export async function post(
   const text = JSON.stringify(body);
   // An answer sent as the page goes (a reload, the window closed) still lands: `keepalive` takes up to 64 kB.
   const keepalive = (path === 'answer' || path === 'comment') && text.length < 60_000;
-  const response = await tracked('saving', fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text, keepalive }));
+  // No answer at all (the server stopped): said so.
+  const response = await tracked('saving', fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text, keepalive })).catch((error: unknown) => {
+    throw Object.assign(error instanceof Error ? error : new Error(String(error)), { refused: 'network' });
+  });
   // An answer joining two players of different names: saved only once the user confirms.
   // Else a refusal (the app updating): its reason below.
   const merging = response.status === 409 && ((await response.clone().json()) as { merges?: string[][]; conflict?: string[] });
