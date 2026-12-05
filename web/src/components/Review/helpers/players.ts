@@ -85,6 +85,25 @@ const plain = (text: string) =>
  * wearing it; all of them for no text. */
 export function matching<T extends { label: string; jersey?: number | null }>(entries: T[], text: string): T[] {
   const typed = plain(text);
-  const rank = (e: T) => (plain(e.label) === typed ? 0 : e.jersey != null && String(e.jersey) === typed ? 1 : 2);
+  // What it spells, the jersey it gives, then a whole word or number ("5" in "Joueur 5", before "Joueur 15"), then a word's
+  // start, then the rest.
+  const sought = typed.trim();
+  const inWord = (c: string | undefined) => c !== undefined && /[\p{L}\p{N}]/u.test(c);
+  const rank = (e: T) => {
+    const label = plain(e.label);
+    if (label === typed) {
+      return 0;
+    }
+    if (e.jersey != null && String(e.jersey) === sought) {
+      return 1;
+    }
+    let best = 4;
+    for (let at = sought ? label.indexOf(sought) : -1; at >= 0; at = label.indexOf(sought, at + 1)) {
+      if (!inWord(label[at - 1])) {
+        best = Math.min(best, inWord(label[at + sought.length]) ? 3 : 2);
+      }
+    }
+    return best;
+  };
   return entries.filter((e) => plain(e.label).includes(typed)).sort((a, b) => rank(a) - rank(b));
 }
