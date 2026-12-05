@@ -379,8 +379,10 @@ export async function post(
   const keepalive = (path === 'answer' || path === 'comment') && text.length < 60_000;
   const response = await tracked('saving', fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text, keepalive }));
   // An answer joining two players of different names: saved only once the user confirms.
-  if (response.status === 409) {
-    const { merges, conflict } = (await response.json()) as { merges: string[][]; conflict?: string[] };
+  // Else a refusal (the app updating): its reason below.
+  const merging = response.status === 409 && ((await response.clone().json()) as { merges?: string[][]; conflict?: string[] });
+  if (merging && (merging.merges || merging.conflict)) {
+    const { merges = [], conflict } = merging;
     if (conflict) {
       return { conflict };
     }
@@ -391,7 +393,9 @@ export async function post(
     return { cancelled: true };
   }
   if (!response.ok) {
-    throw new Error(`${path}: ${response.status}`);
+    // A refusal's reason (`explain`), when the server gives one.
+    const said = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw Object.assign(new Error(`${path}: ${response.status}`), { refused: said?.error });
   }
   return (await response.json()) as Saved;
 }

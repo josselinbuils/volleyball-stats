@@ -1946,6 +1946,8 @@
     "logEmpty": "Rien d'écrit pour l'instant.",
     "video": "La vidéo n'a pas pu se charger.",
     "updating": "La mise à jour des matchs est en cours : réessayez à sa fin.",
+    "running": "Déjà en cours : réessayez à sa fin.",
+    "undoLost": "Impossible d'annuler depuis le redémarrage de la revue : corrigez l'échange à la main.",
     "newerCode": "Le code en ligne vient d'une app plus récente : mettez l'app à jour."
   },
   "tasks": {

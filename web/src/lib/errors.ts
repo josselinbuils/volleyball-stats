@@ -9,6 +9,8 @@ const KNOWN: Record<string, string> = {
   network: 'error.noAnswer',
   busy: 'error.busy',
   updating: 'error.updating',
+  undoLost: 'error.undoLost',
+  running: 'error.running',
   'newer code online: update the app': 'error.newerCode',
 };
 

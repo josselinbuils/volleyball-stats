@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, CircleOff, CirclePause, HelpCircle, Keyboard, ListChecks, LoaderCircle, Maximize, Minimize, PenLine, Scissors, UserX, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
+import { explain, type Explained } from '@/lib/errors';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Behind } from '@/components/Behind';
@@ -175,7 +176,8 @@ export function Review({
   const films = savedFilms ?? { players: { total: 0, stale: [] }, highlights: { total: 0, stale: [] } };
   const [busy, setBusy] = useState<Action | 'update' | null>(updating ? 'update' : running ? (ACTIONS.find((a) => a === running) ?? 'apply') : null);
   const [showOther, setShowOther] = useState(false);
-  const [error, setError] = useState(false);
+  // A save that failed: true, or the server's reason when it refused (an undo after a restart).
+  const [error, setError] = useState<boolean | Explained>(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   useEffect(() => {
     void readFailure().then(setFailure);
@@ -229,14 +231,19 @@ export function Review({
     setTab(next);
     history.replaceState(null, '', HASHES[next] || location.pathname);
   };
+  // A failure's words: the server's reason when it refused (the app updating, an undo after a restart).
+  const why = (thrown: unknown) => {
+    const refused = (thrown as { refused?: string } | null)?.refused;
+    return refused ? explain(t, refused) : true;
+  };
   // A save's failure shows under the header until one goes through: whether it did.
   const attempt = async (action: () => Promise<unknown>) => {
     try {
       await action();
       setError(false);
       return true;
-    } catch {
-      setError(true);
+    } catch (thrown) {
+      setError(why(thrown));
       return false;
     }
   };
@@ -359,8 +366,8 @@ export function Review({
       onSaved(saved);
       setShowOther(false);
       setError(false);
-    } catch {
-      setError(true);
+    } catch (thrown) {
+      setError(why(thrown));
     } finally {
       sending.current = false;
       setAnswering(null);
@@ -392,14 +399,15 @@ export function Review({
         return;
       }
       location.reload();
-    } catch {
+    } catch (thrown) {
       window.clearInterval(poll);
       leaving.current = false;
       setProgress(null);
       setBusy(null);
-      const failed = await readFailure();
+      const said = why(thrown);
+      const failed = said === true ? await readFailure() : null;
       setFailure(failed);
-      setError(!failed);
+      setError(failed ? false : said);
     }
   };
 
@@ -425,8 +433,8 @@ export function Review({
     try {
       await post('separate', { team, identity });
       await reload('apply');
-    } catch {
-      setError(true);
+    } catch (thrown) {
+      setError(why(thrown));
     }
   };
   const saveEnd = async (time: string) => {
@@ -436,8 +444,8 @@ export function Review({
     try {
       await post('end', { time });
       await reload('apply');
-    } catch {
-      setError(true);
+    } catch (thrown) {
+      setError(why(thrown));
     }
   };
 
@@ -460,7 +468,7 @@ export function Review({
   // The question fills the screen, no card: the video as high as the screen, the question and its answers right beside it.
   const block = useRef<HTMLDivElement>(null);
   const [full, toggleFull] = useFullscreen(block);
-  const failed = error && <ErrorNote className="rounded-lg border border-destructive px-3 py-2 text-sm" />;
+  const failed = error && <ErrorNote {...(error === true ? {} : error)} className="rounded-lg border border-destructive px-3 py-2 text-sm" />;
   // Above the video, or in full screen atop the answers.
   const who = question && (question.kind === 'piece' || question.kind === 'touch') && (
     <label className={cn('grid max-w-md gap-1 text-sm font-medium', !full && 'lg:col-span-2')}>
