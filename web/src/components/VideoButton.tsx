@@ -20,7 +20,8 @@ export function VideoButton({
         className={cn(
           'inline-flex h-9 min-w-9 shrink-0 items-center justify-center rounded-md text-sm font-medium tabular-nums outline-none focus-visible:ring-3 disabled:pointer-events-none disabled:opacity-40 max-sm:h-8 max-sm:min-w-8 [&_svg]:size-5',
           light ? 'hover:bg-foreground/10 focus-visible:ring-ring/50' : 'hover:bg-white/15 focus-visible:ring-white/70',
-          pressed && (light ? 'bg-foreground/15' : 'bg-white/25'),
+          // Its own hover shade, else the hover's would hide a toggle under the cursor.
+          pressed && (light ? 'bg-foreground/15 hover:bg-foreground/25' : 'bg-white/25 hover:bg-white/35'),
           className,
         )}
         aria-label={label}
