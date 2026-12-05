@@ -27,7 +27,7 @@ def test_fetch_models_fetches_ffmpeg_first_by_its_bytes(monkeypatch, tmp_path, c
     monkeypatch.setattr(ball, "WEIGHTS_PATH", paths[0])
     monkeypatch.setattr(ball, "load_model", lambda device: paths[0].write_text("x", encoding="utf-8"))
     monkeypatch.setattr(tools, "fetchable", lambda: True)
-    monkeypatch.setattr(doctor.shutil, "which", lambda name: None)
+    monkeypatch.setattr(tools.shutil, "which", lambda name: None)
     monkeypatch.setattr(tools, "fetch", lambda told: [told(0.5), told(1.0)])
 
     doctor.fetch_models()
@@ -43,6 +43,7 @@ def test_tools_offers_the_download_where_the_app_installs_ffmpeg(monkeypatch, tm
     monkeypatch.setattr(doctor.shutil, "which", lambda name: None)
     monkeypatch.setattr(tools, "fetchable", lambda: True)
     found = doctor.tools()
+    assert found["status"] == "error"
     # No .git: git is not needed.
     assert (found["missing"], found["fetch"], found["command"]) == (["ffmpeg", "ffprobe"], True, None)
 
@@ -50,6 +51,24 @@ def test_tools_offers_the_download_where_the_app_installs_ffmpeg(monkeypatch, tm
     monkeypatch.setattr(tools, "fetchable", lambda: False)
     found = doctor.tools()
     assert found["missing"] == ["ffmpeg", "ffprobe", "git"] and not found["fetch"] and found["command"]
+
+
+def test_tools_offers_its_own_ffmpeg_over_another_version(monkeypatch, tmp_path):
+    """Another version's scaler gives other pixels: the same match came out a rally apart on two machines."""
+    from volleyball_stats import git_check, tools
+
+    monkeypatch.setattr(git_check, "ROOT", tmp_path)
+    monkeypatch.setattr(doctor.shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(tools.shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(tools, "fetchable", lambda: True)
+    monkeypatch.setattr(tools, "version", lambda: "6.1.1")
+    found = doctor.tools()
+    assert (found["status"], found["fetch"], found["version"], found["wanted"], found["command"]) == ("warn", True, "6.1.1", tools.VERSION, None)
+    monkeypatch.setattr(tools, "version", lambda: tools.VERSION)
+    assert (doctor.tools()["status"], doctor.tools()["fetch"]) == ("ok", False)
+    monkeypatch.setattr(tools, "version", lambda: "6.1.1")
+    monkeypatch.setattr(tools, "fetchable", lambda: False)
+    assert (doctor.tools()["status"], doctor.tools()["fetch"]) == ("ok", False)
 
 
 def test_memory_judges_the_gigabytes_shown(monkeypatch):

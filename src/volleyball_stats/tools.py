@@ -1,6 +1,7 @@
-"""ffmpeg where the system has none, on Windows and macOS: one version on every machine the app installs it on (VERSION),
-its builds' files checked by their sha256, kept in DIR and put first on the PATH at the package's import. Linux has its
-system's (apt).
+"""ffmpeg on Windows, macOS and Linux on x86-64 (WSL2 included): one version on every machine (VERSION), its builds' files
+checked by their sha256, kept in DIR and put first on the PATH at the package's import. Fetched where the system has
+none or another version: their scalers give other pixels, enough to split a rally (docs/easier.md, Windows' point 13).
+Linux on ARM keeps its system's (apt).
 
     python -m volleyball_stats.tools    # fetches it (Diagnostics' download does, with the models)
 """
@@ -19,9 +20,12 @@ VERSION = "9.1"
 DIR = Path.home() / ".local/share/volleyball-stats/ffmpeg"
 BIN = DIR / "bin"
 # Windows: Gyan's full build (its .7z through Windows' tar, its .zip where that tar cannot: Windows 10); macOS:
-# Martin Riedl's, ffmpeg and ffprobe apart. Both GPL (x264), with libx264 and libsvtav1, NVENC on Windows, VideoToolbox
-# on Apple chips.
+# Martin Riedl's, ffmpeg and ffprobe apart; Linux: BtbN's, the last of a month (kept two years, a day's only 14 days).
+# All GPL (x264), with libx264 and libsvtav1, NVENC and CUDA on Windows and Linux, VideoToolbox on Apple chips.
+# ponytail: no Linux ARM build: BtbN's linuxarm64 untried, add it once run on one.
 GYAN = "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build"
+BTBN = "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-9.1.tar.xz"
+LINUX = [[(BTBN, "1baa4ab43583a6c9882e7c7e61ed3bf16f8f09254c9a4265d616c30fe1fdf173")]]
 RIEDL = "https://ffmpeg.martin-riedl.de/download/macos"
 BUILDS = {
     ("windows", "amd64"): [
@@ -40,6 +44,8 @@ BUILDS = {
             (f"{RIEDL}/amd64/1795212433_9.1/ffprobe.zip", "41ca7b7cba7992e33f1da3f1bf54db8ec103a4d387b1bfac3162062e8b1074ad"),
         ]
     ],
+    ("linux", "x86_64"): LINUX,
+    ("wsl", "x86_64"): LINUX,
 }
 PROGRAMS = ("ffmpeg", "ffprobe")
 
@@ -59,6 +65,11 @@ def build() -> list[list[tuple[str, str]]] | None:
 
 def fetchable() -> bool:
     return build() is not None
+
+
+def wanted() -> bool:
+    """Whether the app installs its ffmpeg here: it has a build, and the one on the PATH is missing or another version."""
+    return fetchable() and not (shutil.which("ffmpeg") and shutil.which("ffprobe") and version() == VERSION)
 
 
 def version() -> str | None:

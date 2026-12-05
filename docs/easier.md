@@ -223,7 +223,8 @@ the 3-minute clip, against WSL2 on the same file:
     12% of its pixels off by up to 9 levels (their scaler changed), CPU and GPU decoding identical on each. The boxes
     move by about 0.2 px, which was enough to split one rally in two (6 rallies against 5, the set 3-3 against 2-3).
     Not Windows' doing: a Mac on Homebrew's ffmpeg differs from the PC already. The installers bring one ffmpeg
-    version everywhere (step 8), the same under WSL2, and Diagnostics names a different one.
+    version everywhere (step 8), the same under WSL2 since 5 Dec (BtbN's 9.1: WSL2 had kept Ubuntu's 6.1), and
+    Diagnostics warns of a different one, its download replacing it.
 
 ### Done (26 Nov)
 
