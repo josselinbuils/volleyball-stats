@@ -282,6 +282,8 @@
     "oddMark": "Not the same person as the other pictures",
     "oddHint": "A picture shows someone else? Click it, then say who it is if you know.",
     "oddWho": "Who is it?",
+    "gone": "Removed: every picture shows someone else",
+    "goneHint": "One picture is this player? Click it.",
     "more": "More actions",
     "moreHint": "These pictures look like {{name}}. Click those showing someone else, then confirm: the others will be {{name}}.",
     "moreConfirm": "Confirm",

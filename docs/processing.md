@@ -198,6 +198,7 @@ l'image" for the whole frame), and pictures of the players they could be, with t
 - **A picture showing someone else**, in a question or in "Noms": click it, then say who it is if you
   know, or that it is not a player. On "Apply", that piece of track becomes that player (or someone
   else, or no one) and leaves the other pictures' player. A player whose pictures are all marked is
+  shown "Retiré" at once (the card's name and photo gone, out of the names to give; a picture clicked again brings it back) and
   no longer offered, and players with the same name are offered once. A name or a choice pinned on
   a picture marked as someone else moves to the player's first picture left.
 - **"Apply"** (or "undo") reruns the identity step and rebuilds the match page in seconds, keeping

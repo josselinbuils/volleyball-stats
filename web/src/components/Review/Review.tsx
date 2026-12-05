@@ -201,7 +201,12 @@ export function Review({
   }, [notice]);
   const [tab, setTab] = useState<Tab>(() => (Object.keys(HASHES) as Tab[]).find((k) => HASHES[k] && HASHES[k] === location.hash) ?? 'names');
   const [given, setGiven] = useState(() => new Map(players.map((p) => [`${p.team}:${p.identity}`, { name: p.name ?? '', jersey: p.jersey === null ? '' : String(p.jersey) }])));
-  const named = [...given.values()].filter((g) => g.name.trim() || g.jersey).length;
+  // A player whose pictures are all someone else's needs no name.
+  const toName = players.filter((p) => !allMarked(p));
+  const named = toName.filter((p) => {
+    const g = given.get(`${p.team}:${p.identity}`);
+    return g && (g.name.trim() || g.jersey);
+  }).length;
   const nameOf = (team: Group, n: number) => given.get(`${team}:${n}`)?.name.trim() || null;
   // The players with the jersey numbers saved since the page loaded.
   const current = players.map((p) => ({ ...p, jersey: Number(given.get(`${p.team}:${p.identity}`)?.jersey) || null }));
@@ -536,7 +541,7 @@ export function Review({
     </div>
   );
   // Where to go once the questions are done: the next step with something left.
-  const next: Tab | null = !matchDone ? 'match' : players.length > 0 && named < players.length ? 'names' : null;
+  const next: Tab | null = !matchDone ? 'match' : toName.length > 0 && named < toName.length ? 'names' : null;
   const title = matchTitle(t) ?? match.name;
   useEffect(() => {
     document.title = windowTitle(`${t('review.title')} · ${title}`);
@@ -608,7 +613,7 @@ export function Review({
         )}
         {update && <UpdateProgress job={update} className="px-1" />}
         {updateError && <ErrorNote {...updateError} className="px-1" />}
-        {players.length > 0 && <ReviewTabs tab={tab} show={show} named={named} players={players.length} questions={open.length} reports={reports.length} matchDone={matchDone} />}
+        {players.length > 0 && <ReviewTabs tab={tab} show={show} named={named} players={toName.length} questions={open.length} reports={reports.length} matchDone={matchDone} />}
         <p className="px-1 text-muted-foreground">
           {t({ names: 'review.namesIntro', questions: reviewed ? 'review.introReviewed' : 'review.intro', match: 'review.matchIntro' }[tab])}
           {tab === 'names' && (

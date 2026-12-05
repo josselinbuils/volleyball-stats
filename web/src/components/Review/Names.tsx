@@ -1,13 +1,13 @@
 import { filmKey } from '@/lib/films';
 import { useEffect, useState } from 'react';
-import { Check, Clapperboard, Sparkles } from 'lucide-react';
+import { Check, Clapperboard, Sparkles, UserX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Swatch } from '@/components/Swatch';
 import { clock } from '@/lib/format';
 import { GROUPS, groupName, hasTeams, teamColor, teamRing, type Group } from '@/lib/match';
-import { post, type Named, type Saved, type Suggestion } from '@/lib/review';
+import { allMarked, post, type Named, type Saved, type Suggestion } from '@/lib/review';
 import { Pictures } from '@/components/Review/Pictures';
 import { More } from '@/components/Review/More';
 import { PhotoPicker } from '@/components/Review/PhotoPicker';
@@ -154,13 +154,15 @@ export function Names({
           return null;
         }
         const count = mine.filter((p) => saved.get(keyOf(p))?.name.trim()).length;
+        // A card whose pictures are all someone else's needs no name.
+        const total = mine.filter((p) => !allMarked(p)).length;
         return (
           <section key={g} className="grid gap-3">
             {hasTeams ? (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
                 <h2 className="sr-only">{groupName(t, g)}</h2>
                 <TeamEditor g={g} onError={onError} />
-                <span className="text-sm text-muted-foreground">{t('review.namedCount', { count, total: mine.length })}</span>
+                <span className="text-sm text-muted-foreground">{t('review.namedCount', { count, total })}</span>
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1">
@@ -168,7 +170,7 @@ export function Names({
                   <Swatch color={teamColor(g)} ring={teamRing(g)} />
                   {groupName(t, g)}
                 </h2>
-                <span className="text-sm text-muted-foreground">{t('review.namedCount', { count, total: mine.length })}</span>
+                <span className="text-sm text-muted-foreground">{t('review.namedCount', { count, total })}</span>
               </div>
             )}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -260,9 +262,24 @@ function NameCard({
   const [making, setMaking] = useState(false);
   // A picture picked: the look guessed from it shown.
   const [picked, setPicked] = useState(0);
+  // Every picture someone else's: the card stands for no one, its name and the rest of it gone.
+  const [gone, setGone] = useState(false);
 
   return (
-    <div data-card tabIndex={-1} className="grid content-start gap-2.5 rounded-lg border bg-card p-3 outline-none focus-within:ring-2 focus-within:ring-ring/60">
+    <div
+      data-card
+      tabIndex={-1}
+      className={cn(
+        'grid content-start gap-2.5 rounded-lg border bg-card p-3 outline-none focus-within:ring-2 focus-within:ring-ring/60',
+        gone && 'border-dashed border-destructive/60 bg-destructive/5',
+      )}
+    >
+      {gone && (
+        <p role="status" className="m-0 flex items-center gap-2 text-sm font-medium text-destructive">
+          <UserX aria-hidden className="size-4 shrink-0" />
+          {t('review.gone')}
+        </p>
+      )}
       <Pictures
         crops={p.crops}
         pieces={p.pieces}
@@ -278,11 +295,12 @@ function NameCard({
             void onSave(next);
           }
         }}
+        onGone={setGone}
         onError={onError}
       />
       <More player={p} label={nameOf(p.team, p.identity) ?? t('player', { n: p.identity })} onSaved={onSaved} onError={onError} />
-      <PhotoPicker player={p} stale={stalePhoto} onPicked={() => setPicked((n) => n + 1)} onError={onError} />
-      {film && (
+      {!gone && <PhotoPicker player={p} stale={stalePhoto} onPicked={() => setPicked((n) => n + 1)} onError={onError} />}
+      {film && !gone && (
         <Button
           variant="outline"
           size="sm"
@@ -298,7 +316,7 @@ function NameCard({
         </Button>
       )}
       <p className="m-0 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
-        <span className="font-medium text-foreground">{t('player', { n: p.identity })}</span>
+        <span className={cn('font-medium text-foreground', gone && 'line-through')}>{t('player', { n: p.identity })}</span>
         <span>· {t('review.played', { time: clock(p.seconds) })}</span>
         {p.contacts > 0 && <span>· {t('touchesN', { count: p.contacts })}</span>}
         {isSaved && (
@@ -314,75 +332,79 @@ function NameCard({
           </span>
         )}
       </p>
-      <form
-        className="flex gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void onSave(value);
-          focusCard(event.currentTarget, 1);
-        }}
-      >
-        <label htmlFor={`${id}-name`} className="grid flex-1 gap-1 text-sm font-medium">
-          {t('review.name')}
-          <NameField
-            id={`${id}-name`}
-            label={t('review.name')}
-            className={INPUT}
-            value={value.name}
-            names={roster.map((r) => ({ name: r.name, hint: r.other ? otherTeam : undefined }))}
-            onChange={(name) => onEdit({ name, jersey: value.jersey })}
-            onPick={(name) => pick(roster.find((r) => r.name === name)!)}
-            // The name stays as typed; one of the list brings its jersey number when none is typed.
-            onBlur={() => {
-              const known = roster.find((r) => fold(r.name) === fold(value.name));
-              const next = { name: value.name, jersey: value.jersey || (known?.jersey == null ? '' : String(known.jersey)) };
-              if (next.jersey !== value.jersey) {
-                onEdit(next);
-              }
-              void onSave(next);
+      {!gone && (
+        <>
+          <form
+            className="flex gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void onSave(value);
+              focusCard(event.currentTarget, 1);
             }}
-          />
-        </label>
-        <label htmlFor={`${id}-jersey`} className="grid w-20 shrink-0 gap-1 text-sm font-medium">
-          {t('review.jersey')}
-          <input
-            id={`${id}-jersey`}
-            className={cn(INPUT, 'tabular-nums')}
-            inputMode="numeric"
-            maxLength={2}
-            autoComplete="off"
-            value={value.jersey}
-            onChange={(event) => onEdit({ ...value, jersey: event.target.value.replace(/\D/g, '') })}
-            onBlur={() => void onSave(value)}
-          />
-        </label>
-        {proposal && (
-          <Button type="button" size="lg" className="self-end" busy={running === 'accept'} disabled={running !== null} onClick={() => void run('accept', () => onSave(value))}>
-            <Check aria-hidden />
-            {t('review.validate')}
-          </Button>
-        )}
-      </form>
-      <LookChoice key={picked} player={p} onError={onError} />
-      {suggestions.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 text-sm">
-          <span className="text-muted-foreground">{t('review.suggestions')}</span>
-          {suggestions.map((s) => (
-            <button
-              key={s.name}
-              type="button"
-              className="rounded-full border bg-background px-2.5 py-0.5 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-              onClick={() => pick(s)}
-            >
-              {s.name}
-            </button>
-          ))}
-        </div>
-      )}
-      {twins.length > 0 && (
-        <p role="status" className="m-0 text-sm">
-          {t('review.sameName', { players: twins.map((o) => t('player', { n: o.identity })).join(', ') })}
-        </p>
+          >
+            <label htmlFor={`${id}-name`} className="grid flex-1 gap-1 text-sm font-medium">
+              {t('review.name')}
+              <NameField
+                id={`${id}-name`}
+                label={t('review.name')}
+                className={INPUT}
+                value={value.name}
+                names={roster.map((r) => ({ name: r.name, hint: r.other ? otherTeam : undefined }))}
+                onChange={(name) => onEdit({ name, jersey: value.jersey })}
+                onPick={(name) => pick(roster.find((r) => r.name === name)!)}
+                // The name stays as typed; one of the list brings its jersey number when none is typed.
+                onBlur={() => {
+                  const known = roster.find((r) => fold(r.name) === fold(value.name));
+                  const next = { name: value.name, jersey: value.jersey || (known?.jersey == null ? '' : String(known.jersey)) };
+                  if (next.jersey !== value.jersey) {
+                    onEdit(next);
+                  }
+                  void onSave(next);
+                }}
+              />
+            </label>
+            <label htmlFor={`${id}-jersey`} className="grid w-20 shrink-0 gap-1 text-sm font-medium">
+              {t('review.jersey')}
+              <input
+                id={`${id}-jersey`}
+                className={cn(INPUT, 'tabular-nums')}
+                inputMode="numeric"
+                maxLength={2}
+                autoComplete="off"
+                value={value.jersey}
+                onChange={(event) => onEdit({ ...value, jersey: event.target.value.replace(/\D/g, '') })}
+                onBlur={() => void onSave(value)}
+              />
+            </label>
+            {proposal && (
+              <Button type="button" size="lg" className="self-end" busy={running === 'accept'} disabled={running !== null} onClick={() => void run('accept', () => onSave(value))}>
+                <Check aria-hidden />
+                {t('review.validate')}
+              </Button>
+            )}
+          </form>
+          <LookChoice key={picked} player={p} onError={onError} />
+          {suggestions.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-sm">
+              <span className="text-muted-foreground">{t('review.suggestions')}</span>
+              {suggestions.map((s) => (
+                <button
+                  key={s.name}
+                  type="button"
+                  className="rounded-full border bg-background px-2.5 py-0.5 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                  onClick={() => pick(s)}
+                >
+                  {s.name}
+                </button>
+              ))}
+            </div>
+          )}
+          {twins.length > 0 && (
+            <p role="status" className="m-0 text-sm">
+              {t('review.sameName', { players: twins.map((o) => t('player', { n: o.identity })).join(', ') })}
+            </p>
+          )}
+        </>
       )}
     </div>
   );

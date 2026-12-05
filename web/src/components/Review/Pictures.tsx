@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
@@ -9,7 +9,8 @@ import { Tip } from '@/components/Tip';
 
 /** The pictures of `owner`, an identity; clicking one marks it as someone else than the others, and
  * a list under it says who, among `players` (`nameOf` their names). Saved at once and applied with
- * the answers; `onSaved` gets what the server tells after saving, `onAllMarked` once every picture is marked. */
+ * the answers; `onSaved` gets what the server tells after saving, `onAllMarked` once every picture is marked, `onGone`
+ * whether every one is, at each click. */
 export function Pictures({
   crops,
   pieces,
@@ -18,6 +19,7 @@ export function Pictures({
   nameOf,
   onSaved,
   onAllMarked,
+  onGone,
   onError,
 }: {
   crops: string[];
@@ -27,6 +29,7 @@ export function Pictures({
   nameOf: (team: Group, identity: number) => string | null;
   onSaved: (saved: Saved) => void;
   onAllMarked?: () => void;
+  onGone?: (gone: boolean) => void;
   onError: () => void;
 }) {
   const { t } = useTranslation();
@@ -78,6 +81,8 @@ export function Pictures({
     setOdd(next);
     queue.current = queue.current.then(send);
   };
+  const gone = pieces.length > 0 && pieces.every((p) => odd.has(pieceKey(p)));
+  useEffect(() => onGone?.(gone), [gone, onGone]);
   // The field of a picture just marked takes the cursor, to type who it is.
   const [typing, setTyping] = useState<string | null>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
@@ -134,7 +139,7 @@ export function Pictures({
           );
         })}
       </div>
-      {crops.length > 1 && <p className="m-0 text-[13px] text-muted-foreground">{t('review.oddHint')}</p>}
+      {crops.length > 1 && <p className="m-0 text-[13px] text-muted-foreground">{t(gone ? 'review.goneHint' : 'review.oddHint')}</p>}
     </div>
   );
 }
