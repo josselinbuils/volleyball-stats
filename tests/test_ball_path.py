@@ -1,10 +1,11 @@
 import math
+import subprocess
 
 import cv2
 import numpy as np
 import pytest
 
-from volleyball_stats import ball_path
+from volleyball_stats import ball_path, decode
 
 
 class TestBallPath:
@@ -82,3 +83,22 @@ class TestBallSize:
 class TestRanges:
     def test_joins_the_frames_close_enough_to_read_through(self):
         assert ball_path.ranges([1, 2, 3, 8, 30, 31]) == [(1, 8), (30, 31)]
+
+
+def test_the_decoder_reads_the_frame_asked_when_the_container_starts_before_the_video(tmp_path):
+    raw, video = tmp_path / "raw.mp4", tmp_path / "late.mp4"
+    writer = cv2.VideoWriter(str(raw), cv2.VideoWriter_fourcc(*"mp4v"), 50, (64, 48))
+    rng = np.random.default_rng(0)
+    for _ in range(30):
+        writer.write(cv2.GaussianBlur(rng.integers(0, 255, (48, 64, 3), np.uint8), (5, 5), 0))
+    writer.release()
+    # The sound starts first: the container's start is not the first frame's, which ffmpeg's -ss counts from.
+    subprocess.run(["ffmpeg", "-v", "error", "-i", str(raw), "-f", "lavfi", "-i", "sine=d=0.6", "-c:v", "libx264", "-crf", "0", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", "-output_ts_offset", "0.5", str(video)], check=True)
+    assert float(decode.probe(video, "-show_entries", "format=start_time", "-of", "csv=p=0")) < 0.49
+    whole = list(decode.frames(video, width=64))
+
+    for frame in (0, 1, 20):
+        process = ball_path.decoder(video, ball_path.frame_times(video), frame, 1)
+        picture = np.frombuffer(process.stdout.read(64 * 48 * 3), np.uint8).reshape(48, 64, 3)
+        process.wait()
+        assert int(np.argmin([np.abs(p.astype(int) - picture).mean() for p in whole])) == frame
