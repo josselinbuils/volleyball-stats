@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { marked, type Named } from '@/lib/review';
-import { jerseyOf, matching, offeredNames, pictureOf, playerOptions, sameName, unnamedFirst } from '@/components/Review/helpers/players';
+import { goneName, jerseyOf, matching, offeredNames, pictureOf, playerOptions, sameName, unnamedFirst } from '@/components/Review/helpers/players';
 
 // review.ts reads window.REVIEW on import.
 vi.hoisted(() => {
@@ -142,5 +142,14 @@ describe('players', () => {
     expect(jerseyOf(paul, [paul, { ...namesake, jersey: 7 }, lea], nameOf)).toBe(7);
     expect(jerseyOf({ ...paul, read: 8 }, [paul, { ...namesake, jersey: 7 }, lea], nameOf)).toBe(7);
     expect(jerseyOf(paul, players, nameOf)).toBeNull();
+  });
+  it('leaves absent the name a card loses to another card’s player, or emptied, unless another card holds it', () => {
+    expect(goneName('Milenka', 'Killian', ['Killian', 'Quentin'])).toBe('Milenka');
+    expect(goneName('Milenka', 'killian ', ['Killian'])).toBe('Milenka');
+    expect(goneName('Milenka', '', ['Killian'])).toBe('Milenka');
+    expect(goneName('Milenka', 'Léa', ['Killian'])).toBeNull();
+    expect(goneName('Milenka', 'Killian', ['Killian', 'Milenka'])).toBeNull();
+    expect(goneName('Milenka', 'milenka', ['Milenka'])).toBeNull();
+    expect(goneName('', 'Killian', ['Killian'])).toBeNull();
   });
 });

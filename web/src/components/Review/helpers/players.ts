@@ -62,6 +62,15 @@ export function offeredNames(roster: Suggestion[][], named: Suggestion[][], g: G
   return [...out.values()];
 }
 
+/** The name a card renamed from `before` to `after` leaves absent from the match, as the server's `name_absent` does: the
+ * one emptied, or the one replaced by another card's player (two cards one person: Milenka's card was Killian, 5 Dec),
+ * unless one of the `others` cards of its team still holds it. */
+export function goneName(before: string, after: string, others: string[]): string | null {
+  const held = (name: string) => others.some((o) => fold(o) === fold(name));
+  const old = before.trim();
+  return old && fold(old) !== fold(after) && (!after.trim() || held(after)) && !held(old) ? old : null;
+}
+
 /** The players without a name first, keeping their order. */
 export function unnamedFirst(players: Named[]): Named[] {
   return [...players.filter((p) => !p.name), ...players.filter((p) => p.name)];
