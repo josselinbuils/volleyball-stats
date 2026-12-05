@@ -59,8 +59,9 @@ def mid(start: int, end: int) -> int:
 
 
 # A picture's chance to show a player (`Questions.likely`): a softmax of how alike they look over LIKENESS_SPREAD, less
-# BUSY_PENALTY for one on court meanwhile; both fitted on 395 past marks, the same leaving out any one of the five matches.
-LIKENESS_SPREAD = 0.025
+# BUSY_PENALTY for one on court meanwhile; both fitted on 454 past marks, the same leaving out any one of the five matches
+# (`benchmarks/identity/likely.py`). The piece's look, not the picture's alone: one picture ranks worse (68% first, not 76%).
+LIKENESS_SPREAD = 0.015
 BUSY_PENALTY = 2.0
 
 
@@ -475,8 +476,8 @@ class Questions:
     def likely(self, ref: Ref, owner: tuple[int, int] | None) -> list[tuple[str, float]]:
         """The identities ("TEAM:IDENTITY") but `owner` (if any), each with its chance to be the person in `ref`'s piece, likeliest
         first: by how its card looks like the piece, less if it is on court meanwhile (nobody is in two places). Of 395
-        pictures marked as someone else in five matches, 73% then had their player first, 85% in the first three; the
-        chances said 28%, 49%, 71%, 87% were right 27%, 66%, 84%, 99% of the time."""
+        pictures marked as someone else in five matches, 76% then had their player first, 90% in the first three (each match
+        left out of the fit); the chances said 32%, 50%, 69%, 93% were right 45%, 58%, 80%, 93% of the time."""
         piece, rows = self.segment_of(ref), self.look_rows.get(ref["track"])
         if not piece or not rows or not self.vectors:
             return []
