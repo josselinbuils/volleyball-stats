@@ -186,3 +186,11 @@ there), re-run on a copy. With one pin, 237 s went to Killian and 258 s came bac
 name; with every piece pinned, all 496 s are his, and his first card gives up the 434 s that were other people at those
 moments (to two new cards). Taking a card's pieces by likeness to its pins rather than by length (`kept_cards`) changed
 nothing there (336 s unnamed either way) and lost 43 s of named pieces against 3: not kept.
+
+On 5 Dec, a picture marked as someone else gives each player a chance to be in it (`Questions.likely`), checked on the
+454 marked pictures whose player was said, in five matches, each match left out of the fit (`likely.py`): the picture's
+piece compared to the players' looks, 76% first, 90% in three (log-loss 0.94); the picture alone (its box embedded),
+68% and 87% (1.12); both averaged, 73% and 90% (0.97). The piece kept: one picture holds a pose, a blur or someone in
+front. A picture whose box holds half a body (another player in front; wider than 0.6 of its height, 152 marks) compared
+to the players' upper halves: 33% first, against 76% with the piece; dropped. The spread fitted again, 0.025 -> 0.015:
+the chances said 49% were right 71% of the time, now 50% -> 58%.
