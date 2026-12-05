@@ -111,6 +111,18 @@ describe('players', () => {
     expect(matching(entries, '38').map((e) => e.key)).toEqual([]);
   });
 
+  it('lists a whole number or word typed before one holding it', () => {
+    const entries = [
+      { key: '2:15', label: 'Joueur 15 · BLANQUEFORT 2' },
+      { key: '2:5', label: 'Joueur 5 · BLANQUEFORT 2' },
+      { key: '1:3', label: 'Léandre · ASPOM 1' },
+      { key: '1:4', label: 'Léa · ASPOM 1' },
+    ];
+
+    expect(matching(entries, '5').map((e) => e.key)).toEqual(['2:5', '2:15']);
+    expect(matching(entries, 'lea').map((e) => e.key)).toEqual(['1:4', '1:3']);
+  });
+
   it('takes the jersey number given, on the player or a namesake, before the one read', () => {
     const [paul, namesake, lea] = players;
 
