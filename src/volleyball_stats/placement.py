@@ -153,7 +153,7 @@ def fit(clicks: dict, name: str, outputs: Path) -> dict:
     known = json.loads(found.read_text(encoding="utf-8")) if found else None
     if known and list(known["camera"]["size"]) != [image.shape[1], image.shape[0]]:
         known = None
-    calibration = court.calibrate(image, {n: tuple(p) for n, p in clicks.items()}, known, reach=court.CLICK_REACH)
+    calibration = court.calibrate(image, {n: tuple(p) for n, p in clicks.items()}, known, hand=True)
     calibration.save(outputs / "courts" / f"{name}.json")
     return verdict(folder, image, calibration)
 

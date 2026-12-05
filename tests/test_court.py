@@ -280,6 +280,27 @@ def test_clicks_placed_by_hand_do_not_snap_onto_a_line_beside_and_posts_leave_a_
     monkeypatch.setattr(court, "refine", refine)
     image = np.zeros((720, 1280, 3), np.uint8)
     loose = court.calibrate(image, clicks)
-    tight = court.calibrate(image, clicks, reach=court.CLICK_REACH)
+    tight = court.calibrate(image, clicks, hand=True)
     assert seen["reach"] == court.CLICK_REACH and loose.points == {n: list(p) for n, p in wrong.items()}
     assert tight.points == {} and tight.error < 0.01 and "post_near" in tight.clicks
+
+
+def test_clicks_placed_by_hand_all_enter_the_fit_once_5_snap(monkeypatch):
+    """RANSAC's absolute threshold left out snapped landmarks a lens-less fit misses by more; the clicks that did not snap
+    were left out too."""
+    truth = {n: (100.0 * x + 1000, 40.0 * y + 500) for n, (x, y) in court.LANDMARKS.items() if not n.startswith("post")}
+    snapped = {n: truth[n] for n in ("corner_left_far", "corner_right_far", "corner_left_near", "corner_right_near", "attack_left_far")}
+    fitted = []
+    real = court.fit
+
+    def fit(points, lens=None, ransac=True):
+        fitted.append((set(points), ransac))
+        return real(points, lens, ransac)
+
+    monkeypatch.setattr(court, "refine", lambda image, guesses, lens, colour, reach: (dict(snapped), np.ones(3), np.empty((0, 2))))
+    monkeypatch.setattr(court, "fit", fit)
+    image = np.zeros((720, 1280, 3), np.uint8)
+    court.calibrate(image, truth)
+    assert fitted[-1] == (set(snapped), True)
+    court.calibrate(image, truth, hand=True)
+    assert fitted[-1] == (set(truth), False)

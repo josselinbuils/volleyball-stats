@@ -361,7 +361,7 @@ def refine(image: np.ndarray, guesses: Points, lens: Lens | None = None, colour=
     height, width = image.shape[:2]
     diff = contrast(image)
     rng = np.random.default_rng(0)
-    calibration = fit(guesses, lens, ransac=False)
+    calibration = fit(lined(guesses), lens, ransac=False)
     paths = {}
     for name, guess in guesses.items():
         if name in UNSNAPPED:
@@ -412,17 +412,23 @@ def refine(image: np.ndarray, guesses: Points, lens: Lens | None = None, colour=
     return refined, colour, np.concatenate(on_lines)
 
 
-def calibrate(image: np.ndarray, clicks: Points, lens: Lens | None = None, colour=None, reach: float = BANDS[0]) -> Calibration:
-    """Refine rough clicks on `image` and fit the court: on the snapped landmarks alone when there are
-    5 (4 fit exactly, whatever their error), else by least squares on them and the other clicks
-    (RANSAC picks bad subsets of ±20 px clicks), a snap far from the fit taken back (SNAP_WORST). Clicks placed by hand
-    snap within CLICK_REACH. The calibration keeps both."""
-    points, colour, on_lines = refine(image, clicks, lens, colour, reach)
-    # The posts' distance from the sidelines differs by gym (POST): they are fitted only when the lines alone cannot be.
+def lined(clicks: Points) -> Points:
+    """`clicks` but the posts when 4 line points are left: the posts' distance from the sidelines differs by gym (POST),
+    they are fitted only when the lines alone cannot be."""
     lines = {n: p for n, p in clicks.items() if not n.startswith("post_")}
-    clicked = lines if len(lines) >= 4 else clicks
+    return lines if len(lines) >= 4 else clicks
+
+
+def calibrate(image: np.ndarray, clicks: Points, lens: Lens | None = None, colour=None, reach: float = BANDS[0], hand: bool = False) -> Calibration:
+    """Refine rough clicks on `image` and fit the court: rough clicks on the snapped landmarks alone when there are 5
+    (4 fit exactly, whatever their error), else by least squares on them and the other clicks (RANSAC picks bad subsets of
+    ±20 px clicks); clicks placed by hand (`hand`, snapping within CLICK_REACH) by least squares on all, each snap in place of its
+    click (RANSAC's absolute threshold left out landmarks a lens-less fit misses by more). A snap far from the fit is taken
+    back (SNAP_WORST). The calibration keeps both."""
+    points, colour, on_lines = refine(image, clicks, lens, colour, CLICK_REACH if hand else reach)
+    clicked = lined(clicks)
     while True:
-        calibration = fit(points, lens) if len(points) >= 5 else fit({**clicked, **points}, lens, ransac=False)
+        calibration = fit(points, lens) if len(points) >= 5 and not hand else fit({**clicked, **points}, lens, ransac=False)
         off = {n: float(np.hypot(*(calibration.to_image(np.array([LANDMARKS[n]]))[0] - p))) for n, p in points.items()}
         if not off or max(off.values()) <= SNAP_WORST * image.shape[0] / 720:
             break
@@ -709,7 +715,7 @@ def main() -> None:
         if lens and lens.get("size") and list(lens["size"]) != [image.shape[1], image.shape[0]]:
             print(f"The lens was calibrated on {lens['size'][0]}x{lens['size'][1]} frames, the video is {image.shape[1]}x{image.shape[0]}: fitted without it")
             lens = None
-        calibration = calibrate(image, clicks, lens, reach=CLICK_REACH)
+        calibration = calibrate(image, clicks, lens, hand=True)
         reprojected = calibration.to_image(np.array([LANDMARKS[name] for name in clicks]))
         print(f"{'landmark':20} {'snapped':>7} {'residual':>8}")
         for (name, click), back in zip(clicks.items(), reprojected):
