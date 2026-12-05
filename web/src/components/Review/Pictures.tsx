@@ -40,7 +40,7 @@ export function Pictures({
   const latest = useRef(odd);
   const confirmed = useRef(odd);
   const queue = useRef(Promise.resolve());
-  const send = async () => {
+  const send = async (act: object) => {
     const next = latest.current;
     if (next === confirmed.current) {
       return;
@@ -55,7 +55,7 @@ export function Pictures({
       return who === 'not_player' ? who : who ? { team: Number(who.split(':')[0]), identity: Number(who.split(':')[1]) } : null;
     });
     try {
-      const saved = await post('odd', { odd: out, rest: pieces.filter((p) => !next.has(pieceKey(p))), to, owner: { team: owner.team, identity: owner.identity } });
+      const saved = await post('odd', { odd: out, rest: pieces.filter((p) => !next.has(pieceKey(p))), to, owner: { team: owner.team, identity: owner.identity }, ...act });
       if (saved.cancelled) {
         back();
         return;
@@ -74,12 +74,13 @@ export function Pictures({
       onError();
     }
   };
-  const save = (change: (marks: Map<string, string | null>) => void) => {
+  // `act` says what the click did, for the measures (`review_time.py`).
+  const save = (change: (marks: Map<string, string | null>) => void, act: object) => {
     const next = new Map(latest.current);
     change(next);
     latest.current = next;
     setOdd(next);
-    queue.current = queue.current.then(send);
+    queue.current = queue.current.then(() => send(act));
   };
   const gone = pieces.length > 0 && pieces.every((p) => odd.has(pieceKey(p)));
   useEffect(() => onGone?.(gone), [gone, onGone]);
@@ -99,13 +100,24 @@ export function Pictures({
   // The field of a picture just marked takes the cursor, to type who it is.
   const [typing, setTyping] = useState<string | null>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
-  const toggle = (piece: Piece) =>
-    save((next) => {
-      if (!next.delete(pieceKey(piece))) {
-        next.set(pieceKey(piece), null);
-        setTyping(pieceKey(piece));
-      }
-    });
+  const toggle = (piece: Piece) => {
+    const key = pieceKey(piece);
+    const marking = !latest.current.has(key);
+    save(
+      (next) => {
+        if (!next.delete(key)) {
+          next.set(key, null);
+          setTyping(key);
+        }
+      },
+      { act: marking ? 'mark' : 'unmark' },
+    );
+  };
+  // The player picked's rank in the list (-1: not in it, typed), with the chance it showed.
+  const picked = (key: string, who: string) => {
+    const rank = likely[key]?.findIndex(([w]) => w === who) ?? -1;
+    return !who ? { act: 'clear' } : { act: 'pick', rank, ...(rank >= 0 ? { chance: likely[key][rank][1] } : {}) };
+  };
 
   return (
     <div className="grid gap-1.5">
@@ -148,7 +160,7 @@ export function Pictures({
                   empty={t('review.other')}
                   label={t('review.oddWho')}
                   className="w-0 min-w-full"
-                  onChange={(who) => save((next) => next.set(key, who || null))}
+                  onChange={(who) => save((next) => next.set(key, who || null), picked(key, who))}
                 />
               )}
             </div>

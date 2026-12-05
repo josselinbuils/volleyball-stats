@@ -101,7 +101,7 @@ class TestSave:
 
         save(path, log)
 
-        assert json.loads(path.read_text(encoding="utf-8")) == {"same": [], "different": [], "not_player": [{"track": 1}], "cut": [], "team": [], "touch": [], "rally": [], "receiver": [], "partner": [], "action": [], "winner": [], "added": [], "end": [], "join": [], "split": [], "pinned": [], "locked": [], "redo": [], "referee": [], "wrong": [], "log": log}
+        assert json.loads(path.read_text(encoding="utf-8")) == {"same": [], "different": [], "not_player": [{"track": 1}], "cut": [], "team": [], "touch": [], "rally": [], "receiver": [], "partner": [], "action": [], "winner": [], "added": [], "end": [], "join": [], "split": [], "pinned": [], "locked": [], "redo": [], "referee": [], "wrong": [], "scattered": [], "log": log}
 
 
 class TestNames:
@@ -332,6 +332,20 @@ class TestMarkOdd:
         entry = mark_odd([], [self.a, self.b], [], [paul, None])[0]
 
         assert entry["odd"] == [self.a, self.b] and entry["same"] == [[paul, self.a]] and entry["different"] == []
+
+    def test_every_picture_marked_the_cards_other_pieces_go_too(self):
+        card = [self.a, self.b, {"track": 5, "frame": 50}]
+
+        assert mark_odd([], [self.a, self.b], [], card=card)[0]["scattered"] == [card]
+        assert "scattered" not in mark_odd([], [self.a], [self.b], card=card)[0]
+
+    def test_a_card_of_no_one_stays_so_when_one_of_its_pictures_is_marked_elsewhere(self):
+        card = [self.a, self.b, {"track": 5, "frame": 50}]
+        log = mark_odd([], [self.a, self.b], [], card=card)
+
+        log = mark_odd(log, [self.b], [self.c])
+
+        assert [(e["odd"], e.get("scattered")) for e in log] == [([self.a], [card]), ([self.b], None)]
 
     def test_unmarking_a_picture_clears_its_mark_made_among_other_pictures(self):
         d = {"track": 4, "frame": 40}

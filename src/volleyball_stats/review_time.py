@@ -20,6 +20,10 @@ INPUTS = ("key", "mouse", "touch")
 # The page's clock is the machine's or a phone's on the local network: one further off than this is not trusted.
 CLOCK_OFF_S = 3600.0
 MAX_EVENTS = 500
+# What a save tells of the click that made it (the page's): a picture marked, unmarked, the player picked or cleared; a name
+# kept as proposed, a suggestion taken, another typed, one cleared.
+SAVE_ACTS = ("mark", "unmark", "pick", "clear")
+NAME_HOWS = ("proposed", "suggested", "typed", "cleared")
 _lock = threading.Lock()
 _name = re.compile(r"[A-Za-z]{1,24}")
 
@@ -32,6 +36,13 @@ def note(match: Path, event: dict, at: float | None = None) -> None:
             f.write(line + "\n")
     except OSError:
         pass
+
+
+def beat_time(body: dict, now: float | None = None) -> float | None:
+    """The page's time of a beat, held up on its way (the server busy), when its clock is trusted (CLOCK_OFF_S)."""
+    now = time.time() if now is None else now
+    t = _number(body.get("t"))
+    return t if t is not None and abs(t - now) <= CLOCK_OFF_S else None
 
 
 def beat(body: dict) -> dict:
@@ -80,14 +91,28 @@ def _number(x) -> float | None:
 
 def save_event(path: str, body: dict, status: int) -> dict:
     """What a save says of the owner's work: its path, its question and choice, the match tab's rallies checked or not
-    and how many corrections it holds by kind (the whole set as it stands: two saves' difference is what was done between)."""
+    and how many corrections it holds by kind (the whole set as it stands: two saves' difference is what was done between).
+    A card's pictures marked: the card ("TEAM:IDENTITY"), how many marked and left, what the click did and, a player
+    picked, their rank in the list (-1: not in it) and the chance it showed; a name: how it was given (`NAME_HOWS`), a
+    suggestion's rank."""
     changes = body.get("changes") if isinstance(body.get("changes"), dict) else None
+    owner = body.get("owner") if isinstance(body.get("owner"), dict) else {}
+    card = f"{owner.get('team')}:{owner.get('identity')}" if all(isinstance(owner.get(k), int) for k in ("team", "identity")) else None
+    if path == "/name" and all(isinstance(body.get(k), int) for k in ("team", "identity")):
+        card = f"{body['team']}:{body['identity']}"
+    chance = _number(body.get("chance"))
     return {
         "save": path.strip("/"),
         **({"status": status} if status != 200 else {}),
         **{k: body[k] for k in ("id", "choice") if isinstance(body.get(k), (str, int))},
         **{k: body[k] for k in ("checked", "unchecked") if isinstance(body.get(k), list) and body[k]},
         **({"changes": {k: len(v) for k, v in changes.items() if isinstance(v, list)}} if changes else {}),
+        **({"card": card} if card else {}),
+        **{k: len(body[k]) for k in ("odd", "rest") if path == "/odd" and isinstance(body.get(k), list)},
+        **({"act": body["act"]} if body.get("act") in SAVE_ACTS else {}),
+        **({"how": body["how"]} if body.get("how") in NAME_HOWS else {}),
+        **({"rank": body["rank"]} if isinstance(body.get("rank"), int) and not isinstance(body["rank"], bool) else {}),
+        **({"chance": round(chance, 3)} if chance is not None else {}),
     }
 
 

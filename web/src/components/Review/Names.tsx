@@ -125,7 +125,19 @@ export function Names({
     }
     try {
       const moved = offered(p.team).some((o) => o.other && fold(o.name) === fold(value.name));
-      const result = await post('name', { team: p.team, identity: p.identity, name: value.name.trim() || null, jersey: value.jersey || null, moved, refused });
+      // Measured (`review_time.py`): the name proposed kept, a suggestion taken (its rank) or another typed.
+      const rank = p.suggestions.findIndex((s) => fold(s.name) === fold(value.name));
+      const how = !value.name.trim() ? 'cleared' : p.proposed && fold(p.proposed.name) === fold(value.name) ? 'proposed' : rank >= 0 ? 'suggested' : 'typed';
+      const result = await post('name', {
+        team: p.team,
+        identity: p.identity,
+        name: value.name.trim() || null,
+        jersey: value.jersey || null,
+        moved,
+        refused,
+        how,
+        ...(how === 'suggested' ? { rank } : {}),
+      });
       const next = new Map(saved).set(key, value);
       // A name removed or refused is offered no more on the other cards; one given is again.
       const others = players.filter((q) => q.team === p.team && keyOf(q) !== key).map((q) => saved.get(keyOf(q))?.name ?? '');

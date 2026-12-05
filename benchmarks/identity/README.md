@@ -149,6 +149,33 @@ under 0.9 413; held from 0.33 s before the window (the serve inside it) 473; the
 answers with the jersey numbers 425 -> 434/567, 230 -> 230/338, 498 -> 512/696, 92 -> 91/140. School clips, tracked again
 on the PC (28 Nov): IDF1 0.880 -> 0.880 and 0.789 -> 0.791, number changes in a rally 8 -> 8 of 126 and 10 -> 11 of 160.
 
+## Cards of no one
+
+A card whose 8 pictures the owner all marked as other players' is no one. `dissolve.py` scores, on the review's marked
+pictures, whether `Questions.likely` could have named them by itself or told such a card from a player's:
+
+```bash
+uv run python benchmarks/identity/dissolve.py [MATCH ...]
+```
+
+2026-12-03-aspom-1-vs-blanquefort-2 (5 Dec, 24 cards marked, 21 of no one; 162 pictures said, 120 a player, 42 no
+player): at a 90% chance it names 24 of the 162, 20 right, 4 no player at all, and would take 11 of 52 pictures from
+their rightful card. No threshold tells a card of no one from a player's: 4 of 8 pictures sure at 70% finds 6 of the 21
+and takes 3 of 4 players' cards. Not kept: the owner still names them.
+
+What was kept: the card's other pieces leave with its pictures (`scattered`, `identify`'s `loose`). Before, only its 8
+pictures left and the rest made a card again after the apply. Replayed on that match's first apply (its 5 cards of no
+one, their pieces scored by the final, hand-named identities):
+
+| | unnamed cards after | right s | still a card s | no one s | wrong s | touches right | asked | wrong |
+|---|---|---|---|---|---|---|---|---|
+| before | 5 | 2603 | 2349 | 331 | 4 | 62 | 2 | 0 |
+| `LOOSE_FAR` 0.5 | 1 | 2688 | 37 | 2460 | 38 | 81 | 27 | 0 |
+| `LOOSE_FAR` 0.7 (`FAR`) | | | | | 142 | | | 3 |
+
+A loose unit neither builds a prototype nor starts an identity; it joins the nearest player under `LOOSE_FAR`, stricter
+than `FAR`: at `FAR` 3 touches went to the wrong player.
+
 ## Failures
 
 - **Splits** make most of the loss: a player seen from the back, then from the front, or far then

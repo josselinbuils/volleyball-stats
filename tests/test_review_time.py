@@ -16,7 +16,21 @@ def test_a_beat_keeps_what_it_says_capped(tmp_path):
 def test_a_save_says_its_rallies_and_how_many_corrections_not_what(tmp_path):
     body = {"id": "edit:3", "choice": "report", "changes": {"touches": [{"frame": 1, "player": "1:3"}], "added": []}, "checked": [341], "unchecked": []}
     assert review_time.save_event("/answer", body, 200) == {"save": "answer", "id": "edit:3", "choice": "report", "checked": [341], "changes": {"touches": 1, "added": 0}}
-    assert review_time.save_event("/name", {"team": 1, "identity": 3, "name": "Someone"}, 409) == {"save": "name", "status": 409}
+    assert review_time.save_event("/name", {"team": 1, "identity": 3, "name": "Someone"}, 409) == {"save": "name", "status": 409, "card": "1:3"}
+
+
+def test_a_naming_save_says_how_the_name_or_player_was_given_not_who():
+    name = {"team": 0, "identity": 4, "name": "Someone", "how": "suggested", "rank": 1}
+    assert review_time.save_event("/name", name, 200) == {"save": "name", "card": "0:4", "how": "suggested", "rank": 1}
+    assert "how" not in review_time.save_event("/name", {**name, "how": "Someone"}, 200)
+    odd = {"odd": [{"track": 1, "frame": 2}] * 3, "rest": [{"track": 3, "frame": 4}], "to": [None] * 3, "owner": {"team": 1, "identity": 7}, "act": "pick", "rank": 0, "chance": 0.91234}
+    assert review_time.save_event("/odd", odd, 200) == {"save": "odd", "card": "1:7", "odd": 3, "rest": 1, "act": "pick", "rank": 0, "chance": 0.912}
+
+
+def test_a_beat_held_up_keeps_the_page_time_when_its_clock_is_near():
+    assert review_time.beat_time({"t": 1000.0}, now=1010.0) == 1000.0
+    assert review_time.beat_time({"t": 1000.0}, now=1000.0 + 2 * review_time.CLOCK_OFF_S) is None
+    assert review_time.beat_time({}) is None
 
 
 def test_the_log_sums_the_beats_by_tab_waiting_apart(tmp_path):

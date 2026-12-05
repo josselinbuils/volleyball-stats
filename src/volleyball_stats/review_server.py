@@ -922,7 +922,7 @@ class Review:
 
     def post_seen(self, body: dict) -> Reply:
         """A beat of the page while the owner works on it (`review_time`)."""
-        review_time.note(self.match, review_time.beat(body))
+        review_time.note(self.match, review_time.beat(body), review_time.beat_time(body))
         return Reply(b"", "text/plain", 204)
 
     def post_did(self, body: dict) -> Reply:
@@ -1127,8 +1127,11 @@ class Review:
         questions = self.questions
         refs = [[{"track": int(r["track"]), "frame": int(r["frame"])} for r in body[k]] for k in ("odd", "rest")]
         to = [t if t == "not_player" else t and questions.ref(int(t["team"]), int(t["identity"])) for t in body.get("to") or [None] * len(refs[0])]
+        owner = (int(body["owner"]["team"]), int(body["owner"]["identity"])) if body.get("owner") else None
+        # Every picture marked: the card is no one's, its other pieces leave with them (`odd_entry`).
+        card = [{"track": k, "frame": (a + b) // 2} for k, a, b, t, n in questions.table if (t, n) == owner] if owner and refs[0] and not refs[1] else None
         # Pictures left unmarked that an earlier mark moved here stay marked as moved.
-        e.log = mark_odd(e.log, *refs, to, frozenset(settled(e.log, self.where) & {piece_key(r) for r in refs[1]}))
+        e.log = mark_odd(e.log, *refs, to, frozenset(settled(e.log, self.where) & {piece_key(r) for r in refs[1]}), card)
         marking = e.log[-1]["id"] if refs[0] else None
         # The player's pins on the pictures marked move to their first picture left; then
         # the earlier answers giving them those pieces let go: the latest judgment wins.
@@ -1136,8 +1139,7 @@ class Review:
             moved = {questions.segment_of(o): refs[1][0] for o in refs[0]}
             e.names_before = identity.read_names(self.match)
             e.log, e.renamed = reanchor(e.log, e.names_before, moved, questions.segment_of)
-        if marking and body.get("owner"):
-            owner = (int(body["owner"]["team"]), int(body["owner"]["identity"]))
+        if marking and owner:
             e.log = supersede(e.log, refs[0], marking, lambda r: self.where(r) == owner, questions.segment_of)
 
     def post_more(self, e: Edit, body: dict) -> None:
@@ -1281,9 +1283,17 @@ class Review:
             steps = [("players", lambda: identity.rerun(match, self.video, self.squad, self.shared)), own, ("questions", questions.load)]
             if path == "/apply":
                 steps.append(("roster", lambda: remember(self.roster, match.name, identity.named(questions.table, identity.read_names(match)), questions.vectors, self.team_names())))
+            began = time.monotonic()
             self.run_steps(steps + published)
-            # Counted in the app's log: how many applies a match's naming takes.
-            print(f"{datetime.now():%Y-%m-%d %H:%M:%S} {path.strip('/')}: {sum(not x.get('applied', True) for x in e.log)} answers", flush=True)
+            # Counted in the app's log and the review's measures: how many applies a match's naming takes, how long each
+            # runs and the cards it leaves without a name (`review_time`).
+            answers = sum(not x.get("applied", True) for x in e.log)
+            seconds = time.monotonic() - began
+            print(f"{datetime.now():%Y-%m-%d %H:%M:%S} {path.strip('/')}: {answers} answers, {seconds:.0f} s", flush=True)
+            names = identity.named(questions.table, identity.read_names(match))
+            cards = {(t, n) for *_, t, n in questions.table if n}
+            scattered = sum(len(g) for x in e.log for g in x.get("scattered", []))
+            review_time.note(match, {"applied": path.strip("/"), "answers": answers, "s": round(seconds, 1), "cards": len(cards), "unnamed": len(cards - {k for k, v in names.items() if v.get("name")}), "scattered": scattered})
             self.later.set()
             for entry in e.log:
                 entry["applied"] = True

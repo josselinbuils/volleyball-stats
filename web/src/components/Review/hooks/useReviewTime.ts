@@ -51,7 +51,8 @@ export function useReviewTime(tab: string, where: () => { at: number; rally: num
       last = now;
       if (s > 0) {
         const { tab, where, busy } = state.current;
-        void post('seen', { s: Math.round(s * 10) / 10, tab, ...where(), playing, busy });
+        // Its time the page's: a beat held up on its way (the server busy) keeps it.
+        void post('seen', { s: Math.round(s * 10) / 10, tab, ...where(), playing, busy, t: Date.now() / 1000 });
       }
       send(false);
     }, BEAT_S * 1000);

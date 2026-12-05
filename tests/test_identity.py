@@ -123,6 +123,24 @@ class TestGroup:
         assert group(*args).tolist() == [0, 1, 1]
         assert group(*args, aim=np.array([0, -1, 0])).tolist() == [0, 1, 0]
 
+    def test_pieces_of_a_card_of_no_one_join_a_player_or_none_never_one_of_their_own(self):
+        # A player, then two long pieces alike that would make a card, one near the player.
+        a, b = np.eye(8)[0], np.eye(8)[1]
+        near = (0.9 * a + 0.1 * b) / np.linalg.norm(0.9 * a + 0.1 * b)
+        length = int(max(CORE_S, LONGEST_S) * FPS) + 20
+        args = (np.array([a, b, b, near]), np.ones(4), np.full(4, float(length)), np.array([0, 2 * length, 4 * length, 6 * length]), [set()] * 4, [], np.full(4, -1), FPS)
+
+        assert group(*args).tolist() == [0, 1, 1, 0]
+        assert group(*args, loose=np.array([False, True, True, True])).tolist() == [0, -1, -1, 0]
+
+    def test_a_piece_of_a_card_of_no_one_joined_to_a_player_by_an_answer_stays_with_them(self):
+        a, b = np.eye(8)[0], np.eye(8)[1]
+        length = int(max(CORE_S, LONGEST_S) * FPS) + 20
+
+        found = group(np.array([a, b]), np.ones(2), np.full(2, float(length)), np.array([0, 2 * length]), [set(), set()], [(0, 1)], np.full(2, -1), FPS, loose=np.array([False, True]))
+
+        assert found.tolist() == [0, 0]
+
     def test_a_short_piece_like_no_free_player_gets_none(self):
         # A and B long and seen together; a short piece like B while B is seen elsewhere.
         a, b = np.eye(8)[0], np.eye(8)[1]
