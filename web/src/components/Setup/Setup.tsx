@@ -19,6 +19,7 @@ import { UpdateLine } from '@/components/Update';
 import { explain, type Explained } from '@/lib/errors';
 import { call } from '@/lib/app';
 import { useFormat } from '@/lib/format';
+import { reloadWhenFree } from '@/lib/reload';
 import { STEPS, type AppState, type Check, type FirstState, type FirstStep } from './helpers/setup';
 
 /** Whether the models' download brings what `check` lacks: the models, ffmpeg where the app installs it. */
@@ -71,7 +72,7 @@ export function Setup({ first: given, onReview, reviewing }: { first?: FirstStat
       return;
     }
     if (wasRunning.current.some((name) => !state.preparing.some((p) => p.name === name))) {
-      location.reload();
+      reloadWhenFree();
     }
     wasRunning.current = state.preparing.filter((p) => p.state === 'running').map((p) => p.name);
   }, [state]);
@@ -79,7 +80,7 @@ export function Setup({ first: given, onReview, reviewing }: { first?: FirstStat
   const wasUpdating = useRef(false);
   useEffect(() => {
     if (wasUpdating.current && !updating) {
-      location.reload();
+      reloadWhenFree();
     }
     wasUpdating.current = updating;
   }, [updating]);
