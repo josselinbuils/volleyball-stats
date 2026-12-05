@@ -427,6 +427,15 @@ export async function nearestPlayers(frame: number, type: string): Promise<strin
   return (await response.json()) as string[];
 }
 
+/** For each of a card's pieces (`pieceKey`), the other players ("TEAM:IDENTITY") likeliest to be in it first. */
+export async function likeliest(owner: { team: Group; identity: number }, pieces: Piece[]): Promise<Record<string, string[]>> {
+  const response = await fetch(`likely?team=${owner.team}&identity=${owner.identity}&p=${pieces.map(pieceKey).join(',')}`);
+  if (!response.ok) {
+    throw new Error(`likely: ${response.status}`);
+  }
+  return (await response.json()) as Record<string, string[]>;
+}
+
 /** A piece's key in `odd`. */
 export const pieceKey = (p: Piece) => `${p.track}:${p.frame}`;
 
