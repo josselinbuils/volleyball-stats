@@ -197,7 +197,7 @@ class TestSnapping:
         court = calibrate(image, self.clicks(truth))
         off = calibrate(image, self.clicks(truth))
         off.error = 3.5
-        monkeypatch.setattr("volleyball_stats.court.calibrate", lambda *_: off)
+        monkeypatch.setattr("volleyball_stats.court.calibrate", lambda *_, **__: off)
 
         assert not match(image, court)[2]
 
@@ -293,9 +293,9 @@ def test_clicks_placed_by_hand_all_enter_the_fit_once_5_snap(monkeypatch):
     fitted = []
     real = court.fit
 
-    def fit(points, lens=None, ransac=True):
+    def fit(points, lens=None, ransac=True, attack=court.ATTACK):
         fitted.append((set(points), ransac))
-        return real(points, lens, ransac)
+        return real(points, lens, ransac, attack)
 
     monkeypatch.setattr(court, "refine", lambda image, guesses, lens, colour, reach: (dict(snapped), np.ones(3), np.empty((0, 2))))
     monkeypatch.setattr(court, "fit", fit)
@@ -304,3 +304,15 @@ def test_clicks_placed_by_hand_all_enter_the_fit_once_5_snap(monkeypatch):
     assert fitted[-1] == (set(snapped), True)
     court.calibrate(image, truth, hand=True)
     assert fitted[-1] == (set(truth), False)
+
+
+def test_a_gym_s_attack_lines_are_drawn_where_they_are_painted():
+    """Bègles: its attack lines 3.1 m from the net as its corners place them; fitted at 3 m, the drawn lines missed every
+    click by up to 20 px at 4K. A court painted to the rule keeps 3 m, and nothing moves without the lens."""
+    lens = {"model": "fisheye", "K": [[1539.0, 0.0, 1924.0], [0.0, 1535.0, 1073.0], [0.0, 0.0, 1.0]], "D": [0.34, 0.21, -0.11, 0.18]}
+    view = court.Calibration(np.array([[125.7, -148.8, 1927.4], [-1.3, -28.7, 800.0], [-0.0005, -0.077, 1.0]]), lens)
+    for painted in (3.1, 3.0):
+        clicks = {n: tuple(view.to_image(np.array([xy]))[0]) for n, xy in court.landmarks(painted).items() if not n.startswith("post")}
+        found = court.fit_painted(clicks, lens)
+        assert found.attack == pytest.approx(painted, abs=0.006) and found.error < 0.5
+        assert court.fit_painted(clicks).attack == court.ATTACK

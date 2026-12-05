@@ -46,6 +46,18 @@ LANDMARKS: dict[str, tuple[float, float]] = {
     "post_far": (0.0, -WIDTH / 2 - POST),
     "post_near": (0.0, WIDTH / 2 + POST),
 }
+# Metres from the net where a gym's attack lines may be painted, as its corners place them, and the share of the error a fit
+# on them must save: Bègles' are at 3.1 m (its clicks 10.5 px RMS at 4K with 3 m, 2.5 with 3.1; on every match of that gym,
+# the white attack line 20 px outside the drawn one), a court painted to the rule stays at ATTACK.
+PAINTED = (2.8, 3.3)
+PAINTED_GAIN = 0.6
+
+
+def landmarks(attack: float = ATTACK) -> dict[str, tuple[float, float]]:
+    """LANDMARKS, the attack lines `attack` metres from the net."""
+    return {n: (np.sign(x) * attack, y) if n.startswith("attack_") else (x, y) for n, (x, y) in LANDMARKS.items()}
+
+
 # Painted lines as the landmarks along them, in order.
 LINES = (
     ("corner_left_far", "attack_left_far", "center_far", "attack_right_far", "corner_right_far"),
@@ -177,6 +189,13 @@ class Calibration:
     colour: list[float] | None = None
     template: list[list[float]] = field(default_factory=list)
     size: list[int] | None = None
+    # Where this gym's attack lines are painted, in court metres (`fit_painted`); positions keep the rule's ATTACK.
+    attack: float = ATTACK
+
+    def landmarks(self, names) -> np.ndarray:
+        """The court metres of the landmarks `names`, as painted in this gym."""
+        placed = landmarks(self.attack)
+        return np.array([placed[n] for n in names], float)
 
     def to_image(self, points: np.ndarray) -> np.ndarray:
         pixels = apply_homography(self.homography, points)
@@ -215,15 +234,16 @@ class Calibration:
             raise ValueError(f"The court calibration was made on {self.size[0]}x{self.size[1]} frames, the video is {size[0]}x{size[1]}: use the video it was made on")
 
 
-def fit(image_points: Points, lens: Lens | None = None, ransac: bool = True) -> Calibration:
+def fit(image_points: Points, lens: Lens | None = None, ransac: bool = True, attack: float = ATTACK) -> Calibration:
     """Homography from named landmarks located in the image, RANSAC over the named points unless
-    `ransac` is False (least squares, for rough clicks)."""
+    `ransac` is False (least squares, for rough clicks); the attack lines `attack` metres from the net."""
     unknown = set(image_points) - set(LANDMARKS)
     if unknown:
         raise ValueError(f"Unknown landmarks: {sorted(unknown)}")
     if len(image_points) < 4:
         raise ValueError("At least 4 landmarks are needed")
-    court = np.array([LANDMARKS[name] for name in image_points])
+    placed = landmarks(attack)
+    court = np.array([placed[name] for name in image_points])
     image = np.array(list(image_points.values()), float)
     if lens:
         image = undistort(image, lens)
@@ -231,7 +251,18 @@ def fit(image_points: Points, lens: Lens | None = None, ransac: bool = True) -> 
     if homography is None:
         raise ValueError("No homography fits the landmarks")
     error = float(np.sqrt(np.mean(np.sum((apply_homography(homography, court) - image) ** 2, axis=1))))
-    return Calibration(homography, lens, error)
+    return Calibration(homography, lens, error, attack=attack)
+
+
+def fit_painted(image_points: Points, lens: Lens | None = None) -> Calibration:
+    """`fit` by least squares, the attack lines where the points place them within PAINTED when that saves PAINTED_GAIN of
+    the error (a gym's paint is not always the rule's): with the camera's lens (without, its bending passes for paint: the
+    VNL clip's court, painted to the rule, read 2.93 m), two attack points and two corners at least; else at ATTACK."""
+    rule = fit(image_points, lens, ransac=False)
+    if not lens or sum(n.startswith("attack_") for n in image_points) < 2 or sum(n.startswith("corner_") for n in image_points) < 2:
+        return rule
+    best = min((fit(image_points, lens, ransac=False, attack=round(float(a), 3)) for a in np.arange(PAINTED[0], PAINTED[1] + 1e-9, 0.005)), key=lambda c: c.error)
+    return best if best.error < PAINTED_GAIN * rule.error else rule
 
 
 def background(video: Path, frames: int = BACKGROUND_FRAMES, tell=lambda _: None) -> np.ndarray:
@@ -419,17 +450,21 @@ def lined(clicks: Points) -> Points:
     return lines if len(lines) >= 4 else clicks
 
 
-def calibrate(image: np.ndarray, clicks: Points, lens: Lens | None = None, colour=None, reach: float = BANDS[0], hand: bool = False) -> Calibration:
+def calibrate(image: np.ndarray, clicks: Points, lens: Lens | None = None, colour=None, reach: float = BANDS[0], hand: bool = False, attack: float = ATTACK) -> Calibration:
     """Refine rough clicks on `image` and fit the court: rough clicks on the snapped landmarks alone when there are 5
     (4 fit exactly, whatever their error), else by least squares on them and the other clicks (RANSAC picks bad subsets of
     ±20 px clicks); clicks placed by hand (`hand`, snapping within CLICK_REACH) by least squares on all, each snap in place of its
-    click (RANSAC's absolute threshold left out landmarks a lens-less fit misses by more). A snap far from the fit is taken
-    back (SNAP_WORST). The calibration keeps both."""
+    click (RANSAC's absolute threshold left out landmarks a lens-less fit misses by more), the attack lines where they are
+    painted (`fit_painted`); else at `attack` (a stored court's). A snap far from the fit is taken back (SNAP_WORST). The
+    calibration keeps both."""
     points, colour, on_lines = refine(image, clicks, lens, colour, CLICK_REACH if hand else reach)
     clicked = lined(clicks)
     while True:
-        calibration = fit(points, lens) if len(points) >= 5 and not hand else fit({**clicked, **points}, lens, ransac=False)
-        off = {n: float(np.hypot(*(calibration.to_image(np.array([LANDMARKS[n]]))[0] - p))) for n, p in points.items()}
+        if hand:
+            calibration = fit_painted({**clicked, **points}, lens)
+        else:
+            calibration = fit(points, lens, attack=attack) if len(points) >= 5 else fit({**clicked, **points}, lens, ransac=False, attack=attack)
+        off = {n: float(np.hypot(*(calibration.to_image(calibration.landmarks([n]))[0] - p))) for n, p in points.items()}
         if not off or max(off.values()) <= SNAP_WORST * image.shape[0] / 720:
             break
         points.pop(max(off, key=off.get))
@@ -476,7 +511,7 @@ def match(image: np.ndarray, court: Calibration) -> tuple[Calibration | None, fl
         moved, _ = cv2.estimateAffinePartial2D(np.float32([court.points[n] for n in common]), np.float32([points[n] for n in common]))
         if moved is not None:
             seeds = {n: tuple(moved @ [*p, 1.0]) for n, p in stored.items()}
-    calibration = calibrate(image, seeds, court.lens, court.colour, MATCH_REACH)
+    calibration = calibrate(image, seeds, court.lens, court.colour, MATCH_REACH, attack=court.attack)
     accepted = found >= MATCH_FOUND and len(calibration.points) >= MATCH_LANDMARKS * len(court.points) and calibration.error <= MATCH_WORSE * court.error + MATCH_ERROR * scale
     return calibration, found, accepted
 
@@ -505,7 +540,7 @@ def overlay(image: np.ndarray, calibration: Calibration) -> np.ndarray:
     out = image.copy()
     for line in LINES:
         for a, b in zip(line, line[1:]):
-            path = calibration.to_image(np.linspace(LANDMARKS[a], LANDMARKS[b], 40))
+            path = calibration.to_image(np.linspace(*calibration.landmarks([a, b]), 40))
             cv2.polylines(out, [path.astype(np.int32)], False, (0, 255, 255), max(1, image.shape[0] // 1080), cv2.LINE_AA)
     return out
 
@@ -520,7 +555,7 @@ def check_image(image: np.ndarray, calibration: Calibration, width: int = 1280) 
     scale = width / image.shape[1]
     shrunk = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
     h, w = shrunk.shape[:2]
-    paths = [calibration.to_image(np.linspace(LANDMARKS[a], LANDMARKS[b], 40)) * scale for line in LINES for a, b in zip(line, line[1:])]
+    paths = [calibration.to_image(np.linspace(*calibration.landmarks([a, b]), 40)) * scale for line in LINES for a, b in zip(line, line[1:])]
     every = np.concatenate(paths)
     reach = int(OUTSIDE * w)
     pad = [int(np.clip(v, 0, reach)) for v in (-every[:, 1].min(), every[:, 1].max() - h, -every[:, 0].min(), every[:, 0].max() - w)]
@@ -716,13 +751,14 @@ def main() -> None:
             print(f"The lens was calibrated on {lens['size'][0]}x{lens['size'][1]} frames, the video is {image.shape[1]}x{image.shape[0]}: fitted without it")
             lens = None
         calibration = calibrate(image, clicks, lens, hand=True)
-        reprojected = calibration.to_image(np.array([LANDMARKS[name] for name in clicks]))
+        reprojected = calibration.to_image(calibration.landmarks(clicks))
         print(f"{'landmark':20} {'snapped':>7} {'residual':>8}")
         for (name, click), back in zip(clicks.items(), reprojected):
             point = calibration.points.get(name)
             moved = f"{np.hypot(*np.subtract(point, click)):5.1f}px" if point else "   kept"
             print(f"{name:20} {moved} {np.hypot(*(back - (point or click))):8.1f}")
-        print(f"{len(calibration.points)}/{len(clicks)} snapped to the lines, RMS {calibration.error:.1f} px")
+        painted = f", attack lines painted at {calibration.attack:.2f} m" if calibration.attack != ATTACK else ""
+        print(f"{len(calibration.points)}/{len(clicks)} snapped to the lines, RMS {calibration.error:.1f} px{painted}")
         for out in [args.courts / f"{args.court or args.video.stem}.json"] * bool(args.court or not args.out) + [args.out] * bool(args.out):
             calibration.save(out)
             print(out)
