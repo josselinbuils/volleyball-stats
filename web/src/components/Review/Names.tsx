@@ -173,7 +173,7 @@ export function Names({
                 <span className="text-sm text-muted-foreground">{t('review.namedCount', { count, total })}</span>
               </div>
             )}
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
               {mine.map((p) => (
                 <NameCard
                   key={keyOf(p)}
@@ -264,14 +264,35 @@ function NameCard({
   const [picked, setPicked] = useState(0);
   // Every picture someone else's: the card stands for no one, its name and the rest of it gone.
   const [gone, setGone] = useState(false);
+  const meta = (
+    <p className="m-0 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
+      <span className={cn('font-medium text-foreground', gone && 'line-through')}>{t('player', { n: p.identity })}</span>
+      <span>· {t('review.played', { time: clock(p.seconds) })}</span>
+      {p.contacts > 0 && <span>· {t('touchesN', { count: p.contacts })}</span>}
+      {isSaved && (
+        <span className="ml-auto inline-flex items-center gap-1">
+          <Check aria-hidden className="size-3.5" />
+          {t('review.saved')}
+        </span>
+      )}
+      {proposal && (
+        <span className="ml-auto inline-flex items-center gap-1">
+          <Sparkles aria-hidden className="size-3.5" />
+          {t('review.proposed')}
+        </span>
+      )}
+    </p>
+  );
+  const more = <More player={p} label={nameOf(p.team, p.identity) ?? t('player', { n: p.identity })} onSaved={onSaved} onError={onError} />;
 
   return (
     <div
       data-card
       tabIndex={-1}
       className={cn(
-        'grid content-start gap-2.5 rounded-lg border bg-card p-3 outline-none focus-within:ring-2 focus-within:ring-ring/60',
-        gone && 'border-dashed border-destructive/60 bg-destructive/5',
+        'grid grid-cols-[minmax(0,1fr)] content-start gap-2.5 rounded-lg border bg-card p-3 outline-none focus-within:ring-2 focus-within:ring-ring/60',
+        // Not stretched to the row's height: nothing below its pictures.
+        gone && 'self-start border-dashed border-destructive/60 bg-destructive/5',
       )}
     >
       {gone && (
@@ -298,40 +319,40 @@ function NameCard({
         onGone={setGone}
         onError={onError}
       />
-      <More player={p} label={nameOf(p.team, p.identity) ?? t('player', { n: p.identity })} onSaved={onSaved} onError={onError} />
-      {!gone && <PhotoPicker player={p} stale={stalePhoto} onPicked={() => setPicked((n) => n + 1)} onError={onError} />}
-      {film && !gone && (
-        <Button
-          variant="outline"
-          size="sm"
-          className="justify-self-start bg-card"
-          disabled={busy}
-          onClick={() => {
-            setMaking(true);
-            film();
-          }}
-        >
-          <Clapperboard aria-hidden />
-          {making && busy ? t('review.filmMaking') : t('review.makeFilm')}
-        </Button>
+      {gone ? (
+        <div className="grid gap-2">
+          {meta}
+          <div className="flex">{more}</div>
+        </div>
+      ) : (
+        <PhotoPicker
+          player={p}
+          stale={stalePhoto}
+          info={meta}
+          actions={
+            <>
+              {more}
+              {film && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="bg-card"
+                  disabled={busy}
+                  onClick={() => {
+                    setMaking(true);
+                    film();
+                  }}
+                >
+                  <Clapperboard aria-hidden />
+                  {making && busy ? t('review.filmMaking') : t('review.makeFilm')}
+                </Button>
+              )}
+            </>
+          }
+          onPicked={() => setPicked((n) => n + 1)}
+          onError={onError}
+        />
       )}
-      <p className="m-0 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
-        <span className={cn('font-medium text-foreground', gone && 'line-through')}>{t('player', { n: p.identity })}</span>
-        <span>· {t('review.played', { time: clock(p.seconds) })}</span>
-        {p.contacts > 0 && <span>· {t('touchesN', { count: p.contacts })}</span>}
-        {isSaved && (
-          <span className="ml-auto inline-flex items-center gap-1">
-            <Check aria-hidden className="size-3.5" />
-            {t('review.saved')}
-          </span>
-        )}
-        {proposal && (
-          <span className="ml-auto inline-flex items-center gap-1">
-            <Sparkles aria-hidden className="size-3.5" />
-            {t('review.proposed')}
-          </span>
-        )}
-      </p>
       {!gone && (
         <>
           <form
