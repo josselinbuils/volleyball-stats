@@ -94,5 +94,5 @@ class TestTest:
         assert json.loads((tmp_path / placement.FOLDER / placement.VERDICT).read_text(encoding="utf-8")) == verdict
         assert cv2.imread(str(tmp_path / placement.FOLDER / placement.PICTURE)) is not None
 
-        monkeypatch.setattr(court, "find", lambda image, courts: found)
+        monkeypatch.setattr(court, "find", lambda image, courts: ("gym", found, False))
         assert placement.test(tmp_path / "clip.mp4", tmp_path)["ok"]

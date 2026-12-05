@@ -34,7 +34,9 @@
   spot, picked like an import, as a job (`placement test`: the picture without the players, its counted bar, then
   `court.find` among the stored courts); a new gym asks the clicks (`placement fit`, the court then stored for its
   matches). Each placement by hand is a view of its gym (`outputs/courts/GYM/`, the name field offering the gyms
-  stored): a camera placed elsewhere in the same gym adds one, and every view is tried. The answer is the court drawn (`court.check_image`: a line out of the picture goes on in red on a grey border)
+  stored), and so is a court found with the camera elsewhere once its analysis starts: every view is tried. A court
+  not found: the dialog lists the gyms with their picture, "Chercher ici" looking only there (`court/auto` with its
+  `gym`), before the clicks; "Gymnases" on the list renames, merges or deletes them (`courts/rename`, `courts/delete`). The answer is the court drawn (`court.check_image`: a line out of the picture goes on in red on a grey border)
   and what is out (an end line, a sideline, the far players' heads at 2.4 m) with what to change: back, turn, tilt, on the
   net's line, higher (the camera's place and heads only with its lens known: a guessed one puts it metres off). An
   import's card says the same before the analysis when its court could be framed better (`/app/state`'s `framing`).

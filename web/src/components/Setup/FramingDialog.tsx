@@ -11,6 +11,7 @@ import { call } from '@/lib/app';
 import { explain, type Explained } from '@/lib/errors';
 import { clock, useFormat } from '@/lib/format';
 import { CourtPlacer, type Clicks } from './CourtDialog';
+import { useGyms } from './Gyms';
 import { SourcePicker, type Found } from './SourcePicker';
 import { importError, type Framing, type PlacementState } from './helpers/setup';
 
@@ -41,6 +42,7 @@ export function FramingDialog({ onClose, onGuide }: { onClose: () => void; onGui
   const { t, i18n } = useTranslation();
   const f = useFormat();
   const metres = (x: number) => x.toLocaleString(i18n.language, { maximumFractionDigits: 1 });
+  const [gyms] = useGyms();
   const [state, setState] = useState<PlacementState | 'failed' | null>(null);
   const [found, setFound] = useState<Found | null>(null);
   const [recording, setRecording] = useState(0);
@@ -153,7 +155,7 @@ export function FramingDialog({ onClose, onGuide }: { onClose: () => void; onGui
         {placing && (
           <>
             {job?.failed === 'fit' && <ErrorNote text={t('app.state.fitFailed')} />}
-            <CourtPlacer key={version} src={`/app/placement/image?kind=background&v=${version}`} onFit={fit} />
+            <CourtPlacer key={version} src={`/app/placement/image?kind=background&v=${version}`} gyms={gyms} onFit={fit} />
           </>
         )}
         {verdict && (

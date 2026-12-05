@@ -10,6 +10,7 @@ import { useFormat, type Format } from '@/lib/format';
 import { CalibrateDialog } from './CalibrateDialog';
 import { CourtDialog } from './CourtDialog';
 import { FramingVerdict } from './FramingDialog';
+import { gymLabel } from './Gyms';
 import { JobProgress, roughly, useDuration } from '@/components/JobProgress';
 import { Zoomable } from '@/components/Zoomable';
 import { call } from '@/lib/app';
@@ -60,7 +61,15 @@ export function PreparingCard({ item, onChange }: { item: Preparing; onChange: (
   const status = {
     importing: t('app.state.importing', { context: job?.stage === 'encode' ? 'encode' : undefined }),
     measuring: t('app.state.measuring'),
-    court: item.searching ? t('app.state.searching') : item.placing ? t('app.state.placing') : item.fitFailed ? t('app.state.fitFailed') : t('app.state.court'),
+    court: item.searching
+      ? t('app.state.searching')
+      : item.placing
+        ? t('app.state.placing')
+        : item.fitFailed
+          ? t('app.state.fitFailed')
+          : item.missed
+            ? t('app.state.missed', { gym: gymLabel(item.missed) })
+            : t('app.state.court'),
     check: t('app.state.check', { context: item.seconds == null ? 'unknown' : undefined }),
     running: [t('app.state.running'), job?.stage && t(`review.stage.${job.stage}`, { defaultValue: job.stage })].filter(Boolean).join(' · '),
     failed: t(stopped ? 'app.state.stopped' : 'app.state.failed', { step: t(`app.step.${job?.failed}`, { defaultValue: job?.failed }) }),
@@ -90,7 +99,7 @@ export function PreparingCard({ item, onChange }: { item: Preparing; onChange: (
           {status}
         </JobProgress>
       ) : (
-        <p className={(item.state === 'failed' && !stopped) || item.fitFailed ? 'text-destructive' : undefined}>{status}</p>
+        <p className={(item.state === 'failed' && !stopped) || item.fitFailed || item.missed ? 'text-destructive' : undefined}>{status}</p>
       )}
       {item.state === 'failed' && job?.error && !stopped && <p className="text-xs [overflow-wrap:anywhere] text-muted-foreground">{job.error}</p>}
       {item.state === 'failed' && (job?.why || job?.failed === 'import') && (

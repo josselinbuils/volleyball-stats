@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Download, FolderInput, Frame, ListChecks, Shield, Stethoscope, TriangleAlert, Video, Wifi, X } from 'lucide-react';
+import { Download, FolderInput, Frame, ListChecks, MapPin, Shield, Stethoscope, TriangleAlert, Video, Wifi, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { ErrorNote } from '@/components/ErrorNote';
@@ -11,6 +11,7 @@ import { Doctor, checkText } from './Doctor';
 import { FirstSteps } from './FirstSteps';
 import { FramingDialog } from './FramingDialog';
 import { GuideDialog } from './GuideDialog';
+import { GymsDialog } from './Gyms';
 import { ImportDialog } from './ImportDialog';
 import { NetworkDialog } from './NetworkDialog';
 import { PreparingCard } from './PreparingCard';
@@ -37,7 +38,7 @@ export function Setup({ first: given, onReview, reviewing }: { first?: FirstStat
   // The machine's checks: null while they run the first time, 'failed' when the server did not answer.
   const [checks, setChecks] = useState<Check[] | 'failed' | null>(null);
   const [modelsError, setModelsError] = useState<Explained | null>(null);
-  const [dialog, setDialog] = useState<'import' | 'guide' | 'framing' | 'doctor' | 'club' | 'network' | null>(null);
+  const [dialog, setDialog] = useState<'import' | 'guide' | 'framing' | 'doctor' | 'club' | 'gyms' | 'network' | null>(null);
   const refresh = useCallback(async () => {
     // Unanswered (the server restarts): the next poll reads it.
     const found = await call<AppState>('state');
@@ -208,6 +209,10 @@ export function Setup({ first: given, onReview, reviewing }: { first?: FirstStat
           <Shield aria-hidden />
           {t('app.club.open')}
         </Button>
+        <Button variant="outline" className="bg-card" onClick={() => openDialog('gyms')}>
+          <MapPin aria-hidden />
+          {t('app.gyms.open')}
+        </Button>
         <Button variant="outline" className="bg-card" onClick={() => openDialog('doctor')}>
           <Stethoscope aria-hidden />
           {t('app.doctor.open')}
@@ -251,6 +256,7 @@ export function Setup({ first: given, onReview, reviewing }: { first?: FirstStat
       {dialog === 'framing' && <FramingDialog onClose={() => setDialog(null)} onGuide={() => openDialog('guide')} />}
       {dialog === 'club' && <ClubDialog onClose={() => setDialog(null)} />}
       {dialog === 'network' && <NetworkDialog onClose={() => setDialog(null)} />}
+      {dialog === 'gyms' && <GymsDialog onClose={() => setDialog(null)} />}
       {dialog === 'doctor' && <Doctor checks={checks} onRecheck={recheck} onClose={() => setDialog(null)} />}
     </section>
   );

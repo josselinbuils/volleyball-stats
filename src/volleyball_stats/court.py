@@ -12,7 +12,7 @@ videos of the same court find it on their own.
 
     uv run python -m volleyball_stats.court click VIDEO [--out CLICKS_JSON]
     uv run python -m volleyball_stats.court fit CLICKS_JSON VIDEO [--lens LENS_JSON] [--court NAME | --out PATH]
-    uv run python -m volleyball_stats.court auto VIDEO [--courts DIR] [--out PATH]
+    uv run python -m volleyball_stats.court auto VIDEO [--courts DIR] [--out PATH] [--gym NAME]
     uv run python -m volleyball_stats.court grid VIDEO [--frame N] [--crop X,Y,W,H] [--scale S]
 
 CLICKS_JSON maps landmark names to image pixels: {"corner_left_far": [x, y], ...}. LENS_JSON holds
@@ -22,6 +22,8 @@ OpenCV intrinsics for the video resolution: {"model": "fisheye" | "standard", "K
 import argparse
 import base64
 import json
+import re
+import unicodedata
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -115,6 +117,26 @@ SNAP_WORST = 15.0
 CLICK_REACH = 10.0
 MATCH_WORSE = 3.0
 MATCH_ERROR = 1.0
+# A court `match`'s slide misses (the camera elsewhere in the gym: another spot, height or zoom) is looked for as the
+# camera moved (metres along the court, across it and up, degrees of tilt, pan and roll): from POSE_STARTS starting places
+# (`camera_moved`), POSE_TRIES random steps of POSE_STEP at a time down to POSE_FINEST, each its line samples scored by
+# their closeness to the frame's lines within each of POSE_REACH (px at 720p, coarse to fine). Its share of samples on a
+# line must reach POSE_FOUND, POSE_SURE when the gym is known: on the 5 matches at Bègles, each found on the others' courts
+# (benchmarks/court `gyms`), a right one landed 0.94-1.00 of them, a wrong one 0.56-0.87. Its landmarks must stay within
+# POSE_SHIFT px at 720p of the stored ones (median; between those 5 matches 12-67, the court of another gym or a far
+# sideline of this one 200 and more), MATCH_LANDMARKS of them snapped again and its error within MATCH_WORSE's.
+POSE_STARTS = 6
+POSE_GRID = 160
+POSE_GRID_STEP = 8
+POSE_GRID_ROLL = 4.0
+POSE_STEP = (1.0, 1.0, 0.5, 3.0, 3.0, 1.5)
+POSE_FINEST = (0.1, 0.1, 0.05, 0.3, 0.3, 0.2)
+POSE_TRIES = 96
+POSE_ROUNDS = 20
+POSE_REACH = (40, 20, 10, 5)
+POSE_FOUND = 0.93
+POSE_SURE = 0.8
+POSE_SHIFT = 120.0
 
 Lens = dict
 Points = dict[str, tuple[float, float]]
@@ -478,13 +500,14 @@ def calibrate(image: np.ndarray, clicks: Points, lens: Lens | None = None, colou
     return calibration
 
 
-def match(image: np.ndarray, court: Calibration) -> tuple[Calibration | None, float, bool]:
-    """Find a stored court on a frame of a new video, the camera possibly nudged.
+def match(image: np.ndarray, court: Calibration, sure: bool = False, far: bool = True) -> tuple[Calibration | None, float, bool]:
+    """Find a stored court on a frame of a new video, the camera possibly nudged or placed elsewhere in the gym.
 
     The court's line samples turn (±ROLL°) and slide (±SEARCH px) over the frame's lines to where
     most land on a line; its landmarks, moved alike, are refined, and those that do not snap follow
-    the similarity fitted on those that do. Returns the new calibration, the share of line samples
-    found, and whether the court matches (MATCH_*).
+    the similarity fitted on those that do. A court that does not match so is looked for as filmed from elsewhere
+    (`camera_moved`) unless not `far`, more loosely when `sure` it is this gym (the owner said so). Returns the new calibration, the
+    share of line samples found, and whether the court matches (MATCH_*, POSE_*).
     """
     height, width = image.shape[:2]
     if court.size != [width, height] or not court.template:
@@ -514,39 +537,220 @@ def match(image: np.ndarray, court: Calibration) -> tuple[Calibration | None, fl
             seeds = {n: tuple(moved @ [*p, 1.0]) for n, p in stored.items()}
     calibration = calibrate(image, seeds, court.lens, court.colour, MATCH_REACH, attack=court.attack)
     accepted = found >= MATCH_FOUND and len(calibration.points) >= MATCH_LANDMARKS * len(court.points) and calibration.error <= MATCH_WORSE * court.error + MATCH_ERROR * scale
+    if accepted or not far:
+        return calibration, found, accepted
+    moved = camera_moved(image, court)
+    share = on_lines(near, court, moved)
+    names = [n for n in LANDMARKS if not n.startswith("post_")]
+    shift = np.median(np.linalg.norm(moved.to_image(court.landmarks(names)) - court.to_image(court.landmarks(names)), axis=1))
+    fits = len(moved.points) >= MATCH_LANDMARKS * len(court.points) and moved.error <= MATCH_WORSE * court.error + MATCH_ERROR * scale
+    if share >= (POSE_SURE if sure else POSE_FOUND) and shift <= POSE_SHIFT * scale and fits:
+        return moved, share, True
     return calibration, found, accepted
 
 
+def on_lines(near: np.ndarray, court: Calibration, calibration: Calibration) -> float:
+    """The share of `court`'s line samples that `calibration` puts on a line of `near` (the frame's, widened)."""
+    xy = np.round(calibration.to_image(court.to_court(np.array(court.template, float)))).astype(int)
+    height, width = near.shape
+    inside = (xy[:, 0] >= 0) & (xy[:, 0] < width) & (xy[:, 1] >= 0) & (xy[:, 1] < height)
+    return float((inside & (near[xy[:, 1].clip(0, height - 1), xy[:, 0].clip(0, width - 1)] > 0)).mean())
+
+
+def camera_moved(image: np.ndarray, court: Calibration, seed: int = 0) -> Calibration:
+    """`court` on `image` filmed from elsewhere in the gym: the stored camera moved and turned (POSE_*) until its line
+    samples, in court metres, land closest to the frame's lines; its landmarks there refined as `calibrate` does."""
+    height, width = image.shape[:2]
+    lens = court.lens or pinhole(court.homography, (width, height))
+    k = np.array(lens["K"], float)
+    # The stored camera: its turn and place over the floor, from the homography (court z = 0).
+    a = np.linalg.inv(k) @ court.homography
+    a /= np.linalg.norm(a[:, 0]) * np.sign(a[2, 2] or 1)
+    turn = np.c_[a[:, 0], a[:, 1], np.cross(a[:, 0], a[:, 1])]
+    u, _, vt = np.linalg.svd(turn)
+    turn = u @ vt
+    place = -turn.T @ a[:, 2]
+    floor = np.c_[court.to_court(np.array(court.template, float)), np.ones(len(court.template))]
+    lines = cv2.resize((line_response(contrast(image), court.colour) >= LINE_MIN).astype(np.uint8), (round(width * 720 / height), 720), interpolation=cv2.INTER_AREA)
+    distance = cv2.distanceTransform((lines == 0).astype(np.uint8), cv2.DIST_L2, 3)
+
+    def homographies(moves: np.ndarray, fix: np.ndarray = np.eye(3)) -> np.ndarray:
+        out = np.empty((len(moves), 3, 3))
+        for i, (dx, dy, dz, tilt, pan, roll) in enumerate(moves):
+            r = _rotation(np.radians(tilt), np.radians(pan), np.radians(roll)) @ turn
+            out[i] = k @ np.c_[r[:, 0], r[:, 1], -r @ (place + (dx, dy, dz))] @ fix
+        return out
+
+    # What the rigid camera misses of the stored homography (a lens-less court's guessed focal length), kept on every move.
+    fix = np.linalg.inv(homographies(np.zeros((1, 6)))[0]) @ court.homography
+
+    def project(each: np.ndarray, points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """`points` (homogeneous court metres) through `each` homography: their pixels at 720p, and whether ahead."""
+        projected = np.einsum("nij,pj->npi", each, points)
+        ahead = projected[..., 2] > 1e-6
+        pixels = projected[..., :2] / np.where(ahead, projected[..., 2], 1)[..., None]
+        pixels = distort(pixels.reshape(-1, 2), lens).reshape(len(each), -1, 2) if court.lens else pixels
+        return pixels * 720 / height, ahead
+
+    names = [n for n in LANDMARKS if not n.startswith("post_")]
+    corners = np.c_[court.landmarks(names), np.ones(len(names))]
+    stored = court.to_image(court.landmarks(names)) * 720 / height
+
+    def scores(moves: np.ndarray, reach: float) -> np.ndarray:
+        each = homographies(moves, fix)
+        pixels, ahead = project(each, floor)
+        xy = np.round(pixels).astype(int)
+        inside = ahead & (xy[..., 0] >= 0) & (xy[..., 0] < distance.shape[1]) & (xy[..., 1] >= 0) & (xy[..., 1] < distance.shape[0])
+        d = np.where(inside, distance[xy[..., 1].clip(0, distance.shape[0] - 1), xy[..., 0].clip(0, distance.shape[1] - 1)], reach)
+        # A move taking the court further than POSE_SHIFT puts it on another court's lines: left out.
+        placed, seen = project(each, corners)
+        near = seen.all(axis=1) & (np.median(np.linalg.norm(placed - stored, axis=2), axis=1) <= POSE_SHIFT)
+        return np.where(near, np.maximum(0, 1 - d / reach).mean(axis=1), 0.0)
+
+    # Starting places: the stored camera, and the best turns of a grid over pan, tilt (POSE_GRID px at 720p, every
+    # POSE_GRID_STEP) and roll (POSE_GRID_ROLL degrees).
+    focal = k[0, 0] * 720 / height
+    pans = np.degrees(np.arctan(np.arange(-POSE_GRID, POSE_GRID + 1, POSE_GRID_STEP) / focal))
+    rolls = np.arange(-POSE_GRID_ROLL, POSE_GRID_ROLL + 1, POSE_GRID_ROLL / 2)
+    grid = np.array([(0, 0, 0, tilt, pan, roll) for tilt in pans for pan in pans for roll in rolls], float)
+    graded = np.concatenate([scores(chunk, POSE_REACH[0]) for chunk in np.array_split(grid, max(1, len(grid) // 500))])
+    starts = [np.zeros(6), *grid[np.argsort(-graded)[: POSE_STARTS - 1]]]
+    rng = np.random.default_rng(seed)
+    best, best_score = np.zeros(6), -1.0
+    # ponytail: random descent from each start, about 5 s a stored court at 4K.
+    for move in starts:
+        step = np.array(POSE_STEP)
+        for reach in POSE_REACH:
+            score = scores(move[None], reach)[0]
+            for _ in range(POSE_ROUNDS):
+                tries = move + rng.normal(size=(POSE_TRIES, 6)) * step
+                found = scores(tries, reach)
+                if found.max() > score:
+                    score, move = found.max(), tries[found.argmax()]
+                else:
+                    step *= 0.85
+            step = np.maximum(step, POSE_FINEST) * 1.5
+        if score > best_score:
+            best, best_score = move, score
+    homography = homographies(best[None], fix)[0]
+    placed = Calibration(homography / homography[2, 2], court.lens)
+    seeds = {n: tuple(p) for n, p in zip(names, placed.to_image(court.landmarks(names))) if 0 <= p[0] < width and 0 <= p[1] < height}
+    return calibrate(image, seeds, court.lens, court.colour, MATCH_REACH, attack=court.attack)
+
+
+def _rotation(tilt: float, pan: float, roll: float) -> np.ndarray:
+    """A camera's turn by `tilt` (about its x axis), `pan` (y) and `roll` (z), radians."""
+    ct, st, cp, sp, cr, sr = np.cos(tilt), np.sin(tilt), np.cos(pan), np.sin(pan), np.cos(roll), np.sin(roll)
+    return np.array([[cr, -sr, 0], [sr, cr, 0], [0, 0, 1]]) @ np.array([[1, 0, 0], [0, ct, -st], [0, st, ct]]) @ np.array([[cp, 0, sp], [0, 1, 0], [-sp, 0, cp]])
+
+
 def views(courts: Path) -> list[Path]:
-    """The stored courts: each view of each gym (`GYM/VIDEO.json`, or `GYM.json` as stored before views). A court moved
-    into a gym's folder leaves `{"moved": GYM}` at its old place: newer than the backups' copy, it replaces it there
-    and on the other machine (the shared files are merged newest first, none removed)."""
-    return [p for p in sorted(courts.rglob("*.json")) if "moved" not in json.loads(p.read_text(encoding="utf-8"))]
+    """The stored courts: each view of each gym (`GYM/VIDEO.json`, or `GYM.json` as stored before views), its picture
+    beside it (`VIDEO.jpg`). A view renamed, moved or deleted leaves `{"moved": GYM}` (null: deleted) at its old place:
+    newer than the backups' copy, it replaces it there and on the other machine (the shared files are merged newest
+    first, none removed)."""
+    return [p for p in sorted(courts.rglob("*.json")) if "homography" in json.loads(p.read_text(encoding="utf-8"))]
+
+
+def gym_of(courts: Path, view: Path) -> str:
+    return view.relative_to(courts).parts[0].removesuffix(".json")
 
 
 def gyms(courts: Path) -> list[str]:
     """The gyms' names in `courts`, for a new view to join its gym's others."""
-    return sorted({p.relative_to(courts).parts[0].removesuffix(".json") for p in views(courts)})
+    return sorted({gym_of(courts, p) for p in views(courts)})
 
 
-def find(image: np.ndarray, courts: Path, say=lambda _: None) -> Calibration | None:
-    """The stored court in `courts` that `image` matches best (`match`), None when none does: each of its `views`, its
-    score told to `say`."""
-    best, best_found = None, 0.0
-    for path in views(courts):
-        court = Calibration.load(path)
-        calibration, found, accepted = match(image, court)
-        name = path.relative_to(courts).with_suffix("").as_posix()
-        if calibration is None:
-            say(f"{name}: other frame size")
-            continue
-        say(
-            f"{name}: line samples on lines {found:.0%}, {len(calibration.points)} landmarks snapped "
-            f"({len(court.points)} when calibrated), RMS {calibration.error:.1f} px -> {'match' if accepted else 'no match'}"
-        )
-        if accepted and found > best_found:
-            best, best_found = calibration, found
-    return best
+def gym_name(text: str) -> str:
+    """A gym's name as typed, as its folder: lower case ASCII, accents dropped, the rest `_` ("Gymnase Dorat, Bègles" ->
+    "gymnase_dorat_begles"): the same on every system, whatever it does with accents in file names."""
+    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "_", plain.lower()).strip("_")
+
+
+def library(courts: Path) -> list[dict]:
+    """Each gym, its views (newest first) and whether one has a picture, for the app to list them."""
+    found: dict[str, list[Path]] = {}
+    for view in views(courts):
+        found.setdefault(gym_of(courts, view), []).append(view)
+    return [
+        {"name": gym, "views": len(paths), "picture": any(p.with_suffix(".jpg").exists() for p in paths)}
+        for gym, paths in sorted(found.items())
+    ]
+
+
+def picture(courts: Path, gym: str) -> Path | None:
+    """The newest picture of `gym`'s views, None when none has one."""
+    shown = [p.with_suffix(".jpg") for p in views(courts) if gym_of(courts, p) == gym and p.with_suffix(".jpg").exists()]
+    return max(shown, key=lambda p: p.stat().st_mtime) if shown else None
+
+
+# Pixels: a view's picture, for the app to tell the gyms apart.
+PICTURE_WIDTH = 640
+
+
+def store(courts: Path, gym: str, video: str, calibration: Calibration, image: np.ndarray | None = None) -> Path:
+    """`calibration` stored as the view of `video` in `gym`, its lines drawn on `image` beside it."""
+    path = courts / gym / f"{video}.json"
+    calibration.save(path)
+    if image is not None:
+        cv2.imwrite(str(path.with_suffix(".jpg")), check_image(image, calibration, width=PICTURE_WIDTH), [cv2.IMWRITE_JPEG_QUALITY, 80])
+    return path
+
+
+def rename(courts: Path, gym: str, to: str) -> None:
+    """Every view of `gym` moved into `to` (joined to its views when it has some: the two gyms merged); its old places
+    left as `{"moved": to}`, for the backups and the other machine to follow."""
+    if not to or to == gym:
+        return
+    for view in [p for p in views(courts) if gym_of(courts, p) == gym]:
+        target = courts / to / (view.name if view.parent != courts else f"{gym}.json")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(view.read_bytes())
+        shown = view.with_suffix(".jpg")
+        if shown.exists():
+            target.with_suffix(".jpg").write_bytes(shown.read_bytes())
+            shown.unlink()
+        view.write_text(json.dumps({"moved": to}), encoding="utf-8")
+
+
+def forget(courts: Path, gym: str) -> None:
+    """`gym`'s views deleted: `{"moved": null}` in their place, for the backups and the other machine to follow."""
+    for view in [p for p in views(courts) if gym_of(courts, p) == gym]:
+        view.write_text(json.dumps({"moved": None}), encoding="utf-8")
+        view.with_suffix(".jpg").unlink(missing_ok=True)
+
+
+def find(image: np.ndarray, courts: Path, say=lambda _: None, gym: str | None = None) -> tuple[str, Calibration, bool] | None:
+    """The stored court in `courts` that `image` matches best (`identify`): its gym, its calibration on `image`, and
+    whether the camera stood elsewhere; None when none does. `gym`: only its views, looked for more loosely (the owner
+    said it was filmed there)."""
+    library = {p.relative_to(courts).with_suffix("").as_posix(): Calibration.load(p) for p in views(courts) if gym is None or gym_of(courts, p) == gym}
+    found = identify(image, library, say, sure=gym is not None)
+    return (gym_of(courts, courts / f"{found[0]}.json"), found[1], found[2]) if found else None
+
+
+def identify(image: np.ndarray, library: dict[str, Calibration], say=lambda _: None, sure: bool = False) -> tuple[str, Calibration, bool] | None:
+    """The court of `library` that `image` matches best (`match`), its calibration on `image` and whether the camera stood
+    elsewhere, None when none does: each one's score told to `say`. The camera nudged first, on every court; filmed from
+    elsewhere only when none matches so (the slower search). `sure`: the library is the image's gym's views (`match`)."""
+    for far in (False, True):
+        best, best_found = None, 0.0
+        for name, court in library.items():
+            calibration, found, accepted = match(image, court, sure, far)
+            if calibration is None:
+                if not far:
+                    say(f"{name}: other frame size")
+                continue
+            say(
+                f"{name}{' (camera moved)' if far else ''}: line samples on lines {found:.0%}, {len(calibration.points)} landmarks snapped "
+                f"({len(court.points)} when calibrated), RMS {calibration.error:.1f} px -> {'match' if accepted else 'no match'}"
+            )
+            if accepted and found > best_found:
+                best, best_found = (name, calibration, far), found
+        if best:
+            return best
+    return None
 
 
 def overlay(image: np.ndarray, calibration: Calibration) -> np.ndarray:
@@ -756,6 +960,7 @@ def main() -> None:
     auto_parser.add_argument("--courts", type=Path, default=COURTS)
     auto_parser.add_argument("--out", type=Path, help="Defaults to outputs/court/VIDEO.json")
     auto_parser.add_argument("--background", type=Path, help="Where to save the median frame, for `fit` should no court match")
+    auto_parser.add_argument("--gym", help="Only this gym's views, looked for more loosely: the video was filmed there")
     grid_parser = sub.add_parser("grid", help="Write a frame with a labelled pixel grid")
     grid_parser.add_argument("video", type=Path)
     grid_parser.add_argument("--frame", type=int, default=0)
@@ -786,10 +991,11 @@ def main() -> None:
             print(f"{name:20} {moved} {np.hypot(*(back - (point or click))):8.1f}")
         painted = f", attack lines painted at {calibration.attack:.2f} m" if calibration.attack != ATTACK else ""
         print(f"{len(calibration.points)}/{len(clicks)} snapped to the lines, RMS {calibration.error:.1f} px{painted}")
-        library = [args.courts / args.court / f"{args.video.stem}.json"] if args.court else [args.courts / f"{args.video.stem}.json"] * (not args.out)
-        for out in library + [args.out] * bool(args.out):
-            calibration.save(out)
-            print(out)
+        if args.court or not args.out:
+            print(store(args.courts, args.court or args.video.stem, args.video.stem, calibration, image))
+        if args.out:
+            calibration.save(args.out)
+            print(args.out)
         if args.out:
             cv2.imwrite(str(args.out.with_suffix(".jpg")), check_image(image, calibration, clicks=clicks))
     elif args.command == "auto":
@@ -797,11 +1003,14 @@ def main() -> None:
         if args.background:
             args.background.parent.mkdir(parents=True, exist_ok=True)
             cv2.imwrite(str(args.background), image)
-        best = find(image, args.courts, print)
-        if best is None:
-            raise SystemExit(f"No stored court matches {args.video}: run `click` then `fit`.")
+        found = find(image, args.courts, print, args.gym)
+        if found is None:
+            raise SystemExit(f"No stored court {'of ' + args.gym + ' ' if args.gym else ''}matches {args.video}: run `click` then `fit`.")
+        gym, best, far = found
         out = args.out or Path("outputs/court") / f"{args.video.stem}.json"
         best.save(out)
+        # Its gym, and whether the camera stood elsewhere: such a view joins the gym's once the owner runs the analysis on it.
+        out.with_name(f"{out.stem}_gym.json").write_text(json.dumps({"gym": gym, "new": far}), encoding="utf-8")
         check = out.with_suffix(".jpg")
         cv2.imwrite(str(check), check_image(image, best))
         print(f"{out}\nCheck the lines on {check}")

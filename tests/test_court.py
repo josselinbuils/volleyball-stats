@@ -127,13 +127,14 @@ class TestSnapping:
 
     CORNERS = {"corner_left_far": (240, 250), "corner_right_far": (1040, 250), "corner_left_near": (80, 600), "corner_right_near": (1200, 600)}
 
-    def court(self):
-        names = list(self.CORNERS)
-        h = cv2.getPerspectiveTransform(np.float32([LANDMARKS[n] for n in names]), np.float32([self.CORNERS[n] for n in names]))
+    def court(self, corners=None):
+        corners = corners or self.CORNERS
+        names = list(corners)
+        h = cv2.getPerspectiveTransform(np.float32([LANDMARKS[n] for n in names]), np.float32([corners[n] for n in names]))
         return h, {n: tuple(cv2.perspectiveTransform(np.array([[p]], float), h)[0, 0]) for n, p in LANDMARKS.items() if not n.startswith("post")}
 
-    def image(self):
-        h, truth = self.court()
+    def image(self, corners=None):
+        h, truth = self.court(corners)
         image = np.full((720, 1280, 3), (60, 200, 230), np.uint8)
         for offset in (-15, 15):
             for side in ("far", "near"):
@@ -183,9 +184,24 @@ class TestSnapping:
         (tmp_path / "old.json").write_text('{"moved": "gym"}', encoding="utf-8")
         said = []
 
-        assert find(image, tmp_path, said.append) is not None
+        assert find(image, tmp_path, said.append)[0] == "gym"
         assert [s.split(":")[0] for s in said] == ["gym/match", "gym/other_camera", "hall"]
         assert gyms(tmp_path) == ["gym", "hall"]
+
+    def test_finds_a_stored_court_filmed_from_elsewhere_in_the_gym(self):
+        image, truth = self.image()
+        court = calibrate(image, self.clicks(truth))
+        # The camera turned 5° right, 2° down and 1° round: the court about 100 px from where it was, beyond the slide.
+        k = np.array(pinhole(court.homography, (1280, 720))["K"])
+        turned = k @ cv2.Rodrigues(np.radians([2.0, 5.0, 1.0]))[0] @ np.linalg.inv(k)
+        other = cv2.warpPerspective(image, turned, (1280, 720), borderMode=cv2.BORDER_REPLICATE)
+        moved = cv2.perspectiveTransform(np.array([list(truth.values())], float), turned)[0]
+
+        assert not match(other, court, far=False)[2]
+        calibration, found, accepted = match(other, court)
+
+        assert accepted and found > 0.93
+        assert np.median(np.hypot(*(calibration.to_image(calibration.landmarks(list(truth))) - moved).T)) < 1.0
 
     def test_a_snap_beyond_the_reach_keeps_the_click(self):
         image, truth = self.image()
@@ -342,3 +358,40 @@ def test_the_check_picture_rings_the_clicks_the_lines_miss():
     clicks["attack_left_near"] = (clicks["attack_left_near"][0] + 15, clicks["attack_left_near"][1])
     assert red(court.check_image(image, view, clicks=clicks)) > 50
 
+
+class TestGyms:
+    def view(self, folder, gym, name, picture=True):
+        Calibration(np.eye(3), size=[1280, 720]).save(folder / gym / f"{name}.json")
+        if picture:
+            (folder / gym / f"{name}.jpg").write_bytes(b"jpeg")
+
+    def test_renames_merges_and_deletes_a_gym_leaving_its_old_places_for_the_backups_to_follow(self, tmp_path):
+        self.view(tmp_path, "dorat", "a")
+        self.view(tmp_path, "aspom", "b", picture=False)
+        Calibration(np.eye(3)).save(tmp_path / "old.json")
+
+        court.rename(tmp_path, "aspom", "dorat")
+        court.rename(tmp_path, "old", "dorat")
+
+        assert court.library(tmp_path) == [{"name": "dorat", "views": 3, "picture": True}]
+        assert json.loads((tmp_path / "aspom" / "b.json").read_text()) == {"moved": "dorat"}
+        assert (tmp_path / "dorat" / "old.json").exists()
+        court.rename(tmp_path, "dorat", "begles")
+        assert court.picture(tmp_path, "begles") == tmp_path / "begles" / "a.jpg"
+        court.forget(tmp_path, "begles")
+        assert court.library(tmp_path) == [] and court.picture(tmp_path, "begles") is None
+        assert json.loads((tmp_path / "begles" / "a.json").read_text()) == {"moved": None}
+
+    def test_a_gym_s_name_is_the_same_on_every_system(self):
+        assert court.gym_name(" Gymnase Dorat, Bègles ") == "gymnase_dorat_begles"
+        assert court.gym_name("../..") == ""
+
+    def test_looks_only_in_the_gym_named(self, tmp_path, monkeypatch):
+        self.view(tmp_path, "dorat", "a")
+        self.view(tmp_path, "other", "b")
+        seen = []
+        monkeypatch.setattr(court, "identify", lambda image, library, say, sure: seen.append((sorted(library), sure)))
+
+        court.find(np.zeros((720, 1280, 3), np.uint8), tmp_path, gym="dorat")
+
+        assert seen == [(["dorat/a"], True)]

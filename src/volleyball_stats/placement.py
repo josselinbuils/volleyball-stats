@@ -137,7 +137,7 @@ def test(video: Path, outputs: Path, tell: jobs.Share = jobs.quiet) -> dict:
     found = court.find(image, outputs / "courts")
     if found is None:
         return {"found": False}
-    return verdict(folder, image, found)
+    return verdict(folder, image, found[1])
 
 
 def fit(clicks: dict, name: str, outputs: Path) -> dict:
@@ -155,7 +155,7 @@ def fit(clicks: dict, name: str, outputs: Path) -> dict:
     if known and list(known["camera"]["size"]) != [image.shape[1], image.shape[0]]:
         known = None
     calibration = court.calibrate(image, {n: tuple(p) for n, p in clicks.items()}, known, hand=True)
-    calibration.save(outputs / "courts" / name / f"test-{date.today().isoformat()}.json")
+    court.store(outputs / "courts", court.gym_name(name) or "gym", f"test-{date.today().isoformat()}", calibration, image)
     return verdict(folder, image, calibration)
 
 
