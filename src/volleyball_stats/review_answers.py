@@ -602,6 +602,16 @@ def read_absent(match: Path) -> list[tuple[int, str]]:
     return [(int(t), n) for t, n in json.loads(path.read_text(encoding="utf-8"))["absent"]] if path.exists() else []
 
 
+def typed_names(known: list[dict], teams: list, absent: list[tuple[int, str]]) -> list[list[dict]]:
+    """The roster's players each team's name field lists, all of them for an unnamed team; not those absent from its side in
+    this match (Milenka listed after her card became Killian's, 5 Dec): typed in full, a name is still given."""
+    gone = {(t, n.casefold()) for t, n in absent}
+    return [
+        [{"name": p["name"], "jersey": p.get("jersey")} for p in known if (not team or not p.get("team") or p["team"] == team) and (g, p["name"].casefold()) not in gone]
+        for g, team in enumerate(teams, 1)
+    ]
+
+
 def name_absent(match: Path, table: list, team: int, name: str | None, removed: str | None) -> None:
     """ABSENT after a card of `team` was named `name`: that name no longer absent; the name `removed` from it (given or
     only proposed) absent when it got none, or that of another card (two cards one person: Milenka's card was Killian,
