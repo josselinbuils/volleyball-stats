@@ -175,10 +175,10 @@ def restart_command(args: list[str]) -> list[str]:
 
 def windows_drives() -> list[tuple[str, str]]:
     """Windows' drives but C, each letter with its name (under WSL2, a card plugged in after WSL started has no /mnt/
-    folder yet)."""
+    folder yet): removable and local ones only, a network drive switched off would hold the list for its timeout."""
     try:
         listed = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-Command", "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-CimInstance Win32_LogicalDisk | ForEach-Object { $_.DeviceID + '|' + $_.VolumeName }"],
+            ["powershell.exe", "-NoProfile", "-Command", "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-CimInstance Win32_LogicalDisk | Where-Object { $_.DriveType -in 2,3 } | ForEach-Object { $_.DeviceID + '|' + $_.VolumeName }"],
             capture_output=True, timeout=20, stdin=subprocess.DEVNULL, cwd="/mnt/c" if Path("/mnt/c").exists() else None,
         ).stdout.decode("utf-8", "replace")
     except (OSError, subprocess.SubprocessError):
@@ -905,9 +905,12 @@ def update() -> None:
     if tool:
         # The libraries only: the code rewritten, uv would install the project again, and Windows refuses to replace the
         # `stats.exe` this server runs from (os error 32); `restart_command`'s `uv run`, or the next start, does it.
+        unsynced = git_check.ROOT / updates.UNSYNCED
+        unsynced.touch()
         sync = subprocess.run([tool, "sync", "--inexact", "--no-install-project", "--project", str(git_check.ROOT)], capture_output=True, text=True, timeout=1800, encoding="utf-8", errors="replace")
         if sync.returncode:
             raise RuntimeError((sync.stderr.strip().splitlines() or [f"uv sync: exit {sync.returncode}"])[-1])
+        unsynced.unlink()
 
 
 # Set while the automatic update runs (`auto_update`): nothing else starts meanwhile, the pages show it.
@@ -1250,7 +1253,13 @@ def handle(
             running = [j["id"] for j in jobs.state(OUTPUTS) if j["running"]]
             if running or busy():
                 return reply({"error": "busy", "running": running}, 409)
-            update()
+            # Nothing else starts on half-replaced code (as `auto_update`); the restart that follows clears it.
+            UPDATING.set()
+            try:
+                update()
+            except BaseException:
+                UPDATING.clear()
+                raise
             return reply({})
     except jobs.Running:
         return reply({"error": "running"}, 409)
