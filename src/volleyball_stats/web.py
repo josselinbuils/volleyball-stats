@@ -590,11 +590,11 @@ def followed(rallies: list[dict], found: list[dict], redo: frozenset[int] | set[
     touch says what really happened."""
     replayed = {k for k, rally in enumerate(rallies) if rally.get("key") in redo}
     for c in found:
-        # A playing fault or a ball let fall is a fault, whatever the rally's winner said.
-        if c["type"] in NO_BALL:
-            c["result"] = "error"
-        elif c["rally"] in replayed and c["type"] not in NO_PLAYER:
+        # A playing fault or a ball let fall is a fault, whatever the rally's winner said; nothing counts in a replayed rally.
+        if c["rally"] in replayed and c["type"] not in NO_PLAYER:
             c["result"] = "play"
+        elif c["type"] in NO_BALL:
+            c["result"] = "error"
     for k in replayed:
         rallies[k].update(winner=None, redo=True)
     called = {k for k, rally in enumerate(rallies) if rally.get("key") in wrong and k not in replayed and rally["winner"]}
