@@ -1585,6 +1585,7 @@
       "elsewhere": "Being analysed in another terminal or on the other computer",
       "placing": "Placing the court…",
       "fitFailed": "These clicks give no court: place it again, clicking closer to the lines.",
+      "missed": "Court not found in {{gym}}: place it by hand.",
       "stalled": "Analysis stopped before the end"
     },
     "step": {
@@ -1762,6 +1763,9 @@
       "open": "Place the court",
       "title": "Place the court",
       "intro": "Click each point the small court shows, on the line's middle. Skip a hidden point.",
+      "introKnown": "Filmed in one of these gyms before? Look for the court there, else place it by hand.",
+      "known": "Known gyms",
+      "byHand": "By hand",
       "click": "Click: {{point}}",
       "allDone": "Every point is placed.",
       "hidden": "Hidden point",
@@ -1860,6 +1864,21 @@
         "ok": "Available.",
         "busy": "Busy (load {{load}} on {{cores}} cores): an analysis would be slower."
       }
+    },
+    "gyms": {
+      "open": "Gyms",
+      "title": "Gyms",
+      "intro": "The courts placed so far, found on their own in the next matches. A name already taken joins both gyms.",
+      "none": "No gym yet: the first court placed makes one.",
+      "loading": "Loading…",
+      "search": "Look here",
+      "rename": "Rename",
+      "newName": "New name",
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "deleteTitle": "Delete {{gym}}?",
+      "deleteText": "Its matches keep their court; those filmed there next will need placing."
     },
     "network": {
       "open": "Local network",

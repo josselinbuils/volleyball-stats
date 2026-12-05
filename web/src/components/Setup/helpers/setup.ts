@@ -67,6 +67,8 @@ export interface Preparing {
   placing?: boolean;
   /** The clicks gave no court. */
   fitFailed?: boolean;
+  /** The gym the court was looked for in, and not found. */
+  missed?: string | null;
   /** The camera has no lens here (`none`: positions less precise), or got one since the court was placed (`refit`). */
   lens?: 'none' | 'refit' | null;
   /** How the camera frames the court, when it could do better (placement.judge). */

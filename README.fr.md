@@ -122,8 +122,8 @@ l'application montre le placement et les réglages, « Tester le cadrage » le v
 
 1. **Importer un match :** choisissez la carte de la caméra, nommez l'équipe de gauche au premier échange, puis
    l'autre.
-2. **Vérifier :** l'application trouve le terrain dans un gymnase qu'elle connaît ; la première fois dans un gymnase,
-   cliquez une fois sur ses coins et ses lignes. Vérifiez les côtés et les lignes du terrain sur deux images, puis
+2. **Vérifier :** l'application trouve le terrain dans un gymnase qu'elle connaît, même la caméra placée ailleurs ;
+   sinon nommez son gymnase, ou la première fois, cliquez une fois sur ses coins et ses lignes. Vérifiez les côtés et les lignes du terrain sur deux images, puis
    lancez l'analyse : quelques heures pour un match de 2 h.
 3. **Relire :** une fois analysé, le match s'ouvre dans la relecture. Nommez chaque joueur d'après ses photos,
    répondez aux questions sur les joueurs dont elle doute, puis appliquez : la page du match est refaite en quelques

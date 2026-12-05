@@ -483,9 +483,38 @@ def import_steps(body: dict) -> tuple[str, str, list, float]:
     return name, day, [("import", command), *timing, court_auto(name)], min(end or total, total) - (start or 0)
 
 
-def court_auto(name: str) -> tuple[str, list[str]]:
+def court_auto(name: str, gym: str | None = None) -> tuple[str, list[str]]:
+    """The step finding the match's court among the gyms', only among `gym`'s (the owner said it was filmed there)."""
     out = MATCHES / name
-    return ("court", ["volleyball_stats.court", "auto", str(video_of(name)), "--out", str(out / COURT), "--background", str(out / BACKGROUND)])
+    command = ["volleyball_stats.court", "auto", str(video_of(name)), "--out", str(out / COURT), "--background", str(out / BACKGROUND)]
+    return ("court", command + (["--gym", gym] if gym else []))
+
+
+def gym_picture(gym: str) -> Path | None:
+    """`court.picture` of `gym`, made from the background of a match filmed there for a view stored without one."""
+    import cv2
+
+    from volleyball_stats import court
+
+    found = court.picture(COURTS, gym)
+    if found:
+        return found
+    for view in court.views(COURTS):
+        image = cv2.imread(str(MATCHES / view.stem / BACKGROUND)) if court.gym_of(COURTS, view) == gym else None
+        if image is not None:
+            cv2.imwrite(str(view.with_suffix(".jpg")), court.check_image(image, court.Calibration.load(view), width=court.PICTURE_WIDTH), [cv2.IMWRITE_JPEG_QUALITY, 80])
+            return view.with_suffix(".jpg")
+    return None
+
+
+def gym_given(text: str) -> str:
+    """A gym's name the owner typed, as stored (`court.gym_name`); ValueError when nothing of it is left."""
+    from volleyball_stats import court
+
+    name = court.gym_name(text)
+    if not name:
+        raise ValueError("gym")
+    return name
 
 
 def background(name: str) -> None:
@@ -523,7 +552,7 @@ def analysis_time(name: str, tracked: float = 0.0) -> dict:
 
 def preparing(listed: list[dict]) -> list[dict]:
     """The matches not ready for the review, with what they wait for: `importing`, `measuring` (this machine's speed),
-    `court` (to map by hand, `fitFailed` when the clicks did not fit), `check` (to look at, then start: the analysis'
+    `court` (to map by hand, `fitFailed` when the clicks did not fit, `missed` the gym named when not found there), `check` (to look at, then start: the analysis'
     `seconds` here, `slow`, `laptop` when its lid would still sleep it), `running`, `failed`, `elsewhere` (run by a command on
     this machine) or `stalled` (a run by a command that stopped, or one on the other machine); a stopped analysis with the
     share it tracked (`resume`) and the time for the rest."""
@@ -543,6 +572,8 @@ def preparing(listed: list[dict]) -> list[dict]:
         elif job and job.get("failed") == "court" and job.get("error") not in ("stopped", "interrupted") and not (folder / COURT).exists():
             item["state"] = "court"
             item["fitFailed"] = bool(job.get("manual"))
+            # Looked for in the gym the owner named, and not found there.
+            item["missed"] = job.get("gym")
         elif job and job.get("failed"):
             item["state"] = "failed"
         elif (folder / files.SOURCE).exists() and not job:
@@ -643,7 +674,7 @@ def fit_placement(clicks: dict, court_name: str) -> None:
     if jobs.is_running(OUTPUTS, PLACEMENT):
         raise jobs.Running(PLACEMENT)
     files.write_text(folder / "clicks.json", json.dumps(points, indent=2))
-    slug = re.sub(r"[^a-z0-9]+", "_", court_name.strip().lower()).strip("_") or "court"
+    slug = court.gym_name(court_name) or "court"
     jobs.start(OUTPUTS, PLACEMENT, PLACEMENT, [("fit", ["volleyball_stats.placement", "fit", str(folder / "clicks.json"), "--court", slug, "--outputs", str(OUTPUTS)])])
 
 
@@ -714,7 +745,24 @@ def run_pipeline(name: str, anyway: bool) -> dict | None:
     video = video_of(name)
     command = ["volleyball_stats.match", str(video), "--court", str(court), "--players", "--anyway"]
     jobs.start(OUTPUTS, name, "pipeline", [("pipeline", command)], duration=import_match.probe(video).duration)
+    keep_view(name)
     return None
+
+
+def keep_view(name: str) -> None:
+    """A court found with the camera elsewhere in its gym, its lines approved (the analysis started on it), joins the
+    gym's views: the next match filmed from there finds it at once."""
+    import cv2
+
+    from volleyball_stats import court
+
+    folder = MATCHES / name
+    told = files.read_json(folder / "court_gym.json", None)
+    if not isinstance(told, dict) or not told.get("new") or not (folder / COURT).exists():
+        return
+    image = cv2.imread(str(folder / BACKGROUND))
+    court.store(COURTS, str(told["gym"]), name, court.Calibration.load(folder / COURT), image)
+    files.write_text(folder / "court_gym.json", json.dumps({**told, "new": False}))
 
 
 def played_teams() -> list[str]:
@@ -766,7 +814,7 @@ def fit_court(name: str, clicks: dict, court_name: str) -> None:
         raise ValueError("clicks")
     folder = MATCHES / name
     files.write_text(folder / "court_clicks.json", json.dumps(points, indent=2))
-    slug = re.sub(r"[^a-z0-9]+", "_", court_name.strip().lower()).strip("_") or name
+    slug = court.gym_name(court_name) or name
     command = ["volleyball_stats.court", "fit", str(folder / "court_clicks.json"), str(video_of(name)), "--court", slug, "--courts", str(COURTS), "--out", str(folder / COURT)]
     if (folder / BACKGROUND).exists():
         command += ["--background", str(folder / BACKGROUND)]
@@ -776,6 +824,8 @@ def fit_court(name: str, clicks: dict, court_name: str) -> None:
     if jobs.is_running(OUTPUTS, name):
         raise jobs.Running(name)
     (folder / COURT).unlink(missing_ok=True)
+    # Placed by hand, stored as its gym's view by the fit: no view to keep from a search before.
+    (folder / "court_gym.json").unlink(missing_ok=True)
     jobs.start(OUTPUTS, name, "court", [("court", command)], manual=True)
 
 
@@ -1031,7 +1081,12 @@ def handle(
             if route == "courts":
                 from volleyball_stats import court
 
-                return reply({"gyms": court.gyms(COURTS) if COURTS.is_dir() else []})
+                return reply({"gyms": court.library(COURTS) if COURTS.is_dir() else []})
+            if route == "courts/picture":
+                found = gym_picture(parse_qs(query)["gym"][0])
+                if not found:
+                    return reply({"error": "missing"}, 404)
+                return found.read_bytes(), "image/jpeg", 200
             if route == "board":
                 return board(), "image/png", 200
             if route == "placement":
@@ -1119,8 +1174,19 @@ def handle(
             jobs.start(OUTPUTS, name, "import", steps, total=total, teams=[{"name": t["name"].strip(), "colour": t.get("colour")} for t in body["teams"]], date=day)
             return reply({"match": name})
         if route == "court/auto":
-            jobs.start(OUTPUTS, name, "court", [court_auto(name)])
+            gym = gym_given(str(body["gym"])) if body.get("gym") else None
+            jobs.start(OUTPUTS, name, "court", [court_auto(name, gym)], **({"gym": gym} if gym else {}))
             return reply({})
+        if route in ("courts/rename", "courts/delete"):
+            from volleyball_stats import court
+
+            if not COURTS.is_dir():
+                raise LookupError("courts")
+            if route == "courts/rename":
+                court.rename(COURTS, str(body["gym"]), gym_given(str(body["name"])))
+            else:
+                court.forget(COURTS, str(body["gym"]))
+            return reply({"gyms": court.library(COURTS)})
         if route == "lens/calibrate":
             calibrate_lens(body["source"], int(body.get("recording") or 1))
             return reply(lens_state())

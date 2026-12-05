@@ -44,7 +44,7 @@ whole pipeline with the court of `side_holdout`:
 
 ```bash
 uvx yt-dlp -f '136+140' --download-sections '*2580-3180' -o data/benchmarks/side_setend.mp4 -- bFLVvZ09YJo
-uv run --group bench python -m volleyball_stats.match data/benchmarks/side_setend.mp4 --court outputs/courts/test.json --players --out outputs/benchmarks
+uv run --group bench python -m volleyball_stats.match data/benchmarks/side_setend.mp4 --court outputs/court/side_setend.json --players --out outputs/benchmarks
 ```
 
 ## Ground truth

@@ -5,6 +5,7 @@ import threading
 import time
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from volleyball_stats import app, awake, files, jobs, lens, matches, presence
@@ -151,6 +152,30 @@ class TestApp:
             "club": 2, "video": True, "upload": "root@1.2.3.4:/srv/site/", "key": "~/.ssh/k", "url": "https://x.org/v/", "site": "outputs/hosted"
         }
         assert app.handle("POST", "/app/server", "", {**body, "address": "nobody"}, list)[2] == 400
+
+    def test_looks_for_a_court_in_a_named_gym_renames_and_deletes_gyms_and_keeps_a_view_found_elsewhere(self, place, monkeypatch):
+        from volleyball_stats.court import Calibration
+
+        courts = place / "outputs" / "courts"
+        monkeypatch.setattr(app, "COURTS", courts)
+        monkeypatch.setattr(app, "video_of", lambda name: place / f"{name}.mp4")
+        started = []
+        monkeypatch.setattr(app.jobs, "start", lambda outputs, job_id, kind, steps, **extra: started.append((steps[0][1], extra)))
+        Calibration(np.eye(3), size=[1280, 720]).save(courts / "aspom" / "a.json")
+        folder = self.match(place, "m")
+
+        assert app.handle("POST", "/app/court/auto", "", {"match": "m", "gym": "Gymnase Dorat"}, list)[2] == 200
+        assert started[0][0][-2:] == ["--gym", "gymnase_dorat"] and started[0][1] == {"gym": "gymnase_dorat"}
+        answer = app.handle("POST", "/app/courts/rename", "", {"gym": "aspom", "name": "Dorat"}, list)
+        assert json.loads(answer[0])["gyms"] == [{"name": "dorat", "views": 1, "picture": False}]
+        assert app.handle("POST", "/app/courts/rename", "", {"gym": "dorat", "name": "?!"}, list)[2] == 400
+        # Found with the camera elsewhere: a view of its gym once its lines are approved.
+        Calibration(np.eye(3), size=[1280, 720]).save(folder / app.COURT)
+        (folder / "court_gym.json").write_text(json.dumps({"gym": "dorat", "new": True}), encoding="utf-8")
+        app.keep_view("m")
+        assert json.loads(app.handle("GET", "/app/courts", "", None, list)[0])["gyms"] == [{"name": "dorat", "views": 2, "picture": False}]
+        app.keep_view("m")
+        assert json.loads(app.handle("POST", "/app/courts/delete", "", {"gym": "dorat"}, list)[0])["gyms"] == []
 
     def test_fits_a_clicked_court_with_its_cameras_lens(self, place, monkeypatch):
         started = []

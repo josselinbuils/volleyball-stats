@@ -3,11 +3,14 @@
     uv run --group bench python benchmarks/court/bench.py manual VIDEO:GROUND_TRUTH_JSON ...
     uv run --group bench python benchmarks/court/bench.py refine VIDEO:GROUND_TRUTH_JSON ... [--seeds N]
     uv run --group bench python benchmarks/court/bench.py auto
+    uv run --group bench python benchmarks/court/bench.py gyms [--backgrounds DIR]
 
 `manual` fits the homography on the ground-truth landmarks and reports each landmark's leave-one-out
 reprojection error. `refine` simulates rough clicks (ground truth + 10-20 px in a random direction)
 and scores them as clicked and once snapped to the lines. `auto` stores the two ground-truth courts
-and matches them on the other clips, on simulated camera moves and on other courts.
+and matches them on the other clips, on simulated camera moves and on other courts. `gyms` finds each match of
+outputs/matches on the courts of the others (its own left out: the camera placed anew each time), against its own court:
+its background from its folder, else DIR/MATCH.png, else made from its video.
 """
 
 import argparse
@@ -188,6 +191,37 @@ def auto_bench() -> None:
         print()
 
 
+def gyms_bench(backgrounds: Path | None) -> None:
+    from volleyball_stats.court import identify
+
+    matches = sorted(p.parent for p in Path("outputs/matches").glob("*/court.json"))
+    courts = {m.name: Calibration.load(m / "court.json") for m in matches}
+    print(f"  {'match':40} {'found':28} landmarks px at 720p, court median m")
+    for folder in matches:
+        image = cv2.imread(str(folder / "background.png"))
+        if image is None and backgrounds and (backgrounds / f"{folder.name}.png").exists():
+            image = cv2.imread(str(backgrounds / f"{folder.name}.png"))
+        if image is None:
+            videos = list(Path("data/matches", folder.name).glob("*.mp4"))
+            if not videos:
+                continue
+            image = background(videos[0])
+        own = courts[folder.name]
+        names = [n for n in LANDMARKS if n not in UNSNAPPED]
+        truth = dict(zip(names, map(tuple, own.to_image(own.landmarks(names)))))
+        library = {n: c for n, c in courts.items() if n != folder.name}
+        found = identify(image, library)
+        if found is None:
+            print(f"  {folder.name:40} {'-':28}")
+            continue
+        name, calibration, _ = found
+        scale = image.shape[0] / 720
+        px = [math.dist(p, q) / scale for p, q in zip(calibration.to_image(calibration.landmarks(names)), truth.values())]
+        grid = np.stack(np.meshgrid(np.linspace(-9, 9, 13), np.linspace(-4.5, 4.5, 7)), axis=-1).reshape(-1, 2)
+        metres = np.linalg.norm(own.to_court(calibration.to_image(grid)) - grid, axis=1)
+        print(f"  {folder.name:40} {name[:28]:28} {stats(px)}  court median {np.median(metres):.2f} m max {metres.max():.2f} m")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
@@ -197,9 +231,13 @@ def main() -> None:
         if command == "refine":
             p.add_argument("--seeds", type=int, default=20)
     sub.add_parser("auto")
+    sub.add_parser("gyms").add_argument("--backgrounds", type=Path)
     args = parser.parse_args()
     if args.command == "auto":
         auto_bench()
+        return
+    if args.command == "gyms":
+        gyms_bench(args.backgrounds)
         return
     pairs = [tuple(map(Path, p.split(":"))) for p in args.pairs]
     if args.command == "manual":

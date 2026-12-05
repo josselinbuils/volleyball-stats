@@ -117,7 +117,8 @@ lens calibration.
 ### 3. Everything else, in the app
 
 1. **Import a match:** pick the camera's card, name the team on the left at the first rally and the other one.
-2. **Check:** the app finds the court in a gym it knows; the first time in a gym, click its corners and lines once.
+2. **Check:** the app finds the court in a gym it knows, even with the camera elsewhere; else name its gym, or the
+   first time there, click its corners and lines once.
    Check the sides and the court's lines on two pictures, then start the analysis: hours for a 2-hour match.
 3. **Review:** once analysed, the match opens in the review. Name each player from their pictures, answer the
    questions about the players it is unsure of, then apply: the match page is rebuilt in seconds.

@@ -13,6 +13,7 @@ hand-located landmarks of two clips.
 uv run python -m volleyball_stats.court click data/match.mp4            # window: click the landmarks it names
 uv run python -m volleyball_stats.court fit outputs/court/match_clicks.json data/match.mp4 --court gym
 uv run python -m volleyball_stats.court auto data/next_match.mp4        # tries every view of every gym in outputs/courts
+uv run python -m volleyball_stats.court auto data/next_match.mp4 --gym gym   # only that gym's views
 ```
 
 `click` shows the median frame (players removed) with a court sketch marking the landmark to click;
@@ -31,6 +32,7 @@ uv run --group bench python benchmarks/court/bench.py refine \
   data/benchmarks/side_club.mp4:benchmarks/court/ground_truth/side_club.json \
   data/benchmarks/side_vnl.mp4:benchmarks/court/ground_truth/side_vnl.json [--seeds 20]
 uv run --group bench python benchmarks/court/bench.py auto
+uv run --group bench python benchmarks/court/bench.py gyms [--backgrounds DIR]
 ```
 
 ## Ground truth
@@ -185,6 +187,33 @@ How it matches: the court's line samples (the snapped lines' pixels, 1,000 kept)
 −3° to 3° and slid by ±90 px over the frame's line pixels (in the court's colour); at the best fit
 the stored landmarks are moved alike and snapped (±30 px), the ones that do not snap follow the
 similarity fitted on those that do, and the court is fitted again.
+
+## Results: a gym filmed from elsewhere
+
+`bench.py gyms`: each match of `outputs/matches` (its `court.json`, its median frame from `background.png` or
+`--backgrounds`) looked for among the others' courts, as `auto` does on a new match (leave-one-out). Five ASPOM matches in
+the same gym, the camera's stand placed by hand each time: 12-27 px apart at 720p, but 2026-12-03 53-67 px from the
+others with its perspective changed.
+
+| Match | Before: found via, RMS px, court m median (max) | After |
+| --- | --- | --- |
+| 2026-10-29 | 11-12, 0.4, 0.03 | same |
+| 2026-11-02 | 10-29, 2.2, 0.09 | same |
+| 2026-11-12 | 11-16, 6.8, 0.11 (0.39) | same |
+| 2026-11-16 | 11-12, 9.0, 0.16 | same |
+| 2026-12-03 | not found (clicks asked) | 11-16, 3.9 (max 6.6), 0.04 (0.10) |
+
+43 s before, 89 s after (the camera's turn searched only for a court the slide refuses). `bench.py auto` is
+unchanged: the same verdicts and numbers, no other court taken, 43 s → about 2 min.
+
+How: a stored view gives the camera's lens (its own, else `pinhole`'s guess) and its pose; the camera turned (tilt,
+pan, roll) maps the stored floor to the frame (K·R·K⁻¹ on the view's homography). Six starts (none, and the best of a
+±160 px tilt × pan grid × ±4° roll on the court's line samples), then a random descent at reaches of 40, 20, 10 and 5 px
+on the frame's distance to its court-colour lines, then the usual snap and fit from every landmark in the frame.
+Accepted (`POSE_FOUND`) when 93% of the line samples land on a line (right gym 0.94-1.00, wrong 0.56-0.87; 80% with
+`--gym`, `POSE_SURE`), the landmarks moved at most 120 px (another court's sideline is 200 and more away), 75% of them
+snapped again and the fit within `MATCH_WORSE`'s. A move beyond the turn (the stand much further, a zoom) still asks
+the clicks: the synthetic `side_club` 120 px, 6° and ×1.1 rows above stay refused.
 
 ## Earlier attempt: line detection without clicks
 

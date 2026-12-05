@@ -1585,6 +1585,7 @@
       "elsewhere": "Analyse en cours dans un autre terminal ou sur l'autre ordinateur",
       "placing": "Placement du terrain…",
       "fitFailed": "Ces clics ne donnent pas de terrain : replacez-le en cliquant plus près des lignes.",
+      "missed": "Terrain pas trouvé à {{gym}} : placez-le à la main.",
       "stalled": "Analyse arrêtée avant la fin"
     },
     "step": {
@@ -1762,6 +1763,9 @@
       "open": "Placer le terrain",
       "title": "Placer le terrain",
       "intro": "Cliquez sur chaque point montré sur le petit terrain, au milieu de la ligne. Un point caché se passe.",
+      "introKnown": "Déjà filmé dans l'un de ces gymnases ? Cherchez-y le terrain, sinon placez-le à la main.",
+      "known": "Gymnases connus",
+      "byHand": "À la main",
       "click": "Cliquez : {{point}}",
       "allDone": "Tous les points sont placés.",
       "hidden": "Point caché",
@@ -1860,6 +1864,21 @@
         "ok": "Disponible.",
         "busy": "Occupé (charge {{load}} sur {{cores}} cœurs) : une analyse serait plus lente."
       }
+    },
+    "gyms": {
+      "open": "Gymnases",
+      "title": "Gymnases",
+      "intro": "Les terrains déjà placés, reconnus seuls aux matchs suivants. Un nom déjà pris réunit les deux gymnases.",
+      "none": "Aucun gymnase : le premier terrain placé en crée un.",
+      "loading": "Chargement…",
+      "search": "Chercher ici",
+      "rename": "Renommer",
+      "newName": "Nouveau nom",
+      "save": "Valider",
+      "cancel": "Annuler",
+      "delete": "Supprimer",
+      "deleteTitle": "Supprimer {{gym}} ?",
+      "deleteText": "Ses matchs gardent leur terrain ; ceux filmés là ensuite seront à placer."
     },
     "network": {
       "open": "Réseau local",

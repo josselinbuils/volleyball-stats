@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { Check, EyeOff, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { cn } from '@/lib/utils';
 import { INPUT, call } from '@/lib/app';
 import { explain, type Explained } from '@/lib/errors';
+import { GymList, gymLabel, useGyms, type Gym } from './Gyms';
 import { LANDMARKS, MIN_CLICKS, imageUrl, nextLandmark } from './helpers/setup';
 
 // The magnifier: its radius in screen pixels and how much it enlarges the picture as shown.
@@ -17,12 +18,22 @@ const ZOOM = 4;
 /** Where the court's points are on the court sketch, in its SVG units (1 per metre, the far side up). */
 const sketch = (x: number, y: number) => ({ cx: x + 10.5, cy: y + 6.5 });
 
-/** The court placed by hand, the first time in a gym: a click on each point the sketch shows (on the line: a click snaps
- * only a few pixels, court.CLICK_REACH), then the gym's name, for its next matches to find it alone. */
+/** The match's court: looked for again in a gym the owner names (the camera stood elsewhere there), else placed by hand,
+ * the first time in a gym: a click on each point the sketch shows (on the line: a click snaps only a few pixels,
+ * court.CLICK_REACH), then the gym's name, for its next matches to find it alone. */
 export function CourtDialog({ match, onClose }: { match: string; onClose: (placed: boolean) => void }) {
   const { t } = useTranslation();
+  const [gyms, setGyms, error] = useGyms();
   const fit = async (clicks: Clicks, court: string) => {
     const r = await call('court/fit', { match, clicks, court });
+    if (!r.ok) {
+      return explain(t, r.error);
+    }
+    onClose(true);
+    return null;
+  };
+  const search = async (gym: string) => {
+    const r = await call('court/auto', { match, gym });
     if (!r.ok) {
       return explain(t, r.error);
     }
@@ -35,9 +46,18 @@ export function CourtDialog({ match, onClose }: { match: string; onClose: (place
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-5xl">
         <DialogHeader>
           <DialogTitle>{t('app.court.title')}</DialogTitle>
-          <DialogDescription>{t('app.court.intro')}</DialogDescription>
+          <DialogDescription>{t(gyms?.length ? 'app.court.introKnown' : 'app.court.intro')}</DialogDescription>
         </DialogHeader>
-        <CourtPlacer src={imageUrl(match, 'background')} onFit={fit} />
+        {gyms?.length !== 0 && (
+          <section className="grid gap-2">
+            <h3 className="font-medium">{t('app.court.known')}</h3>
+            <GymList gyms={gyms} onChange={setGyms} onSearch={search} />
+            <h3 className="mt-2 font-medium">{t('app.court.byHand')}</h3>
+            {gyms && <p className="text-sm text-muted-foreground">{t('app.court.intro')}</p>}
+          </section>
+        )}
+        {error && <ErrorNote {...error} />}
+        <CourtPlacer src={imageUrl(match, 'background')} gyms={gyms} onFit={fit} />
       </DialogContent>
     </Dialog>
   );
@@ -46,7 +66,7 @@ export function CourtDialog({ match, onClose }: { match: string; onClose: (place
 export type Clicks = Record<string, [number, number]>;
 
 /** The clicks on a picture of the court, then the gym's name: `onFit` sends them, answering why it failed, or null. */
-export function CourtPlacer({ src, onFit }: { src: string; onFit: (clicks: Clicks, court: string) => Promise<Explained | null> }) {
+export function CourtPlacer({ src, gyms, onFit }: { src: string; gyms: Gym[] | null; onFit: (clicks: Clicks, court: string) => Promise<Explained | null> }) {
   const { t } = useTranslation();
   const image = useRef<HTMLImageElement>(null);
   // Each landmark in order: its place in the picture's pixels, or null when hidden.
@@ -55,11 +75,6 @@ export function CourtPlacer({ src, onFit }: { src: string; onFit: (clicks: Click
   const [unreadable, setUnreadable] = useState(false);
   const [lens, setLens] = useState<{ x: number; y: number } | null>(null);
   const [name, setName] = useState('');
-  // The gyms already stored, offered as the name: the same name adds this view to that gym's others.
-  const [gyms, setGyms] = useState<string[]>([]);
-  useEffect(() => {
-    void call<{ gyms?: string[] }>('courts').then((r) => setGyms(r.gyms ?? []));
-  }, []);
   const [error, setError] = useState<Explained | null>(null);
   const current = nextLandmark(done.length);
   const clicks: Clicks = Object.fromEntries(done.flatMap((p, k) => (p ? [[LANDMARKS[k][0], p]] : [])));
@@ -160,8 +175,9 @@ export function CourtPlacer({ src, onFit }: { src: string; onFit: (clicks: Click
             {t('app.court.name')}
             <input required list="gyms" value={name} onChange={(e) => setName(e.target.value)} className={INPUT} />
             <datalist id="gyms">
-              {gyms.map((gym) => (
-                <option key={gym} value={gym} />
+              {/* The gyms already stored: the same name adds this view to that gym's others. */}
+              {(gyms ?? []).map((gym) => (
+                <option key={gym.name} value={gymLabel(gym.name)} />
               ))}
             </datalist>
           </label>
