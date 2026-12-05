@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import type { Group } from '@/lib/match';
-import { marked, pieceKey, post, type Named, type Piece, type Saved } from '@/lib/review';
+import { likeliest, marked, pieceKey, post, type Named, type Piece, type Saved } from '@/lib/review';
 import { PlayerSelect } from '@/components/Review/PlayerSelect';
 import { Tip } from '@/components/Tip';
 
@@ -83,6 +83,19 @@ export function Pictures({
   };
   const gone = pieces.length > 0 && pieces.every((p) => odd.has(pieceKey(p)));
   useEffect(() => onGone?.(gone), [gone, onGone]);
+  // Who each picture likely shows, first in its list: without, the list keeps its order.
+  const [likely, setLikely] = useState<Record<string, string[]>>({});
+  const keys = pieces.map(pieceKey).join(',');
+  useEffect(() => {
+    let mounted = true;
+    likeliest(owner, pieces)
+      .then((found) => mounted && setLikely(found))
+      .catch(() => undefined);
+    return () => {
+      mounted = false;
+    };
+    // The pieces by their keys, the owner by its numbers: new arrays and objects each render.
+  }, [keys, owner.team, owner.identity]);
   // The field of a picture just marked takes the cursor, to type who it is.
   const [typing, setTyping] = useState<string | null>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
@@ -125,6 +138,7 @@ export function Pictures({
                   players={players}
                   nameOf={nameOf}
                   exclude={owner}
+                  likely={likely[key]}
                   notPlayer
                   autoFocus={typing === key}
                   tall

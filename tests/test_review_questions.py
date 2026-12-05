@@ -224,3 +224,14 @@ class TestNearest:
         assert q.nearest(10, "pass") == ["1:4", "2:7"]
         # No ball seen near the frame: no one.
         assert q.nearest(25, "pass") == []
+
+
+def test_likely_puts_the_players_on_court_meanwhile_last_and_the_others_by_likeness(tmp_path):
+    q = Questions.__new__(Questions)
+    q.table = [(1, 0, 99, 1, 1), (2, 0, 99, 1, 2), (3, 200, 299, 1, 3), (4, 300, 399, 2, 1)]
+    q.look_rows = {1: [(0, 99, 0)]}
+    q.looks = np.array([[1.0, 0.0]], dtype=np.float16)
+    q.vectors = {(1, 1): np.array([1.0, 0.0]), (1, 2): np.array([1.0, 0.0]), (1, 3): np.array([0.6, 0.8]), (2, 1): np.array([0.0, 1.0])}
+    # Player 2 looks most like it but is on court with it: last.
+    assert q.likely({"track": 1, "frame": 50}, (1, 1)) == ["1:3", "2:1", "1:2"]
+    assert q.likely({"track": 9, "frame": 50}, (1, 1)) == []

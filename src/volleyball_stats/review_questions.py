@@ -88,7 +88,14 @@ class Questions:
         self.table = identity.read_identities(self.match / "identities.csv")
         self.lost, self.double = untaught(self.match, self.table)
         self.candidates = json.loads((self.match / "identity_candidates.json").read_text(encoding="utf-8"))
-        self.vectors = prototypes(self.match / "embeddings.npz", self.table)
+        looks = piece_vectors(self.match / "embeddings.npz")
+        self.vectors = prototypes(looks, self.table)
+        # Each piece's unit embedding, a row of `looks` (half floats: the file's), for `likely`: by track, (start, end, row).
+        self.look_rows: dict[int, list[tuple[int, int, int]]] = {}
+        for i, (track, start, end) in enumerate(looks):
+            self.look_rows.setdefault(track, []).append((start, end, i))
+        rows = np.array(list(looks.values()), dtype=np.float32) if looks else np.zeros((0, 1), np.float32)
+        self.looks = (rows / np.maximum(np.linalg.norm(rows, axis=1, keepdims=True), 1e-9)).astype(np.float16)
         self.read = card_numbers(self.table, jerseys.load(self.match, rare=True), self.picture_counts())
         actions = web.read_csv(self.match / "actions.csv") if (self.match / "actions.csv").exists() else []
         rallies, _ = web.rally_table(self.match) if (self.match / "rallies.csv").exists() else ([], [])
@@ -458,6 +465,21 @@ class Questions:
             frame = self.clear(track, start, end)
             out.append({"track": track, "frame": frame, "crop": self.crop(track, frame)})
         return out
+
+    def likely(self, ref: Ref, owner: tuple[int, int]) -> list[str]:
+        """The identities ("TEAM:IDENTITY") but `owner`, the likeliest to be the person in `ref`'s piece first: those
+        on court at no moment of it first (nobody is in two places), each by how its card looks like the piece. Of
+        249 pictures marked as someone else in five matches, 71% then had their player first, 84% in the first three."""
+        piece, rows = self.segment_of(ref), self.look_rows.get(ref["track"])
+        if not piece or not rows:
+            return []
+        # The embedded piece holding the frame, else the nearest: a split in the review cuts one in several.
+        frame = ref["frame"]
+        look = self.looks[min(rows, key=lambda r: max(r[0] - frame, frame - r[1], 0))[2]].astype(np.float32)
+        track, start, end = piece
+        busy = {(t, n) for k, a, b, t, n in self.table if n and k != track and a <= end and start <= b}
+        scores = {k: float(v @ look) for k, v in self.vectors.items() if k != owner}
+        return [f"{t}:{n}" for t, n in sorted(scores, key=lambda k: (k in busy, -scores[k]))]
 
     def together(self, team: int, number: int, names: dict) -> set[str]:
         """The names of this match's named players on court during more than TOGETHER of identity

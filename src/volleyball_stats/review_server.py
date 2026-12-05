@@ -391,6 +391,7 @@ class Review:
             "/failure": lambda q: reply(self.failure),
             "/sync": lambda q: reply(self.elsewhere or None),
             "/more": self.get_more,
+            "/likely": self.get_likely,
             "/nearest": lambda q: reply(self.questions.nearest(int(q["f"][0]), q["type"][0])),
             "/crop": self.get_crop,
             "/review": lambda q: Reply(with_review((self.site / "index.html").read_text(encoding="utf-8")).encode(), "text/html; charset=utf-8"),
@@ -879,6 +880,13 @@ class Review:
             seen = {questions.segment_of(r) for entry in log if entry.get("choice") == "more" for r in entry["pieces"]}
             found = questions.more(team, number, seen)
         return reply(found)
+
+    def get_likely(self, q: dict) -> Reply:
+        """For each piece ("TRACK:FRAME", `p`) of a card, the other players likeliest to be in it first."""
+        owner = (int(q["team"][0]), int(q["identity"][0]))
+        refs = [dict(zip(("track", "frame"), map(int, k.split(":")))) for k in q.get("p", [""])[0].split(",") if k]
+        with self.free():
+            return reply({f"{r['track']}:{r['frame']}": self.questions.likely(r, owner) for r in refs})
 
     def get_crop(self, q: dict) -> Reply:
         body = self.picture(int(q["f"][0]), tuple(int(v) for v in q["b"][0].split(",")), card="card" in q)

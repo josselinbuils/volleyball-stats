@@ -423,10 +423,9 @@ def piece_vectors(cache: Path) -> dict[tuple[int, int, int], np.ndarray]:
     return {tuple(round(v) for v in k[:3]): x for k, x in zip(data["keys"].tolist(), data["vectors"].astype(float))}
 
 
-def prototypes(cache: Path, table: list[tuple[int, int, int, int, int]]) -> dict[tuple[int, int], np.ndarray]:
-    """Each identity's unit re-identification embedding, its pieces' (the embedding cache) averaged by
+def prototypes(vectors: dict[tuple[int, int, int], np.ndarray], table: list[tuple[int, int, int, int, int]]) -> dict[tuple[int, int], np.ndarray]:
+    """Each identity's unit re-identification embedding, its pieces' (`piece_vectors`) averaged by
     length; not whitened, the roster compares them across matches."""
-    vectors = piece_vectors(cache)
     sums: dict[tuple[int, int], np.ndarray] = {}
     for track, start, end, team, number in table:
         v = vectors.get((track, start, end))
