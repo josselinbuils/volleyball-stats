@@ -135,10 +135,10 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   A piece question's "C'est…" field lists the players looking most like the piece first with their chance
   (`Questions.likely`, `GET /likely` without `identity`), as a marked picture's list does; a touch question's, those
   nearest the ball.
-- A card named as another card of its team is (two cards one person) has every piece pinned to the name
-  (`review_answers.joined`), not only its longest: one pin took only the pieces seen at no moment the other card's are,
-  and the rest came back as a card of its own, proposed another name at each apply (Killian proposed as Milenka, 3 Dec).
-  Not the pieces marked as someone else, nor those seen at once with a piece already pinned to the name.
+- A card named as another card of its team is (two cards one person) joins it by its one pin, and the name it had goes
+  absent unless another card holds it (`review_answers.name_absent`): Milenka's card was Killian's, she never came
+  (5 Dec). Pinning every piece of it pushed 10 min of his first card out to two cards of no one, 34 touches; renamed
+  alone, the card empties, Killian 103 -> 106 touches, no card left over after two applies.
 - Nobody comes in or goes out during a rally, nor in a short break between two with the same six: once all six named
   players of a team are seen in one, a piece no named player holds takes the one off court while it is on
   (`identity.fill_in`, each apply), and is no longer asked. A card made of other players' pieces empties by itself (17 Nov).

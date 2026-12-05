@@ -194,3 +194,9 @@ piece compared to the players' looks, 76% first, 90% in three (log-loss 0.94); t
 front. A picture whose box holds half a body (another player in front; wider than 0.6 of its height, 152 marks) compared
 to the players' upper halves: 33% first, against 76% with the piece; dropped. The spread fitted again, 0.025 -> 0.015:
 the chances said 49% were right 71% of the time, now 50% -> 58%.
+
+Undone the same day: on the live match, the card left over (548 s, named Milenka, who never came) renamed Killian on a
+copy, pinned whole: his first card gave 10 min to two new cards of no one (424 s and 432 s, 34 touches), Killian 103 -> 80
+touches; pinned but for its pieces seen at once with his first card: 87 touches, two unnamed cards (359 s, 391 s, 26
+touches); renamed alone (its one pin): the card empties, Killian 3,951 -> 4,181 s, 103 -> 106 touches, no unnamed card,
+the same after a second apply. The pin alone is kept, and the name the card had goes absent.
