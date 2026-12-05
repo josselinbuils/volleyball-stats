@@ -53,8 +53,8 @@ def colours(club: dict | None, folder: Path = club_settings.FOLDER) -> tuple[str
     logo = folder / club["logo"] if club.get("logo") else None
     try:
         found = logo_colours(logo) if logo and logo.exists() else []
-    except (OSError, ValueError):
-        # A picture Pillow cannot read: the main colour.
+    except (OSError, ValueError, ImportError):
+        # A picture Pillow cannot read (ultralytics' Image.open then wants pi-heif, not installed): the main colour.
         found = []
     if len(found) >= 2:
         pair = found[0], found[1]

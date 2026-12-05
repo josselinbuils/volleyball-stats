@@ -1,4 +1,5 @@
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -58,7 +59,15 @@ def run(tool, args, base, dry=False):
     return done.returncode, lines, done.stderr
 
 
-@pytest.mark.skipif(not (shutil.which("rsync") and shutil.which("sh")), reason="no rsync to compare with")
+def gnu_rsync() -> bool:
+    """An rsync 3 to compare with: the stand-in writes its lines, never the Mac's openrsync's."""
+    if not (shutil.which("rsync") and shutil.which("sh")):
+        return False
+    out = subprocess.run(["rsync", "--version"], capture_output=True, text=True).stdout
+    return not out.startswith("openrsync") and bool(re.match(r"rsync\s+version\s+v?([3-9]|\d\d)", out))
+
+
+@pytest.mark.skipif(not gnu_rsync(), reason="no GNU rsync to compare with")
 @pytest.mark.parametrize("dry", [True, False])
 @pytest.mark.parametrize("args", CASES, ids=lambda a: " ".join(a))
 def test_does_what_rsync_does(tmp_path, args, dry):
