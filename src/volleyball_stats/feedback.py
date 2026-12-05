@@ -19,6 +19,8 @@ from volleyball_stats.matches import PUBLISH, ssh_options
 
 # The hostings' reports are fetched this often, in seconds, while the app runs.
 EVERY_S = 10 * 60
+# A hosting's copy or emptying of its log stops after this many seconds: a stalled connection never holds the fetch.
+FETCH_S = 120
 # In outputs/feedback: the reports fetched and not yet seen in their match's review, by match ("matches", ids), and the last
 # fetch's time ("at").
 NEW = "new.json"
@@ -94,13 +96,13 @@ def fetch(folder: Path, upload: str, key: str) -> Path | None:
     # Never one already there: two hostings fetched within the same second.
     stamp = time.strftime("%Y%m%d-%H%M%S")
     target = next(t for n in range(1000) if not (t := folder / f"feedback-{stamp}{f'-{n}' if n else ''}.log").exists())
-    subprocess.run(["scp", *ssh, f"{host}:{online}", str(target)], check=True, capture_output=True)
+    subprocess.run(["scp", *ssh, f"{host}:{online}", str(target)], check=True, capture_output=True, timeout=FETCH_S)
     if not target.stat().st_size:
         target.unlink()
         return None
     # Only the bytes copied leave: a report sent since stays for the next fetch (nginx appends to the same file).
     log, size = shlex.quote(online), target.stat().st_size
-    subprocess.run(["ssh", *ssh, host, f'tail -c +{size + 1} {log} > {log}.rest && cat {log}.rest > {log}; rm -f {log}.rest'], check=True, capture_output=True)
+    subprocess.run(["ssh", *ssh, host, f'tail -c +{size + 1} {log} > {log}.rest && cat {log}.rest > {log}; rm -f {log}.rest'], check=True, capture_output=True, timeout=FETCH_S)
     return target
 
 

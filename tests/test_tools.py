@@ -1,6 +1,7 @@
 import hashlib
 import io
 import os
+import subprocess
 import zipfile
 
 import pytest
@@ -52,3 +53,10 @@ def test_version_keeps_the_number_of_a_build_s_label(monkeypatch, line, expected
     monkeypatch.setattr(tools.shutil, "which", lambda name: "ffmpeg")
     monkeypatch.setattr(tools.subprocess, "run", lambda *a, **k: type("Run", (), {"stdout": f"ffmpeg version {line} Copyright"})())
     assert tools.version() == expected
+
+
+def test_unpacks_a_tar_into_a_folder_not_made_yet(tmp_path):
+    (tmp_path / "ffmpeg").write_text("x", encoding="utf-8")
+    subprocess.run(["tar", "-cf", str(tmp_path / "a.tar"), "-C", str(tmp_path), "ffmpeg"], check=True)
+    tools.unpack(tmp_path / "a.tar", tmp_path / "out")
+    assert (tmp_path / "out" / "ffmpeg").read_text(encoding="utf-8") == "x"
