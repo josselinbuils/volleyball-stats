@@ -42,6 +42,7 @@ from volleyball_stats.review_answers import (
     piece_conflict,
     piece_key,
     rally_answer,
+    read_absent,
     reanchor,
     receiver_answer,
     remember,
@@ -58,6 +59,7 @@ from volleyball_stats.review_answers import (
     supersede,
     superseded,
     touch_answer,
+    typed_names,
     write_names,
 )
 from volleyball_stats.review_questions import CROP_MARGIN, CROP_PX, Questions
@@ -793,8 +795,7 @@ class Review:
         follow_teams(self.roster, match.parent)
         known, teams = load_roster(self.roster), self.team_names()
         players = questions.players(known, teams)
-        # The roster's players of each team, for typing names: all of them for an unnamed team.
-        names = [[{"name": p["name"], "jersey": p.get("jersey")} for p in known if not team or not p.get("team") or p["team"] == team] for team in teams]
+        names = typed_names(known, teams, read_absent(match))
         # Each marked piece, with the player it was said to be, numbered as now; not those now there.
         odd, done = {}, settled(log, self.where)
         for entry in log:

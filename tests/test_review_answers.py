@@ -591,3 +591,9 @@ class TestSetStart:
         for change in ({"add": 5.0}, {"add": 500.0}, {"remove": "0:00"}, {"remove": "1:00"}):
             with pytest.raises(ValueError):
                 set_start(match, 50.0, **change)
+
+
+def test_names_absent_from_a_side_are_not_listed_for_typing():
+    known = [{"name": "Milenka", "team": "A"}, {"name": "Killian", "team": "A", "jersey": 23}, {"name": "Zoé", "team": "B"}, {"name": "Léo"}]
+    names = review_answers.typed_names(known, ["A", "B"], [(1, "milenka"), (2, "Léo")])
+    assert names == [[{"name": "Killian", "jersey": 23}, {"name": "Léo", "jersey": None}], [{"name": "Zoé", "jersey": None}]]

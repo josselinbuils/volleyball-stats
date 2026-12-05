@@ -127,8 +127,11 @@ export function Names({
       const moved = offered(p.team).some((o) => o.other && fold(o.name) === fold(value.name));
       const result = await post('name', { team: p.team, identity: p.identity, name: value.name.trim() || null, jersey: value.jersey || null, moved, refused });
       const next = new Map(saved).set(key, value);
-      // A name removed (or a proposal cleared) is offered no more on the other cards; one given is again.
-      const gone = refused ?? (value.name.trim() ? null : before?.name.trim());
+      // A name removed (or a proposal cleared), or replaced by another card's player (two cards one person), is offered no
+      // more on the other cards unless one holds it (the server's `name_absent`); one given is again.
+      const heldBy = (name: string) => players.some((q) => q.team === p.team && keyOf(q) !== key && fold(saved.get(keyOf(q))?.name.trim() ?? '') === fold(name));
+      const old = before?.name.trim();
+      const gone = refused ?? (old && (!value.name.trim() || heldBy(value.name.trim())) && !heldBy(old) ? old : null);
       setAbsent((a) => {
         const out = new Set(a);
         if (gone) out.add(`${p.team}:${fold(gone)}`);
@@ -370,7 +373,7 @@ function NameCard({
                 label={t('review.name')}
                 className={INPUT}
                 value={value.name}
-                names={roster.map((r) => ({ name: r.name, hint: r.other ? otherTeam : undefined }))}
+                names={roster.filter((r) => r.other || !absent.includes(fold(r.name))).map((r) => ({ name: r.name, hint: r.other ? otherTeam : undefined }))}
                 onChange={(name) => onEdit({ name, jersey: value.jersey })}
                 onPick={(name) => pick(roster.find((r) => r.name === name)!)}
                 // The name stays as typed; one of the list brings its jersey number when none is typed.
