@@ -302,6 +302,21 @@ class TestApp:
             monkeypatch.setattr(app.procs, "WINDOWS", windows)
             assert ("--no-sync" not in app.restart_command(["--port", "1"])) == synced
 
+    def test_an_update_whose_libraries_failed_stays_due_and_holds_nothing(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(app.git_check, "ROOT", tmp_path)
+        monkeypatch.setattr(app.updates, "git", lambda root: False)
+        monkeypatch.setattr(app.updates, "install", lambda root: "a" * 40)
+        monkeypatch.setattr(app, "uv", lambda: "uv")
+        monkeypatch.setattr(app.jobs, "state", lambda outputs: [])
+        code = []
+        monkeypatch.setattr(app.subprocess, "run", lambda cmd, **_: subprocess.CompletedProcess(cmd, code.pop() if code else 1, "", "offline"))
+        assert app.handle("POST", "/app/update", "", {}, list)[2] == 409
+        assert not app.UPDATING.is_set()
+        assert app.updates.behind(tmp_path)["behind"] == 1 and app.git_check.behind(tmp_path)["behind"] == 1
+        code.append(0)
+        app.update()
+        assert not (tmp_path / app.updates.UNSYNCED).exists()
+
     def test_updates_an_install_by_itself_when_idle(self, monkeypatch, place):
         done, restarted, idle, asked = [], threading.Event(), [False], []
         monkeypatch.setattr(app.updates, "installed", lambda root: {"commit": "a"})

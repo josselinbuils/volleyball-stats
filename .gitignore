@@ -11,6 +11,7 @@ branding/*/sponsors/
 .DS_Store
 .claude/settings.local.json
 .install.json
+.update_unsynced
 packaging/*/dist/
 
 # A backup or export saved at the root (6.9 GB once): never committed.

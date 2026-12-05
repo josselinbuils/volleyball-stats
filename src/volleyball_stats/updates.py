@@ -27,6 +27,9 @@ REPO, BRANCH = "josselinbuils/volleyball-stats", "main"
 ARCHIVE = f"https://codeload.github.com/{REPO}/zip/refs/heads/{BRANCH}"
 FEED = f"https://github.com/{REPO}/commits/{BRANCH}.atom"
 INSTALLED = ".install.json"
+# Left while the libraries are not synced to the code an update brought (`app.update`: uv sync failed, offline): the update
+# counts as not done, retried (`behind`).
+UNSYNCED = ".update_unsynced"
 # The feed's commits seen within this long are not asked again.
 FEED_TTL = 600
 AGENT = {"User-Agent": "volleyball-stats"}
@@ -88,7 +91,9 @@ def feed() -> list[str]:
 
 def behind(root: Path) -> dict | None:
     """How far an install without git is behind the branch, as `git_check.behind` says it: None when it is not or
-    cannot tell (offline). Past the feed's commits, the feed's count."""
+    cannot tell (offline). Past the feed's commits, the feed's count; one when its libraries were not synced (UNSYNCED)."""
+    if (root / UNSYNCED).exists():
+        return {"branch": BRANCH, "upstream": "github", "behind": 1, "ahead": 0}
     found = installed(root)
     if not found:
         return None
