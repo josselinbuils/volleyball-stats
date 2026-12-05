@@ -311,6 +311,13 @@ export function splitAfter(times: number[], at: number, fps: number): number | u
   return Number.isFinite(next) ? Math.floor(next * fps + 1e-6) : undefined;
 }
 
+/** Whether a rally starting, or no longer starting, at frame `f` changes the rally before it: not when that one ends by its
+ * own end (`end`, a frame) before `f` and no touch kept (`kept`: the frames of its touches and of the rally starting at `f`)
+ * lies from `f` on, `lead` frames before it included. Taking back the empty rally an end started leaves a rally checked so. */
+export function cutChanges(f: number, end: number | undefined, kept: number[], lead: number): boolean {
+  return end === undefined || end >= f || kept.some((frame) => frame >= f - lead);
+}
+
 /** The index in `pieces` of a page touch at `time` of the page's rally `origin`: the last part of
  * that rally started by then. */
 export function pieceOf(pieces: Piece[], origin: number, time: number): number {
