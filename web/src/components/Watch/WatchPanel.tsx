@@ -49,7 +49,7 @@ export function WatchPanel({ light, onClose }: { light: boolean; onClose: () => 
               className={cn(
                 'grid w-full border-l-3 border-transparent px-3 py-1.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-inset',
                 light ? 'hover:bg-foreground/10 focus-visible:ring-ring/50' : 'hover:bg-white/15 focus-visible:ring-white/70',
-                k === at && (light ? 'border-primary bg-primary/8' : 'border-primary bg-white/20'),
+                k === at && (light ? 'border-primary bg-primary/8 hover:bg-primary/12' : 'border-primary bg-white/20 hover:bg-white/25'),
               )}
             >
               <span className="tabular-nums">
