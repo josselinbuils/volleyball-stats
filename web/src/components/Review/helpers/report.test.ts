@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Group } from '@/lib/match';
 import {
+  cutChanges,
   settled,
   closedEnd,
   aboutEnd,
@@ -428,5 +429,18 @@ describe('settled', () => {
   it('keeps a correction of that touch saved already', () => {
     const saved = { touches: [{ frame: 100, player: '1:9' }], added: [{ frame: 100, team: 1 as const, type: 'missed', result: 'error', player: '1:5' }] };
     expect(settled(saved, page)).toEqual({ touches: [{ frame: 100, player: '1:9' }], added: [] });
+  });
+});
+
+describe('cutChanges', () => {
+  it('leaves the rally before alone when it ends by its own end and the rally taken back holds no touch kept', () => {
+    // A rally checked, ended at 64156: the rally its end started at 64272, its only touch removed, taken back.
+    expect(cutChanges(64272, 64156, [64092], 17)).toBe(false);
+  });
+  it('changes it when touches come back to it, or when it ends with its window', () => {
+    expect(cutChanges(64272, 64156, [64092, 64273], 17)).toBe(true);
+    expect(cutChanges(64272, 64156, [64260], 17)).toBe(true);
+    expect(cutChanges(64272, undefined, [64092], 17)).toBe(true);
+    expect(cutChanges(64272, 64300, [64092], 17)).toBe(true);
   });
 });

@@ -25,6 +25,7 @@ import {
   liveReports,
   changedSince,
   closedEnd,
+  cutChanges,
   comingFirstTouch,
   freeFrame,
   LEAD_S,
@@ -446,11 +447,15 @@ export function ReportEditor({
     const since = changedSince(c, from);
     const before = new Set(from.splits ?? []);
     const cut = (c.splits ?? []).filter((f) => !before.has(f)).concat([...before].filter((f) => !c.splits?.includes(f)));
-    const keys = [
-      ...since.starts,
-      ...cut.map((f) => shown[rallyAt(shown, (f - 1) / match.fps)]?.key),
-      ...since.frames.map((frame) => shown[allRows.find((row) => row.frame === frame)?.rally ?? rallyAt(shown, frame / match.fps)]?.key),
-    ];
+    // The rally before a cut, when the cut changes it.
+    const beforeCut = (f: number) => {
+      const k = rallyAt(shown, (f - 1) / match.fps);
+      const piece = shown.findIndex((r) => r.key === f);
+      const frames = [...(kept.get(k) ?? []), ...(piece >= 0 ? (kept.get(piece) ?? []) : [])].map((row) => row.frame);
+      const key = shown[k]?.key;
+      return cutChanges(f, c.rallies?.find((r) => r.start === key)?.end, frames, Math.round(LEAD_S * match.fps)) ? key : undefined;
+    };
+    const keys = [...since.starts, ...cut.map(beforeCut), ...since.frames.map((frame) => shown[allRows.find((row) => row.frame === frame)?.rally ?? rallyAt(shown, frame / match.fps)]?.key)];
     return new Set(keys.filter((k): k is number => k !== undefined));
   };
   // The rallies with corrections not saved yet: one checked is unchecked by its save.
