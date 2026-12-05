@@ -17,7 +17,7 @@ import { usePhotos } from '@/hooks/usePhotos';
 import { useRunning } from '@/hooks/useRunning';
 import { explain } from '@/lib/errors';
 import { NameField } from '@/components/Review/NameField';
-import { offeredNames, unnamedFirst } from '@/components/Review/helpers/players';
+import { goneName, offeredNames, unnamedFirst } from '@/components/Review/helpers/players';
 import { TeamEditor } from '@/components/Review/TeamEditor';
 
 interface Given {
@@ -127,11 +127,9 @@ export function Names({
       const moved = offered(p.team).some((o) => o.other && fold(o.name) === fold(value.name));
       const result = await post('name', { team: p.team, identity: p.identity, name: value.name.trim() || null, jersey: value.jersey || null, moved, refused });
       const next = new Map(saved).set(key, value);
-      // A name removed (or a proposal cleared), or replaced by another card's player (two cards one person), is offered no
-      // more on the other cards unless one holds it (the server's `name_absent`); one given is again.
-      const heldBy = (name: string) => players.some((q) => q.team === p.team && keyOf(q) !== key && fold(saved.get(keyOf(q))?.name.trim() ?? '') === fold(name));
-      const old = before?.name.trim();
-      const gone = refused ?? (old && (!value.name.trim() || heldBy(value.name.trim())) && !heldBy(old) ? old : null);
+      // A name removed or refused is offered no more on the other cards; one given is again.
+      const others = players.filter((q) => q.team === p.team && keyOf(q) !== key).map((q) => saved.get(keyOf(q))?.name ?? '');
+      const gone = refused ?? goneName(before?.name ?? '', value.name, others);
       setAbsent((a) => {
         const out = new Set(a);
         if (gone) out.add(`${p.team}:${fold(gone)}`);
