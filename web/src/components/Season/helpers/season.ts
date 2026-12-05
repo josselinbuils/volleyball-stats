@@ -107,13 +107,14 @@ function values(s: Stats): Record<Measure, number | null> {
   };
 }
 
-/** Each set's final points, team 1's first: as given, else from its last rally. */
+/** Each set's final points, team 1's first, in set order: as given (by set number, as the header), else from its last rally. */
 function setScores(data: Data): [number, number][] {
+  const given = data.scores ?? [];
   const last = new Map(data.rallies.flatMap((r) => (r.score ? [[r.set, r.score] as const] : [])));
-  const numbers = [...new Set(data.rallies.map((r) => r.set))].sort((a, b) => a - b);
-  return Array.from({ length: Math.max(numbers.length, data.scores?.length ?? 0) }).flatMap((_, k) => {
-    const given = data.scores?.[k]?.split('-').map(Number) as [number, number] | undefined;
-    const score = given ?? last.get(numbers[k]);
+  const numbers = [...new Set([...data.rallies.map((r) => r.set), ...given.flatMap((s, k) => (s ? [k + 1] : []))])].sort((a, b) => a - b);
+  return numbers.flatMap((n) => {
+    const final = given[n - 1]?.match(/^(\d+)-(\d+)$/);
+    const score = final ? ([Number(final[1]), Number(final[2])] as [number, number]) : last.get(n);
     return score ? [score] : [];
   });
 }

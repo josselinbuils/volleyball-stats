@@ -78,6 +78,21 @@ describe('season', () => {
       { match: listed('two', '2026-01-08', 'C', 'A'), data: second },
     ]);
 
+    it('reads a given score by its set number, a set left out', () => {
+      const dropped = data(
+        ['A', 'B'],
+        {},
+        [1, 2, 4].map((set) => touch(set, 1, 'attack', 'play', 1, set)),
+        ['25-20', '20-25', null, '15-10'] as string[],
+      );
+      const [played] = buildSeason('A', [{ match: listed('one', '2026-01-01', 'A', 'B'), data: dropped }]).played;
+      expect(played.scores).toEqual([
+        [25, 20],
+        [20, 25],
+        [15, 10],
+      ]);
+    });
+
     it("gives results from the team's side", () => {
       expect(season.played[0]).toMatchObject({
         opponent: 'B',

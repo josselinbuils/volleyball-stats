@@ -655,13 +655,14 @@ class TestFollowed:
             {"rally": 0, "type": "attack", "team": 1, "result": "point"},
             {"rally": 1, "type": "dig", "team": 1, "result": "play"},
             {"rally": 1, "type": "attack", "team": 2, "result": "error"},
+            {"rally": 1, "type": "fault", "team": 2, "result": "error"},
             {"rally": 2, "type": "attack", "team": 1, "result": "point"},
         ]
 
         followed(rallies, found, {200})
 
         assert [(r["winner"], r.get("redo"), r["score"]) for r in rallies] == [(1, None, [1, 0]), (None, True, [1, 0]), (1, None, [2, 0])]
-        assert [c["result"] for c in found] == ["point", "play", "play", "point"]
+        assert [c["result"] for c in found] == ["point", "play", "play", "play", "point"]
 
 
 class TestSplitRallies:

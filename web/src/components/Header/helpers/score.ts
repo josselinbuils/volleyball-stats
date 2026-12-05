@@ -1,5 +1,5 @@
 import type { Contact, Group, Rally } from '@/lib/match';
-import { isTouch } from '@/helpers/contacts';
+import { isTouch, noBall } from '@/helpers/contacts';
 import { scoringTouch } from '@/helpers/plays';
 
 /** A set's final score (team 1, team 2), `final` when the user gave it, else estimated. */
@@ -29,7 +29,7 @@ export function setsWon(scores: SetScore[]): [number, number] {
 }
 
 /** The rallies of `rallies` team `g` won: the touches that scored them (`direct`) and the other team's last
- * touches, its faults (`faults`). */
+ * touches, its faults (`faults`): a playing fault or a ball let fall included. */
 export function pointSplit(rallies: Rally[], g: Group): { direct: Contact[]; faults: Contact[] } {
   const out = { direct: [] as Contact[], faults: [] as Contact[] };
   for (const r of rallies) {
@@ -37,7 +37,7 @@ export function pointSplit(rallies: Rally[], g: Group): { direct: Contact[]; fau
       continue;
     }
     const scored = scoringTouch(r);
-    const last = r.contacts.filter(isTouch).at(-1);
+    const last = r.contacts.filter((c) => isTouch(c) || noBall(c)).at(-1);
     if (scored?.g === g) {
       out.direct.push(scored);
     } else if (last && last.g !== g && last.result === 'error') {

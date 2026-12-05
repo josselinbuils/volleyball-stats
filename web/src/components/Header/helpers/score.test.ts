@@ -32,4 +32,11 @@ describe('pointSplit', () => {
     const rallies = [rally(1, ace, touch('floor', 2, 'play')), rally(1, touch('serve', 1, 'play'), out), rally(1), rally(2, touch('attack', 2, 'point'))];
     expect(pointSplit(rallies, 1)).toEqual({ direct: [ace], faults: [out] });
   });
+
+  it("counts the other team's playing fault and a ball it let fall as its faults", () => {
+    const net = touch('fault', 2, 'error');
+    const fell = touch('missed', 2, 'error');
+    const rallies = [rally(1, touch('serve', 1, 'play'), touch('pass', 2, 'play'), net), rally(1, touch('attack', 1, 'play'), fell)];
+    expect(pointSplit(rallies, 1)).toEqual({ direct: [], faults: [net, fell] });
+  });
 });
