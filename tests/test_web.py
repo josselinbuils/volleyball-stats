@@ -1174,3 +1174,17 @@ def test_the_data_format_is_the_one_the_page_s_types_were_checked_with():
     # web/src/lib/dataFormat.test.ts keeps the data's shape for this format.
     snapshot = Path(web.__file__).parents[2] / "web" / "src" / "lib" / "dataFormat.json"
     assert json.loads(snapshot.read_text(encoding="utf-8"))["format"] == web.FORMAT
+
+
+def test_a_review_session_s_own_files_do_not_rebuild_its_page(tmp_path):
+    match, video, court = tmp_path / "m", tmp_path / "v.mp4", tmp_path / "court.json"
+    match.mkdir()
+    video.write_bytes(b"v")
+    court.write_text("{}")
+    (match / "ball.csv").write_text("t\n")
+    before = web.review_inputs(match, video, court, "club")
+    for name in ("review_time.jsonl", "rally_comments.json", "identity_applied.json", "absent_names.json", "feedback.log"):
+        (match / name).write_text("{}")
+    assert web.review_inputs(match, video, court, "club") == before
+    (match / "ball.csv").write_text("t\n1\n")
+    assert web.review_inputs(match, video, court, "club") != before
