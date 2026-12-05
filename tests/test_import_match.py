@@ -68,6 +68,14 @@ class TestImport:
         streams = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(video)], capture_output=True, text=True).stdout.split()
         assert streams == ["video", "audio"]
 
+    def test_copies_when_the_encoder_refuses_the_match(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.setattr(import_match.decode, "compact", lambda bitrate: ["-c:v", "no_such_encoder"])
+        self.run(monkeypatch, tmp_path, str(self.card(tmp_path)), "--teams", "A,B")
+
+        stages = [line for line in capsys.readouterr().out.splitlines() if line.startswith("::stage ")]
+        assert stages == ["::stage encode", "::stage copy", "::stage index"]
+        assert probe(tmp_path / "data" / "2026-11-02-a-vs-b" / "2026-11-02-a-vs-b.mp4").frames == 150
+
     def test_copies_where_it_cannot_re_encode(self, monkeypatch):
         monkeypatch.setattr(import_match.decode, "nvenc", lambda codec: False)
         assert import_match.decode.compact(95e6) is None
