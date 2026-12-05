@@ -15,6 +15,8 @@
         var dark = theme === 'dark' || theme === 'haikyu' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.classList.toggle('dark', dark);
         document.documentElement.classList.toggle('haikyu', theme === 'haikyu');
+        // In a frame (the portfolio's window), index.css drops the scrollbar's kept room: a frame leaves it unpainted.
+        document.documentElement.classList.toggle('embedded', window.self !== window.top);
         document.querySelector('meta[name="color-scheme"]').content = dark ? 'dark' : 'light';
       })();
       // With the videos' key, the copy with the video at once, before anything shows (VideoChoice asks the password else):
