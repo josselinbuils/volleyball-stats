@@ -47,6 +47,10 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   one) and speeds the owner made (an input under a second before: the page's own loops and slowdowns left out). The
   summary gives each fix's cost and share by key, the rewinds and frame steps, the questions' answers by kind (the time
   since the save before each), and the fixes per checked rally match after match (the pipeline better or worse).
+  The Names tab's too (5 Dec): each picture marked or unmarked with its card and how many are left, the player picked
+  by their rank in its list and the chance shown, each name as proposed, a suggestion (its rank) or typed; each apply's
+  seconds, cards and cards left unnamed (`"applied"` lines). A beat keeps the page's time: those sent during an apply
+  used to land at once.
 - A failure a page of the app meets or shows (an uncaught error, a rejection, an `ErrorNote`) lands in `outputs/app.log`
   ("page error on /review: …", `lib/pageErrors.ts`, `/app/page-error`), 20 a page at most, each once; off on the hosted page.
 - `outputs/feedback/feedback-conflicts.log` is no viewer's: Claude's note on two answers that disagreed (merged).
@@ -141,6 +145,12 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   alone, the card empties, Killian 103 -> 106 touches, no card left over after two applies.
   A name absent leaves the other cards at once (no reload, `Names.save`) and the list under a name field
   (`review_answers.typed_names`); typed in full it is still given.
+- A card whose every picture is marked as someone else is no one: bits of several players. Its pieces leave with its
+  pictures (`scattered` in the answer, `odd_entry`, `post_odd`), each to join a player nearer than `identity.LOOSE_FAR`,
+  else no one (its touches then asked): before (5 Dec), only its 8 pictures left, the rest of it made a card again after
+  the apply. Replayed on 2026-12-03 (the first round's 5 cards of no one): the cards left unnamed after the apply 5 -> 1,
+  their touches given to the right player 62 -> 81 of 110, wrong 0 -> 0, asked 2 -> 27
+  (`benchmarks/identity/README.md`, "Cards of no one").
 - Nobody comes in or goes out during a rally, nor in a short break between two with the same six: once all six named
   players of a team are seen in one, a piece no named player holds takes the one off court while it is on
   (`identity.fill_in`, each apply), and is no longer asked. A card made of other players' pieces empties by itself (17 Nov).

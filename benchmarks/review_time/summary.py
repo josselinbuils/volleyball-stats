@@ -8,6 +8,7 @@ answers by kind; then the fixes per checked rally, match after match (the pipeli
 from __future__ import annotations
 
 import sys
+import time
 from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import median
@@ -42,7 +43,7 @@ def summary(match: Path) -> str:
     saves = [e for e in events if "save" in e]
     checks = sum(len(e.get("checked", [])) for e in saves)
     rows.append(f"- Saves {len(saves)}, rallies checked {checks}, applies {sum(e['save'] == 'apply' for e in saves)}")
-    rows += fixes(events) + video(events) + answers(events)
+    rows += fixes(events) + video(events) + answers(events) + naming(events)
     return "\n".join(rows) + "\n"
 
 
@@ -87,6 +88,32 @@ def answers(events: list[dict]) -> list[str]:
         return []
     rows = ["", "| question | answers | median s | total |", "|---|---|---|---|"]
     rows += [f"| {k} | {len(v)} | {median(v):.0f} | {clock(sum(v))} |" for k, v in sorted(by.items(), key=lambda kv: -sum(kv[1]))]
+    return rows
+
+
+def naming(events: list[dict]) -> list[str]:
+    """The names tab: each apply (its answers, its seconds, the cards it left without a name); the pictures marked, the
+    player picked by their rank in the list with the chance shown (how often the likeliest was right); the names given."""
+    rows = []
+    applies = [e for e in events if "applied" in e]
+    if applies:
+        rows += ["", "| apply | answers | s | cards | unnamed | scattered pieces |", "|---|---|---|---|---|---|"]
+        rows += [f"| {time.strftime('%d %b %H:%M', time.localtime(e['t']))} | {e.get('answers')} | {e.get('s')} | {e.get('cards')} | {e.get('unnamed')} | {e.get('scattered')} |" for e in applies]
+    odd = [e for e in events if e.get("save") == "odd" and "act" in e]
+    if odd:
+        acts = Counter(e["act"] for e in odd)
+        picks = [e for e in odd if e["act"] == "pick"]
+        ranks = Counter("unlisted" if e.get("rank", -1) < 0 else e["rank"] + 1 for e in picks)
+        rows.append(f"\nPictures: {acts['mark']} marked, {acts['unmark']} unmarked, {len(picks)} players picked "
+                    f"({', '.join(f'{k}: {v}' for k, v in sorted(ranks.items(), key=lambda kv: str(kv[0])))} by rank in the list), "
+                    f"{sum(e.get('rest') == 0 for e in odd)} saves with every picture marked")
+        for low, high in ((0.0, 0.5), (0.5, 0.8), (0.8, 0.95), (0.95, 1.01)):
+            band = [e for e in picks if "chance" in e and low <= e["chance"] < high]
+            if band:
+                rows.append(f"- likeliest shown {low:.0%}-{min(high, 1):.0%}: picked first {sum(e['rank'] == 0 for e in band)}/{len(band)}")
+    hows = Counter(e["how"] for e in events if e.get("save") == "name" and "how" in e)
+    if hows:
+        rows.append(f"\nNames: {', '.join(f'{k} {v}' for k, v in hows.most_common())}")
     return rows
 
 

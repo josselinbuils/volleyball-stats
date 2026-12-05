@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from volleyball_stats.review_questions import Questions
 
 
-KINDS = ("same", "different", "not_player", "cut", "team", "touch", "rally", "receiver", "partner", "action", "winner", "added", "end", "join", "split", "pinned", "locked", "redo", "referee", "wrong")
+KINDS = ("same", "different", "not_player", "cut", "team", "touch", "rally", "receiver", "partner", "action", "winner", "added", "end", "join", "split", "pinned", "locked", "redo", "referee", "wrong", "scattered")
 ROSTER = Path("outputs/roster.json")
 # The names removed in the review, by team: players absent from the match, never proposed nor suggested again in it.
 ABSENT = "absent_names.json"
@@ -215,24 +215,31 @@ def piece_key(ref: Ref) -> str:
     return f"{ref['track']}:{ref['frame']}"
 
 
-def odd_entry(entry_id: str, odd: list[Ref], rest: list[Ref], to: list[Ref | str | None]) -> dict:
+def odd_entry(entry_id: str, odd: list[Ref], rest: list[Ref], to: list[Ref | str | None], card: list[Ref] | None = None) -> dict:
     """An answer marking the `odd` pictures of a player against the `rest`, with whom each one is
-    (`to`, see `mark_odd`)."""
+    (`to`, see `mark_odd`). Every picture marked, the `card`'s pieces (all those of the identity shown) are no one in
+    particular ("scattered"): each joins the player it is near or none, never a card of its own again."""
     same = [[t, o] for o, t in zip(odd, to) if isinstance(t, dict)]
     gone = [o for o, t in zip(odd, to) if t == "not_player"]
     return {
         "id": entry_id, "choice": "odd", "odd": odd, "to": to, "rest": rest, "different": [[o, r] for o in odd for r in rest],
-        **({"same": same} if same else {}), **({"not_player": gone} if gone else {}), "applied": False,
+        **({"same": same} if same else {}), **({"not_player": gone} if gone else {}), **({"scattered": [card]} if card and not rest else {}), "applied": False,
     }
 
 
-def mark_odd(log: list[dict], odd: list[Ref], rest: list[Ref], to: list[Ref | str | None] | None = None, keep: frozenset[str] = frozenset()) -> list[dict]:
+def card_of(entry: dict) -> list[Ref] | None:
+    """The pieces of the card an answer marked every picture of (`odd_entry`), else None."""
+    return next(iter(entry.get("scattered") or []), None)
+
+
+def mark_odd(log: list[dict], odd: list[Ref], rest: list[Ref], to: list[Ref | str | None] | None = None, keep: frozenset[str] = frozenset(), card: list[Ref] | None = None) -> list[dict]:
     """`log` with one identity's pictures marked: the `odd` pieces show other people than the
     `rest`, each a different player from each of them, and the player of `to`'s piece when given
     (`to` aligned with `odd`; that player first, so the piece takes their team), or no player
     ("not_player"). Kept with every picture odd too, for their players and the marks; replaces the
     earlier marks of these pictures, also those made among other pictures (before an apply changed
-    them), and removes them when none is odd; but the earlier marks of `keep`'s pieces."""
+    them), and removes them when none is odd; but the earlier marks of `keep`'s pieces. Every picture odd, the `card`'s
+    pieces go with them (`odd_entry`)."""
     shown = {piece_key(r) for r in odd + rest}
     entry_id = "odd:" + ",".join(sorted(shown))
     replaced = shown - keep
@@ -246,10 +253,10 @@ def mark_odd(log: list[dict], odd: list[Ref], rest: list[Ref], to: list[Ref | st
                 continue
             # Answers saved before "rest" was kept hold it in their pairs.
             others = entry.get("rest") or list({piece_key(r): r for _, r in entry["different"]}.values())
-            entry = odd_entry(entry["id"], [o for o, _ in kept], others, [t for _, t in kept])
+            entry = odd_entry(entry["id"], [o for o, _ in kept], others, [t for _, t in kept], card_of(entry))
         out.append(entry)
     if odd:
-        out.append(odd_entry(entry_id, odd, rest, to or [None] * len(odd)))
+        out.append(odd_entry(entry_id, odd, rest, to or [None] * len(odd), card))
     return out
 
 
@@ -299,7 +306,7 @@ def let_go(log: list[dict], piece: Ref, segment_of) -> list[dict]:
                 continue
             # Answers saved before "rest" was kept hold it in their pairs.
             others = entry.get("rest") or list({piece_key(r): r for _, r in entry["different"]}.values())
-            entry = {**odd_entry(entry["id"], [o for o, _ in kept], others, [t for _, t in kept]), **({"applied": entry["applied"]} if "applied" in entry else {})}
+            entry = {**odd_entry(entry["id"], [o for o, _ in kept], others, [t for _, t in kept], card_of(entry)), **({"applied": entry["applied"]} if "applied" in entry else {})}
         out.append(entry)
     return supersede(out, [piece], "", lambda _: True, segment_of)
 
@@ -395,7 +402,7 @@ def reanchor(log: list[dict], names: list[dict], moved: dict, segment_of) -> tup
             if to != e.get("to"):
                 # Answers saved before "rest" was kept hold it in their pairs.
                 rest = e.get("rest") or list({piece_key(r): r for _, r in e["different"]}.values())
-                e = odd_entry(e["id"], e["odd"], rest, to)
+                e = odd_entry(e["id"], e["odd"], rest, to, card_of(e))
         elif e["id"].startswith("merge:"):
             e = {**e, **{k: [[fix(r) for r in g] for g in e[k]] for k in ("same", "different") if k in e}}
         elif choice == "more":

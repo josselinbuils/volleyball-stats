@@ -60,6 +60,8 @@ CHUNK = 16 * 64
 # court then, a sink for crowd pieces). Without FAR, on the first ASPOM match: 70.4% of the held-out
 # answers kept against 71.1%; IDF1 0.895 / 0.806 against 0.895 / 0.818 on the school clips.
 CORE_S, FAR = 5.0, 0.7
+# A piece of a card said to be no one's joins a player nearer than LOOSE_FAR only.
+LOOSE_FAR = 0.5
 # A segment leans to its track's neighbouring pieces' identity by CONTINUITY, and to the named
 # player whose card held it before (the one the user saw) by STAY. On the first ASPOM match, naming
 # a second card of a player then joins the two (without STAY, another named player split instead)
@@ -420,13 +422,14 @@ def segment_teams(segments: list[Segment], windows: list[tuple[int, int]], left:
         s.team = (int(np.median(xs) >= 0) if found is None else found) + 1
 
 
-def group(v: np.ndarray, weights: np.ndarray, mass: np.ndarray, starts: np.ndarray, cannot: list[set[int]], must: Iterable[tuple[int, int]], before: np.ndarray, fps: float, count: int | None = None, aim: np.ndarray | None = None) -> np.ndarray:
+def group(v: np.ndarray, weights: np.ndarray, mass: np.ndarray, starts: np.ndarray, cannot: list[set[int]], must: Iterable[tuple[int, int]], before: np.ndarray, fps: float, count: int | None = None, aim: np.ndarray | None = None, loose: np.ndarray | None = None) -> np.ndarray:
     """Identity (0, 1, ...) of each segment of a team: the `must` pairs joined into units first;
     units of CORE_S seconds or more followed twice (`follow`), building the prototypes then with
     them fixed; then the other units, heaviest first, each to the nearest prototype it can join
     (CONTINUITY off per neighbouring piece of its track with it) if nearer than FAR, else none, or
     its own identity when it can join none. A segment `aim`ing at another (a named player's pin,
-    -1 for none) leans to its identity by STAY; the units aimed at come first."""
+    -1 for none) leans to its identity by STAY; the units aimed at come first. A unit of `loose` segments only (a card said
+    to be no one: bits of several players) neither builds a prototype nor starts an identity: it joins a player or none."""
     unit = np.arange(len(v))
     for a, b in must:
         unit[unit == unit[b]] = unit[a]
@@ -453,7 +456,12 @@ def group(v: np.ndarray, weights: np.ndarray, mass: np.ndarray, starts: np.ndarr
     seeds = np.zeros(n, bool)
     seeds[uaim[uaim >= 0]] = True
     ustart[seeds] = -np.inf
-    core = np.nonzero((umass >= CORE_S * fps) | (np.bincount(unit, minlength=n) > 1) | seeds)[0]
+    # A unit holding any other segment (a named player's, joined by an answer) is not loose.
+    ufree = np.ones(n, bool)
+    if loose is not None:
+        ufree[:] = False
+        np.logical_or.at(ufree, unit, ~loose)
+    core = np.nonzero(((umass >= CORE_S * fps) | (np.bincount(unit, minlength=n) > 1) | seeds) & ufree)[0]
     label, protos = follow(uv, uw, ustart, ucannot, ubefore, core, count, aim=uaim)
     label, protos = follow(uv, uw, ustart, ucannot, ubefore, core, count, protos, uaim)
     blocked = [np.zeros(n, bool) for _ in range(len(protos))]
@@ -467,9 +475,9 @@ def group(v: np.ndarray, weights: np.ndarray, mass: np.ndarray, starts: np.ndarr
         if uaim[k] >= 0 and label[uaim[k]] >= 0:
             cost[label[uaim[k]]] -= STAY
         free = [c for c in np.argsort(cost) if not blocked[c][k]]
-        if free and cost[free[0]] < FAR:
+        if free and cost[free[0]] < (FAR if ufree[k] else LOOSE_FAR):
             label[k] = free[0]
-        elif free:
+        elif free or not ufree[k]:
             continue
         elif count is None or len(protos) < count:
             label[k] = len(protos)
@@ -890,7 +898,8 @@ def identify(
     """The segments of the players' tracks with their team, identity number (0 for none) and doubt,
     and the doubts' questions (`doubts`). `answers` (identity_answers.json, segments referred to as
     `resolve` says) override the model: each "cut" ends its track's piece at its frame, "not_player" segments get no team nor identity, each "same" group is one
-    player, each "different" group's members are different players; `previous` holds a previous
+    player, each "different" group's members are different players, each "scattered" group's pieces no one in particular
+    (`group`'s `loose`); `previous` holds a previous
     run's (team, number) by (frame, track); `squad` the number of players of each team, when known;
     `contacts` the (frame, track) of the attributed contacts, for the questions' ranking; `jerseys`
     the jersey numbers read by (frame, track), as constraints (`jersey_links`), and `names` the
@@ -922,6 +931,8 @@ def identify(
         for k in refs(moved):
             segments[k].team = moved["team"]
     same = [[k for ref in group for k in refs(ref)] for group in answers.get("same", [])]
+    # The pieces of the cards said to be no one's (`scattered`), each to join a player or none.
+    loose = {k for group_ in answers.get("scattered", []) for ref in group_ for k in refs(ref)}
     different = [[refs(ref) for ref in group] for group in answers.get("different", [])]
     # An answer's team first: the numbers read link each piece within the team it gives.
     answered_teams(segments, same)
@@ -969,7 +980,7 @@ def identify(
         wv[idx] = sharpen(whiten(v[idx], weights[idx], WHITEN), weights[idx], must, SHARPEN)
         local_cannot = [{local[j] for j in cannot[k] if j in local} for k in idx]
         local_aim = np.array([local.get(aim[k], -1) for k in idx])
-        found = group(wv[idx], weights[idx], mass, np.array([segments[k].start for k in idx]), local_cannot, must, earlier, fps, count, local_aim)
+        found = group(wv[idx], weights[idx], mass, np.array([segments[k].start for k in idx]), local_cannot, must, earlier, fps, count, local_aim, np.isin(idx, list(loose)))
         labels[idx] = np.where(found >= 0, found + labels.max() + 1, -1)
     for s, label in zip(segments, labels):
         s.identity = int(label) + 1

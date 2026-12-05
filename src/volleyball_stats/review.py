@@ -189,7 +189,7 @@ def given(answers: dict) -> dict:
 
 # What an apply takes in, by what the answers are about (`waiting`'s `toApply`): an answer counts once, under its first.
 ABOUT = {
-    "players": ("same", "different", "not_player", "cut", "team", "join", "split"),
+    "players": ("same", "different", "not_player", "cut", "team", "join", "split", "scattered"),
     "touches": ("touch", "receiver", "partner"),
     "actions": ("action", "added", "wrong", "redo"),
     "rallies": ("rally", "winner", "end", "referee"),
