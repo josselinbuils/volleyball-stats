@@ -123,6 +123,17 @@ describe('players', () => {
     expect(matching(entries, 'lea').map((e) => e.key)).toEqual(['1:4', '1:3']);
   });
 
+  it("ranks a number on the player's part, not their team's name", () => {
+    const entries = [
+      { key: '2:12', label: 'Joueur 12 · BLANQUEFORT 2' },
+      { key: '2:7', label: 'Joueur 7 · BLANQUEFORT 2' },
+      { key: '1:2', label: 'Joueur 2 · ASPOM 1' },
+      { key: '1:9', label: '#2 Léa · ASPOM 1', jersey: 2 },
+    ];
+
+    expect(matching(entries, '2').map((e) => e.key)).toEqual(['1:9', '1:2', '2:12', '2:7']);
+  });
+
   it('takes the jersey number given, on the player or a namesake, before the one read', () => {
     const [paul, namesake, lea] = players;
 

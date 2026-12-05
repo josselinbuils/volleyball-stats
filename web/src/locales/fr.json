@@ -446,6 +446,8 @@
     "applyBoth": "Appliquer les réponses et les noms",
     "goNames": "Nommer les joueurs",
     "tabQuestions": "Questions",
+    "questionsLeft_one": "{{count}} question restante",
+    "questionsLeft_other": "{{count}} questions restantes",
     "tabNames": "Noms",
     "touchQuestion": "Qui touche le ballon dans le cadre jaune ?",
     "touchNote": "Seul le passage au ralenti compte. Si personne ne touche le ballon, répondez « Personne ».",

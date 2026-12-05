@@ -446,6 +446,8 @@
     "applyBoth": "Apply the answers and the names",
     "goNames": "Name the players",
     "tabQuestions": "Questions",
+    "questionsLeft_one": "{{count}} question left",
+    "questionsLeft_other": "{{count}} questions left",
     "tabNames": "Names",
     "touchQuestion": "Who touches the ball in the yellow frame?",
     "touchNote": "Only the slow-motion part counts. If nobody touches the ball, answer \"Nobody\".",

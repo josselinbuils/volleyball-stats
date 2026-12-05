@@ -87,6 +87,8 @@ export function PlayerSelect({
   const [text, setText] = useState(current);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  // Whether the arrows moved the highlight since the field's text last changed: Enter then picks it, even in an empty field.
+  const [moved, setMoved] = useState(false);
   const place = useFieldPlace(field, open);
   // A player given meanwhile (a guess come late) leaves what is being typed.
   const before = useRef(current);
@@ -133,20 +135,29 @@ export function PlayerSelect({
             // Typing replaces the player shown.
             e.target.select();
             setOpen(openOnFocus);
+            setActive(0);
+            setMoved(false);
           }}
           onChange={(e) => {
             setText(e.target.value);
             setActive(0);
+            setMoved(false);
             setOpen(true);
           }}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
               e.preventDefault();
+              // A closed list opens on its first player highlighted.
+              if (open) {
+                setActive((k) => Math.max(0, Math.min(found.length - 1, k + (e.key === 'ArrowDown' ? 1 : -1))));
+              }
               setOpen(true);
-              setActive((k) => Math.max(0, Math.min(found.length - 1, k + (e.key === 'ArrowDown' ? 1 : -1))));
+              setMoved(true);
             } else if (e.key === 'Enter') {
               e.preventDefault();
-              if (!text.trim()) {
+              if (open && moved && found[active]) {
+                pick(found[active].key);
+              } else if (!text.trim()) {
                 setOpen(false);
                 if (shown) {
                   onChange('');

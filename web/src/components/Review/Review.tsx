@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, CircleOff, CirclePause, HelpCircle, Keyboard, ListChecks, LoaderCircle, Maximize, Minimize, PenLine, Scissors, UserX, Users } from 'lucide-react';
+import { Check, CircleOff, CirclePause, HelpCircle, Keyboard, ListChecks, LoaderCircle, Maximize, Minimize, PenLine, Scissors, Undo2, UserX, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { explain, type Explained } from '@/lib/errors';
@@ -47,6 +47,7 @@ import { ReviewIntro } from '@/components/Review/ReviewIntro';
 import { Elsewhere } from '@/components/Review/Elsewhere';
 import { PlayerSelect } from '@/components/Review/PlayerSelect';
 import { sameName } from '@/components/Review/helpers/players';
+import { useWhoFirst } from '@/components/Review/helpers/useWhoFirst';
 import { Names } from '@/components/Review/Names';
 import { MatchTab } from '@/components/Review/MatchTab';
 import { JobProgress } from '@/components/JobProgress';
@@ -475,6 +476,8 @@ export function Review({
   const block = useRef<HTMLDivElement>(null);
   const [full, toggleFull] = useFullscreen(block);
   const failed = error && <ErrorNote {...(error === true ? {} : error)} className="rounded-lg border border-destructive px-3 py-2 text-sm" />;
+  // Who the field lists first.
+  const first = useWhoFirst(question);
   // Above the video, or in full screen atop the answers.
   const who = question && (question.kind === 'piece' || question.kind === 'touch') && (
     <label className={cn('grid gap-1 text-sm font-medium', !full && 'max-w-md')}>
@@ -484,6 +487,8 @@ export function Review({
         // Both teams: the touch's team, or for an ace the side the ball lands on, is only a guess.
         players={current}
         nameOf={nameOf}
+        likely={first.likely}
+        chances={first.chances}
         value=""
         empty={t('review.pickPlayer')}
         label={t('review.whoIs')}
@@ -585,8 +590,8 @@ export function Review({
   // Atop the card, or in full screen atop the column beside the video.
   const header = question && (
     <CardHeader className={cn(full && 'px-0')}>
-      <CardTitle>
-        <h2 className="flex items-center gap-2 text-lg font-semibold">
+      <CardTitle className="flex items-center gap-2">
+        <h2 className="flex grow items-center gap-2 text-lg font-semibold">
           {question.kind !== 'rally' && question.reason !== 'ace' && <Swatch color={teamColor(question.team)} ring={teamRing(question.team)} />}
           {question.kind === 'piece'
             ? t('review.who')
@@ -596,6 +601,24 @@ export function Review({
                 ? t('review.rallyQuestion')
                 : t('review.mergeQuestion', { a: question.choices[0].identity, b: question.choices[1].identity })}
         </h2>
+        {/* In full screen, no page header: what is left and the undo here. */}
+        {full && (
+          <>
+            <span className="shrink-0 text-sm font-normal text-muted-foreground tabular-nums">{t('review.questionsLeft', { count: open.length })}</span>
+            <Tip label={t('review.undo')}>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={busy === 'undo' ? t('review.undoing') : t('review.undo')}
+                busy={busy === 'undo'}
+                disabled={!answered || busy !== null}
+                onClick={() => void mayLeave().then((yes) => yes && void reload('undo'))}
+              >
+                <Undo2 aria-hidden />
+              </Button>
+            </Tip>
+          </>
+        )}
       </CardTitle>
       <CardDescription>
         {(question.kind === 'touch'

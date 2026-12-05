@@ -51,6 +51,10 @@ export function OptionList({
   onActive: (k: number) => void;
 }) {
   const pictured = options.some((o) => o.picture);
+  // The arrows' highlight stays in sight.
+  useEffect(() => {
+    document.getElementById(`${id}-${active}`)?.scrollIntoView({ block: 'nearest' });
+  }, [id, active]);
   return createPortal(
     <ul
       id={id}

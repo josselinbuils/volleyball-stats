@@ -129,6 +129,16 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   are as wide as the video, the column beside starts where it ends, the whole centred.
   Out of full screen too, a question's outlined pictures sit beside the video under the answers (under the video on a
   phone, seen before answering).
+  In full screen, the column's head counts the questions left and undoes the last answer.
+- Every player field and list of the review ranks the same way: a whole number typed lists first the card with that
+  number and the jersey with it ("2": Joueur 2, #2, before 12); arrows scroll the list and Enter takes the one they reach.
+  A piece question's "C'est…" field lists the players looking most like the piece first with their chance
+  (`Questions.likely`, `GET /likely` without `identity`), as a marked picture's list does; a touch question's, those
+  nearest the ball.
+- A card named as another card of its team is (two cards one person) has every piece pinned to the name
+  (`review_answers.joined`), not only its longest: one pin took only the pieces seen at no moment the other card's are,
+  and the rest came back as a card of its own, proposed another name at each apply (Killian proposed as Milenka, 3 Dec).
+  Not the pieces marked as someone else, nor those seen at once with a piece already pinned to the name.
 - Nobody comes in or goes out during a rally, nor in a short break between two with the same six: once all six named
   players of a team are seen in one, a piece no named player holds takes the one off court while it is on
   (`identity.fill_in`, each apply), and is no longer asked. A card made of other players' pieces empties by itself (17 Nov).
