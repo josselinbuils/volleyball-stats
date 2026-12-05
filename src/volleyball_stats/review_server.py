@@ -1273,6 +1273,9 @@ class Review:
                 change["applied"] = True
             save(self.answers, e.log)
             files.write_text(self.computed, json.dumps(state(match, e.log)))
+            # The page was built from these answers: only their `applied` flags changed since, which it does not show.
+            if (self.site / web.BUILT_FROM).exists():
+                files.write_text(self.site / web.BUILT_FROM, web.review_inputs(match, self.video, self.court, self.theme))
         return self.answered(e.log, rebuilt, e.undone)
 
 
