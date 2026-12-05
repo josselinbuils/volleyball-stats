@@ -726,7 +726,7 @@ class Maker:
 
         self.match, self.video, self.page = match, video, page
         self.cal = Calibration.load(court).with_lens((SOURCE_W, SOURCE_H))
-        self.times = frame_times(match, video)
+        self.times = frame_times(video)
         self.seg, self.fine = YOLO(str(SEG_S)), YOLO(str(SEG_M))
         self.italic, self.din, self.cond = font("Arial Bold Italic.ttf"), font("DIN Alternate Bold.ttf"), font("DIN Condensed Bold.ttf")
         self.words = locale()

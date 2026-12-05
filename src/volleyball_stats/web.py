@@ -1557,7 +1557,7 @@ def build(
     if blurred is not None and (match / "ball.csv").exists():
         from volleyball_stats.ball_path import frame_times
 
-        ball = ball_track(match, decode.size(video), data["fps"], frame_times(match, video))
+        ball = ball_track(match, decode.size(video), data["fps"], frame_times(video))
     part("ball")(1.0)
     if blurred is not None and (match / "players.csv").exists():
         samples = np.array(ball["samples"] if ball else [], dtype=float).reshape(-1, 3)

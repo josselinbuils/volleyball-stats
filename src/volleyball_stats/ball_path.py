@@ -14,7 +14,7 @@ from volleyball_stats import ball as tracker
 from volleyball_stats import decode, files, jobs, tables
 from volleyball_stats.court import Calibration, distort, undistort
 
-BALL_CACHE, TIMES_CACHE = "film_ball.json", "frame_times.npy"
+BALL_CACHE = "film_ball.json"
 SOURCE_W, SOURCE_H = 3840, 2160
 FPS = 50.0
 # The ball. A ball never stays put this long, moves no faster, and a sudden change of its velocity is a touch, a block or the floor.
@@ -278,15 +278,10 @@ def ball_size(before: np.ndarray, picture: np.ndarray, after: np.ndarray, x: flo
     return float(min(cv2.minAreaRect(np.argwhere(labels == best)[:, ::-1].astype(np.float32))[1]))
 
 
-def frame_times(match: Path, video: Path) -> np.ndarray:
-    """Each frame's real time: a video's rate need not be even, and a time made from a frame's number then drifts."""
-    path = match / TIMES_CACHE
-    if path.exists():
-        return np.load(path)
-    done = decode.probe(video, "-select_streams", "v:0", "-show_entries", "packet=pts_time", "-of", "csv=p=0", check=True)
-    times = np.sort(np.array([float(line.split(",")[0]) for line in done.splitlines() if line.strip()]))
-    np.save(path, times)
-    return times
+def frame_times(video: Path) -> np.ndarray:
+    """Each frame's real time, as ffmpeg's -ss counts it (`decode.timestamps`: from the container's start, which need not
+    be the first frame's): a video's rate need not be even, and a time made from a frame's number then drifts."""
+    return decode.timestamps(video)
 
 
 def decoder(video: Path, times: np.ndarray, frame: int, count: int) -> subprocess.Popen:
@@ -329,7 +324,7 @@ def search_ball(match: Path, video: Path, court: Path, shown: list[tuple[int, fl
     rejected = {int(q): tuple(v) for q, v in cache.get("rejected", {}).items()}
     least = least_sizes(Calibration.load(court).with_lens((SOURCE_W, SOURCE_H)))
     detected = tables.seen(match / "ball.csv")
-    times = frame_times(match, video)
+    times = frame_times(video)
     marks_of = marks(page)
     wanted: dict[int, set[int]] = {}
     for rally, a, b in shown:
