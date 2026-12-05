@@ -116,6 +116,15 @@ class TestChanged:
         (match / "answers.json").write_text("bb", encoding="utf-8")
         assert sync.changed(match)
 
+    def test_looking_at_a_match_does_not_change_it(self, tmp_path):
+        match = tmp_path / "m"
+        match.mkdir()
+        (match / "answers.json").write_text("a", encoding="utf-8")
+        sync.remember(match, 3, backup.signature([match]))
+        for name in backup.QUIET:
+            (match / name).write_text("{}\n", encoding="utf-8")
+        assert not sync.changed(match)
+
 
 class TestOwn:
     @staticmethod

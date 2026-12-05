@@ -78,15 +78,21 @@ def sources(match: Path) -> list[Path]:
     return [match, *shared(files.root(match))]
 
 
+# Copied, but no change of their own: the review's time log (`review_time.FILE`, a line every 10 s while a match is open)
+# and the viewers' reports (`review_server.FEEDBACK`). Else just looking at a match changed it, and the other machine's newer
+# copy turned into a "changed on both sides" choice.
+QUIET = ("review_time.jsonl", "feedback.log")
+
+
 def signature(paths: list[Path]) -> tuple[int, float]:
-    """The number of files copied from `paths` and the latest time one changed: any change moves it."""
+    """The number of files copied from `paths` and the latest time one changed (but QUIET's): any change moves it."""
     count, latest = 0, 0.0
     skipped = lambda name: any(fnmatch.fnmatch(name, p) for p in SKIP)  # noqa: E731
     for path in paths:
         for folder, dirs, names in os.walk(path) if path.is_dir() else [(str(path.parent), [], [path.name])]:
             dirs[:] = [d for d in dirs if not skipped(d)]
             for name in names:
-                if not skipped(name) and not os.path.islink(os.path.join(folder, name)):
+                if not skipped(name) and name not in QUIET and not os.path.islink(os.path.join(folder, name)):
                     count += 1
                     latest = max(latest, os.path.getmtime(os.path.join(folder, name)))
     return count, latest
