@@ -66,6 +66,7 @@ import { did } from '@/components/Review/helpers/did';
 import { useReviewTime } from '@/components/Review/hooks/useReviewTime';
 import { rallyAt } from '@/components/Review/helpers/beat';
 import { useRunProgress } from '@/components/Review/hooks/useRunProgress';
+import { covered, keyName, typing } from '@/lib/keys';
 import { cn } from '@/lib/utils';
 
 /** One answer per key: X not a player, C cut, S don't know. */
@@ -457,13 +458,11 @@ export function Review({
   };
 
   useKeydown((event) => {
-    const typing = event.target instanceof HTMLElement && event.target.closest('input, textarea, select');
-    // A dialog over the question (which copy, a confirmation) takes the keys: none answers behind it.
-    const covered = document.querySelector('[role="dialog"], [role="alertdialog"]');
-    if (event.ctrlKey || event.metaKey || event.altKey || !question || busy || conflict || tab !== 'questions' || typing || covered) {
+    // A dialog over the question (which copy, a confirmation) takes the keys: none answers behind it. A key held answers once.
+    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || !question || busy || conflict || tab !== 'questions' || typing(event.target) || covered()) {
       return;
     }
-    const key = { piece: KEYS, merge: MERGE_KEYS, touch: TOUCH_KEYS, rally: RALLY_KEYS, report: REPORT_KEYS }[question.kind][event.key.toLowerCase()];
+    const key = { piece: KEYS, merge: MERGE_KEYS, touch: TOUCH_KEYS, rally: RALLY_KEYS, report: REPORT_KEYS }[question.kind][keyName(event)];
     const choice = key === 'proposed' ? question.proposed != null && `player:${question.team}:${question.proposed}` : key;
     if (choice) {
       event.preventDefault();

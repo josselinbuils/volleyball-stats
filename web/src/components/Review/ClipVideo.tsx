@@ -6,6 +6,7 @@ import { VideoButton } from '@/components/VideoButton';
 import { Swatch } from '@/components/Swatch';
 import { clock } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { covered, typing } from '@/lib/keys';
 import { match, rallies, teamColor, teamRing, type Group } from '@/lib/match';
 import type { Clip } from '@/lib/review';
 import { autoView, boxAt, exchangeAt, panView, viewAt, zoomView, type View } from '@/components/Review/helpers/box';
@@ -327,14 +328,16 @@ export function ClipVideo({
     }
     const onKey = (event: KeyboardEvent) => {
       const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-      const typing = event.target instanceof HTMLElement && event.target.closest('input, textarea, select');
+      const ours = !event.defaultPrevented && !typing(event.target) && !covered() && !event.ctrlKey && !event.metaKey && !event.altKey;
       // Space plays or pauses, wherever the focus is but in a field: a button focused is not pressed again.
-      if (event.key === ' ' && video.current && !event.defaultPrevented && !typing && !document.querySelector('[role="dialog"]') && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      if (event.key === ' ' && video.current && ours) {
         event.preventDefault();
-        playPause();
+        if (!event.repeat) {
+          playPause();
+        }
         return;
       }
-      if (step && video.current && !event.defaultPrevented && !typing && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+      if (step && video.current && ours && !event.shiftKey) {
         event.preventDefault();
         moveTo(stepFrames(video.current.currentTime, step, match.fps));
       }
