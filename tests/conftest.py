@@ -1,4 +1,5 @@
 import os
+import tempfile
 import threading
 
 import pytest
@@ -17,3 +18,13 @@ def stages_end():
     for stages in left:
         stages.stopped.set()
     assert not left, f"stages left telling: {[s.plan for s in left]}"
+
+
+@pytest.fixture(autouse=True)
+def own_temp(tmp_path_factory, monkeypatch):
+    """What a test puts in the system's temporary folder (`decode.timestamps`' cache, the commands it starts) goes in a
+    folder of its own, removed with the test's when it passes: the suite leaves nothing in /tmp or %TEMP%."""
+    folder = str(tmp_path_factory.mktemp("temp"))
+    monkeypatch.setattr(tempfile, "tempdir", folder)
+    for name in ("TMPDIR", "TEMP", "TMP"):
+        monkeypatch.setenv(name, folder)
