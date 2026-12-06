@@ -241,7 +241,7 @@
   "review": {
     "reload": "Reload",
     "stale": "Not saved: the review changed in another window. Reload the page.",
-    "title": "Check the players",
+    "title": "Review",
     "intro": "The analysis's doubts, the most important first. “Apply” puts your answers into the match page.",
     "introReviewed": "Match checked: the questions left help the next matches.",
     "matchIntro": "Correct each rally, then “Validate”. On the bar: reports in red, warnings in orange.",
@@ -1116,8 +1116,8 @@
     "disconnect": "Sign out",
     "disconnectTitle": "Sign out of Netlify?",
     "disconnectText": "The site stays online. A new sign-in makes another one.",
-    "deploys_one": "{{count}} publish in 30 days: the free plan allows about {{free}} a month, then pauses the site.",
-    "deploys_other": "{{count}} publishes in 30 days: the free plan allows about {{free}} a month, then pauses the site.",
+    "deploys_one": "{{count}} publication in 30 days: the free plan allows about {{free}} a month, then pauses the site.",
+    "deploys_other": "{{count}} publications in 30 days: the free plan allows about {{free}} a month, then pauses the site.",
     "signedOut": "Netlify refused access: sign out, then sign in again."
   },
   "passwords": {
@@ -1679,7 +1679,7 @@
       "running": "Analysing",
       "failed": "Failed: {{step}}",
       "stopped": "Stopped: {{step}}",
-      "elsewhere": "Being analysed in another terminal or on the other computer",
+      "elsewhere": "Being analysed in another window or on the other computer",
       "placing": "Placing the court…",
       "fitFailed": "These clicks give no court: place it again, clicking closer to the lines.",
       "missed": "Court not found in {{gym}}: place it by hand.",
@@ -1858,7 +1858,7 @@
     "court": {
       "open": "Place the court",
       "title": "Place the court",
-      "intro": "Click each point the small court shows, on the line's middle. Skip a hidden point.",
+      "intro": "Click exactly on each point the small court shows. Skip a hidden point.",
       "introKnown": "Filmed in one of these gyms before? Look for the court there, else place it by hand.",
       "known": "Known gyms",
       "byHand": "By hand",
