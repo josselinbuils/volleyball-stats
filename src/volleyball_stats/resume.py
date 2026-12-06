@@ -7,6 +7,7 @@ frames: each frame's position is the best of the 3-frame windows seeing it, run 
 reads the BATCH frames before the part again, its windows batched as before.
 """
 
+import hashlib
 import json
 import pickle
 import shutil
@@ -59,11 +60,12 @@ def kept(folder: Path, key: str) -> tuple[int, list[list], list, object | None]:
 
 
 def light(sources: list[str]) -> str:
-    """`stamp`'s inputs as the app can see them without loading the models: the `sources` (video, court, weights) and this
-    package's files by size and date, the locked dependencies. An update changing the tracking's code changes it."""
+    """`stamp`'s inputs as the app can see them without loading the models: the `sources` (video, court, weights) by size
+    and date, this package's files by their bytes (an update rewriting a file the same changes nothing), the locked
+    dependencies. An update changing the tracking's code changes it."""
     package = Path(__file__).parent
-    paths = [Path(p) for p in sources] + sorted(package.glob("*.py"))
-    found = [f"{p}:{p.stat().st_size}:{p.stat().st_mtime_ns}" if p.exists() else str(p) for p in paths]
+    found = [f"{p}:{p.stat().st_size}:{p.stat().st_mtime_ns}" if p.exists() else str(p) for p in map(Path, sources)]
+    found += [f"{p.name}:{hashlib.sha256(p.read_bytes()).hexdigest()}" for p in sorted(package.glob("*.py"))]
     lock = package.parents[1] / "uv.lock"
     return files.cache_stamp(None, [lock], "\n".join(found))
 
