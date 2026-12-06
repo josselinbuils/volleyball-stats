@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { loadBall3d } from '@/lib/ball3d';
 import { clock } from '@/lib/format';
 import { match, versioned } from '@/lib/match';
+import { loadScene, sceneColors } from '@/lib/scene3d';
 import { seek, togglePlay, usePlayer, useVideoTime } from '@/lib/player';
 import { useSet } from '@/lib/sets';
 import type { Scene, SceneState, VrAction } from '@/scene3d/scene';
@@ -13,76 +14,6 @@ import { Button } from '@/components/ui/button';
 import { ErrorNote } from '@/components/ErrorNote';
 import { explain } from '@/lib/errors';
 import { frameSource } from '@/lib/frames';
-
-let loading: Promise<void> | null = null;
-
-/** scene3d.js, beside the page (online, the site's copy its meta names), loaded once on the first 3D view. */
-export function loadScene(): Promise<void> {
-  loading ??= new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    // Online, the site's one named by its content (`matches.share_code`); beside the page in the review.
-    script.src = document.querySelector<HTMLMetaElement>('meta[name="scene3d"]')?.content || versioned('scene3d.js');
-    script.onload = () => resolve();
-    script.onerror = () => {
-      loading = null;
-      reject(new Error('scene3d.js'));
-    };
-    document.head.append(script);
-  });
-  return loading;
-}
-
-let drawable: boolean | undefined;
-
-/** Whether the browser can draw 3D, asked once: each check opens a WebGL context, and past a few
- * the browser drops the oldest, the scene's own. */
-export function canDraw3d(): boolean {
-  if (drawable === undefined) {
-    try {
-      const gl = document.createElement('canvas').getContext('webgl2');
-      drawable = !!gl;
-      gl?.getExtension('WEBGL_lose_context')?.loseContext();
-    } catch {
-      drawable = false;
-    }
-  }
-  return drawable;
-}
-
-let pixel: CanvasRenderingContext2D | null = null;
-const converted = new Map<string, string>();
-
-/** A CSS colour as rgb(): the page's theme mixes oklch and hex, three.js reads neither oklch nor var(). */
-function rgb(color: string): string {
-  // Asked at every frame: each colour is read from the canvas once.
-  const known = converted.get(color);
-  if (known) {
-    return known;
-  }
-  pixel ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-  if (!pixel || !color) {
-    return '#888888';
-  }
-  pixel.clearRect(0, 0, 1, 1);
-  pixel.fillStyle = color;
-  pixel.fillRect(0, 0, 1, 1);
-  const [r, g, b] = pixel.getImageData(0, 0, 1, 1).data;
-  converted.set(color, `rgb(${r}, ${g}, ${b})`);
-  return `rgb(${r}, ${g}, ${b})`;
-}
-
-/** The colours around `element` for the scene: read when asked, its theme can change (full screen's is dark). */
-export function sceneColors(element: Element): SceneState['colors'] {
-  const css = getComputedStyle(element);
-  const get = (name: string) => rgb(css.getPropertyValue(`--${name}`).trim());
-  return {
-    team: [get('team1'), get('team2')],
-    teamText: [get('team1-text'), get('team2-text')],
-    floor: get('muted'),
-    foreground: get('foreground'),
-    primary: get('primary'),
-  };
-}
 
 /** Whether a VR headset can show the 3D view, asked again when one is plugged in or out. */
 function useVrOffered(): boolean {
@@ -158,21 +89,19 @@ function VrControls({ scene, act }: { scene: Scene; act: { current: (action: VrA
 
 /** The 3D scene of the court at the moment `state` describes, turned with the pointer; `onHover`
  * hears of the player under the pointer, null when none or while turning. `vr` offers it in a headset where there is one,
- * the video's controls on a panel there. `onFloor` hears a tap on the floor, in court metres. */
+ * the video's controls on a panel there. */
 export function Scene3D({
   state,
   onHover,
   badge = true,
   overlay,
   vr = false,
-  onFloor,
 }: {
   state: Omit<SceneState, 'colors'>;
   onHover: (key: number | null) => void;
   badge?: boolean;
   overlay?: ReactNode;
   vr?: boolean;
-  onFloor?: (at: { x: number; y: number }) => void;
 }) {
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
@@ -205,7 +134,7 @@ export function Scene3D({
   useEffect(() => {
     let gone = false;
     loadBall3d();
-    loadScene()
+    loadScene(versioned('scene3d.js'))
       .then(() => {
         if (!gone && box.current && window.VolleyScene) {
           scene.current = window.VolleyScene.mount(box.current, match.club?.sponsors ?? [], {
@@ -245,10 +174,7 @@ export function Scene3D({
       return;
     }
     const element = box.current ?? document.documentElement;
-    // The marks' colours are the theme's: named by their custom property.
-    const css = getComputedStyle(element);
-    const marks = state.marks?.map((m) => ({ ...m, color: rgb(m.color.startsWith('--') ? css.getPropertyValue(m.color).trim() : m.color) }));
-    scene.current.update({ ...state, marks, colors: sceneColors(element) });
+    scene.current.update({ ...state, colors: sceneColors(element) });
   }, [state, status, theme, seen, inVr]);
 
   return (
@@ -258,12 +184,6 @@ export function Scene3D({
         className="absolute inset-0 touch-none [&>canvas]:block [&>canvas]:size-full"
         onPointerMove={(e) => onHover(e.buttons || !scene.current ? null : scene.current.pick(e.clientX, e.clientY))}
         onPointerLeave={() => onHover(null)}
-        onClick={(e) => {
-          const found = onFloor && scene.current?.floorAt(e.clientX, e.clientY);
-          if (found) {
-            onFloor(found);
-          }
-        }}
       />
       {inVr && scene.current && <VrControls scene={scene.current} act={act} />}
       {status !== 'ready' && <p className="absolute inset-0 m-0 grid place-items-center text-sm text-muted-foreground">{t(status === 'failed' ? 'scene3d.failed' : 'scene3d.loading')}</p>}

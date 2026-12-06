@@ -2,6 +2,7 @@ import gzip
 import hashlib
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -12,7 +13,7 @@ import cv2
 import pytest
 
 from volleyball_stats import backup, files, matches, sync
-from volleyball_stats.matches import build
+from volleyball_stats.matches import build, retire_code
 
 
 @pytest.fixture(autouse=True)
@@ -47,8 +48,12 @@ class TestBuild:
 
         assert [(m["path"], m["sets"], m["rallies"]) for m in matches] == [("2026-10-25/", 2, 3), ("2026-09-01/", 2, 3)]
         assert (tmp_path / "matches.js").read_text(encoding="utf-8").startswith('window.MATCHES = {"matches":[{"path":"2026-10-25/"')
-        assert 'src="matches.js?v=' in (tmp_path / "index.html").read_text(encoding="utf-8")
+        index = (tmp_path / "index.html").read_text(encoding="utf-8")
+        assert 'src="matches.js?v=' in index
         assert not (tmp_path / "matches.html").exists()
+        # The quiz's 3D court, the pages' shared copy.
+        scene = re.search(r'<meta name="scene3d" content="\./assets/(scene3d-[0-9a-f]{10}\.js)" />', index)
+        assert scene and (tmp_path / "assets" / scene[1]).exists() and retire_code(tmp_path) == []
 
     @staticmethod
     def page(site, folder, name, teams):

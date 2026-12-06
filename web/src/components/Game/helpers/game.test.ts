@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest';
+import fr from '@/locales/fr.json';
+import en from '@/locales/en.json';
+import { frameAt, placeAt } from '@/components/Game/helpers/play';
+import { GOOD_M, LEVELS, QUESTIONS, rounds, type Round, type Text } from '@/components/Game/helpers/scenes';
+import { multiplier, roundPoints, spotPoints, stars } from '@/components/Game/helpers/score';
+import { distance, overlap, perimeter, RECEPTION, type Spot } from '@/components/Game/helpers/spots';
+
+/** A seeded random, the same games at every run. */
+function seeded(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const lookup = (locale: unknown, key: string) => key.split('.').reduce<unknown>((at, part) => (at as Record<string, unknown> | undefined)?.[part], (locale as { game: unknown }).game);
+
+/** Every text a round shows. */
+const texts = (round: Round): Text[] => [round.question, round.why, ...(round.kind === 'choice' ? round.choices : [])];
+
+/** Many games of every theme. */
+const games = LEVELS.flatMap((level) => Array.from({ length: 30 }, (_, seed) => rounds(level, seeded(seed + 1))));
+
+describe('spots', () => {
+  it('mirror the defence for an attack on the other side', () => {
+    const right = perimeter(3, true);
+    const left = perimeter(-3, true);
+    expect(left.get(4)).toEqual([right.get(2)![0], -right.get(2)![1]]);
+    expect(left.get(5)).toEqual([right.get(1)![0], -right.get(1)![1]]);
+    expect(left.get(6)).toEqual(right.get(6));
+  });
+
+  it('find the overlaps at a serve', () => {
+    expect(overlap(RECEPTION)).toBeNull();
+    expect(overlap({ ...RECEPTION, 4: [6.5, -3] })).toEqual(['depth', 4, 5]);
+    expect(overlap({ ...RECEPTION, 3: [1.5, 2.5] as Spot })).toEqual(['side', 3, 4, 2]);
+  });
+});
+
+describe('rounds', () => {
+  it('make a game of QUESTIONS rounds', () => {
+    for (const game of games) {
+      expect(game).toHaveLength(QUESTIONS);
+    }
+  });
+
+  it('only show texts both locales have', () => {
+    for (const round of games.flat()) {
+      for (const [key] of texts(round)) {
+        expect(typeof lookup(fr, key), key).toBe('string');
+        expect(typeof lookup(en, key), key).toBe('string');
+      }
+    }
+  });
+
+  it('give each rule an answer among its choices, and the overlaps the rule finds', () => {
+    for (const round of games.flat()) {
+      if (round.kind === 'choice') {
+        expect(round.right).toBeGreaterThanOrEqual(0);
+        expect(round.right).toBeLessThan(round.choices.length);
+        if (round.question[0] === 'ask.overlap') {
+          expect(round.why[0] === 'why.overlap_ok').toBe(round.right === 1);
+        }
+      }
+    }
+  });
+
+  it("put the spot on the team's half, the play stopping before the ball gets there", () => {
+    for (const round of games.flat()) {
+      if (round.kind === 'spot') {
+        expect(round.spot.x).toBeGreaterThan(0);
+        expect(round.spot.x).toBeLessThan(9);
+        expect(Math.abs(round.spot.y)).toBeLessThan(4.5);
+        expect(round.ask).toBeLessThan(round.land);
+      }
+    }
+  });
+
+  it('start the player far enough from the spot that staying put never answers', () => {
+    for (const round of games.flat()) {
+      if (round.kind === 'spot') {
+        const me = round.clip(null).movers.find((m) => m.key === round.me)!;
+        expect(distance(placeAt(me, round.ask), round.spot)).toBeGreaterThan(GOOD_M);
+      }
+    }
+  });
+
+  it('send the ball to the textbook spot from a right answer, and go on from where the player stood', () => {
+    for (const round of games.flat()) {
+      if (round.kind === 'spot') {
+        const before = round.clip(null);
+        const from = placeAt(
+          before.movers.find((m) => m.key === round.me)!,
+          round.ask,
+        );
+        const clip = round.clip({ pick: round.spot, from, good: true });
+        const me = clip.movers.find((m) => m.key === round.me)!;
+        expect(distance(placeAt(me, round.ask + 0.0005), from)).toBeLessThan(0.05);
+        expect(distance(placeAt(me, round.land), round.spot)).toBeLessThan(GOOD_M);
+        expect(clip.end).toBeGreaterThan(round.land);
+      }
+    }
+  });
+});
+
+describe('frameAt', () => {
+  it('shows every figure and the ball', () => {
+    for (const round of games.flat().slice(0, 40)) {
+      const clip = round.kind === 'spot' ? round.clip(null) : round.clip;
+      for (const t of [0, round.ask, clip.end]) {
+        const frame = frameAt(clip, t);
+        expect(frame.players).toHaveLength(clip.movers.length);
+        expect(frame.players.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))).toBe(true);
+        expect(frame.ball).not.toBeNull();
+      }
+    }
+  });
+});
+
+describe('score', () => {
+  it('counts a spot by its distance, and nothing far off', () => {
+    expect(spotPoints(0.5)).toBe(100);
+    expect(spotPoints(GOOD_M)).toBe(70);
+    expect(spotPoints(2)).toBe(30);
+    expect(spotPoints(4)).toBe(0);
+  });
+
+  it('adds the speed bonus and the streak multiplier', () => {
+    expect(roundPoints(100, 10, 10, 1)).toBe(150);
+    expect(roundPoints(100, 0, 10, 1)).toBe(100);
+    expect(roundPoints(100, 5, 10, 3)).toBe(250);
+    expect(roundPoints(0, 10, 10, 5)).toBe(0);
+    expect(multiplier(5)).toBe(3);
+  });
+
+  it('gives stars by right answers', () => {
+    expect(stars(QUESTIONS)).toBe(3);
+    expect(stars(QUESTIONS - 2)).toBe(2);
+    expect(stars(QUESTIONS / 2)).toBe(1);
+    expect(stars(1)).toBe(0);
+  });
+});

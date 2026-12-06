@@ -210,6 +210,7 @@ class TestMatchList:
         assert b'"review": true' in body and b'"path": "m"' in body
         assert list_page("/matches/../../secret", tmp_path, "none") is None
         assert list_page("/matches/nothing.js", tmp_path, "none") is None
+        assert list_page("/matches/scene3d.js", tmp_path, "none")[1] == "text/javascript"
         assert list_page("/matches/../secret/data.js", tmp_path, "none") is None
         assert list_page("/matches/m/data.js", tmp_path, "none") is None
         (tmp_path / "m" / "review").mkdir()

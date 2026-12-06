@@ -40,8 +40,10 @@ export interface SceneState {
   camera?: { eye: Point3; target: Point3; fov: number } | null;
   /** The player the camera looks out of, not drawn. */
   hidden?: number | null;
-  /** Spots on the floor, each a disc of its `color` in a ring (`Scene3D` takes a theme's custom property, `--primary`). */
+  /** Spots on the floor, each a disc of its `color` in a ring. */
   marks?: { x: number; y: number; color: string }[];
+  /** The numbers over the figures under the director's camera too (the game's rules). */
+  badges?: boolean;
   colors: { team: [string, string]; teamText: [string, string]; floor: string; foreground: string; primary: string };
 }
 
@@ -982,7 +984,7 @@ export function mount(element: HTMLElement, sponsors: Sponsor[] = [], events: Sc
         body.shadow.position.copy(at(p.x, p.y, 0.006));
         body.group.visible = p.key !== state.hidden;
         // On TV the shirts and the commentary say who it is: a badge would fill a close-up.
-        (body.group.userData.badge as THREE.Sprite).visible = !state.camera;
+        (body.group.userData.badge as THREE.Sprite).visible = !state.camera || !!state.badges;
         body.shadow.visible = true;
         seen.add(p.key);
       }

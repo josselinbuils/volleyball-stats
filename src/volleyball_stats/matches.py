@@ -283,7 +283,9 @@ def build(site: Path, theme: str = CLUB, url: str | None = None, retired: list[s
     v = hashlib.sha256(text.encode()).hexdigest()[:10]
     (site / "matches.js").write_text(f"window.MATCHES = {text};\n", encoding="utf-8")
     index = site / "index.html"
-    index.write_text(index.read_text(encoding="utf-8").replace('src="matches.js"', f'src="matches.js?v={v}"'), encoding="utf-8")
+    text = index.read_text(encoding="utf-8").replace('src="matches.js"', f'src="matches.js?v={v}"')
+    # The quiz's 3D court: the match pages' shared copy.
+    index.write_text(scene_tag(text, f"./{ASSETS}/{shared_scene(site, web.TEMPLATE / SCENE3D)}"), encoding="utf-8")
     for match in matches:
         link_list(site / match["path"])
     if url:
@@ -317,15 +319,24 @@ def share_code(site: Path) -> None:
         shutil.rmtree(own, ignore_errors=True)
         text = text.replace('="./assets/', f'="{up}assets/')
         if scene.exists():
-            name = f"scene3d-{hashlib.sha256(scene.read_bytes()).hexdigest()[:10]}.js"
-            if not (shared / name).exists():
-                shutil.copy2(scene, shared / name)
+            text = scene_tag(text, f"{up}assets/{shared_scene(site, scene)}")
             scene.unlink()
-            text = SCENE_TAG.sub("", text)
-            tag = f'    <meta name="scene3d" content="{up}assets/{name}" />\n'
-            text = re.sub(r"[ \t]*</head>", lambda _: tag + "  </head>", text, count=1)
         (page / f"{SCENE3D}.gz").unlink(missing_ok=True)
         _save_if_changed(index, text.encode())
+
+
+def shared_scene(site: Path, scene: Path) -> str:
+    """`scene` (a scene3d.js) kept once in `site`'s ASSETS under a name given by its content; returns that name."""
+    name = f"scene3d-{hashlib.sha256(scene.read_bytes()).hexdigest()[:10]}.js"
+    if not (site / ASSETS / name).exists():
+        shutil.copy2(scene, site / ASSETS / name)
+    return name
+
+
+def scene_tag(text: str, src: str) -> str:
+    """A page's `text` naming `src` as its 3D view's script (`lib/scene3d.ts`)."""
+    tag = f'    <meta name="scene3d" content="{src}" />\n'
+    return re.sub(r"[ \t]*</head>", lambda _: tag + "  </head>", SCENE_TAG.sub("", text), count=1)
 
 
 def retire_code(site: Path, today: date | None = None) -> list[str]:

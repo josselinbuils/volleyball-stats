@@ -155,15 +155,24 @@ numbers stay public on each match page.
 
 ## Le quiz
 
-"Où défendriez-vous ?" (`components/Quiz`, `#quiz` on a match page; the list's "Quiz" button opens a match at random): a
-round of 10 of the match's attacks after their team's set (`attacksOf`, one per rally), on the 3D court seen from behind the
-defenders, no password asked on arrival (`VideoChoice`); "Jouer" starts the first attack, "Tous les matchs" goes back to the
-list. The play runs from 2.5 s before the set to 0.35 s after it; the viewer, one of the defenders' back row (5, 6 or 1,
-"Vous" over them), taps the floor where they would defend (`floorAt`), then the attack plays at half speed with their pick and
-the system's spot (`spotsOf`'s first mode, as "Placement en défense") on the floor (`marks`). Points by the distance between
-the two: 100 within 1 m, 60 within 2, 30 within 3; the best round stays in the browser (`quiz-best`). "Un autre match" takes
-the next round on another hosted match (`hostedList`), "Rejouer" on the same where the list is out of reach (the app's preview,
-a copy on the disk). A hosted match shows it once the Site tab has updated its code (older copies ignore `#quiz`).
+A game to learn the game, on no match's data (`components/Game`): the "Quiz" tab of the match list (`#quiz`, online and in
+the app). Four themes, eight questions each (`helpers/scenes.ts`, each round scripted then drawn on the 3D court,
+`helpers/play.ts`), for a leisure team's textbook system:
+
+- Défense, Réception, Couverture: the play stops (seen from behind our team), "Vous" over one of our players; a tap on
+  the floor sends them there (`floorAt`), "Valider" or the 10 s timer answers. Within 1.5 m of the textbook's spot it is
+  right: the ball comes to them and the team counters; else it falls on the spot, shown on the floor. Spots: the
+  perimeter defence of "Placement en défense" (`spots.perimeter`, `defense.py`'s), reception by the three back-row
+  players in a line 6 m off the net, the setter at the net, cover around the hitter. The player starts 2.5 to 3.5 m from
+  the spot: staying put never answers, and no tap before the time is a miss.
+- Règles: two answers, 8 s: a ball on a line (in, on it, out, seen from outside the court), touches (three, four, the block
+  and three), a back-row attack (from behind the 3 m line or not), positions at the serve (`spots.overlap`, shirts'
+  numbers shown), a block-out.
+
+Points: 100 for right (a spot: 100 within 1 m, 70 to 1.5 m, 30 to 2.5 m), up to 50 more for a quick answer, ×2 from three
+right in a row, ×3 from five (`helpers/score.ts`); stars at 4, 6 and 8 right; each theme's best stays in the browser
+(`game-best`). Each answer says why in a line. The list loads `scene3d.js` as the match pages do: online the shared copy
+its meta names (`matches.build`), in the app a copy beside the list (`review_server.list_page`).
 
 ## Les trophées
 

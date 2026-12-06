@@ -214,6 +214,8 @@ def list_page(path: str, out: Path, theme: str) -> tuple[bytes, str] | None:
         with LIST_LOCK:
             shutil.rmtree(site, ignore_errors=True)
             shutil.copytree(matches.TEMPLATE, site)
+            # The quiz's 3D court, beside the list (`lib/scene3d.ts`).
+            shutil.copy2(web.TEMPLATE / matches.SCENE3D, site / matches.SCENE3D)
             club = web.club_page(theme, site)
             if club:
                 club.pop("sponsors")

@@ -46,7 +46,7 @@ export function leaveForVideo(): boolean {
   if (!hasVideoKey()) {
     return false;
   }
-  location.replace(page + location.hash);
+  location.replace(page);
   return true;
 }
 
@@ -56,8 +56,8 @@ export function askVideo(): void {
 }
 
 /** On the page without the video, the choice between it and the copy with the video behind a password,
- * asked on arrival unless the viewer chose to stay this visit, this browser holds the password already
- * (`leaveForVideo` went there) or the quiz opens. */
+ * asked on arrival unless the viewer chose to stay this visit or this browser holds the password already
+ * (`leaveForVideo` went there). */
 export function VideoChoice() {
   const { t } = useTranslation();
   const title = useId();
@@ -67,8 +67,7 @@ export function VideoChoice() {
     if (page) {
       arrive();
     }
-    // The quiz, which needs no video, is not kept waiting: the figures take real looks with the password only.
-    return !!page && (denied || (!hasVideoKey() && sessionStorageGet(SKIPPED) !== folder() && location.hash !== '#quiz'));
+    return !!page && (denied || (!hasVideoKey() && sessionStorageGet(SKIPPED) !== folder()));
   });
   const [password, setPassword] = useState('');
   const box = useRef<HTMLFormElement>(null);
@@ -114,7 +113,7 @@ export function VideoChoice() {
     }
     const found = await fetch(page, { method: 'HEAD', cache: 'no-store', redirect: 'manual' }).catch(() => null);
     if (found?.ok) {
-      location.href = page + location.hash;
+      location.href = page;
       return;
     }
     setKey(null);
