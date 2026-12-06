@@ -226,8 +226,8 @@ The "Statistiques" table gives, team by team, each player's and the whole team's
 - serves: aces (nobody touches it, or the first receiver loses it with no touch after), faults, and a
   rating out of 5 from the other team's reception: 5 for an ace or a reception missed, 4 when the
   reception is poor or sent straight back, 3 when it is good, 2 when it is perfect, 0 for a fault;
-- receptions and digs: faults (an ace counts against the receiver nearest to where it landed), and
-  those after which the team did not attack;
+- receptions and digs: faults (an ace counts against the receiver nearest to where it landed; one the review says nobody
+  missed counts in the team's total only, so the rows do not add up to it), and those after which the team did not attack;
 - receptions: a rating out of 5 from where the next touch is played: 5 within 1.5 m of the setter's
   target (1 m off the net, between zones 2 and 3), 3.3 within 3 m, 1.7 further or sent straight over
   the net, 0 for a fault;
