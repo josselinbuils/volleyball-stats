@@ -246,6 +246,20 @@ class TestHost:
 
         assert built == []
 
+    def test_stops_before_any_build_when_the_copies_were_made_on_the_other_machine(self, tmp_path, monkeypatch):
+        built = []
+        monkeypatch.setattr(matches.web, "publish", lambda *args: built.append(args))
+        match, video = tmp_path / "first", tmp_path / "first.mp4"
+        match.mkdir()
+        video.write_bytes(b"")
+        config = {"site": str(tmp_path), "url": "https://example.org/", "upload": "host:/site/", "key": "key", "video": True, **self.copies(tmp_path)}
+        (match / matches.video_copies.MADE).write_text(json.dumps({"light": "light.mp4", "size": 99, "map": [], "camera": []}), encoding="utf-8")
+
+        with pytest.raises(RuntimeError, match="another machine"):
+            matches.host(match, video, Path("court.json"), "aspom", config)
+
+        assert built == []
+
     @staticmethod
     def hosting(tmp_path, monkeypatch, **config):
         built, ran = [], []
