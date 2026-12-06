@@ -43,10 +43,12 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   rallies checked, how many corrections it holds by kind). One line each in `outputs/matches/MATCH/review_time.jsonl`
   (`review_time.py`), backed up with the match; `uv run python benchmarks/review_time/summary.py` sums it per match.
   What was done is noted with the beats (`helpers/did.ts`, `/did`): each fix on the Match tab (its kind, the key, mouse or
-  touch it came by, the seconds since the fix or pause before it), the video's plays, pauses, seeks (a burst of frame steps
-  one) and speeds the owner made (an input under a second before: the page's own loops and slowdowns left out). The
-  summary gives each fix's cost and share by key, the rewinds and frame steps, the questions' answers by kind (the time
-  since the save before each), and the fixes per checked rally match after match (the pipeline better or worse).
+  touch it came by, the seconds since the fix or pause before it; since 6 Dec its touch's frame and the value before and
+  after, an added touch's guessed type as before), the video's plays, pauses, seeks (a burst of frame steps one) and the
+  speeds the owner picked (an input under a second before, and none the page set itself, `pageRates`: Blanquefort 2's
+  961 "speed changes" were mostly the slowdown near touches). The summary gives each fix's cost and share by key, what
+  the fixes changed, the rewinds and frame steps, the questions' answers by kind (the time since the save before each),
+  and the fixes per checked rally match after match (the pipeline better or worse).
   The Names tab's too (5 Dec): each picture marked or unmarked with its card and how many are left, the player picked
   by their rank in its list and the chance shown, each name as proposed, a suggestion (its rank) or typed; each apply's
   seconds, cards and cards left unnamed (`"applied"` lines). A beat keeps the page's time: those sent during an apply
