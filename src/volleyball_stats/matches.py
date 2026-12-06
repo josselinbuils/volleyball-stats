@@ -39,7 +39,7 @@ from pathlib import Path, PurePath, PurePosixPath
 import cv2
 import numpy as np
 
-from volleyball_stats import club_settings, files, jobs, points, tables, timeline, transfer, updates, video_copies, web
+from volleyball_stats import club_settings, files, fonts, jobs, points, tables, timeline, transfer, updates, video_copies, web
 from volleyball_stats.web import CLUB, club_page
 
 TEMPLATE = Path(__file__).with_name("matches_site")
@@ -85,8 +85,6 @@ COMPRESSED, COMPRESS_FROM = (".js", ".css", ".html", ".json", ".svg"), 1024
 CARD_W, CARD_H = 1200, 630
 PREVIEW = "preview.png"
 MONTHS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre")
-# The clubs' Arial where the system has it: OpenCV's own font slashes its zeros, a score's "0" then reads "Ø".
-CARD_FONT = Path("/System/Library/Fonts/Supplemental/Arial Bold.ttf")
 SHARED_TAGS = re.compile(r"[ \t]*<meta (?:property=\"og:|name=\"twitter:)[^>]*>\n?")
 # Where a match page's list is, for its link back to it.
 LIST_TAG = re.compile(r'[ \t]*<meta name="list"[^>]*>\n?')
@@ -154,7 +152,7 @@ def _bgr(colour: str | None, fallback: tuple[int, int, int]) -> tuple[int, int, 
 
 def _write(card: np.ndarray, text: str, middle: int, baseline: int, size: int, weight: int, colour: tuple[int, int, int], widest: int) -> None:
     """`text` centred on `middle`, smaller if it would be wider than `widest`."""
-    face = cv2.FontFace(str(CARD_FONT) if CARD_FONT.exists() else "sans")
+    face = fonts.face("Arial Bold.ttf")
     wide = lambda at: cv2.putText(np.zeros((1, 1, 3), np.uint8), text, (0, 0), (0, 0, 0), face, at, weight)[0][0]  # noqa: E731
     size = min(size, int(size * widest / max(wide(size), 1)))
     cv2.putText(card, text, (middle - wide(size) // 2, baseline), colour, face, size, weight)

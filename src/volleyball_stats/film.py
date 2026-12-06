@@ -24,7 +24,7 @@ import cv2
 import numpy as np
 
 from volleyball_stats import ball as tracker
-from volleyball_stats import decode, files, jobs, tables
+from volleyball_stats import decode, files, fonts, jobs, tables
 from volleyball_stats.court import Calibration, distort, undistort
 from volleyball_stats.web import BALL_R, HALF_X, HALF_Y, film_keys
 from volleyball_stats.ball_path import BALL_CACHE, FPS, SOURCE_H, SOURCE_W, closed, decoder, film_path, frame_times, read_picture, search_ball
@@ -44,7 +44,6 @@ FORMATS = {"tall": (720, 1280), "wide": (1920, 1080)}
 WIDTH, HEIGHT = FORMATS["tall"]
 ASPECT = WIDTH / HEIGHT
 RED, GOLD, WHITE, INK, GREY = (19, 6, 227), (40, 200, 255), (255, 255, 255), (22, 16, 14), (200, 200, 200)
-FONTS = Path("/System/Library/Fonts/Supplemental")
 
 # The film's shape.
 MOMENTS, LEAST_MOMENTS = 6, 2
@@ -691,13 +690,8 @@ def keep_in_view(centre: np.ndarray, ball: np.ndarray, half: np.ndarray, known: 
     return out
 
 
-def font(name: str, fallback: str = "sans") -> cv2.FontFace:
-    """The Mac's font, else OpenCV's own."""
-    return cv2.FontFace(str(FONTS / name) if (FONTS / name).exists() else fallback)
-
-
 def text_width(text: str, face: cv2.FontFace, size: int) -> int:
-    return cv2.putText(np.zeros((1, 1, 3), np.uint8), text, (0, 0), (0, 0, 0), face, size, 400)[0][0]
+    return cv2.putText(np.zeros((1, 1, 3), np.uint8), text, (0, 0), (0, 0, 0), face, size, fonts.BOLD)[0][0]
 
 
 def write(g: np.ndarray, text: str, x: float, y: float, size: int, face: cv2.FontFace, color=WHITE, widest: int | None = None, center: bool = False) -> None:
@@ -705,7 +699,7 @@ def write(g: np.ndarray, text: str, x: float, y: float, size: int, face: cv2.Fon
         size -= 2
     if center:
         x -= text_width(text, face, size) // 2
-    cv2.putText(g, text, (int(x), int(y)), color, face, size, 400)
+    cv2.putText(g, text, (int(x), int(y)), color, face, size, fonts.BOLD)
 
 
 def slant(g: np.ndarray, x: int, y: int, w: int, h: int, color, alpha: float = 1.0, lean: int = 14) -> None:
@@ -741,7 +735,7 @@ class Maker:
         self.cal = Calibration.load(court).with_lens((SOURCE_W, SOURCE_H))
         self.times = frame_times(video)
         self.seg, self.fine = YOLO(str(SEG_S)), YOLO(str(SEG_M))
-        self.italic, self.din, self.cond = font("Arial Bold Italic.ttf"), font("DIN Alternate Bold.ttf"), font("DIN Condensed Bold.ttf")
+        self.italic, self.din, self.cond = fonts.face("Arial Bold Italic.ttf"), fonts.face("DIN Alternate Bold.ttf"), fonts.face("DIN Condensed Bold.ttf")
         self.words = locale()
         self.detected = tables.seen(match / "ball.csv")
         cache = files.read_json(match / BALL_CACHE, {"found": {}})
