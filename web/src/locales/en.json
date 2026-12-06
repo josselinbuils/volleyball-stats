@@ -279,6 +279,8 @@
     "teamColour": "Team colour",
     "saveTeam": "Save the team",
     "saving": "Saving…",
+    "restarting": "The app is restarting…",
+    "appBack": "The app has restarted",
     "loading": "Loading…",
     "undoing": "Undoing…",
     "oddMark": "Not the same person as the other pictures",

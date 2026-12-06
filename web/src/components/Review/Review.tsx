@@ -63,6 +63,7 @@ import { useFullscreen } from '@/hooks/useFullscreen';
 import { useKeydown } from '@/hooks/useKeydown';
 import { useAppUpdate } from '@/components/Review/hooks/useAppUpdate';
 import { useLeave } from '@/components/Review/hooks/useLeave';
+import { useAppDown } from '@/components/Review/hooks/useAppDown';
 import { forget } from '@/components/Review/helpers/kept';
 import { did } from '@/components/Review/helpers/did';
 import { useReviewTime } from '@/components/Review/hooks/useReviewTime';
@@ -182,7 +183,7 @@ export function Review({
   const [busy, setBusy] = useState<Action | 'update' | null>(updating ? 'update' : running ? (ACTIONS.find((a) => a === running) ?? 'apply') : null);
   const [showOther, setShowOther] = useState(false);
   // A save that failed: true, or the server's reason when it refused (an undo after a restart).
-  const [error, setError] = useState<boolean | (Explained & { stale?: boolean })>(false);
+  const [error, setError] = useState<boolean | (Explained & { stale?: boolean; network?: boolean })>(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   useEffect(() => {
     void readFailure().then(setFailure);
@@ -252,7 +253,7 @@ export function Review({
     if (refused === 'stale') {
       return { text: t('review.stale'), detail: null, log: false, stale: true };
     }
-    return refused ? explain(t, refused) : true;
+    return refused ? { ...explain(t, refused), network: refused === 'network' } : true;
   };
   // A save's failure shows under the header until one goes through: whether it did.
   const attempt = async (action: () => Promise<unknown>) => {
@@ -490,12 +491,19 @@ export function Review({
   // The question fills the screen, no card: the video as high as the screen, the question and its answers right beside it.
   const block = useRef<HTMLDivElement>(null);
   const [full, toggleFull] = useFullscreen(block);
-  const failed = error && (
+  // The app restarting: said by the badge, its saves sent again once it is back; gone for good, said here.
+  const down = useAppDown(() => {
+    setError((e) => (e !== true && e && e.network ? false : e));
+    void flush.current?.();
+    setNotice(t('review.appBack'));
+  });
+  const shownError = down === 'restarting' && error !== true && error && error.network ? false : error || (down === 'gone' && { ...explain(t, 'network'), network: true });
+  const failed = shownError && (
     <ErrorNote
-      {...(error === true ? {} : error)}
+      {...(shownError === true ? {} : shownError)}
       action={
-        error !== true &&
-        error.stale && (
+        shownError !== true &&
+        shownError.stale && (
           <Button
             size="sm"
             variant="outline"
@@ -687,7 +695,7 @@ export function Review({
   return (
     <>
       <ClubBar club={match.club} />
-      <Status notice={notice} />
+      <Status notice={notice} restarting={down === 'restarting'} />
       <Tasks />
       <main className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-4 px-4 pt-6 pb-16 max-sm:pt-5">
         <ReviewHeader

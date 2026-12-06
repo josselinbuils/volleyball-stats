@@ -8,9 +8,9 @@ import { useFullscreenElement } from '@/hooks/useFullscreen';
 // A request answered faster than this feels instant: no indicator for it.
 const DELAY_MS = 150;
 
-/** A badge at the bottom of the screen while the review server works on what the user did, else the
- * `notice` of what was done; inside the full-screen element while there is one. */
-export function Status({ notice }: { notice: string | null }) {
+/** A badge at the bottom of the screen while the app restarts (`restarting`), else while the review server works on what
+ * the user did, else the `notice` of what was done; inside the full-screen element while there is one. */
+export function Status({ notice, restarting = false }: { notice: string | null; restarting?: boolean }) {
   const { t } = useTranslation();
   const busy = useSyncExternalStore(onServerBusy, serverBusy);
   const [shown, setShown] = useState<typeof busy>(null);
@@ -26,10 +26,10 @@ export function Status({ notice }: { notice: string | null }) {
 
   return createPortal(
     <div role="status" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
-      {(shown || notice) && (
+      {(restarting || shown || notice) && (
         <span className="flex items-center gap-2 rounded-full bg-foreground px-3 py-1.5 text-sm text-background shadow-lg">
-          {shown && <LoaderCircle aria-hidden className="size-4 animate-spin" />}
-          {shown ? t(shown === 'saving' ? 'review.saving' : 'review.loading') : notice}
+          {(restarting || shown) && <LoaderCircle aria-hidden className="size-4 animate-spin" />}
+          {restarting ? t('review.restarting') : shown ? t(shown === 'saving' ? 'review.saving' : 'review.loading') : notice}
         </span>
       )}
     </div>,
