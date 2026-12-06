@@ -31,10 +31,10 @@ The pipeline's weak spots and what is left to do, most useful first.
    learned order, +11 to +20 of its 334 wrong picks, not built for now: "The learned order's wrong picks");
    [corrections_log.md](corrections_log.md) "Next (29 Nov)" is the hand-over. The ball unseen around touches and how rallies end are
    not pursued (22 Nov): every lead measured failed; only a new idea with a credible gain brings them back.
-2b. Waiting on the owner's next review: half their time correcting a match is the goal (29 Nov). After it, run
-   `uv run python benchmarks/review_time/summary.py MATCH` and report where the time went (watching, fixing by kind and
-   input, rewinds, questions by kind, waiting on applies; `outputs/app.log`'s "page error" lines too); then make the costliest part faster, one-key fixes of a player, a type or an added touch first, judged by
-   the owner's minutes per match. A per-rally confidence score was tried and not kept (`corrections_log.md`).
+2b. The owner's time correcting a match, the goal half of it (29 Nov): the 3 Dec match took 5 h 17, two thirds in rallies with
+   three corrections or more, added touches the costliest fix; a snap of added touches to the ball's flight was tried and
+   not kept ([corrections_log.md](corrections_log.md), "The fifth match's review time"). After each review, run
+   `uv run python benchmarks/review_time/summary.py MATCH` and `outputs/app.log`'s "page error" lines.
 3. VR (history item 20): standalone in the Quest Browser on the hosted page (HTTPS), once uploaded with the owner; the
    comfort of the teleport and snap turn (`ARC_SPEED`, `FADE_S`, `SNAP` in `scene3d/scene.ts`), the video panel on the left
    hand (`PANEL_AT`, `PANEL_TILT`), the name tags' size, the frame rate standalone (the 2048 shadow map).
