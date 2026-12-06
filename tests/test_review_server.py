@@ -248,6 +248,10 @@ class TestRange:
         assert range_of(None, 1000) is None
         assert range_of("bytes=2000-", 1000) is None
 
+    def test_a_malformed_range_is_ignored(self):
+        for header in ("bytes=abc-", "bytes=5-2", "bytes=-", "bytes=1-x", "bytes=-1e3"):
+            assert range_of(header, 1000) is None
+
 
 class TestWithReview:
     def test_loads_review_js_after_data_js_with_or_without_its_hash(self):
