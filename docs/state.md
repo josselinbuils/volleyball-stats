@@ -43,6 +43,8 @@ The pipeline's weak spots and what is left to do, most useful first.
    on the next every time, near a model trained on three (28 Nov, `benchmarks/rallies/README.md`). Footage under 1440 rows
    (a 1080p camera) never gets the play model nor the learned order (`playing.wanted`, `ranker.MIN_HEIGHT`): left so
    (the owner, 28 Nov).
+4b. The next "Apprendre" cuts again the play frames and gesture clips of the four first matches, their videos re-encoded on 4 Dec
+   (78 GB in `outputs/cache/`, stamped by the videos' size and time): about 1-2 h on the 5080, its bar counting the clips.
 5. Ideas, not planned: the blockers' jumps on the page (measured, `benchmarks/jumps/ground_truth/blocks.csv`); in the 3D
    looks, the shoes' colour, leggings, long sleeves, glasses (the parsing model's unused classes); the limits of the 3D ball
    and TV mode (history, "The page").

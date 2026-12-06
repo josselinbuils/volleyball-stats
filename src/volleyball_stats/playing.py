@@ -42,8 +42,8 @@ ADD_MIN_S, ADD_NEAR_S, ADD_APART_S = 3.0, 30.0, 1.0
 
 def load(path: Path) -> tuple[np.ndarray, np.ndarray, tuple[str, ...]]:
     """The seconds of each clip's middle, its P(play) and the uses wanted (a benchmark writes `uses` to try them one by one)."""
-    z = np.load(path)
-    return (z["starts"] + z["T"] / 2) / z["fps"], z["p"], tuple(str(z["uses"]).split(",")) if "uses" in z else USES
+    with np.load(path) as z:
+        return (z["starts"] + z["T"] / 2) / z["fps"], z["p"], tuple(str(z["uses"]).split(",")) if "uses" in z else USES
 
 
 def live(p: np.ndarray, step: float, threshold: float = THRESHOLD, gap_s: float = GAP_S) -> np.ndarray:
@@ -149,8 +149,8 @@ def wanted(video: Path, match: Path) -> bool:
 
 def made_with(path: Path) -> int | None:
     """The weights a `play.npz` was made with, None when it does not say (a benchmark's)."""
-    z = np.load(path)
-    return int(z["weights"]) if "weights" in z else None
+    with np.load(path) as z:
+        return int(z["weights"]) if "weights" in z else None
 
 
 def device() -> str:

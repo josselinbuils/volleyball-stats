@@ -794,8 +794,8 @@ def swap(name: str) -> None:
 
 
 def delete(name: str) -> None:
-    """A match not reviewed yet taken away, its video and its gesture clips too."""
-    from volleyball_stats import gesture
+    """A match not reviewed yet taken away, its video and the models' caches of it too."""
+    from volleyball_stats import gesture, play_training
 
     folder, clips = MATCHES / name, OUTPUTS / gesture.CACHE
     if (folder / "report.md").exists() or (folder / files.ANSWERS).exists() or any(j["id"] == name and j["running"] for j in jobs.state(OUTPUTS)):
@@ -804,6 +804,8 @@ def delete(name: str) -> None:
     for path in (folder, DATA / name, clips / name):
         if path.is_dir() and path.resolve().parent in (MATCHES.resolve(), DATA.resolve(), clips.resolve()):
             shutil.rmtree(path)
+    for suffix in (".u8", ".json"):
+        (OUTPUTS / play_training.CACHE / f"{name}{suffix}").unlink(missing_ok=True)
 
 
 def fit_court(name: str, clicks: dict, court_name: str) -> None:

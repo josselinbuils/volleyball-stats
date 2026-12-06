@@ -262,6 +262,10 @@ def learn(found: list[tuple[Path, Path]], outputs: Path, weights: Path, steps: i
     matches); else they stay and the matches are written as refused (`due` skips them). Whether they were trained."""
     on, held = playing.device(), held_out(found, weights)
     part = jobs.parts(jobs.tell, PARTS if held else {k: PARTS[k] for k in ("frames", "train")})
+    # The frames of a match gone from this machine (deleted, renamed by an older version): 10-15 GB each.
+    for kept in (outputs / CACHE).glob("*") if (outputs / CACHE).is_dir() else ():
+        if kept.suffix in (".u8", ".json") and not (outputs / "matches" / kept.stem).is_dir():
+            kept.unlink()
     for k, (match, video) in enumerate(found):
         print(f"frames {match.name}", flush=True)
         frames(video, outputs / CACHE, match.name)

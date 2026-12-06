@@ -253,8 +253,9 @@ def embed(video: Path, rows: list[Row], segments: list[Segment], cover: dict[Key
     keys = [(s.track, s.start, s.end, *boxes[s.start, s.track]) for s in segments]
     stored: dict[tuple, tuple[np.ndarray, float]] = {}
     if cache and cache.exists():
-        data = np.load(cache)
-        stored = {tuple(k): (v.astype(np.float32), float(n)) for k, v, n in zip(data["keys"].round(1).tolist(), data["vectors"], data["counts"])}
+        # Closed at once: Windows replaces no file still open, and this one is written again below.
+        with np.load(cache) as data:
+            stored = {tuple(k): (v.astype(np.float32), float(n)) for k, v, n in zip(data["keys"].round(1).tolist(), data["vectors"], data["counts"])}
     keys = [tuple(np.round(k, 1).tolist()) for k in keys]
     missing = [k for k, key in enumerate(keys) if key not in stored]
     if missing:

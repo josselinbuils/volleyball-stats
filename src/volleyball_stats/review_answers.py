@@ -426,8 +426,8 @@ def piece_vectors(cache: Path) -> dict[tuple[int, int, int], np.ndarray]:
     """Each piece's (track, start, end) re-identification embedding from the embedding cache."""
     if not cache.exists():
         return {}
-    data = np.load(cache)
-    return {tuple(round(v) for v in k[:3]): x for k, x in zip(data["keys"].tolist(), data["vectors"].astype(float))}
+    with np.load(cache) as data:
+        return {tuple(round(v) for v in k[:3]): x for k, x in zip(data["keys"].tolist(), data["vectors"].astype(float))}
 
 
 def prototypes(vectors: dict[tuple[int, int, int], np.ndarray], table: list[tuple[int, int, int, int, int]]) -> dict[tuple[int, int], np.ndarray]:
