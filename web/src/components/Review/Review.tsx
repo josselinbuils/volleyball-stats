@@ -757,7 +757,7 @@ export function Review({
           )}
         </p>
         <ReviewIntro />
-        <Conflicts conflicts={conflicts} width={width} height={height} players={current} nameOf={nameOf} onSplit={(c) => void split(c)} />
+        <Conflicts conflicts={conflicts} width={width} height={height} players={current} nameOf={nameOf} onSplit={split} />
         {!full && failed}
         <Behind />
         <NewReports mayLeave={mayLeave} />
@@ -821,7 +821,7 @@ export function Review({
             timeouts={timeouts}
             onTimeout={(change) => {
               did.fix('timeout', null);
-              void saveTimeout(change);
+              return saveTimeout(change);
             }}
             reports={reports}
             restorable={restorable}

@@ -241,7 +241,7 @@ export function ReportEditor({
   picks: Set<number>;
   onPick: (frame: number, picked: boolean) => void;
   timeouts: Timeout[];
-  onTimeout: (change: TimeoutChange) => void;
+  onTimeout: (change: TimeoutChange) => Promise<unknown>;
   /** Where the list stands and when the user last scrolled it: the editor starts again on coming back to the tab. */
   place: RefObject<{ top: number; scrolled: number }>;
 }) {
@@ -905,12 +905,13 @@ export function ReportEditor({
 
   // The reports under their rally's header; those in no rally between the rallies, as the timeouts.
   // The corrections waiting go first, a rally checked they change unchecked.
-  const handled = (q: Question, wrong = false) => {
-    fixed('report', rallyOfReport(q));
-    void autosave();
-    void onHandled(q, changes, wrong);
-  };
-  const reportRows = (list: Question[]) => list.map((q) => <ReportRow key={`q${q.id}`} question={q} onPlay={onPlay} onHandled={() => handled(q)} onWrong={() => handled(q, true)} />);
+  const handled = (q: Question, wrong = false) =>
+    void run(`${wrong ? 'wrong' : 'report'}:${q.id}`, async () => {
+      fixed('report', rallyOfReport(q));
+      void autosave();
+      await onHandled(q, changes, wrong);
+    });
+  const reportRows = (list: Question[]) => list.map((q) => <ReportRow key={`q${q.id}`} question={q} saving={saving} onPlay={onPlay} onHandled={() => handled(q)} onWrong={() => handled(q, true)} />);
   const rallyOfReport = (q: Question) => shown.findIndex((r) => r.key === q.rally);
   // A report about one touch (a record, a point without crossing the net, a relance played high, a viewer's) sits under that
   // touch, not the rally's header: its touch, the nearest within REPORTED_S of its moment.
@@ -941,7 +942,9 @@ export function ReportEditor({
   const reportsAtEnd = (k: number) => reportRows(openQuestions.filter((q) => rallyOfReport(q) === k && aboutEnd(q)));
   const reportsAfter = (k: number) => reportRows(openQuestions.filter((q) => rallyOfReport(q) < 0 && shown.findLastIndex((r) => r.start <= (q.reports?.[0]?.time ?? q.clip.start)) === k));
   const timeoutRows = (k: number) =>
-    timeoutsAfter(shown, timeouts, k, match.fps).map((o) => <TimeoutRow key={`o${o.start}`} timeout={o} current={isCurrent(o)} now={now} onPlay={onPlay} onChange={onTimeout} />);
+    timeoutsAfter(shown, timeouts, k, match.fps).map((o) => (
+      <TimeoutRow key={`o${o.start}`} timeout={o} current={isCurrent(o)} now={now} saving={saving} onPlay={onPlay} onChange={(key, change) => void run(key, () => onTimeout(change))} />
+    ));
 
   return (
     <>
@@ -962,7 +965,13 @@ export function ReportEditor({
                 {t('review.reportStart', { time: clock(now) })}
               </Button>
             </Tip>
-            <Button variant="outline" className="flex-1 bg-card" disabled={!!inTimeout} onClick={() => onTimeout({ frame: frameOf(timeOf()) })}>
+            <Button
+              variant="outline"
+              className="flex-1 bg-card"
+              busy={saving === 'timeout:add'}
+              disabled={!!inTimeout || saving !== null}
+              onClick={() => void run('timeout:add', () => onTimeout({ frame: frameOf(timeOf()) }))}
+            >
               <Hand aria-hidden />
               {t('review.timeoutAdd', { time: clock(now) })}
             </Button>

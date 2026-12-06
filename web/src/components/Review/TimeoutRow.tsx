@@ -13,6 +13,7 @@ export function TimeoutRow({
   timeout,
   current,
   now,
+  saving,
   onPlay,
   onChange,
 }: {
@@ -21,11 +22,16 @@ export function TimeoutRow({
   current: boolean;
   /** The video's moment, in seconds. */
   now: number;
+  /** The editor's action running (`useRunning`): the button whose `key` it is shows a loader, every one waits. */
+  saving: string | null;
   onPlay: (time: number) => void;
-  onChange: (change: TimeoutChange) => void;
+  /** `key`: `timeout:START:WHAT`, the button's. */
+  onChange: (key: string, change: TimeoutChange) => void;
 }) {
   const { t } = useTranslation();
   const { start, end, team } = timeout;
+  const key = (what: string | number) => `timeout:${start}:${what}`;
+  const on = (what: string | number) => ({ busy: saving === key(what), disabled: saving !== null });
   const time = start / match.fps;
   const endTime = end / match.fps;
   const frame = Math.round(now * match.fps);
@@ -49,7 +55,7 @@ export function TimeoutRow({
         </Tip>
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{t('review.timeout')}</span>
         <Tip label={t('review.timeoutRemove')}>
-          <Button variant="ghost" size="icon-sm" aria-label={t('review.timeoutRemove')} onClick={() => onChange({ start, end, removed: true })}>
+          <Button variant="ghost" size="icon-sm" aria-label={t('review.timeoutRemove')} {...on('remove')} onClick={() => onChange(key('remove'), { start, end, removed: true })}>
             <X aria-hidden />
           </Button>
         </Tip>
@@ -62,7 +68,8 @@ export function TimeoutRow({
             size="sm"
             className={cn('flex-1', team === g ? 'border-muted-foreground' : 'bg-card')}
             aria-pressed={team === g}
-            onClick={() => onChange({ start, end, team: team === g ? null : g })}
+            {...on(g)}
+            onClick={() => onChange(key(g), { start, end, team: team === g ? null : g })}
           >
             <Swatch color={teamColor(g)} ring={teamRing(g)} />
             {groupName(t, g)}
@@ -70,10 +77,24 @@ export function TimeoutRow({
         ))}
       </div>
       <div className="flex flex-wrap gap-1.5">
-        <Button variant="outline" size="sm" className="flex-1 bg-card" disabled={frame >= end} onClick={() => onChange({ start: frame, end, team })}>
+        <Button
+          variant="outline"
+          size="sm"
+          className="flex-1 bg-card"
+          busy={on('start').busy}
+          disabled={frame >= end || saving !== null}
+          onClick={() => onChange(key('start'), { start: frame, end, team })}
+        >
           {t('review.timeoutStart', { time: clock(now) })}
         </Button>
-        <Button variant="outline" size="sm" className="flex-1 bg-card" disabled={frame <= start} onClick={() => onChange({ start, end: frame, team })}>
+        <Button
+          variant="outline"
+          size="sm"
+          className="flex-1 bg-card"
+          busy={on('end').busy}
+          disabled={frame <= start || saving !== null}
+          onClick={() => onChange(key('end'), { start, end: frame, team })}
+        >
           {t('review.timeoutEnd', { time: clock(now) })}
         </Button>
       </div>
