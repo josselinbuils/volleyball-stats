@@ -211,8 +211,11 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   field: the touch named takes what is picked; a drag moves the caption.
 - Keys, outside the fields (their tips say them): Space plays or pauses; the touch named over the video takes its action by
   its French name's letter (S service, R réception, P passe, A attaque, L relance, C contre, D défense, F faute de jeu, M balle manquée); V
-  validates the rally on the video, N adds a touch at its moment. A player picked in a touch's field leaves it, for the
-  keys to work again.
+  validates the rally on the video, N adds a touch at its moment, J opens the named touch's player field (the video
+  stopped), Delete or Backspace removes it, Up and Down stop the video on the touch before or after, T goes to the next
+  rally to check. A held key acts once. A player picked in a touch's field leaves it, for the keys to work again. A reload
+  (the header's "Annuler", a team changed) opens the video where it stood (`sessionStorage`), not at the first rally to
+  check.
 - A player field lists first the players with touches in the touch's set, its team's first, most touches first: those
   likely on court; then everyone, as before. A touch added lists first its team's players nearest the ball there.
 - Played past the end of a rally not checked, the video stops 1.5 s after it (the ball may still be up at the end found), once until moved back, to check it; "Valider" plays
