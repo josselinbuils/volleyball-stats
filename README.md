@@ -152,7 +152,7 @@ installs the rest.
 ```bash
 git clone https://github.com/josselinbuils/volleyball-stats && cd volleyball-stats && ./install.sh
 uv run pytest -q                                  # Python tests
-cd web && npm install && npm test && npm run build   # the page (Node 22), its build committed
+cd web && npm ci && npm test && npm run build   # the page (Node 22), its build committed
 ```
 
 Each pipeline step has a benchmark in [`benchmarks/`](benchmarks): change a step, run its benchmark,
