@@ -102,3 +102,42 @@ def test_the_decoder_reads_the_frame_asked_when_the_container_starts_before_the_
         picture = np.frombuffer(process.stdout.read(64 * 48 * 3), np.uint8).reshape(48, 64, 3)
         process.wait()
         assert int(np.argmin([np.abs(p.astype(int) - picture).mean() for p in whole])) == frame
+
+
+def small_video(path, count=30):
+    raw = path.with_suffix(".raw.mp4")
+    writer = cv2.VideoWriter(str(raw), cv2.VideoWriter_fourcc(*"mp4v"), 50, (64, 48))
+    rng = np.random.default_rng(1)
+    for _ in range(count):
+        writer.write(cv2.GaussianBlur(rng.integers(0, 255, (48, 64, 3), np.uint8), (5, 5), 0))
+    writer.release()
+    subprocess.run(["ffmpeg", "-v", "error", "-i", str(raw), "-c:v", "libx264", "-crf", "0", "-pix_fmt", "yuv420p", str(path)], check=True)
+    return path
+
+
+class TestPictures:
+    def test_a_gpu_decoder_refused_gives_way_to_the_cpu(self, tmp_path, monkeypatch):
+        video = small_video(tmp_path / "m.mp4")
+        whole = list(decode.frames(video, width=64))
+        # A decoder the machine cannot start, as a GPU busy with other work refuses one.
+        monkeypatch.setattr(decode, "hardware", lambda video: ("-hwaccel", "nosuchdevice"))
+
+        got = list(ball_path.pictures(video, ball_path.frame_times(video), 10, 8))
+
+        assert len(got) == 8 and all(int(np.argmin([np.abs(p.astype(int) - g).mean() for p in whole])) == 10 + k for k, g in enumerate(got))
+
+    def test_a_video_ending_before_its_frames_fails_instead_of_freezing_or_skipping(self, tmp_path):
+        video = small_video(tmp_path / "m.mp4")
+        times = ball_path.frame_times(video)
+        # Its index counts 10 frames more than it gives.
+        longer = np.concatenate([times, times[-1] + np.arange(1, 11) / 50])
+
+        with pytest.raises(RuntimeError, match="stops at frame 30"):
+            list(ball_path.pictures(video, longer, 20, 15))
+
+    def test_the_last_frame_counted_may_be_missing(self, tmp_path):
+        video = small_video(tmp_path / "m.mp4")
+        times = ball_path.frame_times(video)
+        longer = np.concatenate([times, [times[-1] + 0.02]])
+
+        assert len(list(ball_path.pictures(video, longer, 25, 10))) == 5
