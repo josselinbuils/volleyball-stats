@@ -10,6 +10,17 @@ const onFullscreen = (change: () => void) => {
   return () => document.removeEventListener('fullscreenchange', change);
 };
 
+/** Passes the trigger's props to `children` but the tooltip's `data-state` (closed, delayed-open), which would replace the
+ * child's own (a toggle's on, a tab's active): a wrapping trigger's `state` goes on, as it did. */
+function OwnState({ state, children, ...props }: { state?: unknown; children: ReactElement; 'data-state'?: unknown }) {
+  delete props['data-state'];
+  return (
+    <Slot.Root {...props} {...(state !== undefined && { 'data-state': state })}>
+      {children}
+    </Slot.Root>
+  );
+}
+
 /** The app's one tooltip: `label` over `children`, inside the full-screen element while there is one (the page around it is
  * hidden then). No label, no tooltip. Props and ref from a wrapping `asChild` reach `children`. With `tap`, a click or a tap
  * opens it too (a touch screen has no hover), a second tap closes it: for a trigger whose click does nothing else. */
@@ -46,7 +57,7 @@ export function Tip({
   return (
     <Tooltip {...(tap && { open, onOpenChange: setOpen })}>
       <TooltipTrigger asChild {...slot} {...taps}>
-        {children}
+        <OwnState state={(slot as Record<string, unknown>)['data-state']}>{children}</OwnState>
       </TooltipTrigger>
       <TooltipContent side={side} sideOffset={4} container={full}>
         {label}
