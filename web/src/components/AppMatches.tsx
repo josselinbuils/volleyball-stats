@@ -8,7 +8,6 @@ import { Tasks, taskLabel } from '@/components/Tasks';
 import { Behind } from '@/components/Behind';
 import { NewReports } from '@/components/NewReports';
 import { ProgressTab } from '@/components/Progress/Progress';
-import { Game } from '@/components/Game/Game';
 import { Season } from '@/components/Season/Season';
 import { seasonTeams } from '@/components/Season/helpers/season';
 import { Setup } from '@/components/Setup/Setup';
@@ -17,7 +16,7 @@ import { openMatch, pullMatch } from '@/lib/openMatch';
 import { withRemote } from '@/lib/remoteMatches';
 import { useTasks } from '@/lib/tasks';
 
-type View = 'matches' | 'season' | 'quiz' | 'progress' | 'site';
+type View = 'matches' | 'season' | 'progress' | 'site';
 
 /** The review server's list of the matches: the app's screens (importing a match and preparing it until its review opens),
  * the matches, a card opening its review, and the tabs of the site and the progress. Part of app.js, never online. */
@@ -41,7 +40,6 @@ export function AppMatches({ matches: here, club, first }: MatchList) {
   const tabs: ListTab<View>[] = [
     { id: 'matches', hash: '', label: t('matches.title') },
     ...(seasonTeams(matches, club?.teams).length ? [{ id: 'season' as const, hash: '#saison', label: t('season.title') }] : []),
-    { id: 'quiz', hash: '#quiz', label: t('game.tab') },
     { id: 'progress', hash: '#progres', label: t('progress.tab') },
     { id: 'site', hash: '#site', label: t('server.title') },
   ];
@@ -67,7 +65,7 @@ export function AppMatches({ matches: here, club, first }: MatchList) {
         {/* The first-run's review step opens the newest match analysed. */}
         <Setup first={first} onReview={ready && (() => open(ready.path))} reviewing={!!ready && opening === ready.path} />
         <ListTabs tabs={tabs} value={view} onChange={setView} />
-        <p className="px-1 text-muted-foreground">{t({ site: 'server.intro', progress: 'progress.intro', season: 'season.intro', quiz: 'game.intro', matches: 'matches.pick' }[view])}</p>
+        <p className="px-1 text-muted-foreground">{t({ site: 'server.intro', progress: 'progress.intro', season: 'season.intro', matches: 'matches.pick' }[view])}</p>
         {/* Kept while hidden: their state stays as the tabs switch. */}
         <div className={view === 'site' ? undefined : 'hidden'}>
           <SiteTab />
@@ -77,8 +75,6 @@ export function AppMatches({ matches: here, club, first }: MatchList) {
         </div>
         {view === 'site' || view === 'progress' ? null : view === 'season' ? (
           <Season matches={matches} club={club?.teams} />
-        ) : view === 'quiz' ? (
-          <Game />
         ) : (
           <MatchCards
             matches={listed}

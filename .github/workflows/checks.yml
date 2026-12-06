@@ -24,7 +24,8 @@ jobs:
         run: |
           uv run python -c "from volleyball_stats import tools; tools.fetch()"
           uv run python -c "from volleyball_stats import tools; print(tools.BIN)" >> "$GITHUB_PATH"
-      - run: uv run pytest -q
+      # The slowest tests named: a stall on macOS alone (6 min) hides among them.
+      - run: uv run pytest -q --durations=10
   web:
     runs-on: ubuntu-latest
     defaults:

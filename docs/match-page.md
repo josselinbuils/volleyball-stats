@@ -155,8 +155,8 @@ numbers stay public on each match page.
 
 ## Le quiz
 
-A game to learn the game, on no match's data (`components/Game`): the "Quiz" tab of the match list (`#quiz`, online and in
-the app). Four themes, eight questions each (`helpers/scenes.ts`, each round scripted then drawn on the 3D court,
+A game to learn the game, on no match's data (`components/Game`): the "Quiz" tab of the match list (`#quiz`, online only: the app's
+list is for the work on the matches). Four themes, eight questions each (`helpers/scenes.ts`, each round scripted then drawn on the 3D court,
 `helpers/play.ts`), for a leisure team's textbook system. Each theme has its colour (its touch's on the match page) on its
 card, its play's progress bar and its results; a card shows its stars and its best (a trophy). The question stands above
 the court; a dot per question turns green or red as it is answered.
@@ -175,8 +175,8 @@ the court; a dot per question turns green or red as it is answered.
 
 Points: 100 for right (a spot: 100 within 1 m, 70 to 1.5 m, 30 to 2.5 m), up to 50 more for a quick answer, ×2 from three
 right in a row, ×3 from five (`helpers/score.ts`); stars at 4, 6 and 8 right; each theme's best stays in the browser
-(`game-best`). Each answer says why in a line. The list loads `scene3d.js` as the match pages do: online the shared copy
-its meta names (`matches.build`), in the app a copy beside the list (`review_server.list_page`).
+(`game-best`). Each answer says why in a line. The list loads `scene3d.js` as the match pages do: the shared copy its meta
+names (`matches.build`).
 
 ## Les trophées
 
