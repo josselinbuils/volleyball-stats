@@ -53,6 +53,11 @@ def account(outputs: Path) -> dict:
     return json.loads(files.read_secret(folder(outputs) / ACCOUNT) or "{}")
 
 
+def available(outputs: Path) -> bool:
+    """Whether the Site tab shows the card: the app offers the sign-in, or this machine signed in already."""
+    return bool(CLIENT_ID) or bool(account(outputs).get("token"))
+
+
 def write_account(outputs: Path, found: dict) -> None:
     """ACCOUNT, which holds the token: only this user may read it (`files.write_secret`), as the videos' password."""
     folder(outputs).mkdir(parents=True, exist_ok=True)

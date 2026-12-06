@@ -899,6 +899,8 @@ def server_state() -> dict:
         "verify": found.get(VERIFY),
         "pull": found.get(PULL),
         "conflicts": conflicts(jobs.tail(jobs.folder(OUTPUTS) / f"{BACKUP}.log")) if found.get(BACKUP) and not found[BACKUP]["running"] else [],
+        # The Netlify card shows only when the app offers it: never a loading card that then goes.
+        "netlify": netlify.available(OUTPUTS),
     }
 
 

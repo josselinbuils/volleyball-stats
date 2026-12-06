@@ -128,6 +128,15 @@ def test_no_sign_in_without_the_apps_client_id(tmp_path, api, monkeypatch):
         netlify.connect(tmp_path)
 
 
+def test_the_card_shows_when_the_app_offers_the_sign_in_or_this_machine_signed_in(tmp_path, monkeypatch):
+    monkeypatch.setattr(netlify, "CLIENT_ID", "")
+    assert not netlify.available(tmp_path)
+    netlify.write_account(tmp_path, {"token": "t", "url": "https://x.netlify.app/"})
+    assert netlify.available(tmp_path)
+    monkeypatch.setattr(netlify, "CLIENT_ID", "app-id")
+    assert netlify.available(tmp_path / "elsewhere")
+
+
 def test_a_ticket_netlify_forgot_starts_again(tmp_path, api):
     netlify.write(tmp_path / "netlify" / netlify.ACCOUNT, json.dumps({"ticket": "gone"}))
     assert not netlify.state(tmp_path)["connecting"]
