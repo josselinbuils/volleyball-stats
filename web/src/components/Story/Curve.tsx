@@ -1,4 +1,4 @@
-import { Fragment, useId } from 'react';
+import { Fragment, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Swatch } from '@/components/Swatch';
 import { Tip } from '@/components/Tip';
@@ -8,6 +8,7 @@ import { usePlayer, useVideoTime } from '@/lib/player';
 import { rallyAt, rallyClips } from '@/lib/playlist';
 import { usePhone } from '@/lib/phone';
 import { useSet } from '@/lib/sets';
+import { useRoving } from '@/lib/roving';
 import { markY } from '@/components/Story/helpers/marks';
 import { momentText } from '@/components/Story/helpers/momentText';
 import type { Chapter, Moment } from '@/components/Story/helpers/story';
@@ -70,6 +71,8 @@ function Chart({ chapters, moments, top, bottom, named, height }: { chapters: Ch
   const f = useFormat();
   const { play } = usePlayer();
   const { set, rallies } = useSet();
+  const box = useRef<HTMLDivElement>(null);
+  useRoving(box);
   const clip = useId();
   const current = useVideoTime((time) => rallyAt(rallies, time)?.i ?? -1);
   const phone = usePhone();
@@ -138,7 +141,7 @@ function Chart({ chapters, moments, top, bottom, named, height }: { chapters: Ch
           </span>
         ))}
       </div>
-      <div className="relative mx-3" style={{ height }}>
+      <div ref={box} className="relative mx-3" style={{ height }}>
         <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
           <defs>
             <clipPath id={`${clip}-1`}>
@@ -169,6 +172,8 @@ function Chart({ chapters, moments, top, bottom, named, height }: { chapters: Ch
             <Tip key={p.rally} label={t('story.point', { n: p.rally + 1, score: score(p.rally) })}>
               <button
                 type="button"
+                data-rove
+                aria-current={p.rally === current || undefined}
                 aria-label={label}
                 onClick={() => playAt(p.rally)}
                 className="absolute inset-y-0 -translate-x-1/2 cursor-pointer rounded-sm outline-none hover:bg-foreground/10 focus-visible:ring-3 focus-visible:ring-ring/60"

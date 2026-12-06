@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { color, playerMark, teamColor, teamEdge, type Contact, type Placed } from '@/lib/match';
 import type { Arrow } from '@/components/CourtChart/helpers/arrows';
 import { SvgButton } from '@/components/CourtChart/SvgButton';
 import { Tip } from '@/components/Tip';
+import { useRoving } from '@/lib/roving';
 
 const DIM = 0.12;
 
@@ -13,29 +14,34 @@ const DIM = 0.12;
 export function Arrows({ arrows, describe, onPlay }: { arrows: Arrow[]; describe: (c: Contact) => string; onPlay: (c: Contact) => void }) {
   const { t } = useTranslation();
   const [active, setActive] = useState<number | null>(null);
+  const flights = useRef<SVGGElement>(null);
+  useRoving(flights);
   const order = [...arrows].sort((a, b) => Number(a.result !== 'play') - Number(b.result !== 'play'));
   const opacity = (a: Arrow) => (active === null || a.from.i === active ? 1 : DIM);
 
   return (
     <>
-      {order.map((a) => (
-        <SvgButton
-          key={a.from.i}
-          label={`${describe(a.from)} → ${t(`types.${a.to.type}`).toLowerCase()} · ${t(`results.${a.result}`).toLowerCase()}`}
-          onActivate={() => onPlay(a.from)}
-          onMouseEnter={() => setActive(a.from.i)}
-          onMouseLeave={() => setActive(null)}
-          onFocus={() => setActive(a.from.i)}
-          onBlur={() => setActive(null)}
-          opacity={opacity(a)}
-          className="transition-opacity duration-150"
-          style={{ color: color(a.result) }}
-        >
-          <path d={a.shape} fill="currentColor" fillOpacity={a.result === 'play' && active !== a.from.i ? 0.5 : 0.9} />
-          {active === a.from.i && <path d={a.curve} className="flight-flow" />}
-          <path d={a.curve} fill="none" stroke="transparent" strokeWidth={0.8} />
-        </SvgButton>
-      ))}
+      <g ref={flights}>
+        {order.map((a) => (
+          <SvgButton
+            key={a.from.i}
+            data-rove
+            label={`${describe(a.from)} → ${t(`types.${a.to.type}`).toLowerCase()} · ${t(`results.${a.result}`).toLowerCase()}`}
+            onActivate={() => onPlay(a.from)}
+            onMouseEnter={() => setActive(a.from.i)}
+            onMouseLeave={() => setActive(null)}
+            onFocus={() => setActive(a.from.i)}
+            onBlur={() => setActive(null)}
+            opacity={opacity(a)}
+            className="transition-opacity duration-150"
+            style={{ color: color(a.result) }}
+          >
+            <path d={a.shape} fill="currentColor" fillOpacity={a.result === 'play' && active !== a.from.i ? 0.5 : 0.9} />
+            {active === a.from.i && <path d={a.curve} className="flight-flow" />}
+            <path d={a.curve} fill="none" stroke="transparent" strokeWidth={0.8} />
+          </SvgButton>
+        ))}
+      </g>
       {/* The players and balls above every flight; a click goes through to the flight. */}
       <g aria-hidden pointerEvents="none">
         {order.map((a) => (
