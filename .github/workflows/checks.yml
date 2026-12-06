@@ -13,6 +13,11 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
+      # The installer (the Linux line and the Mac app's first open run it) and the Mac app's scripts, parsed by macOS' sh.
+      - name: The install scripts parse
+        run: |
+          for script in install.sh packaging/macos/*.sh; do sh -n "$script"; done
+          plutil -lint packaging/macos/Info.plist
       - uses: astral-sh/setup-uv@v10.4.2
       - run: uv sync --frozen
       - name: The app's ffmpeg, as an install fetches it
@@ -32,6 +37,8 @@ jobs:
           node-version-file: web/.nvmrc
           cache: npm
           cache-dependency-path: web/package-lock.json
+      # Linux' sh (dash) runs install.sh too.
+      - run: sh -n ../install.sh
       - run: npm ci
       - run: npx tsc --noEmit -p .
       - run: npm test
