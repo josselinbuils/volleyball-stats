@@ -48,8 +48,9 @@ def clean(report: dict) -> dict | None:
     if not isinstance(report.get("match"), str):
         return None
     out = {k: text(report.get(k)) for k in ("match", "page", "kind", "shown", "comment") if k in report}
-    if finite(report.get("time")):
-        out["time"] = report["time"]
+    for key in ("time", "real"):
+        if finite(report.get(key)):
+            out[key] = report[key]
     if isinstance(report.get("id"), str) and 0 < len(report["id"]) <= 64:
         out["id"] = report["id"]
     if "rally" in report:

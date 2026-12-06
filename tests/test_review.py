@@ -85,6 +85,10 @@ class TestReports:
         assert ref == {"start": 2000, "touches": {"2050": 2, "2100": 1}} and question["rally"] == 2000
         assert report_question({"time": 100.0, "clip": {"time": 12.0}}, self.page, 50.0)[1]["start"] == 500
 
+    def test_a_report_from_a_shorter_video_finds_its_rally_by_the_match_s_own_time(self):
+        # Sent at 12 s of the copy, in the rally that plays at 40-45 s of the match.
+        assert report_question({"time": 12.0, "real": 42.0, "clip": {"time": 12.0}}, self.page, 50.0)[1]["start"] == 2000
+
     def test_a_report_without_a_clip_keeps_its_own_time_not_what_its_page_named(self):
         question, _ = report_question({"time": 52.0, "clip": None, "kind": "player", "shown": "Échange 2 · 1:10", "comment": ""}, self.page, 50.0)
 

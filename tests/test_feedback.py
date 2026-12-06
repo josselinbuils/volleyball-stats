@@ -28,7 +28,7 @@ class TestRead:
     def test_a_crafted_report_is_skipped_or_cut_to_its_known_fields_and_the_review_reads_the_rest(self, tmp_path):
         from volleyball_stats import review_questions
 
-        good = {"id": "a1", "match": "m", "time": 12.0, "rally": 0, "clip": None, "kind": "flag", "shown": "x", "comment": ""}
+        good = {"id": "a1", "match": "m", "time": 12.0, "real": 30.5, "rally": 0, "clip": None, "kind": "flag", "shown": "x", "comment": ""}
         crafted = [
             {"id": []},
             {"match": "m", "time": "abc"},

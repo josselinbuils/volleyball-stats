@@ -70,6 +70,17 @@ export function rallyReported<R extends { start: number; end: number }>(rallies:
   return rallies.find((r) => r.start <= time && time <= r.end) ?? rallies.find((r) => r.start - REPORT_BEFORE_S <= time && time <= r.end + REPORT_AFTER_S);
 }
 
+/** `time` on the page's video as in the match's own (the review's): on a shorter copy (`timeline.py`) by the rally it falls
+ * in or near, its offset in that rally kept within the rally's own times (`real`); the same time elsewhere. */
+export function matchTime<R extends { start: number; end: number; real?: [number, number] }>(rallies: R[], time: number): number {
+  const rally = rallyReported(rallies, time) ?? rallyNear(rallies, time);
+  if (!rally?.real) {
+    return time;
+  }
+  const [start, end] = rally.real;
+  return Math.round((start + Math.min(Math.max(time - rally.start, 0), end - start)) * 100) / 100;
+}
+
 /** The rally to show at `time` when nothing plays: the one whose clip holds it, else the next one,
  * else the last. */
 export function rallyNear<R extends { start: number; end: number }>(rallies: R[], time: number): R | undefined {

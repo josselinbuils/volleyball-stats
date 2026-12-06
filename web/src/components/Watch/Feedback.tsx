@@ -7,7 +7,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, Di
 import { clock, useFormat } from '@/lib/format';
 import { groupName, match } from '@/lib/match';
 import { usePlayer } from '@/lib/player';
-import { clipLabel, rallyReported } from '@/lib/playlist';
+import { clipLabel, matchTime, rallyReported } from '@/lib/playlist';
 import { useSet } from '@/lib/sets';
 import { cn } from '@/lib/utils';
 import { Tip } from '@/components/Tip';
@@ -23,6 +23,8 @@ interface Report {
   page: string;
   match: string;
   time: number;
+  /** The moment reported (the clip's, else `time`) in the match's own time, where the video plays it shorter. */
+  real: number;
   rally: number | null;
   clip: { time: number; type: string | null; team: number | null; player: number | null; name: string | null } | null;
   shown: string;
@@ -79,6 +81,7 @@ export function Feedback({ inline = false, className }: { inline?: boolean; clas
       page: location.pathname,
       match: match.name,
       time,
+      real: matchTime(rallies, clip ? clip.time : time),
       rally: rally?.i ?? null,
       clip: clip ? { time: clip.time, type: clip.type ?? null, team: clip.team ?? null, player: clip.player ?? null, name: clip.name ?? null } : null,
       shown,

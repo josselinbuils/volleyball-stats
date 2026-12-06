@@ -944,7 +944,8 @@ def report_question(report: dict, page: dict, fps: float) -> tuple[dict, dict]:
     later by the rally's), the rally's clip, its
     touches (frame, time, type, team, player as "TEAM:IDENTITY", result) and winner; and its ref, the
     rally window's start frame and each touch's team, by frame."""
-    at = float((report.get("clip") or {}).get("time") or report.get("time") or 0)
+    # The match's own time (`real`) from a page playing it shorter; an older page's times are its video's.
+    at = float(report.get("real") if report.get("real") is not None else (report.get("clip") or {}).get("time") or report.get("time") or 0)
     rallies = page["rallies"]
     # The rally it falls in, else the one it falls near.
     k = next((k for k, r in enumerate(rallies) if r["start"] <= at <= r["end"]), None)
