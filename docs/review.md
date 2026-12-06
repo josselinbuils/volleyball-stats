@@ -214,7 +214,8 @@ here changes there too.
   button at the right end, beside full screen.
 - A click on the caption opens under it (the video paused) the touch's action and result, as in its card, and a player
   field: the touch named takes what is picked; a drag moves the caption.
-- Keys, outside the fields (their tips say them): Space plays or pauses; the touch named over the video takes its action by
+- Keys, outside the fields (their tips say them; on a computer, the "Valider" buttons and the named touch's action list show
+  theirs): Space plays or pauses; the touch named over the video takes its action by
   its French name's letter (S service, R réception, P passe, A attaque, L relance, C contre, D défense, F faute de jeu, M balle manquée); V
   validates the rally on the video, N adds a touch at its moment, J opens the named touch's player field (the video
   stopped), Delete or Backspace removes it, Up and Down stop the video on the touch before or after, T goes to the next
@@ -292,7 +293,9 @@ here changes there too.
 - Corrections save by themselves, 1 s after the last edit, at once on moving to another rally, another tab or leaving the
   page (a reload or a closed window too: `keepalive`); the saves go one after the other (`inLine` in `Review.tsx`), each with
   all the corrections. Stars, timeouts and "Supprimer" save at once, a comment on leaving its field, the match's end and the
-  sets' starts with an apply.
+  sets' starts with an apply. While an apply (or another run) holds the match, the Match tab's checks and corrections wait in
+  the browser (`useAutosave`'s `held`, kept with the unsaved corrections, `kept.ts`) and save once it ends, after its reload
+  too, which asks nothing: no "busy" error, the rallies green meanwhile.
 - "Valider" in a rally's header, or beside the video's caption on its rally's last touch, checks it: green, its reports handled, until a new report. With a warning that
   checking leaves (not a doubt), it asks first ("Valider quand même"). A press in the list holds it still 3 s, as leaving a
   field does: scrolling to the video's touch moved the button from under the pointer, and the click was lost. The button then

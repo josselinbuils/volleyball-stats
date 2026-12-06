@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Check, CircleCheck, CircleOff, CircleStop, Flag, Hand, MessageSquareText, PenLine, Play, Plus, RotateCcw, SquarePlus, Star, Trash2, TriangleAlert, Undo2, UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Button } from '@/components/ui/button';
 import { useRunning } from '@/hooks/useRunning';
 import { useKeydown } from '@/hooks/useKeydown';
@@ -50,9 +51,10 @@ import { problems, warningTimes, type Problem } from '@/components/Review/helper
 import { labelled, noBall } from '@/helpers/contacts';
 import { Tip } from '@/components/Tip';
 import { ask, choose } from '@/components/ask';
-import { fate, forget, keep, readKept } from '@/components/Review/helpers/kept';
+import { fate, forget, keep, NONE_HELD, readKept, type Held } from '@/components/Review/helpers/kept';
 import { SLOW_BEFORE_S } from '@/helpers/slow';
 import { did, type Detail } from '@/components/Review/helpers/did';
+import { KeyHint } from '@/components/Review/KeyHint';
 import { covered, keyName, typing } from '@/lib/keys';
 
 export const TYPES = ['serve', 'pass', 'set', 'attack', 'relance', 'block', 'dig', 'fault', 'missed'] as const;
@@ -63,6 +65,9 @@ export const VALIDATE_KEY = 'v';
 export const ADD_KEY = 'n';
 export const PLAYER_KEY = 'j';
 export const REMOVE_KEYS = ['delete', 'backspace'];
+const KEY_OF = Object.fromEntries(Object.entries(TYPE_KEYS).map(([key, type]) => [type, key.toUpperCase()]));
+/** A type's name with its key, for the touch the keys act on. */
+export const typeLabel = (t: TFunction, type: string) => (KEY_OF[type] ? t('review.withKey', { label: t(`types.${type}`), key: KEY_OF[type] }) : t(`types.${type}`));
 // Between two touches a key moves past, a frame's doubt.
 const STEP_PAST_S = 0.04;
 export const RESULTS = ['play', 'point', 'error'] as const;
@@ -180,6 +185,8 @@ export function ReportEditor({
   onHandled,
   onWarnings,
   onUnsaved,
+  running,
+  onHeld,
   onTouches,
   onRallies,
   saved: given,
@@ -226,6 +233,10 @@ export function ReportEditor({
   onWarnings?: (found: { times: number[]; warned: number[]; joined: number[] }) => void;
   /** The rallies with corrections not saved yet, by their key. */
   onUnsaved?: (keys: number[]) => void;
+  /** A run goes (an apply): the saves wait until it ends (`useAutosave`). */
+  running: boolean;
+  /** The rallies checked or unchecked while a run went, not saved yet. */
+  onHeld?: (held: Held) => void;
   /** The moments of the ball's touches as they stand with the corrections, sorted. */
   onTouches?: (times: number[]) => void;
   /** The rallies as they stand with the corrections, those deleted left out, those joined as one. */
@@ -341,7 +352,13 @@ export function ReportEditor({
     }
   };
   // Each fix the owner makes, by the rally it is in, with its touch and what it changed (`did`, the owner's time).
-  const fixed = (what: string, k: number, detail?: Detail) => did.fix(what, shown[k]?.key, detail);
+  const fixed = (what: string, k: number, detail?: Detail) => {
+    did.fix(what, shown[k]?.key, detail);
+    // A rally checked during a run and fixed since is to check again.
+    if (shown[k]) {
+      release(shown[k].key);
+    }
+  };
   // A playing fault is always one, its player's.
   const setType = (row: Row, type: string) => {
     fixed('type', row.rally, { frame: row.frame, was: row.type, to: type });
@@ -470,39 +487,6 @@ export function ReportEditor({
   // The rallies with corrections not saved yet: one checked is unchecked by its save.
   const unsaved = changedIn(changes, saved);
   useReported([...unsaved], onUnsaved);
-  // Kept in the browser until saved; those kept from before asked about when the saved ones changed since (another window).
-  const keeping = useRef(false);
-  const changesText = JSON.stringify(changes);
-  useEffect(() => {
-    if (unsaved.size) {
-      keep(match.name, changes, given);
-      keeping.current = true;
-    } else if (keeping.current) {
-      forget(match.name);
-      keeping.current = false;
-    }
-  }, [changesText, given]);
-  useEffect(() => {
-    if (!left) {
-      return;
-    }
-    const was = fate(left, given);
-    // Taken back with nothing to save (all of it in the page since): no longer kept.
-    if (was === 'saved' || (was === 'restore' && !unsaved.size)) {
-      forget(match.name);
-    } else if (was === 'ask') {
-      void choose({ title: t('review.keptTitle'), text: t('review.keptText'), confirm: t('review.keptRestore'), other: t('review.keptDrop') }).then((yes) => {
-        if (yes) {
-          load(settled(left.changes, pageTouches));
-        } else if (yes === false) {
-          forget(match.name);
-        }
-      });
-    }
-  }, []);
-  /** Whether the rally `key` is checked as it shows: an edit not saved yet unchecks it. */
-  const isChecked = (key: number) => checked.has(key) && !unsaved.has(key);
-
   /** The corrections of rally `key` in `from`, on the frames it covers with them (from just before its start, `LEAD_S`, to
    * just before the next one's); null for a rally they do not make. */
   const wasOf = (key: number, from: Partial<ReportChanges>): Was | null => {
@@ -513,7 +497,54 @@ export function ReportEditor({
     }
     return sliceOf(from, key, k > 0 ? frameOf(then[k].start - LEAD_S) : 0, then[k + 1] ? frameOf(then[k + 1].start - LEAD_S) : Number.MAX_SAFE_INTEGER);
   };
-  const { send, autosave } = useAutosave({ changes, saved, checked, here, flush, onSend, changedIn, wasOf });
+  const { send, autosave, held, setHeld, release } = useAutosave({
+    changes,
+    saved,
+    checked,
+    here,
+    flush,
+    onSend,
+    changedIn,
+    wasOf,
+    running,
+    heldAtStart: left && fate(left, given) !== 'ask' ? (left.held ?? NONE_HELD) : NONE_HELD,
+  });
+  const waiting = held.checked.length > 0 || held.unchecked.length > 0;
+  useEffect(() => onHeld?.(held), [JSON.stringify(held)]);
+  // Kept in the browser until saved; those kept from before asked about when the saved ones changed since (another window).
+  const keeping = useRef(false);
+  const changesText = JSON.stringify(changes);
+  useEffect(() => {
+    if (unsaved.size || waiting) {
+      keep(match.name, changes, given, held);
+      keeping.current = true;
+    } else if (keeping.current) {
+      forget(match.name);
+      keeping.current = false;
+    }
+  }, [changesText, given, JSON.stringify(held)]);
+  useEffect(() => {
+    if (!left) {
+      return;
+    }
+    const was = fate(left, given);
+    // Taken back with nothing to save (all of it in the page since): no longer kept.
+    if ((was === 'saved' || (was === 'restore' && !unsaved.size)) && !waiting) {
+      forget(match.name);
+    } else if (was === 'ask') {
+      void choose({ title: t('review.keptTitle'), text: t('review.keptText'), confirm: t('review.keptRestore'), other: t('review.keptDrop') }).then((yes) => {
+        if (yes) {
+          load(settled(left.changes, pageTouches));
+          setHeld(left.held ?? NONE_HELD);
+        } else if (yes === false) {
+          forget(match.name);
+        }
+      });
+    }
+  }, []);
+  /** Whether the rally `key` is checked as it shows: an edit not saved yet unchecks it; a check held during a run counts. */
+  const isChecked = (key: number) => !held.unchecked.includes(key) && (held.checked.includes(key) || (checked.has(key) && !unsaved.has(key)));
+
   useReported(
     allRows.filter((row) => !row.removed && !noBall(row)).map((row) => row.time),
     onTouches,
@@ -1183,6 +1214,7 @@ export function ReportEditor({
                                 >
                                   <Check aria-hidden />
                                   {t('review.validate')}
+                                  {k === here && <KeyHint k={VALIDATE_KEY.toUpperCase()} />}
                                 </Button>
                               </Tip>
                             )}
@@ -1245,7 +1277,7 @@ export function ReportEditor({
                                   <select className={SELECT} aria-label={t('review.reportType')} value={row.type} onChange={(e) => (setType(row, e.target.value), e.currentTarget.blur())}>
                                     {TYPES.map((type) => (
                                       <option key={type} value={type}>
-                                        {t(`types.${type}`)}
+                                        {row.frame === named?.frame ? typeLabel(t, type) : t(`types.${type}`)}
                                       </option>
                                     ))}
                                   </select>
@@ -1282,7 +1314,13 @@ export function ReportEditor({
                                   </Button>
                                 </Tip>
                               )}
-                              <Tip label={t(row.removed ? 'review.reportRestore' : 'review.reportRemove')}>
+                              <Tip
+                                label={
+                                  row.frame === named?.frame && !row.removed
+                                    ? t('review.withKey', { label: t('review.reportRemove'), key: t('review.deleteKey') })
+                                    : t(row.removed ? 'review.reportRestore' : 'review.reportRemove')
+                                }
+                              >
                                 <Button
                                   variant="ghost"
                                   size="icon"
