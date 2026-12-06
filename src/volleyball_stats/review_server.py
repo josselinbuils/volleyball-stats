@@ -698,7 +698,8 @@ class Review:
             self.at_start.update(data=None, action=None)
         progress = self.progress
         # The weights of the share stay as the run started: the durations it records go to the next one.
-        progress.update(steps=[name for name, _ in steps], started=time.time(), weights=dict(self.took))
+        # Its first step in the same update: a progress read in between found no step running (`eta`'s KeyError).
+        progress.update(steps=[name for name, _ in steps], started=time.time(), weights=dict(self.took), done=0, since=time.time(), stage=None, own=None, passed=0.0)
         self.failure.clear()
         # The machine kept awake while it runs.
         try:
