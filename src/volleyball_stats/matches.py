@@ -557,8 +557,9 @@ def choose(match: Path, video: bool) -> dict:
 def set_password(outputs: Path, new: object) -> None:
     """`new` the password of every match's video from now on: on the server at once when a match is online with its video,
     then kept here, then checked on each. ValueError("password") for one too short or too long; RuntimeError when the server
-    does not take it (nothing changes) or a page does not open with it after."""
-    if not isinstance(new, str) or len(new.strip()) < PASSWORD_MIN or len(new) > PASSWORD_MAX:
+    does not take it (nothing changes) or a page does not open with it after. Its spaces around dropped, as the video page
+    drops them (a phone's keyboard adds one after a word)."""
+    if not isinstance(new, str) or not PASSWORD_MIN <= len(new := new.strip()) <= PASSWORD_MAX:
         raise ValueError("password")
     key = fingerprint(new)
     shown = [config for _, _, _, config in online(outputs / "matches") if config["video"]]
