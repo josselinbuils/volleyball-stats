@@ -87,6 +87,16 @@ class TestClubSettings:
         shown = web.club_page(web.CLUB, tmp_path / "site")
         assert shown["name"] == "Club" and (tmp_path / "site" / shown["logo"]).exists()
 
+    def test_a_picture_unreadable_is_refused_and_a_lost_one_named(self, tmp_path, monkeypatch):
+        folder = tmp_path / "club"
+        with pytest.raises(ValueError, match="picture"):
+            club_settings.save({"name": "Club", "accent": "#e30613", "header": "#111111", "logo": "data:image/png;base64," + base64.b64encode(b"not a png").decode()}, folder)
+        club_settings.save({"name": "Club", "accent": "#e30613", "header": "#111111", "logo": self.png()}, folder)
+        (folder / club_settings.read(folder)["logo"]).write_bytes(b"cut")
+        monkeypatch.setattr(club_settings, "FOLDER", folder)
+        with pytest.raises(RuntimeError, match="unreadable picture: logo-"):
+            web.club_page(web.CLUB, tmp_path / "site")
+
     def test_refuses_its_own_files_as_pictures(self, tmp_path):
         folder = tmp_path / "club"
         club_settings.save({"name": "Club", "accent": "#e30613", "header": "#111111"}, folder)
