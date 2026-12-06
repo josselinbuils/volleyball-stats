@@ -12,6 +12,7 @@ import { CourtDialog } from './CourtDialog';
 import { FramingVerdict } from './FramingDialog';
 import { gymLabel } from './Gyms';
 import { JobProgress, roughly, useDuration } from '@/components/JobProgress';
+import { importing } from '@/components/Tasks';
 import { Zoomable } from '@/components/Zoomable';
 import { call } from '@/lib/app';
 import { explain, type Explained } from '@/lib/errors';
@@ -59,7 +60,7 @@ export function PreparingCard({ item, onChange }: { item: Preparing; onChange: (
       await onChange();
     });
   const status = {
-    importing: t('app.state.importing', { context: job?.stage === 'encode' ? 'encode' : undefined }),
+    importing: importing(t, job?.stage),
     measuring: t('app.state.measuring'),
     court: item.searching
       ? t('app.state.searching')

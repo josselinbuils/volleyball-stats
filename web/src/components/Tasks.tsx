@@ -21,10 +21,18 @@ export function taskLabel(t: TFunction, task: Task): string {
   return t(`tasks.kind.${task.kind}`, { defaultValue: task.kind });
 }
 
+/** An import's stage: the copy, the compression, then the index's move to the start. */
+export function importing(t: TFunction, stage: string | null | undefined): string {
+  return t('app.state.importing', { context: stage === 'encode' || stage === 'index' ? stage : undefined });
+}
+
 /** The running step's stage, when the task tells one. */
 function detail(t: TFunction, task: Task): string | null {
   if (!task.stage) {
     return null;
+  }
+  if (task.kind === 'import') {
+    return importing(t, task.stage).replace(/…$/, '');
   }
   // The analysis tells the review's stages (its card says them so), the update its own.
   const words = task.kind === 'review' || task.kind === 'pipeline' ? 'review' : task.kind === 'learn' ? 'update' : 'server';
