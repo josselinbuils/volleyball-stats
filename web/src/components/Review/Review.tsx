@@ -418,6 +418,8 @@ export function Review({
         leaving.current = false;
         return;
       }
+      // What the Match tab did meanwhile is kept in the browser and saved after the reload (`kept`): not asked about.
+      leaving.current = true;
       location.reload();
     } catch (thrown) {
       poll();
@@ -846,6 +848,7 @@ export function Review({
             onHandled={handled}
             timeRef={matchTime}
             onUnsaved={setUnsaved}
+            running={busy !== null}
           />
         ) : (
           <div ref={block} className={cn(full && 'flex h-screen flex-col gap-4 overflow-y-auto overscroll-contain bg-background p-4')}>

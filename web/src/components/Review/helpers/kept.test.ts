@@ -22,7 +22,9 @@ describe('kept corrections', () => {
 
   it('keeps them per match until forgotten', () => {
     keep('a', changes, saved);
-    expect(readKept('a')).toEqual({ changes, from: JSON.stringify(saved) });
+    expect(readKept('a')).toEqual({ changes, from: JSON.stringify(saved), held: { checked: [], unchecked: [] } });
+    keep('a', changes, saved, { checked: [3], unchecked: [] });
+    expect(readKept('a')?.held).toEqual({ checked: [3], unchecked: [] });
     expect(readKept('b')).toBeNull();
     forget('a');
     expect(readKept('a')).toBeNull();

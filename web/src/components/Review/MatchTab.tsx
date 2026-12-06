@@ -15,7 +15,9 @@ import { liveReports, openingTime, pageSpans, REPORT_LEAD_S, type Span } from '@
 import { ClipVideo } from '@/components/Review/ClipVideo';
 import { MatchTimeline } from '@/components/Review/MatchTimeline';
 import { PlayerSelect } from '@/components/Review/PlayerSelect';
-import { RESULTS, ReportEditor, SELECT, TYPES, VALIDATE_KEY, type Caption } from '@/components/Review/ReportEditor';
+import { RESULTS, ReportEditor, SELECT, TYPES, VALIDATE_KEY, typeLabel, type Caption } from '@/components/Review/ReportEditor';
+import { KeyHint } from '@/components/Review/KeyHint';
+import { NONE_HELD, type Held } from '@/components/Review/helpers/kept';
 import { Shortcuts } from '@/components/Review/Shortcuts';
 import { slowStarts } from '@/components/Review/helpers/scrub';
 
@@ -66,6 +68,7 @@ export function MatchTab({
   onHandled,
   timeRef: clipTime,
   onUnsaved,
+  running,
 }: {
   width: number;
   height: number;
@@ -96,6 +99,8 @@ export function MatchTab({
   timeRef: RefObject<number>;
   /** How many rallies have corrections not saved yet. */
   onUnsaved: (count: number) => void;
+  /** A run goes (an apply): the corrections wait until it ends. */
+  running: boolean;
 }) {
   const { t } = useTranslation();
   const [now, setNow] = useState(0);
@@ -142,7 +147,9 @@ export function MatchTab({
     onUnsaved(unsaved.size);
   }, [unsaved]);
   useEffect(() => () => onUnsaved(0), []);
-  const green = new Set(checked.filter((k) => !open.has(k) && !unsaved.has(k)));
+  // The rallies checked while a run went count, saved once it ends.
+  const [held, setHeld] = useState<Held>(NONE_HELD);
+  const green = new Set([...checked.filter((k) => !unsaved.has(k)), ...held.checked].filter((k) => !open.has(k) && !held.unchecked.includes(k)));
   const warned = new Set(found.warned);
   // The automatic reports the editor's warnings do not already show.
   const unwarned = live.filter((q) => q.rally == null || !warned.has(q.rally)).flatMap((q) => (q.reports ?? []).filter((r) => r.kind?.startsWith('auto.')));
@@ -187,7 +194,7 @@ export function MatchTab({
                       >
                         {TYPES.map((type) => (
                           <option key={type} value={type}>
-                            {t(`types.${type}`)}
+                            {typeLabel(t, type)}
                           </option>
                         ))}
                       </select>
@@ -233,6 +240,7 @@ export function MatchTab({
                     >
                       <Check aria-hidden />
                       <span className="max-sm:sr-only">{t('review.validate')}</span>
+                      <KeyHint k={VALIDATE_KEY.toUpperCase()} />
                     </Button>
                   </Tip>
                 )
@@ -272,6 +280,8 @@ export function MatchTab({
             place={listPlace}
             onWarnings={setFound}
             onUnsaved={(keys) => setUnsaved(new Set(keys))}
+            running={running}
+            onHeld={setHeld}
             onTouches={setTouchTimes}
             onRallies={setSpans}
             isPlaying={() => playing.current}
