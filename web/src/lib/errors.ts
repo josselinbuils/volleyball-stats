@@ -25,6 +25,11 @@ export function diskError(error: string | null | undefined): [string, Record<str
   return ['error.disk', drive ? { gb, drive, context: 'drive' } : { gb }];
 }
 
+/** A request that threw in words: the server's refusal (lib/review's `post` names it `refused`) when it gave one. */
+export function refusal(t: TFunction, thrown: unknown, fallback?: string): Explained {
+  return explain(t, (thrown as { refused?: string } | null)?.refused, fallback);
+}
+
 /** A server's refusal `error` in words: its code's sentence when known, else `fallback`'s (with `values`) with the server's
  * words as the detail. */
 export function explain(t: TFunction, error: string | null | undefined, fallback = 'error.failed', values?: Record<string, unknown>): Explained {

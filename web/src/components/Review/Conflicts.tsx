@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { AlertTriangle, Scissors, Split, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
+import { refusal, type Explained } from '@/lib/errors';
 import { Button } from '@/components/ui/button';
 import { reloading, useRunning } from '@/hooks/useRunning';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -63,7 +64,7 @@ function Linked({ answer, width, height }: { answer: Linking; width: number; hei
   const { t } = useTranslation();
   const time = useRef(0);
   const [seek, setSeek] = useState<{ time: number; n: number }>();
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<Explained | null>(null);
   // The action sent, its button showing a loader until the page reloads: a cut where it cuts, or forgetting the answer.
   const [doing, run] = useRunning();
   const act = (path: 'cut' | 'forget', at?: number) =>
@@ -71,8 +72,8 @@ function Linked({ answer, width, height }: { answer: Linking; width: number; hei
       try {
         await post(path, { id: answer.id, ...(path === 'cut' ? { at: at ?? time.current } : {}) });
         await reloading();
-      } catch {
-        setFailed(true);
+      } catch (thrown) {
+        setFailed(refusal(t, thrown));
       }
     });
   const someone = (name: string | null) => name ?? t('review.someoneElse');
@@ -93,7 +94,7 @@ function Linked({ answer, width, height }: { answer: Linking; width: number; hei
           <Trash2 aria-hidden />
           {t('review.forgetMarks')}
         </Button>
-        {failed && <ErrorNote className="text-sm" />}
+        {failed && <ErrorNote className="text-sm" {...failed} />}
       </div>
     );
   }
@@ -166,7 +167,7 @@ function Linked({ answer, width, height }: { answer: Linking; width: number; hei
               {t('review.forget')}
             </Button>
           )}
-          {failed && <ErrorNote className="text-sm" />}
+          {failed && <ErrorNote className="text-sm" {...failed} />}
         </div>
       </div>
     </div>
@@ -177,14 +178,14 @@ function Linked({ answer, width, height }: { answer: Linking; width: number; hei
  * player picked is pinned where their name was given. */
 function Pinned({ conflict, players, nameOf }: { conflict: Conflict; players: Named[]; nameOf: NameOf }) {
   const { t, i18n } = useTranslation();
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<Explained | null>(null);
   const repin = async (id: string, who: string) => {
     try {
       if (!(await post('repin', { id, who })).cancelled) {
         location.reload();
       }
-    } catch {
-      setFailed(true);
+    } catch (thrown) {
+      setFailed(refusal(t, thrown));
     }
   };
   return (
@@ -202,7 +203,7 @@ function Pinned({ conflict, players, nameOf }: { conflict: Conflict; players: Na
           </figure>
         ))}
       </div>
-      {failed && <ErrorNote className="text-sm" />}
+      {failed && <ErrorNote className="text-sm" {...failed} />}
     </section>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
+import { refusal, type Explained } from '@/lib/errors';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { restarted } from '@/lib/openMatch';
@@ -11,10 +12,10 @@ export function Elsewhere({ claim: { machine, at }, onKept }: { claim: Claim; on
   const { t } = useTranslation();
   // The copy being kept: its button shows a loader, the other waits.
   const [working, setWorking] = useState<'take' | 'keep' | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<Explained | null>(null);
   const keep = async (which: 'take' | 'keep') => {
     setWorking(which);
-    setFailed(false);
+    setFailed(null);
     try {
       await post(`sync/${which}`);
       if (which === 'take') {
@@ -24,8 +25,8 @@ export function Elsewhere({ claim: { machine, at }, onKept }: { claim: Claim; on
         onKept();
         setWorking(null);
       }
-    } catch {
-      setFailed(true);
+    } catch (thrown) {
+      setFailed(refusal(t, thrown));
       setWorking(null);
     }
   };
@@ -37,7 +38,7 @@ export function Elsewhere({ claim: { machine, at }, onKept }: { claim: Claim; on
           <DialogTitle>{t('sync.conflict', { machine })}</DialogTitle>
           <DialogDescription>{at ? t('sync.which', { machine, at }) : t('sync.whichNoTime')}</DialogDescription>
         </DialogHeader>
-        {failed && <ErrorNote className="text-sm" />}
+        {failed && <ErrorNote className="text-sm" {...failed} />}
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="outline" busy={working === 'take'} disabled={!!working} onClick={() => void keep('take')}>
             {t('sync.theirs', { machine })}
