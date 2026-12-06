@@ -159,6 +159,24 @@ def key(t: dict) -> str:
     return "{}:{}:{}:{}".format(t["frame"], *t["crop"])
 
 
+CLIP = (len(OFFSETS), SIZE, SIZE, 3)
+NBYTES = int(np.prod(CLIP))
+
+
+def known(video: Path, folder: Path) -> dict[str, int]:
+    """The clips `clips` kept in `folder` for `video`, each key's row: none once the video changed (another size or
+    time), or its data file is lost or cut short (they are cut again, never read black)."""
+    index = files.read_json(folder / "index.json", {})
+    stat = video.stat()
+    if (index.get("size"), index.get("time")) != (stat.st_size, int(stat.st_mtime)):
+        return {}
+    keys = index.get("keys", {})
+    data = folder / "clips.u8"
+    if keys and (not data.exists() or data.stat().st_size < len(keys) * NBYTES):
+        return {}
+    return keys
+
+
 def clips(video: Path, rows: list[dict], folder: Path, share: jobs.Share = jobs.quiet) -> tuple[np.ndarray, list[int]]:
     """The clips kept in `folder` (a memmap, a clip a row: 16 frames of SIZE x SIZE, BGR) and each contact's row in it, the
     missing ones cut from `video` first (the share of their frames read told to `share`). Kept while the video is the
@@ -167,11 +185,8 @@ def clips(video: Path, rows: list[dict], folder: Path, share: jobs.Share = jobs.
 
     index, data = folder / "index.json", folder / "clips.u8"
     made = {"size": video.stat().st_size, "time": int(video.stat().st_mtime)}
-    known = files.read_json(index, {})
-    if {k: known.get(k) for k in made} != made:
-        known = {**made, "keys": {}}
-    keys: dict[str, int] = known["keys"]
-    shape, nbytes = (len(OFFSETS), SIZE, SIZE, 3), len(OFFSETS) * SIZE * SIZE * 3
+    keys = known(video, folder)
+    shape, nbytes = CLIP, NBYTES
     missing = {key(t): t for t in rows if key(t) not in keys}
     if missing:
         folder.mkdir(parents=True, exist_ok=True)

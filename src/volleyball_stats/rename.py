@@ -15,7 +15,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from volleyball_stats import backup, files, gesture, matches, video_copies
+from volleyball_stats import backup, files, gesture, matches, play_training, video_copies
 
 ROSTER = "roster.json"
 PORT = 8765
@@ -114,6 +114,11 @@ def rename_match(match: Path, new: str, data: Path | None = None) -> Path:
     clips = files.root(target) / gesture.CACHE / old
     if clips.exists() and not clips.with_name(new).exists():
         clips.rename(clips.with_name(new))
+    # The play model's frames (`play_training.CACHE`), 10-15 GB a match: still the video's, which keeps its size and time.
+    for suffix in (".u8", ".json"):
+        frames = files.root(target) / play_training.CACHE / f"{old}{suffix}"
+        if frames.exists() and not frames.with_name(f"{new}{suffix}").exists():
+            frames.rename(frames.with_name(f"{new}{suffix}"))
     shutil.rmtree(outputs / ".review_matches", ignore_errors=True)
     return target
 

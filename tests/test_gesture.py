@@ -81,6 +81,31 @@ class TestClips:
         gesture.clips(video, rows, tmp_path / "cache")
         assert len(asked) == 3
 
+    def test_cut_again_when_the_data_is_lost_or_short_never_read_black(self, tmp_path, monkeypatch):
+        video = tmp_path / "match.mp4"
+        video.write_bytes(b"video")
+        asked = []
+
+        def frames(path, wanted, workers=None):
+            asked.append(len(set(wanted)))
+            for f in sorted(set(wanted)):
+                yield f, np.full((2160, 3840, 3), 200, np.uint8)
+
+        monkeypatch.setattr(decode, "frames_apart", frames)
+        rows, cache = table(), tmp_path / "cache"
+        gesture.clips(video, rows[:3], cache)
+        assert len(gesture.known(video, cache)) == 3
+        (cache / "clips.u8").unlink()
+        assert gesture.known(video, cache) == {}
+
+        store, at = gesture.clips(video, rows, cache)
+        assert len(asked) == 2 and store.shape[0] == 4 and all(int(store[k].min()) == 200 for k in at)
+        del store
+        with open(cache / "clips.u8", "r+b") as f:
+            f.truncate(gesture.NBYTES * 2)
+        store, _ = gesture.clips(video, rows[:1], cache)
+        assert len(asked) == 3 and store.shape[0] == 1
+
 
 RALLIES = [{"key": 1, "start": 2.0, "end": 8.0}]
 

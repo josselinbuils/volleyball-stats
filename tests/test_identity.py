@@ -437,3 +437,34 @@ class TestLeftovers:
         # track, start, end, team, identity; identity 0 is no one.
         table = [(1, 0, 49, 1, 3), (2, 100, 149, 1, 3), (3, 0, 24, 2, 3), (4, 0, 99, 1, 0)]
         assert on_court(table, 50.0) == {(1, 3): 2.0, (2, 3): 0.5}
+
+
+class TestEmbedCache:
+    def test_the_cache_is_closed_before_it_is_written_again(self, tmp_path, monkeypatch):
+        # Windows replaces no file still open, even by the process writing it.
+        from contextlib import contextmanager
+
+        from volleyball_stats import ball, decode, files, identity
+        from volleyball_stats.players import Row
+
+        rows = [Row(f, t, (10.0, 10.0, 40.0, 90.0), 0.9, (25.0, 90.0), (0.0, 0.0)) for t in (1, 2) for f in (0, 1)]
+        segments = [identity.Segment(t, [0, 1], [(25.0, 90.0)] * 2) for t in (1, 2)]
+        monkeypatch.setattr(ball, "default_device", lambda: "cpu")
+        monkeypatch.setattr(identity, "load_reid", lambda device: None)
+        monkeypatch.setattr(identity, "describe", lambda crops, model, device: np.ones((len(crops), identity.DIM)))
+        monkeypatch.setattr(decode, "frames_at", lambda video, wanted: ((f, np.zeros((120, 80, 3), np.uint8)) for f in sorted(wanted)))
+        cache = tmp_path / "embeddings.npz"
+        identity.embed(tmp_path / "v.mp4", rows, segments[:1], {}, cache)
+        opened, load = [], np.load
+        monkeypatch.setattr(np, "load", lambda *a, **k: opened.append(load(*a, **k)) or opened[-1])
+        replacing = files.replacing
+
+        @contextmanager
+        def closed_first(path, mode):
+            assert all(z.fid is None for z in opened)
+            with replacing(path, mode) as f:
+                yield f
+
+        monkeypatch.setattr(files, "replacing", closed_first)
+        vectors, counts = identity.embed(tmp_path / "v.mp4", rows, segments, {}, cache)
+        assert opened and vectors.shape == (2, identity.DIM)

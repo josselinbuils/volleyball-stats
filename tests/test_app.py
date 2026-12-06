@@ -111,9 +111,13 @@ class TestApp:
         self.match(place, "a")
         (place / "data" / "matches" / "a").mkdir(parents=True)
         (place / "outputs" / "cache" / "gesture" / "a").mkdir(parents=True)
+        (place / "outputs" / "cache" / "play").mkdir(parents=True)
+        for kept in ("a.u8", "a.json", "ab.u8"):
+            (place / "outputs" / "cache" / "play" / kept).touch()
         app.delete("a")
         assert not (place / "outputs" / "matches" / "a").exists() and not (place / "data" / "matches" / "a").exists()
         assert not (place / "outputs" / "cache" / "gesture" / "a").exists()
+        assert [p.name for p in (place / "outputs" / "cache" / "play").iterdir()] == ["ab.u8"]
         self.match(place, "b", "identity_answers.json")
         with pytest.raises(PermissionError):
             app.delete("b")

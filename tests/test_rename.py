@@ -45,6 +45,17 @@ class TestRename:
         # Another match whose name starts alike stays.
         assert (tmp_path / "outputs" / "court" / "older.json").exists()
 
+    def test_moves_the_play_model_s_frames_of_the_match(self, tmp_path, monkeypatch):
+        match = self.match(tmp_path, monkeypatch)
+        cache = tmp_path / "outputs" / "cache" / "play"
+        cache.mkdir(parents=True)
+        for name in ("old.u8", "old.json", "older.u8"):
+            (cache / name).write_text(name, encoding="utf-8")
+
+        rename_match(match, "new", tmp_path / "data")
+
+        assert sorted(p.name for p in cache.iterdir()) == ["new.json", "new.u8", "older.u8"] and (cache / "new.u8").read_text(encoding="utf-8") == "old.u8"
+
     def test_a_video_that_cannot_move_leaves_the_match_where_it_was(self, tmp_path, monkeypatch):
         # A file still open on Windows: the match stays openable under its name.
         from volleyball_stats import rename

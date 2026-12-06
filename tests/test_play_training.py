@@ -140,6 +140,16 @@ class TestLearn:
         assert done and trained == [{"held": "b", "model": 9, "none": 8, "of": 10}]
         assert play_training.due(a)
 
+    def test_drops_the_frames_of_a_match_gone_from_this_machine(self, tmp_path, monkeypatch):
+        cache = tmp_path / play_training.CACHE
+        cache.mkdir(parents=True)
+        for kept in ("a.u8", "a.json", "gone.u8", "gone.json"):
+            (cache / kept).touch()
+
+        self.run(tmp_path, monkeypatch, 9, 8)
+
+        assert sorted(p.name for p in cache.iterdir()) == ["a.json", "a.u8"]
+
     def test_kept_and_not_tried_again_otherwise(self, tmp_path, monkeypatch):
         done, trained, a = self.run(tmp_path, monkeypatch, 8, 8)
 

@@ -261,8 +261,7 @@ def learn_from(found: list[tuple[Path, Path]], outputs: Path, weights: Path, epo
     cache = outputs / gesture.CACHE
     missing = []
     for (m, v), t in zip(found, tables):
-        index = cache / m.name / "index.json"
-        known = json.loads(index.read_text(encoding="utf-8"))["keys"] if index.exists() else {}
+        known = gesture.known(v, cache / m.name)
         missing.append(sum(gesture.key(c) not in known for c in t))
     labelled = [int((y >= 0).sum()) for y in ys]
     total = sum(labelled)
