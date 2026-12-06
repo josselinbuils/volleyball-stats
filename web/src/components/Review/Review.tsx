@@ -63,6 +63,7 @@ import { useFullscreen } from '@/hooks/useFullscreen';
 import { useKeydown } from '@/hooks/useKeydown';
 import { useAppUpdate } from '@/components/Review/hooks/useAppUpdate';
 import { useLeave } from '@/components/Review/hooks/useLeave';
+import { forget } from '@/components/Review/helpers/kept';
 import { did } from '@/components/Review/helpers/did';
 import { useReviewTime } from '@/components/Review/hooks/useReviewTime';
 import { rallyAt } from '@/components/Review/helpers/beat';
@@ -228,7 +229,11 @@ export function Review({
   // Rallies whose corrections are not saved yet: leaving saves them first.
   const [unsaved, setUnsaved] = useState(0);
   const flush = useRef<(() => Promise<boolean>) | null>(null);
-  const { mayLeave, leaving } = useLeave(() => flush.current?.() ?? Promise.resolve(true), unsaved > 0);
+  const { mayLeave, leaving } = useLeave(
+    () => flush.current?.() ?? Promise.resolve(true),
+    unsaved > 0,
+    () => forget(match.name),
+  );
   const matchTime = useRef(0);
   // The owner's time on the review, measured (`review_time.py`).
   useReviewTime(tab, () => (tab === 'match' ? { at: matchTime.current, rally: rallyAt(pageSpans(rallies, match.fps), matchTime.current) } : null), busy !== null);
