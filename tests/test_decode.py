@@ -3,7 +3,6 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-import pytest
 
 from volleyball_stats import decode
 from volleyball_stats.decode import SEEK, frame_at, frames, frames_at, scaled

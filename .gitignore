@@ -9,6 +9,10 @@ web/dist/
 web/public/
 branding/*/sponsors/
 .DS_Store
+.idea/
+.vscode/
+.coverage
+htmlcov/
 .claude/settings.local.json
 .install.json
 .update_unsynced

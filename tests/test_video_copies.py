@@ -4,7 +4,7 @@ import subprocess
 import numpy as np
 import pytest
 
-from volleyball_stats import framing, timeline, video_copies
+from volleyball_stats import framing, video_copies
 
 
 def clip(path, seconds=2, size="640x360"):
