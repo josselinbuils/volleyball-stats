@@ -126,7 +126,9 @@ serve and the median speed (from 3), the fastest attack and its median speed (fr
 match": the score gap rally by rally, a few plain sentences per set and the key moments (runs of 5 points,
 deficits of 4 caught up, set points saved, the longest rally, a timeout after 3 points in a row against its team that
 wins it 4 of the next 6), each replaying; the timeouts (`timeouts.py`, the review's) as dashed lines on the curve, each
-replaying the 6 points after it. Both follow the set filter.
+replaying the 6 points after it. Both follow the set filter. A set is played to 25, the fifth to 15, as one whose given score
+ends at 15 (`targetOf`, `helpers/plays.ts`): set points, late ties (from 5 short of it) and points when it counts follow it in
+the story, the commentary, the strengths and "Mon match"; a recording cut short stays a set to 25.
 
 ## Les trophées
 
@@ -242,8 +244,8 @@ The "Statistiques" table gives, team by team, each player's and the whole team's
   pair on hover.
 
 Its "Analyse" group lists each player's main thing to work on, its largest gap with the rest of the team (20 points at least), and, the rarest in their team first, two strengths at most, beside the MVP's badge:
-the rates at least 10 points above the rest of their team's; how present they are for their time on the court (on every ball,
-in defence); how reliable (serve, attack, few faults); tough serves (15 points above); sets followed by an attack; assists, winning blocks, points when the score is
+the rates at least 20 points above the rest of their team's; how present they are for their time on the court (on every ball,
+in defence); how reliable (serve, attack, few faults: 10 points above); tough serves (15 points above); sets followed by an attack (10 points above); assists, winning blocks, points when the score is
 high and close, the most points in the team, and playing all around. Each is earned from a minimum, from 5 attempts on each side
 for a rate, so a player can have none.
 

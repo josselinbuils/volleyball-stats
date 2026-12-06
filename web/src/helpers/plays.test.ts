@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Contact, Group, Person, Rally } from '@/lib/match';
-import { duos, longestRally, scoringTouch, serveRun } from '@/helpers/plays';
+import { duos, longestRally, scoringTouch, serveRun, targetOf } from '@/helpers/plays';
 
 describe('plays', () => {
   const people: Record<string, Person> = {
@@ -92,5 +92,21 @@ describe('plays', () => {
     it('leaves out a rally with no score', () => {
       expect(longestRally([{ ...rally(0, [touch(0, 'serve', 1)], [1, 0]), score: null }])).toBeUndefined();
     });
+  });
+});
+
+describe('targetOf', () => {
+  it('plays the fifth set to 15, and a set the given score ends at 15 or two apart past it', () => {
+    expect(targetOf(5)).toBe(15);
+    expect(targetOf(3, '15-9')).toBe(15);
+    expect(targetOf(3, '15-17')).toBe(15);
+    expect(targetOf(1, '25-23')).toBe(25);
+    expect(targetOf(1, '27-25')).toBe(25);
+    expect(targetOf(1, '18-12')).toBe(25);
+  });
+
+  it('keeps a set with no given score to 25, cut short of its end or not', () => {
+    expect(targetOf(1)).toBe(25);
+    expect(targetOf(2, null)).toBe(25);
   });
 });

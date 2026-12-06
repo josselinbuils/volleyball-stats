@@ -10,7 +10,7 @@ import { clock, ofName, useFormat } from '@/lib/format';
 import { contacts as allContacts, GROUPS, groupName, hasTeams, match, playerLabel, rallies as allRallies, type Contact, type Group } from '@/lib/match';
 import { remember, remembered } from '@/lib/me';
 import { playerKey } from '@/helpers/players';
-import { duos, serveRun } from '@/helpers/plays';
+import { duos, serveRun, targets } from '@/helpers/plays';
 import { usePlayer } from '@/lib/player';
 import { contactClips, rallyClips, type Clip } from '@/lib/playlist';
 import { useSet } from '@/lib/sets';
@@ -113,10 +113,10 @@ function Player({ player }: { player: string }) {
   const title = (tr: TFunction) => playerLabel(tr, line.id) ?? '';
   const row: CardRow = { key: line.id, name, title, stats: line.stats };
   const leads = tops(line.stats, mates, TOPS);
-  const moments = highlights(rallies, player, match.people);
+  const moments = highlights(rallies, player, match.people, undefined, targets(match.scores));
   const run = serveRun(rallies, player, match.people);
   const partners = duos(contacts, player, match.people);
-  const chips = [...(strengths(found, (p) => playingTime(p, set), rallies).get(line.id) ?? []), ...toWorkOn(line.stats, team)];
+  const chips = [...(strengths(found, (p) => playingTime(p, set), rallies, targets(match.scores)).get(line.id) ?? []), ...toWorkOn(line.stats, team)];
   const touches = t('myMatch.summaryTouches', { count: line.stats.touches.length });
   const points = line.stats.points.length;
   const headline = [

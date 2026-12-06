@@ -1,7 +1,7 @@
 import { ofName } from '@/lib/format';
 import type { Contact, Group, Rally } from '@/lib/match';
 import { isTouch, noBall } from '@/helpers/contacts';
-import { scoresBefore, scoringTouch } from '@/helpers/plays';
+import { LATE_BY, scoresBefore, scoringTouch, targets } from '@/helpers/plays';
 
 /** A line of commentary: `key` under `broadcast.lines`, `vars` its values, shown from `t`. `strong` lines are spoken over
  * the one going on. */
@@ -24,8 +24,6 @@ const LONG_RALLY = 8;
 // How many ways a line can be said: picked by the moment so that it stays the same on a replay of the moment.
 const WAYS: Record<string, number> = { serve: 3, pass: 2, set: 2, attack: 3, dig: 2, block: 2, relance: 1 };
 const FAULTS = ['serve', 'attack', 'pass', 'set', 'dig', 'block', 'relance', 'fault', 'missed'];
-const SET_AT = 25;
-const LAST_SET_AT = 15;
 
 function vars(extra: Record<string, string | number>): Record<string, string | number> {
   const out = { ...extra };
@@ -80,17 +78,16 @@ function endLine(rally: Rally, names: Names, set: boolean): Line | null {
 }
 
 /** What is at stake before the serve, a tie or a set point, from the score before the rally. */
-function stakes(rally: Rally, before: [number, number] | undefined, names: Names, lastSet: boolean): Line | null {
+function stakes(rally: Rally, before: [number, number] | undefined, names: Names, to: number): Line | null {
   if (!before) {
     return null;
   }
-  const to = lastSet ? LAST_SET_AT : SET_AT;
   const [a, b] = before;
   const t = rally.start - 0.6;
   if ((a >= to - 1 || b >= to - 1) && a !== b) {
     return { t, key: 'setPoint', vars: vars({ team: names.team(a > b ? 1 : 2) }), strong: true };
   }
-  if (a === b && a >= to - 5) {
+  if (a === b && a >= to - LATE_BY) {
     return { t, key: 'tie', vars: { n: a }, strong: true };
   }
   return null;
@@ -98,12 +95,12 @@ function stakes(rally: Rally, before: [number, number] | undefined, names: Names
 
 /** The commentary of each of `rallies` by index: the stakes, a line a touch, a word on a long rally, the end. `replayed`
  * names who a replay follows, with when it starts. */
-export function commentary(rallies: Rally[], names: Names, sets: number): Map<number, Line[]> {
+export function commentary(rallies: Rally[], names: Names, target = targets()): Map<number, Line[]> {
   const before = scoresBefore(rallies);
   const out = new Map<number, Line[]>();
   rallies.forEach((r, k) => {
     const lines: Line[] = [];
-    const stake = stakes(r, before.get(r.i), names, r.set === sets && sets >= 5);
+    const stake = stakes(r, before.get(r.i), names, target(r.set));
     if (stake) {
       lines.push(stake);
     }

@@ -4,6 +4,7 @@ import { lines, meanAttackRating, meanDigRating, meanRating, meanServeRating, ty
 import { strengths, toWorkOn } from '@/components/Stats/helpers/strengths';
 import { timeOnCourt } from '@/helpers/players';
 import type { Contact, Data, Group } from '@/lib/match';
+import { targets } from '@/helpers/plays';
 
 export const MEASURES = ['points', 'serve', 'reception', 'attack', 'dig'] as const;
 export type Measure = (typeof MEASURES)[number];
@@ -146,6 +147,7 @@ export function buildSeason(team: string, played: { match: ListedMatch; data: Da
       found,
       (p) => timeOnCourt(p, null, data.people),
       data.rallies.map((r, i) => ({ i, set: r.set, score: r.score ?? null })),
+      targets(data.scores ?? []),
     );
     for (const line of found) {
       if (typeof line.id !== 'number') {

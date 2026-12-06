@@ -109,6 +109,26 @@ describe('strengths', () => {
     ).toMatchObject({ n: 2 });
   });
 
+  it('counts them from 10 in a set to 15', () => {
+    const point = (r: number) => touch(r, 'attack', 1, 'point');
+    const rallies = [rallyOf(0, [point(0)], 1, [10, 9]), rallyOf(1, [point(1)], 1, [11, 9]), rallyOf(2, [point(2)], 1, [12, 9])];
+    const clutch = (target: number) =>
+      strengths(
+        lines(
+          rallies.flatMap((r) => r.contacts),
+          people,
+          1,
+        ),
+        () => 0,
+        rallies,
+        () => target,
+      )
+        .get(1)
+        ?.find((i) => i.key === 'clutch');
+    expect(clutch(25)).toBeUndefined();
+    expect(clutch(15)).toMatchObject({ n: 2 });
+  });
+
   it('gives the most points to the top of the team, a tie to both', () => {
     const contacts = [...times(5, (k) => touch(k, 'attack', 1, 'point')), ...times(5, (k) => touch(k, 'attack', 2, 'point'), 100), ...times(4, (k) => touch(k, 'attack', 3, 'point'), 200)];
     expect(keys(of(contacts))).toContain('topScorer');

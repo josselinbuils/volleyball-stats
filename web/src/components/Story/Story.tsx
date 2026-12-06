@@ -7,6 +7,7 @@ import { setScores, setsWon } from '@/components/Header/helpers/score';
 import { useFormat } from '@/lib/format';
 import { groupName, hasTeams, match, playerLabel, rallies as allRallies, timeouts } from '@/lib/match';
 import { playerKey } from '@/helpers/players';
+import { targets } from '@/helpers/plays';
 import { usePlayer } from '@/lib/player';
 import { rallyClips } from '@/lib/playlist';
 import { useSet } from '@/lib/sets';
@@ -22,7 +23,7 @@ export function Story() {
   const { t } = useTranslation();
   const { set, rallies } = useSet();
   const finals = useMemo(() => setScores(allRallies, match.scores), []);
-  const chapters = useMemo(() => story(rallies, finals, (p) => playerKey(p, match.people), timeouts), [rallies, finals]);
+  const chapters = useMemo(() => story(rallies, finals, (p) => playerKey(p, match.people), timeouts, targets(match.scores)), [rallies, finals]);
   if (!hasTeams || !chapters.length) {
     return null;
   }

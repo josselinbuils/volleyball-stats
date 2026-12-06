@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Contact, Group, Rally } from '@/lib/match';
-import { story, targetOf } from '@/components/Story/helpers/story';
+import { story } from '@/components/Story/helpers/story';
 
 describe('story', () => {
   /** A set's rallies from who won each, a serve by `server` of the winner opening each. */
@@ -106,15 +106,5 @@ describe('story', () => {
     );
     expect(chapters[0].moments.some((m) => m.kind === 'longest')).toBe(false);
     expect(chapters[1].moments.find((m) => m.kind === 'longest')).toMatchObject({ n: 2, person: 3 });
-  });
-});
-
-describe('targetOf', () => {
-  it('plays a tie-break and a set ended at 15 to 15, a cut one to 25', () => {
-    expect(targetOf(5, [16, 14])).toBe(15);
-    expect(targetOf(3, [15, 9])).toBe(15);
-    expect(targetOf(3, [17, 15])).toBe(15);
-    expect(targetOf(1, [18, 12])).toBe(25);
-    expect(targetOf(1, [27, 25])).toBe(25);
   });
 });

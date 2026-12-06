@@ -1,6 +1,6 @@
 import type { Contact, Group, Rally, Timeout } from '@/lib/match';
 import { isTouch } from '@/helpers/contacts';
-import { longestRally, scoringTouch } from '@/helpers/plays';
+import { longestRally, scoringTouch, targets } from '@/helpers/plays';
 import { lasted } from '@/helpers/lasted';
 
 // Points in a row, a deficit caught up and a touch count that make a moment.
@@ -9,18 +9,6 @@ const COMEBACK = 4;
 // A set's shape: a final gap this small is tight, this large one-sided.
 const TIGHT = 3;
 const ONE_SIDED = 8;
-const SET_POINTS = 25;
-// The tie-break's, and that of a set ended at it or past it by two (a set to 15).
-const TIE_BREAK_POINTS = 15;
-const TIE_BREAK_SET = 5;
-
-/** The points `set` was played to, its `final` score told: 15 in a tie-break or a set ended so, else 25 (a set ended short
- * of it, the recording cut, still was). */
-export function targetOf(set: number, final: Score): number {
-  const [won, lost] = [Math.max(...final), Math.min(...final)];
-  const to15 = won >= TIE_BREAK_POINTS && won < SET_POINTS && (won === TIE_BREAK_POINTS ? won - lost >= 2 : won - lost === 2);
-  return set === TIE_BREAK_SET || to15 ? TIE_BREAK_POINTS : SET_POINTS;
-}
 // A timeout tells in the story when it follows this many points in a row for the other team, and its team wins
 // TIMEOUT_WON of the TIMEOUT_NEXT points after it.
 const TIMEOUT_AFTER_RUN = 3;
@@ -264,9 +252,10 @@ function topScorer(rallies: Rally[], key: (person: number) => string | null): Ch
   return best && best.points >= 3 ? best : null;
 }
 
-/** The story of `rallies`, one chapter per set, `finals` each set's final score (team 1, team 2),
+/** The story of `rallies`, one chapter per set, `finals` each set's final score (team 1, team 2), `target` the points each set
+ * was played to,
  * `key` naming a player whatever their identity, with the match's `timeouts`. The longest rally is told once, in its set. */
-export function story(rallies: Rally[], finals: { set: number; score: Score }[], key: (person: number) => string | null, timeouts: Timeout[] = []): Chapter[] {
+export function story(rallies: Rally[], finals: { set: number; score: Score }[], key: (person: number) => string | null, timeouts: Timeout[] = [], target = targets()): Chapter[] {
   const longestOne = longest(rallies);
   return [...new Set(rallies.map((r) => r.set))]
     .sort((a, b) => a - b)
@@ -283,7 +272,7 @@ export function story(rallies: Rally[], finals: { set: number; score: Score }[],
       // A comeback made within one run: the run tells it.
       const caughtUp = comebacks(all).filter((c) => !streaks.some((r) => r.team === c.team && c.rallies.every((i) => r.rallies.includes(i))));
       const paused = breaks(of, all, timeouts);
-      const moments = [...streaks, ...caughtUp, ...setPoints(all, targetOf(set, final)), ...paused.moments];
+      const moments = [...streaks, ...caughtUp, ...setPoints(all, target(set)), ...paused.moments];
       if (longestOne && of.some((r) => r.i === longestOne.rallies[0])) {
         moments.push(longestOne);
       }
