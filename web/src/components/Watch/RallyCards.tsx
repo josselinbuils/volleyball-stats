@@ -7,6 +7,7 @@ import { clock, useFormat } from '@/lib/format';
 import { color, groupName, sets, TYPES } from '@/lib/match';
 import { useSet } from '@/lib/sets';
 import { Tip } from '@/components/Tip';
+import { useRoving } from '@/lib/roving';
 import { entryDetail, entryTime, useWatchList } from '@/components/Watch/useWatchList';
 import { lasted } from '@/helpers/lasted';
 
@@ -21,6 +22,7 @@ export function RallyCards() {
   const { set } = useSet();
   const { title, playing, whole, entries, at, pick } = useWatchList();
   const list = useRef<HTMLOListElement>(null);
+  useRoving(list);
   const present = TYPES.filter((type) => entries.some((e) => e.rally.contacts.some((c) => c.type === type)));
 
   // Brings the current card to the start of the list when it is not wholly in view, without scrolling the page.
@@ -60,6 +62,7 @@ export function RallyCards() {
                 <Tip label={t(e.contact ? 'watchClip' : 'watchRally')}>
                   <button
                     type="button"
+                    data-rove
                     aria-current={current || undefined}
                     onClick={() => pick(k)}
                     className={cn(

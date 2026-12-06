@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { Tip } from '@/components/Tip';
@@ -10,6 +10,7 @@ import { rallyAt, rallyClips } from '@/lib/playlist';
 import { useSet } from '@/lib/sets';
 import { setBreaks, span, ticks } from '@/components/RallyCharts/helpers/timeline';
 import { lasted } from '@/helpers/lasted';
+import { useRoving } from '@/lib/roving';
 
 /** The rallies along the video, or along the picked set, as tall as they are long, with the playhead
  * and the set breaks. */
@@ -19,6 +20,8 @@ export function Timeline() {
   const { play } = usePlayer();
   const { set, rallies } = useSet();
   const [hover, setHover] = useState(-1);
+  const box = useRef<HTMLDivElement>(null);
+  useRoving(box);
   const current = useVideoTime((time) => rallyAt(rallies, time)?.i ?? -1);
   const [from, to] = set === null ? [0, match.duration] : span(rallies, match.duration);
   const top = Math.ceil(Math.max(1, ...rallies.map((r) => lasted(r))));
@@ -36,7 +39,7 @@ export function Timeline() {
           </span>
         ))}
       </div>
-      <div className="relative h-40 border-b border-court-line">
+      <div ref={box} className="relative h-40 border-b border-court-line">
         {[0.5, 1].map((k) => (
           <div key={k} aria-hidden className="absolute inset-x-0 border-t border-dashed border-border" style={{ bottom: `${100 * k}%` }} />
         ))}
@@ -58,6 +61,8 @@ export function Timeline() {
               <Tip label={label}>
                 <button
                   type="button"
+                  data-rove
+                  aria-current={r.i === current || undefined}
                   aria-label={`${label} · ${t('watchRally')}`}
                   onClick={() => playAt(k)}
                   onPointerEnter={() => setHover(r.i)}
