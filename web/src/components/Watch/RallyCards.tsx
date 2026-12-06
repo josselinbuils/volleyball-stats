@@ -85,16 +85,16 @@ export function RallyCards() {
                         )}
                     {r.contacts.length > 0 && (
                       <span className="flex flex-wrap gap-1">
+                        {/* Named by the legend below: no tooltip each, hundreds over a match. */}
                         {letters.map((c) => (
-                          <Tip key={c.i} label={t(`types.${c.type}`)}>
-                            <span
-                              aria-hidden
-                              className={cn('rounded-[5px] px-1.5 text-[11px] leading-[18px] font-semibold', e.contact && c !== e.contact && 'opacity-35')}
-                              style={{ background: `color-mix(in srgb, ${color(c.type)} 22%, transparent)`, boxShadow: `inset 2px 0 0 ${color(c.type)}` }}
-                            >
-                              {t(`short.${c.type}`)}
-                            </span>
-                          </Tip>
+                          <span
+                            key={c.i}
+                            aria-hidden
+                            className={cn('rounded-[5px] px-1.5 text-[11px] leading-[18px] font-semibold', e.contact && c !== e.contact && 'opacity-35')}
+                            style={{ background: `color-mix(in srgb, ${color(c.type)} 22%, transparent)`, boxShadow: `inset 2px 0 0 ${color(c.type)}` }}
+                          >
+                            {t(`short.${c.type}`)}
+                          </span>
                         ))}
                         {r.contacts.length > LETTERS && (
                           <span aria-hidden className="rounded-[5px] bg-muted px-1.5 text-[11px] leading-[18px] font-semibold text-muted-foreground tabular-nums">
