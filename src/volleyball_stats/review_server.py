@@ -61,6 +61,7 @@ from volleyball_stats.review_answers import (
     superseded,
     touch_answer,
     typed_names,
+    waiting_reports,
     write_names,
 )
 from volleyball_stats.review_questions import CROP_MARGIN, CROP_PX, Questions
@@ -320,20 +321,22 @@ class Review:
         conflict = sync.check(match) if sync.active(files.root(match)) else None
         matches.ensure_publish(match, video, theme)
         self.site = match / "review"
+        self.answers = match / files.ANSWERS
+        log = load_log(self.answers)
+        # The answers the review's page was last built with: it shows their corrections, those of later ones over it.
+        self.shown = web.shown(match, log)
         # Open at once: the pictures follow (`afterwards`), minutes if their scores are out of date. Kept as last built when
-        # its files have not changed since.
+        # its files have not changed since. Built again, without the corrections saved since the last build: a page open
+        # across a restart keeps sending them all, and one it takes back goes (`superseded`).
         if not web.review_kept(match, video, court, theme):
             before = hosted.page_stamp(match) if (self.site / "data.js").exists() else None
-            web.review_page(match, video, court, theme, pictures=False)
+            web.review_page(match, video, court, theme, pictures=False, leave_out=frozenset(e["id"] for e in waiting_reports(log, self.shown)))
             hosted.restamp(match, before)
             netlify.restamp(match, before)
         (match / STALE_PHOTOS).touch()
         cap = cv2.VideoCapture(str(video))
         self.fps, self.width, self.height = cap.get(cv2.CAP_PROP_FPS), int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
         cap.release()
-        self.answers = match / files.ANSWERS
-        # The answers the review's page was last built with: it shows their corrections.
-        self.shown = {e["id"] for e in load_log(self.answers)}
         if not (match / "identity_candidates.json").exists():
             identity.rerun(match, video, squad)
         self.questions = Questions(match, self.fps, court)

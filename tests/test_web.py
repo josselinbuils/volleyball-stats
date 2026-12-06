@@ -911,6 +911,24 @@ class TestPublish:
         with pytest.raises(ValueError):
             publish(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json", "aspom", {"pictures": True})
 
+    def test_a_review_page_built_without_answers_records_those_it_has(self, tmp_path, monkeypatch):
+        """A restart builds the page without the corrections saved since the last build: the page shows them over it."""
+        log = [{"id": "a", "touch": [{"frame": 1}], "applied": True}, {"id": "edit:1", "choice": "report", "changes": {}, "touch": [{"frame": 2}], "applied": False}]
+        (tmp_path / "identity_answers.json").write_text(json.dumps({"touch": [{"frame": 1}, {"frame": 2}], "log": log}), encoding="utf-8")
+        read = []
+        monkeypatch.setattr(web, "build", lambda match, *args, **kwargs: read.append((web.answers(match, "touch"), len(web.answers(match, "log")))) or {})
+
+        assert web.shown(tmp_path, log) == {"a", "edit:1"}
+        web.review_page(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json", leave_out=frozenset({"edit:1"}))
+
+        assert read == [([{"frame": 1}], 2)]
+        assert web.answers(tmp_path, "touch") == [{"frame": 1}, {"frame": 2}]
+        assert web.shown(tmp_path, log) == {"a"}
+        # Applied since (on another machine), an answer is in the page.
+        assert web.shown(tmp_path, [log[0], {**log[1], "applied": True}]) == {"a", "edit:1"}
+        web.review_page(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json")
+        assert web.shown(tmp_path, log) == {"a", "edit:1"}
+
 
 class TestPositionFiles:
     def test_keeps_each_persons_runs_and_moves_each_file_on_its_own(self):

@@ -512,9 +512,17 @@ def touched(match: Path, given: dict[tuple[int, int], dict], kind: str = "touch"
     return {t["frame"]: None if t["identity"] is None else by_name.get((t["team"], t.get("name")), (t["team"], t["identity"])) for t in said}
 
 
+# The answers a build of each match leaves out, by id (`review_page`'s `leave_out`).
+_LEFT_OUT: dict[Path, frozenset[str]] = {}
+
+
 def answers(match: Path, kind: str) -> list[dict]:
-    """The review's answers of `kind` in identity_answers.json."""
-    return files.read_json(match / files.ANSWERS, {}).get(kind, [])
+    """The review's answers of `kind` in identity_answers.json, but those a build leaves out (`review_page`)."""
+    data = files.read_json(match / files.ANSWERS, {})
+    out = _LEFT_OUT.get(match.resolve())
+    if not out or kind == "log":
+        return data.get(kind, [])
+    return [x for e in data.get("log", []) if e.get("id") not in out for x in e.get(kind, [])]
 
 
 # A next serve this soon after a rally ends follows it: no rally was missed in between. First ASPOM
@@ -1595,6 +1603,8 @@ def computed(match: Path, video: Path, court: Path, share: jobs.Share = jobs.qui
 
 # The review's page's inputs when it was last built (`review_inputs`), in its folder.
 BUILT_FROM = "built_from.txt"
+# The answers the review's page was built with, by id, in its folder: it shows the corrections of later ones over it.
+SHOWN = "shown.json"
 # The match's files no page reads: the pages and pictures made from it, and what the review server writes beside them
 # (review.STALE_PHOTOS, review.TIMINGS, backup.STATE, hosted.HOSTED and HOSTED_PAGE, review_server.FEEDBACK, review_time.FILE,
 # review.COMMENTS and APPLIED, review_answers.ABSENT): a review session's own files would rebuild its page at every open.
@@ -1627,17 +1637,38 @@ def review_kept(match: Path, video: Path, court: Path, theme: str) -> bool:
     return (match / "review" / "data.js").exists() and built.exists() and built.read_text(encoding="utf-8") == review_inputs(match, video, court, theme)
 
 
-def review_page(match: Path, video: Path, court: Path, theme: str = CLUB, pictures: bool = True, share: jobs.Share = jobs.quiet) -> dict:
+def review_page(
+    match: Path, video: Path, court: Path, theme: str = CLUB, pictures: bool = True, share: jobs.Share = jobs.quiet, leave_out: frozenset[str] = frozenset()
+) -> dict:
     """The review's own page in MATCH/review/, with the video and every picture: the published one
-    stays as it was built. Without `pictures`, each player keeps their last one (`pictures.refresh_photos`)."""
+    stays as it was built. Without `pictures`, each player keeps their last one (`pictures.refresh_photos`). Built without
+    the answers `leave_out` (their ids), the answers it was built with recorded (SHOWN)."""
+    from volleyball_stats.review_answers import log_of
+
     site = match / "review"
     inputs = review_inputs(match, video, court, theme)
+    with_ids = [e["id"] for e in log_of(match) if e["id"] not in leave_out]
     # Gone while it builds: a build stopped half-way is never kept.
     (site / BUILT_FROM).unlink(missing_ok=True)
-    data = build(match, video, court, site, theme=theme, footage="full", pictured={1, 2}, feedback="feedback", pictures=pictures, review=True, share=share)
+    _LEFT_OUT[match.resolve()] = leave_out
+    try:
+        data = build(match, video, court, site, theme=theme, footage="full", pictured={1, 2}, feedback="feedback", pictures=pictures, review=True, share=share)
+    finally:
+        _LEFT_OUT.pop(match.resolve(), None)
     site.mkdir(parents=True, exist_ok=True)
+    files.write_text(site / SHOWN, json.dumps(with_ids))
     files.write_text(site / BUILT_FROM, inputs)
     return data
+
+
+def shown(match: Path, log: list[dict]) -> set[str]:
+    """The answers of `log` the review's page of `match` was built with, by id (SHOWN), those applied since too; all of them
+    for a page built before that record."""
+    ids = {e["id"] for e in log}
+    built = files.read_json(match / "review" / SHOWN, None)
+    if not isinstance(built, list):
+        return ids
+    return (set(built) | {e["id"] for e in log if e.get("applied", True)}) & ids
 
 
 def hide_looks(people: dict[int, dict], blurred: set[int] | None) -> None:

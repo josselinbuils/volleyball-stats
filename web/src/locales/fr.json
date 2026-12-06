@@ -727,6 +727,10 @@
     "autoUpdating": "Mise à jour de l'application…",
     "mergeTitle": "Relier ces joueurs ?",
     "unsavedLeave": "Les perdre",
+    "keptTitle": "Reprendre les corrections non enregistrées ?",
+    "keptText": "Les corrections enregistrées ont changé depuis.",
+    "keptRestore": "Les reprendre",
+    "keptDrop": "Les abandonner",
     "matchesLoading": "Chargement…",
     "welcome": {
       "title": "La relecture",

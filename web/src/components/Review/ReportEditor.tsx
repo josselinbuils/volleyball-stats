@@ -49,7 +49,8 @@ import {
 import { problems, warningTimes, type Problem } from '@/components/Review/helpers/checks';
 import { labelled, noBall } from '@/helpers/contacts';
 import { Tip } from '@/components/Tip';
-import { ask } from '@/components/ask';
+import { ask, choose } from '@/components/ask';
+import { fate, forget, keep, readKept } from '@/components/Review/helpers/kept';
 import { SLOW_BEFORE_S } from '@/helpers/slow';
 import { did } from '@/components/Review/helpers/did';
 import { covered, keyName, typing } from '@/lib/keys';
@@ -248,16 +249,19 @@ export function ReportEditor({
   const { t } = useTranslation();
   // A touch added and saved that the page now holds is listed once.
   const saved = useMemo(() => settled(given, pageTouches), [given]);
-  const [fixes, setFixes] = useState(() => fixesOf(saved));
-  const [added, setAdded] = useState(() => addedOf(saved));
+  // The corrections a reload, a closed window or the server stopping left unsaved: taken back, saved with the next save.
+  const [left] = useState(() => readKept(match.name));
+  const [start] = useState(() => (left && fate(left, given) === 'restore' ? settled(left.changes, pageTouches) : saved));
+  const [fixes, setFixes] = useState(() => fixesOf(start));
+  const [added, setAdded] = useState(() => addedOf(start));
   // The rallies started by the review, by their start frame.
-  const [splits, setSplits] = useState<number[]>(() => saved.splits ?? []);
+  const [splits, setSplits] = useState<number[]>(() => start.splits ?? []);
   // The players nearest the ball at each touch added, nearest first (`nearestPlayers`), by its frame.
   const [near, setNear] = useState<Record<number, string[]>>({});
   // The faults whose second player is being picked, by frame.
   const [sharing, setSharing] = useState<number[]>([]);
   // By the rally's key: a rally started before one keeps its index from moving its fixes.
-  const [rallyFixes, setRallyFixes] = useState(() => rallyFixesOf(saved));
+  const [rallyFixes, setRallyFixes] = useState(() => rallyFixesOf(start));
   /** The corrections as `c` gives them, all of them. */
   const load = (c: Partial<ReportChanges>) => {
     setFixes(fixesOf(c));
@@ -466,6 +470,36 @@ export function ReportEditor({
   // The rallies with corrections not saved yet: one checked is unchecked by its save.
   const unsaved = changedIn(changes, saved);
   useReported([...unsaved], onUnsaved);
+  // Kept in the browser until saved; those kept from before asked about when the saved ones changed since (another window).
+  const keeping = useRef(false);
+  const changesText = JSON.stringify(changes);
+  useEffect(() => {
+    if (unsaved.size) {
+      keep(match.name, changes, given);
+      keeping.current = true;
+    } else if (keeping.current) {
+      forget(match.name);
+      keeping.current = false;
+    }
+  }, [changesText, given]);
+  useEffect(() => {
+    if (!left) {
+      return;
+    }
+    const was = fate(left, given);
+    // Taken back with nothing to save (all of it in the page since): no longer kept.
+    if (was === 'saved' || (was === 'restore' && !unsaved.size)) {
+      forget(match.name);
+    } else if (was === 'ask') {
+      void choose({ title: t('review.keptTitle'), text: t('review.keptText'), confirm: t('review.keptRestore'), other: t('review.keptDrop') }).then((yes) => {
+        if (yes) {
+          load(settled(left.changes, pageTouches));
+        } else if (yes === false) {
+          forget(match.name);
+        }
+      });
+    }
+  }, []);
   /** Whether the rally `key` is checked as it shows: an edit not saved yet unchecks it. */
   const isChecked = (key: number) => checked.has(key) && !unsaved.has(key);
 

@@ -727,6 +727,10 @@
     "autoUpdating": "Updating the app…",
     "mergeTitle": "Join these players?",
     "unsavedLeave": "Lose them",
+    "keptTitle": "Restore the unsaved corrections?",
+    "keptText": "The saved corrections have changed since.",
+    "keptRestore": "Restore them",
+    "keptDrop": "Drop them",
     "matchesLoading": "Loading…",
     "welcome": {
       "title": "The review",
