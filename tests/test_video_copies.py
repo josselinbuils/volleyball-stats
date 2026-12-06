@@ -42,6 +42,19 @@ def test_a_copy_cut_short_does_not_appear(tmp_path, monkeypatch):
     assert sorted(p.name for p in tmp_path.iterdir()) == ["m.mp4", "reencoded"] and not any((tmp_path / "reencoded").iterdir())
 
 
+def test_a_decoder_stopping_early_fails_the_copy_instead_of_freezing_its_end(tmp_path, monkeypatch):
+    video = tmp_path / "m.mp4"
+    clip(video)
+    reading = video_copies.reading
+    # The decoder gives up after half a second of the two.
+    monkeypatch.setattr(video_copies, "reading", lambda *args: [*reading(*args)[:-1], "-frames:v", "25", "-"])
+
+    with pytest.raises(RuntimeError, match="ends at 0.5"):
+        video_copies.make(video, {"map": [], "camera": []})
+
+    assert not any((tmp_path / "reencoded").iterdir())
+
+
 def test_a_frame_is_cut_where_the_camera_looks():
     # A 16x8 picture, its luma the column's number: zoomed 2x on its right half's middle.
     w, h = 16, 8

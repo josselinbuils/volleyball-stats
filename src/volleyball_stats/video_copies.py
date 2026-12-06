@@ -46,6 +46,8 @@ ON_GPU = {
     "small": ("h264", ["-c:v", "h264_nvenc", *NVENC, "-cq", "34", "-maxrate", "8M", "-bufsize", "16M"]),
 }
 TOLERANCE_S = 1.0
+# How long the source's last frame may be held when its decoder stops before the copy's end: further, the decoding failed.
+ENDED_S = 1.0
 FOLDER = "reencoded"
 # The copies' height, which the frames are cut at, the small one resized from them; their sound's rate.
 HEIGHT = 1440
@@ -219,15 +221,19 @@ def encode(video: Path, made_by: dict, made: dict[str, Path], heard: Path | None
         reader = decode.popen(reading(video, flags, spans), stderr=read_errors)
         writer = decode.popen(writing(heard, size, made), "stdin", stderr=write_errors)
         delivered = (k for a, b in spans for k in range(a, b + 1))
-        frame = np.empty(width * high * 3 // 2, np.uint8)
-        current, sent = -1, 0
+        # Read into `incoming`, kept in `frame` once whole: a short read never shows half a frame.
+        frame, incoming = (np.empty(width * high * 3 // 2, np.uint8) for _ in range(2))
+        current, sent, ended = -1, 0, False
         try:
             for n in range(count):
-                while current < wanted[n]:
-                    if reader.stdout.readinto(frame) != frame.nbytes:
+                while not ended and current < wanted[n]:
+                    if reader.stdout.readinto(incoming) != incoming.nbytes:
+                        ended = True
                         break
+                    frame, incoming = incoming, frame
                     current = next(delivered)
-                if current < 0:
+                # The source's last frames may be missing (its index counts one more): held a moment, never longer.
+                if current < 0 or (ended and times[wanted[n]] - times[current] > ENDED_S):
                     break
                 writer.stdin.write(cut(frame, (width, high), size, views[n], float(shown[n])))
                 told(n)
@@ -239,6 +245,10 @@ def encode(video: Path, made_by: dict, made: dict[str, Path], heard: Path | None
             reader.kill()
             reader.wait()
             writer.wait()
+        if sent < count and ended:
+            read_errors.seek(0)
+            said = read_errors.read().decode(errors="replace").strip().splitlines()
+            raise RuntimeError(said[-1] if said else f"the video ends at {times[max(current, 0)]:.1f} s")
         for process, errors in ((reader, read_errors), (writer, write_errors)):
             if process.returncode and (process is writer or not sent) and process.returncode != -9:
                 errors.seek(0)
