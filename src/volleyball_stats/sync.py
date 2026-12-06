@@ -126,13 +126,17 @@ def local(match: Path) -> dict:
 def own(match: Path) -> bool:
     """Whether `match` is the folder its sync state was written for. A copy of it (a test's, a folder duplicated by hand)
     never reaches the server while that folder holds it still: it would send itself as this machine's newest (19 Nov). A
-    folder moved, or a state written before it named its folder, takes the state."""
+    folder moved, or a state written before it named its folder, takes the state; the same folder spelled otherwise (a
+    letter's case on macOS or Windows, a link) is it."""
     state = local(match)
     here = str(match.resolve())
     if state.get("folder") == here or not (match / STATE).exists():
         return True
     if state.get("folder") and (Path(state["folder"]) / STATE).exists():
-        return False
+        try:
+            return os.path.samefile(state["folder"], match)
+        except OSError:
+            return False
     files.write_text(match / STATE, json.dumps({**state, "folder": here}) + "\n")
     return True
 

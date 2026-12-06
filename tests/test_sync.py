@@ -163,6 +163,17 @@ class TestOwn:
         with pytest.raises(RuntimeError, match="a copy of"):
             sync.pull("m", copy.parent.parent)
 
+    def test_the_same_folder_spelled_otherwise_is_its_own(self, tmp_path):
+        match, _ = self.copied(tmp_path)
+        try:
+            (tmp_path / "link").symlink_to(match.parent, target_is_directory=True)
+        except OSError:
+            pytest.skip("no links here (Windows without the right)")
+        state = sync.local(match)
+        (match / sync.STATE).write_text(json.dumps({**state, "folder": str(tmp_path / "link" / match.name)}), encoding="utf-8")
+
+        assert sync.own(match)
+
     def test_a_moved_match_takes_its_state(self, tmp_path):
         match, copy = self.copied(tmp_path)
         shutil.rmtree(match)
