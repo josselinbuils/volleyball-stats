@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Swatch } from '@/components/Swatch';
 import { useFormat } from '@/lib/format';
@@ -11,11 +12,9 @@ import { Hint } from '@/components/Tip';
 export function Scoreboard() {
   const { t } = useTranslation();
   const f = useFormat();
-  const now = scoreAt(
-    rallies,
-    useVideoTime((time) => time),
-    match.scores,
-  );
+  // Drawn again only when the score changes, not on every frame: the store compares the selected text.
+  const said = useVideoTime((time) => JSON.stringify(scoreAt(rallies, time, match.scores)));
+  const now = useMemo(() => JSON.parse(said) as ReturnType<typeof scoreAt>, [said]);
   if (!now) {
     return null;
   }
