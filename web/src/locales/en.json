@@ -1848,8 +1848,8 @@
         "fps": "50",
         "stabilisation": "off",
         "fov": "the narrowest that frames the whole court",
-        "exposure": "manual, fixed ISO",
-        "shutter": "1/500",
+        "exposure": "manual, fixed ISO, as low as possible",
+        "shutter": "1/250 to 1/320",
         "white": "manual",
         "flicker": "50 Hz",
         "loop": "off"

@@ -56,8 +56,8 @@ What was left to do on the pipeline, most useful first, kept up to 13 Nov. Settl
     model held out. VideoMAE-base fine-tuned on the reviewed matches (base weights CC BY-NC 4.0: fine for a
     non-commercial project, the owner, 12 Nov), 345 MB in `outputs/learned/play/`, shared between the machines by the
     backup; "Apprendre de mes réponses" on a fully checked match trains it again (`play_training.py`). About 10 min a
-    match on the 5080, 1 h 30 on the Mac's GPU (the same P(play)), 7 hours on a processor alone. Left (`corrections_log.md` "Next, as of 13 Nov"): a
-    check that a retrained model is better, someone else's footage (worse windows on the one other match: the stage stays on
+    match on the 5080, 1 h 30 on the Mac's GPU (the same P(play)), 7 hours on a processor alone. A retrained model replaces the weights only when better
+    (`play_training.check`, 20 Nov). Left: someone else's footage (worse windows on the one other match: the stage stays on
     the camera's 4K footage, the weights are not published), and the ends themselves (it only carries them on: cutting them back where
     P(play) falls loses the last floor contact).
 
@@ -257,7 +257,7 @@ track alone cannot tell them: the players at the ball would have to.
 
 ### The score board (4 Nov)
 
-`scoreboard.py` reads the scorer's flip board near the camera before each serve; `review.board_off` reports
+`scoreboard.py` reads the scorer's flip board near the camera before each serve; `review_questions.board_off` reports
 the rally after which the running score parts from it for two readings in a row. First match (board mostly
 out of view): 21 readings for 129 rallies, 19 equal to the reviewed score, no report. Second match: 82
 readings for 144 rallies, 16 equal to the page's score (its 3 sets end off the given score), 7 reports;
@@ -453,7 +453,7 @@ The items `state.md` listed until 25 Nov, with their numbers, which other notes 
     track's nearest name, the play / no-play model, a block away from the net dropped, the ball's width in the picture (two players in line with the
     camera told apart). Dropped with their numbers: a fine-tuned ball model, two stronger
     re-identification models, a learned touch type, eight pose models, rules for windows, false touches and types.
-    Its "State" is the hand-over: what waits on the owner and what is next.
+    Its "Next (29 Nov)" is the hand-over.
 17. The third match (`2026-11-12-aspom-1-vs-le-haillan-1`, 91 min, 163 rallies) processed on the 5080 (13 Nov), its pipeline's
     output kept aside (`outputs/benchmarks/corrections/2026-11-12-aspom-1-vs-le-haillan-1-automatic`): the first match nothing
     was tuned or trained on. That copy holds 7 sets for 4, the teams (one kit) on the wrong sides in 68 of its 163 rallies:
@@ -542,7 +542,7 @@ The items `state.md` listed until 25 Nov, with their numbers, which other notes 
     RMS, its 3D heights were 0.9 m low); the net's height asked at import ("Hauteur du filet"): no attack height under it, and a
     match whose flights cross under the net's top over a quarter of the time (a court placed wrong) shows no 3D, speed, height
     or jump.
-30. Fewer corrections (20 Nov, [corrections_log.md](corrections_log.md) "Kept", "Next, as of 13 Nov" 5): an attack or relance with no flight
+30. Fewer corrections (20 Nov, [corrections_log.md](corrections_log.md) "Kept"): an attack or relance with no flight
     to the next contact typed by its height alone, a rally's end carried on by the play model up to 30 s (15 s before):
     281, 338, 463, 419 corrections (280, 338, 468, 433 before; the fourth held out; the first two said 328 and 432 until
     the benchmark followed a player renamed after its freeze, `corrections_log.md` "A renamed player in the truth"). A
