@@ -29,7 +29,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from volleyball_stats import actions, decode, files, identity, jobs, review, review_answers, review_questions, web
+from volleyball_stats import actions, decode, files, identity, jobs, ranker, review, review_answers, review_questions, web
 from volleyball_stats.court import Calibration
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -220,7 +220,7 @@ def train(outputs: Path, share: jobs.Share = jobs.quiet) -> None:
     reviewed match of `outputs` and the school clips' labels, kept only if it gains on the rule on the matches'
     touches held out set by set; each match's held-out scores in its ranker.json for `scores`. Its share is what the
     script tells (`jobs.follow`), nothing yet: ponytail: it should tell the sets held out of all as it goes."""
-    jobs.follow([sys.executable, str(ROOT / "benchmarks/attribution/ranker.py"), *answered(outputs), "--write", "--if-better", "--summaries"], share, cwd=ROOT, stdin=subprocess.DEVNULL)
+    jobs.follow([sys.executable, str(ROOT / "benchmarks/attribution/ranker.py"), *answered(outputs), "--write", str(outputs.parent / ranker.LEARNED), "--if-better", "--summaries"], share, cwd=ROOT, stdin=subprocess.DEVNULL)
 
 
 def play_due(match: Path) -> bool:

@@ -57,12 +57,13 @@ def fingerprint(match: Path | None = None) -> str:
     would rerun only from it."""
     from volleyball_stats import gesture, playing, ranker
 
-    parts = [*modules(), ranker.WEIGHTS]
+    parts = [*modules(), ranker.weights(match) if match else ranker.WEIGHTS]
     key = tuple((p, p.stat().st_mtime_ns, p.stat().st_size) for p in parts if p.exists())
     if key not in _seen:
         digest = hashlib.sha256()
         for path, *_ in key:
-            digest.update(path.name.encode())
+            # The learned order by one name wherever it lies: moved to the outputs folder, the same weights change nothing.
+            digest.update((path.name if path.suffix == ".py" else ranker.WEIGHTS.name).encode())
             digest.update((code(path) if path.suffix == ".py" else path.read_text(encoding="utf-8")).encode())
         _seen[key] = digest.hexdigest()[:16]
     play = playing.stamp(playing.weights(match)) if match else None
