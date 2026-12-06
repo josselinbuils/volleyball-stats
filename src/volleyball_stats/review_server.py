@@ -155,7 +155,10 @@ def range_of(header: str | None, size: int) -> tuple[int, int] | None:
     """(first, last) byte of a "bytes=a-b" Range header, None without one or when unsatisfiable."""
     if not header or not header.startswith("bytes="):
         return None
-    a, _, b = header[6:].split(",")[0].partition("-")
+    a, _, b = header[6:].split(",")[0].strip().partition("-")
+    # A malformed one is ignored, as HTTP says: the whole file.
+    if not (a or b) or any(v and not v.isdigit() for v in (a, b)) or (a and b and int(b) < int(a)):
+        return None
     first, last = (size - int(b), size - 1) if not a else (int(a), int(b) if b else size - 1)
     return (max(0, first), min(last, size - 1)) if first < size else None
 
