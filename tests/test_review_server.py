@@ -222,6 +222,18 @@ class TestMatchList:
             assert list_page(path, tmp_path, "none") is None
         assert list_page(f"/matches/{tmp_path / 'm'}/data.js", tmp_path, "none") is None
 
+    def test_its_files_never_go_missing_while_another_load_makes_its_folder_again(self, tmp_path):
+        self.folder(tmp_path, "m", "2026-10-29")
+        list_page("/matches/", tmp_path, "none")
+        loading = threading.Thread(target=lambda: [list_page("/matches/", tmp_path, "none") for _ in range(15)])
+        loading.start()
+        read = []
+        while loading.is_alive():
+            read.append(list_page("/matches/matches.js", tmp_path, "none"))
+        loading.join()
+
+        assert read and None not in read
+
     def test_the_server_s_matches_come_apart_and_only_for_a_machine_keeping_its_matches_there(self, tmp_path, monkeypatch):
         out = tmp_path / "matches"
         self.folder(out, "m", "2026-10-29")

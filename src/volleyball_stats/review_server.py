@@ -198,30 +198,38 @@ def on_server(out: Path, listed: list[dict]) -> list[dict]:
     return [{"name": n, "path": n, "date": dated(n), "title": None, "teams": None, "scores": [], "sets": 0, "rallies": 0, "ready": False, "remote": True} for n in sorted(found) if n not in here]
 
 
+# The list's folder, made again at each load of the list while the server's other threads read its files.
+LIST_LOCK = threading.Lock()
+
+
 def list_page(path: str, out: Path, theme: str) -> tuple[bytes, str] | None:
     """The response to `path` under /matches/, the hosted list's page for the matches of `out`; None when there is no such file."""
     site = out / ".review_matches"
     if path == "/matches/":
-        shutil.rmtree(site, ignore_errors=True)
-        shutil.copytree(matches.TEMPLATE, site)
-        club = web.club_page(theme, site)
-        if club:
-            club.pop("sponsors")
         # The server's matches come after (`/matches/remote.json`): reaching it takes a second, or ssh's timeout.
         listed = match_list(out)
-        (site / "matches.js").write_text(f"window.MATCHES = {json.dumps({'matches': listed, 'club': club, 'review': True, 'first': first_steps.state(out.parent, listed)}, ensure_ascii=False)};\n", encoding="utf-8")
-        return (site / "matches.html").read_bytes(), "text/html; charset=utf-8"
+        first = first_steps.state(out.parent, listed)
+        with LIST_LOCK:
+            shutil.rmtree(site, ignore_errors=True)
+            shutil.copytree(matches.TEMPLATE, site)
+            club = web.club_page(theme, site)
+            if club:
+                club.pop("sponsors")
+            (site / "matches.js").write_text(f"window.MATCHES = {json.dumps({'matches': listed, 'club': club, 'review': True, 'first': first}, ensure_ascii=False)};\n", encoding="utf-8")
+            return (site / "matches.html").read_bytes(), "text/html; charset=utf-8"
     if path == "/matches/remote.json":
         found = on_server(out, match_list(out)) if sync.active(out.parent) else []
         return json.dumps(found, ensure_ascii=False).encode(), "application/json"
     rel = unquote(path).removeprefix("/matches/")
     # The season reads each match's data.
     name, _, rest = rel.partition("/")
-    file = files.under(out, f"{name}/review/data.js") if rest == "data.js" and files.under(out, f"{name}/{files.SOURCE}") else files.under(site, rel)
-    if file is None:
-        return None
+    if rest == "data.js" and files.under(out, f"{name}/{files.SOURCE}"):
+        file = files.under(out, f"{name}/review/data.js")
+        return (file.read_bytes(), "text/javascript") if file else None
     kinds = {".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".png": "image/png", ".svg": "image/svg+xml"}
-    return file.read_bytes(), kinds.get(file.suffix.lower(), "application/octet-stream")
+    with LIST_LOCK:
+        file = files.under(site, rel)
+        return (file.read_bytes(), kinds.get(file.suffix.lower(), "application/octet-stream")) if file else None
 
 
 def openable(out: Path, name: str) -> Path:
