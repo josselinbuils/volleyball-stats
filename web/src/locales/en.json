@@ -1584,6 +1584,7 @@
     "state": {
       "importing": "Copying the video…",
       "importing_encode": "Compressing the video…",
+      "importing_index": "Finishing the video…",
       "measuring": "Timing this computer…",
       "searching": "Looking for the court…",
       "court": "Unknown court: place it once for this gym.",

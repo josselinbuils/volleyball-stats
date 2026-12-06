@@ -1584,6 +1584,7 @@
     "state": {
       "importing": "Copie de la vidéo…",
       "importing_encode": "Compression de la vidéo…",
+      "importing_index": "Finalisation de la vidéo…",
       "measuring": "Mesure de la vitesse de l'ordinateur…",
       "searching": "Recherche du terrain…",
       "court": "Terrain inconnu : placez-le une fois pour ce gymnase.",
