@@ -162,7 +162,7 @@ alors à jour avec git) et installe le reste.
 ```bash
 git clone https://github.com/josselinbuils/volleyball-stats && cd volleyball-stats && ./install.sh
 uv run pytest -q                                  # tests Python
-cd web && npm install && npm test && npm run build   # la page (Node 22), sa construction commitée
+cd web && npm ci && npm test && npm run build   # la page (Node 22), sa construction commitée
 ```
 
 Chaque étape de l'analyse a un benchmark dans [`benchmarks/`](benchmarks) : changez une étape, lancez son benchmark,

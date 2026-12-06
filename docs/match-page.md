@@ -283,7 +283,7 @@ The page is a React + shadcn/ui app in `web/`. Its build is committed in
 
 ```bash
 cd web
-npm install
+npm ci
 npm run dev      # reads web/public/data.js, copied from a built match
 npm test
 npm run build    # updates src/volleyball_stats/site/ and matches_site/
