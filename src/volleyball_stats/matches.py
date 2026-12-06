@@ -786,7 +786,7 @@ def mirror(config: dict, share: jobs.Share = jobs.quiet) -> None:
 def upload_command(config: dict, site: Path, rebuilt: list[str], dry: bool = False) -> list[str]:
     """The site's upload, new files put in place together; the video copies only those of the `rebuilt` folders."""
     return [
-        "rsync", "-rt", "--delete", "--delay-updates", *(["--dry-run", "--itemize-changes"] if dry else []),
+        "rsync", "-rt", "--delete-after", "--delay-updates", *(["--dry-run", "--itemize-changes"] if dry else []),
         *[f"--include=/{name}/**.mp4" for name in rebuilt], "--exclude=*.mp4",
         "-e", ssh_shell(config["key"]), f"{site}/", config["upload"],
     ]  # fmt: skip

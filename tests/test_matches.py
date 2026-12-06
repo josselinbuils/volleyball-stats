@@ -289,7 +289,7 @@ class TestHost:
         assert ran[0][-2:] == ["host:/srv/service/site/", f"{site}/"]
         assert ran[1][0] == "ssh" and '"~^[^:/]+:abc$" 1;' in ran[1][-1]
         assert "--dry-run" in ran[2] and "--dry-run" not in ran[3]
-        assert ran[3][:4] == ["rsync", "-rt", "--delete", "--delay-updates"] and ran[3][-2:] == [f"{site}/", "host:/srv/service/site/"]
+        assert ran[3][:4] == ["rsync", "-rt", "--delete-after", "--delay-updates"] and ran[3][-2:] == [f"{site}/", "host:/srv/service/site/"]
 
     def test_says_so_when_its_password_does_not_open_it(self, tmp_path, monkeypatch):
         args, _, _, _ = self.hosting(tmp_path, monkeypatch, video=True, **self.copies(tmp_path))

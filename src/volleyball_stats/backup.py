@@ -153,10 +153,11 @@ def snapshot(host: str, ssh: list[str], root: str, day: str, previous: str) -> N
 
 def rsync_command(paths: list[Path], host: str, ssh: list[str], root: str, day: str, merge: bool = False) -> list[str]:
     """The copy `day` from `paths`, only the files changed since the copy it started as going up, put in place together
-    at the end (`--delay-updates`: a copy cut off keeps its files as they were). A match's files replace the copy's;
+    at the end, the files gone removed after them (`--delay-updates`, `--delete-after`: a copy cut off keeps its files as
+    they were). A match's files replace the copy's;
     with `merge` (what sits beside the matches, shared by the machines) each file goes up only if newer, none removed."""
     return [
-        "rsync", "-rt", "--delay-updates", *(["--update"] if merge else ["--delete"]), *[f"--exclude={p}" for p in SKIP],
+        "rsync", "-rt", "--delay-updates", *(["--update"] if merge else ["--delete-after"]), *[f"--exclude={p}" for p in SKIP],
         "-e", shlex.join(ssh), *map(str, paths), f"{host}:{root}/{day}/",
     ]  # fmt: skip
 

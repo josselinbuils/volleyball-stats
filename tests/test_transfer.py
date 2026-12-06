@@ -17,7 +17,7 @@ DEST = {"m/a.json": "old", "m/gone.txt": "g", "m/olddir/k": "k", "m/review/keep.
 CASES = [
     ["-rt", "--delete", "--exclude=review", "--exclude=.*.tmp", "--exclude=backup-*", "BASE/src/m", "BASE/dst/"],
     ["-rt", "--delete", "--exclude=review", "BASE/src/m/", "BASE/dst/m"],
-    ["-rt", "--delete", "--delay-updates", "--exclude=review", "-e", "SSH", "BASE/src/m", "here:BASE/dst/"],
+    ["-rt", "--delete-after", "--delay-updates", "--exclude=review", "-e", "SSH", "BASE/src/m", "here:BASE/dst/"],
     ["-rt", "--delete", "--exclude=review", "-e", "SSH", "here:BASE/src/m/", "BASE/dst/m"],
     ["-rt", "--delete", "--include=*/video/films/*.mp4", "--exclude=*.mp4", "-e", "SSH", "here:BASE/src/", "BASE/dst/"],
     ["-rt", "--delete", "--include=/m/**.mp4", "--exclude=*.mp4", "-e", "SSH", "BASE/src/", "here:BASE/dst/"],

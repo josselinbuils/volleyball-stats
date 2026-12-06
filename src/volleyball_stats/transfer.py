@@ -3,7 +3,7 @@ is, `python -m volleyball_stats.transfer [options] SOURCE... DEST`, one side her
 reached by `-e`'s ssh, where this very file goes to its python3 (3.8 on the owner's server: the standard library only,
 nothing newer than 3.8).
 
-Its options: -r -t -c -n (--dry-run, --checksum), --delete, --delay-updates, --update, --itemize-changes, --include,
+Its options: -r -t -c -n (--dry-run, --checksum), --delete (--delete-after), --delay-updates, --update, --itemize-changes, --include,
 --exclude, --backup with --backup-dir, -e. As rsync: its filter rules (the first that matches wins; `/` first anchors
 at the transfer's root, `*` stays within a folder, `**` goes across), its sources (a folder without a trailing slash
 keeps its name), its quick check (size and time, or -c's checksums), its itemized lines and its exit codes (23 a
@@ -37,7 +37,7 @@ MTIME = "VBS.mtime_ns"
 # The server's python3 runs this file sent on its input's first line, then reads the job on the next.
 BOOT = 'import sys,base64,zlib;g={"__name__":"transfer"};exec(zlib.decompress(base64.b64decode(sys.stdin.buffer.readline())),g);g["serve"]()'
 SHORT = {"r": "recursive", "t": "times", "c": "checksum", "n": "dry"}
-LONG = {"recursive": "recursive", "times": "times", "checksum": "checksum", "dry-run": "dry", "delete": "delete", "delay-updates": "delay", "update": "update", "itemize-changes": "itemize", "backup": "backup"}
+LONG = {"recursive": "recursive", "times": "times", "checksum": "checksum", "dry-run": "dry", "delete": "delete", "delete-after": "delete", "delay-updates": "delay", "update": "update", "itemize-changes": "itemize", "backup": "backup"}
 
 
 def command() -> list:

@@ -197,7 +197,7 @@ By hand:
 ```bash
 uv run python -m volleyball_stats.web outputs/matches/2026-10-29-aspom-1-vs-aspom-2 --video data/matches/2026-10-29-aspom-1-vs-aspom-2/2026-10-29-aspom-1-vs-aspom-2.mp4 --court outputs/matches/2026-10-29-aspom-1-vs-aspom-2/court.json --footage none --club 1 --no-pictures --video-page video/ --feedback /volleyball/feedback --out outputs/hosted/MATCH
 uv run python -m volleyball_stats.matches outputs/hosted --url https://josselinbuils.dev/volleyball/
-rsync -rt --delete -e "ssh -i ~/.ssh/KEY" outputs/hosted/ root@SERVER:/PATH/volleyball-stats/site/
+rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ root@SERVER:/PATH/volleyball-stats/site/
 ```
 
 ## The video and its password

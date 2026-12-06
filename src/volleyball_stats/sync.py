@@ -518,7 +518,7 @@ def pull(name: str, outputs: Path = DEFAULT_OUTPUTS, copy: str | None = None) ->
         # A bringing cut off (wifi, the app closed) leaves the folder part old, part new: marked, it is brought again
         # (`check`, `push`), never sent as this machine's (`changed`). The files changed go in place together at the end.
         files.write_text(match / STATE, json.dumps({**local(match), "pulling": {"copy": copy, "aside": set_aside}}) + "\n")
-        rsync(config, f"{day}/{name}/", match, "--delete", "--delay-updates", *[f"--exclude={p}" for p in backup.SKIP], *aside)
+        rsync(config, f"{day}/{name}/", match, "--delete-after", "--delay-updates", *[f"--exclude={p}" for p in backup.SKIP], *aside)
         # Before its signature: the paths made this machine's are no change of its own to send back.
         relative_copies(match)
         remember(match, found[name]["version"], None if copy else backup.signature([match]))
