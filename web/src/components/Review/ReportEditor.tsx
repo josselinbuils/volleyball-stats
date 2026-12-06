@@ -647,10 +647,6 @@ export function ReportEditor({
     now,
     TOUCH_LEAD_S,
   );
-  const named = coming && !joins(coming.rally - 1) ? coming : inHere;
-  // The action, then the player: a click on either opens its field.
-  const parts = named && (named.removed ? [t(`types.${named.type}`), t('review.reportRemoved')] : [t(`actions.${named.type}.${named.result}`), who(named.player)]);
-  const caption = parts && parts.join(' · ');
   useEffect(() => () => onCaption?.(null), []);
   const isCurrent = (o: Timeout) => o.start / match.fps <= now && now < o.end / match.fps;
   const inTimeout = timeouts.find(isCurrent);
@@ -849,6 +845,13 @@ export function ReportEditor({
   };
   // Whether the rally's header offers "Valider".
   const validatable = (k: number) => !isDeleted(k) && !isChecked(keyOf(k)) && !canDelete(k);
+  // A rally to validate keeps its last touch named, its "Valider" with it, until the next rally's first touch: the video
+  // stops after its end, past the automatic zoom's hold.
+  const ending = inHere && !inHere.removed && lastOf(joinStart(inHere.rally, joins)) === inHere && validatable(inHere.rally);
+  const named = coming && !joins(coming.rally - 1) && !ending ? coming : inHere;
+  // The action, then the player: a click on either opens its field.
+  const parts = named && (named.removed ? [t(`types.${named.type}`), t('review.reportRemoved')] : [t(`actions.${named.type}.${named.result}`), who(named.player)]);
+  const caption = parts && parts.join(' · ');
   // The video's caption on its rally's last touch offers "Valider", as the button under the video does.
   const closing = named && !named.removed && lastOf(joinStart(named.rally, joins)) === named && validatable(named.rally) ? named.rally : null;
   const validateRef = useRef(validate);
