@@ -1080,6 +1080,7 @@
     "pick": "Poste {{position}} : touchez le sol où vous défendez",
     "revealed": "L'attaque",
     "you": "Vous",
+    "play": "Jouer",
     "confirm": "Valider",
     "got_one": "+{{count}} pt",
     "got_other": "+{{count}} pts",

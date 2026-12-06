@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Shuffle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Play, Shuffle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -69,7 +69,7 @@ export function Quiz({ onLeave }: { onLeave: () => void }) {
   const { t, i18n } = useTranslation();
   const [round, setRound] = useState(newRound);
   const [n, setN] = useState(0);
-  const [phase, setPhase] = useState<'play' | 'pick' | 'reveal' | 'done'>('play');
+  const [phase, setPhase] = useState<'intro' | 'play' | 'pick' | 'reveal' | 'done'>('intro');
   const [picked, setPicked] = useState<Point | null>(null);
   const [scores, setScores] = useState<number[]>([]);
   const [best, setBest] = useState(readBest);
@@ -201,15 +201,26 @@ export function Quiz({ onLeave }: { onLeave: () => void }) {
   const last = scores[scores.length - 1];
   const metres = q && picked ? distance(picked, q.advised) : 0;
   const max = round.length * points(0);
-  const shared = !!listAddress() && !reviewPreview() && hasVideoKey();
+  // The list the quiz is opened from (its button), where there is one; the app's preview serves the match alone.
+  const list = reviewPreview() ? null : listAddress();
+  const shared = !!list && hasVideoKey();
 
   return (
     <main className="mx-auto grid w-full max-w-4xl gap-5 px-4 pt-8 pb-16 max-sm:gap-4 max-sm:pt-5">
       <div className="flex items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" onClick={onLeave}>
-          <ArrowLeft aria-hidden data-icon="inline-start" />
-          {t('quiz.back')}
-        </Button>
+        {list ? (
+          <Button variant="ghost" size="sm" asChild>
+            <a href={list}>
+              <ArrowLeft aria-hidden data-icon="inline-start" />
+              {t('allMatches')}
+            </a>
+          </Button>
+        ) : (
+          <Button variant="ghost" size="sm" onClick={onLeave}>
+            <ArrowLeft aria-hidden data-icon="inline-start" />
+            {t('quiz.back')}
+          </Button>
+        )}
         {round.length > 0 && phase !== 'done' && (
           <p className="m-0 text-sm text-muted-foreground tabular-nums">
             {t('quiz.question', { n: n + 1, count: round.length })} · {t('quiz.points', { count: total })}
@@ -274,6 +285,12 @@ export function Quiz({ onLeave }: { onLeave: () => void }) {
                       <ArrowRight aria-hidden data-icon="inline-end" />
                     </Button>
                   </>
+                ) : phase === 'intro' ? (
+                  // The first attack waits for the viewer: it would play unseen while they read.
+                  <Button className="ml-auto" disabled={!ready} onClick={() => setPhase('play')}>
+                    <Play aria-hidden data-icon="inline-start" />
+                    {t('quiz.play')}
+                  </Button>
                 ) : (
                   <Button className="ml-auto" disabled={phase !== 'pick' || !picked} onClick={answer}>
                     <Check aria-hidden data-icon="inline-start" />

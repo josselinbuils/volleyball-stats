@@ -1080,6 +1080,7 @@
     "pick": "Position {{position}}: tap where you defend",
     "revealed": "The attack",
     "you": "You",
+    "play": "Play",
     "confirm": "Confirm",
     "got_one": "+{{count}} pt",
     "got_other": "+{{count}} pts",

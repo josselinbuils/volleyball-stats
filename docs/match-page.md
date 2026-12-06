@@ -157,7 +157,8 @@ numbers stay public on each match page.
 
 "Où défendriez-vous ?" (`components/Quiz`, `#quiz` on a match page; the list's "Quiz" button opens a match at random): a
 round of 10 of the match's attacks after their team's set (`attacksOf`, one per rally), on the 3D court seen from behind the
-defenders. The play runs from 2.5 s before the set to 0.35 s after it; the viewer, one of the defenders' back row (5, 6 or 1,
+defenders, no password asked on arrival (`VideoChoice`); "Jouer" starts the first attack, "Tous les matchs" goes back to the
+list. The play runs from 2.5 s before the set to 0.35 s after it; the viewer, one of the defenders' back row (5, 6 or 1,
 "Vous" over them), taps the floor where they would defend (`floorAt`), then the attack plays at half speed with their pick and
 the system's spot (`spotsOf`'s first mode, as "Placement en défense") on the floor (`marks`). Points by the distance between
 the two: 100 within 1 m, 60 within 2, 30 within 3; the best round stays in the browser (`quiz-best`). "Un autre match" takes
