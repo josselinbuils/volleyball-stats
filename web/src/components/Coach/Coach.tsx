@@ -97,7 +97,7 @@ function ThingRow({ thing, rank, g }: { thing: Thing; rank: number; g: Group }) 
   const { play } = usePlayer();
   const title = (tr: TFunction) => tr(`coach.things.names.${thing.cause}`);
   return (
-    <li className="grid content-between overflow-hidden rounded-lg border bg-card">
+    <li className="grid grid-rows-[1fr_auto] overflow-hidden rounded-lg border bg-card">
       <Tip label={t('watchN', { count: thing.n })}>
         <button
           type="button"
@@ -115,7 +115,7 @@ function ThingRow({ thing, rank, g }: { thing: Thing; rank: number; g: Group }) 
           <Play aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
         </button>
       </Tip>
-      <DrillsButton skill={thing.cause} className="mx-2.5 mb-2 ml-11 w-fit" />
+      <DrillsButton skill={thing.cause} row />
     </li>
   );
 }

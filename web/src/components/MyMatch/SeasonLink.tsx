@@ -47,12 +47,12 @@ export function SeasonLink({ player, team }: { player: string; team: string | nu
   }
   const key = seasonKey(player);
   return list === undefined ? (
-    <Button variant="outline" className="bg-card" busy disabled>
+    <Button variant="outline" busy disabled>
       <TrendingUp aria-hidden />
       {t('mySeason.title')}
     </Button>
   ) : (
-    <Button variant="outline" className="bg-card" asChild>
+    <Button variant="outline" asChild>
       <a href={`${list}?team=${encodeURIComponent(team)}#saison`} onClick={() => key && rememberSeason(key)}>
         <TrendingUp aria-hidden />
         {t('mySeason.title')}

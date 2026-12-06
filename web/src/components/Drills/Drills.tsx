@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Dumbbell } from 'lucide-react';
+import { ChevronRight, Dumbbell } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Cause } from '@/components/Coach/helpers/coach';
 import { Glyph } from '@/components/Coach/CourtMarks';
@@ -105,7 +105,8 @@ function DrillItem({ drill }: { drill: Drill }) {
 }
 
 /** The drills of `skill`, in a dialog its button opens. */
-export function DrillsButton({ skill, className }: { skill: Cause; className?: string }) {
+/** A button opening `skill`'s drills; `row`, a card's last row, full width under a line. */
+export function DrillsButton({ skill, className, row }: { skill: Cause; className?: string; row?: boolean }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const drills = drillsOf(skill);
@@ -114,10 +115,27 @@ export function DrillsButton({ skill, className }: { skill: Cause; className?: s
   }
   return (
     <>
-      <Button variant="outline" size="sm" className={cn('bg-card', className)} onClick={() => setOpen(true)}>
-        <Dumbbell aria-hidden data-icon="inline-start" />
-        {t('drills.open')}
-      </Button>
+      {row ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className={cn(
+            'flex w-full items-center gap-2.5 border-t px-2.5 py-2 text-left text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
+            className,
+          )}
+        >
+          <span aria-hidden className="inline-grid w-6 shrink-0 place-items-center">
+            <Dumbbell className="size-4" />
+          </span>
+          <span className="flex-1">{t('drills.open')}</span>
+          <ChevronRight aria-hidden className="size-3.5 shrink-0" />
+        </button>
+      ) : (
+        <Button variant="outline" size="sm" className={cn('bg-card', className)} onClick={() => setOpen(true)}>
+          <Dumbbell aria-hidden data-icon="inline-start" />
+          {t('drills.open')}
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent container={document.fullscreenElement} className="max-h-[90dvh] grid-rows-[auto_auto_minmax(0,1fr)] sm:max-w-xl">
           <DialogHeader>

@@ -141,7 +141,7 @@ browser holds the video password's key.
 The drills (`components/Drills/helpers/drills.ts`, texts in `drills.items`): 2-3 per skill the coach's corner names
 (serve, reception, set, attack, block, defence, free balls, faults, balls left), each with the fewest players it needs,
 a short how-to, its key point and a court diagram (players, the feeder, the balls dashed, the runs, the targets). The coach's
-"what cost the most points" rows and "Mon match" open them; written by Claude, checked by the owner (6 Dec).
+"what cost the most points" cards open them from their last row (`DrillsButton`'s `row`), "Mon match" from a button; written by Claude, checked by the owner (6 Dec).
 
 The list's Saison tab shows only with the video password's key (`Matches.tsx`: a stored key, checked with a request to up to
 3 matches' `video/`, `keyOpens`; a refused key hides it). Without it, a lock "Saison" button in the list's header asks the
