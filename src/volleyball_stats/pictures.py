@@ -3,9 +3,11 @@ picked in the review instead (`swap_photo`), and their scores and appearances ke
 PHOTO_VECTORS). `web.build` puts them on the page."""
 
 import csv
+import functools
 import hashlib
 import json
 import shutil
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -228,6 +230,22 @@ def scores_stamp(video: Path) -> str:
 LOADED_REID: list = []
 
 
+def releasing(work: Callable) -> Callable:
+    """`work` giving the GPU's cached memory back once done: the review's server keeps its models loaded while a run or a
+    training may need the whole card (a full card spills into the machine's memory)."""
+
+    @functools.wraps(work)
+    def run(*args, **kwargs):
+        try:
+            return work(*args, **kwargs)
+        finally:
+            torch = sys.modules.get("torch")
+            if torch is not None and torch.cuda.is_available():
+                torch.cuda.empty_cache()
+
+    return run
+
+
 class Stopped(Exception):
     """The pictures given up (`photos`' `stop`): the review opened another match."""
 
@@ -442,6 +460,7 @@ def moment_file(kept: Path, frame: int, box: tuple, head: list | None) -> Path:
     return kept / f"{frame}_{'_'.join(str(v) for v in box)}_{digest}.webp"
 
 
+@releasing
 def swap_photo(match: Path, video: Path, site: Path, team: int, number: int, frame: int, box: list[int], track_at: Callable[[int, tuple], int | None]) -> dict | None:
     """The page at `site` with the card picture of identity `number` of `team` the one taken at `frame` in `box` (PHOTO_PICKED
     has it), its look from it; PHOTO_SHOWN and PHOTO_CANDIDATES following, and the page MATCH/site too when it shows the
@@ -537,6 +556,7 @@ def kept_photos(people: dict[int, dict], site: Path, match: Path, kept: tuple[st
             files.write_changed(record, json.dumps({f"{folder.name}/{key}.webp": at for key, (_, at) in moved.items() if at}))
 
 
+@releasing
 def refresh_photos(match: Path, video: Path, site: Path, stop: Callable[[], bool] = lambda: False) -> dict:
     """The people of the page at `site` with new pictures in its folder, for `patch_people`; Stopped once `stop` says so."""
     people = page_data(site)["people"]
