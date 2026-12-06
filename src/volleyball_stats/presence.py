@@ -19,6 +19,9 @@ SILENT_S = 30 * 60.0
 # Windows, a page polling a port not listening yet may wait some 20 s per try; 60 s from the process's start were too few
 # for a review taking 20-35 s to load (18 Nov).
 START_S = 120.0
+# Two looks this far apart (`watch` looks every second): the machine slept, its pages' timers silent meanwhile (Windows'
+# clock counts a sleep, macOS' and Linux's do not).
+SLEPT_S = 10.0
 
 
 class Presence:
@@ -29,6 +32,7 @@ class Presence:
         self.started = now()
         self.pages: dict[str, float] = {}
         self.left_at: float | None = None
+        self.looked = self.started
         self.lock = threading.Lock()
 
     def listening(self) -> None:
@@ -47,9 +51,12 @@ class Presence:
 
     def closed(self) -> bool:
         """Whether every window has closed: none open, the last one gone AFTER_LEAVING_S ago, none ever within
-        START_S."""
+        START_S. After a sleep (SLEPT_S) the pages open have their time again to say so."""
         now = self.now()
         with self.lock:
+            if now - self.looked > SLEPT_S:
+                self.pages = dict.fromkeys(self.pages, now)
+            self.looked = now
             self.pages = {page: at for page, at in self.pages.items() if now - at < SILENT_S}
             if self.pages:
                 return False
