@@ -541,6 +541,8 @@ export function Review({
         className="h-9 w-full text-[15px] font-normal"
         autoFocus
         openOnFocus={false}
+        // Escape leaves the field: the answers' keys work from there.
+        onDone={() => (document.activeElement as HTMLElement | null)?.blur()}
         onChange={(who) => who && void answer(`player:${who}`)}
       />
     </label>
@@ -938,7 +940,8 @@ function AnswerButton({
         {answering === choice ? <LoaderCircle aria-hidden className="animate-spin" /> : icon}
         {label}
       </span>
-      <kbd className="rounded border px-1.5 text-xs text-muted-foreground">{hint}</kbd>
+      {/* Hidden while a field holds the focus: the key would be typed there. */}
+      <kbd className="rounded border px-1.5 text-xs text-muted-foreground [body:has(:is(input:not([type=checkbox],[type=radio]),textarea,select):focus)_&]:invisible">{hint}</kbd>
     </Button>
   );
 }
