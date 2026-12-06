@@ -684,12 +684,15 @@ def add_copies(match: Path, video: Path, share: jobs.Share = jobs.quiet, remake:
 def key_command(service: PurePath, key: str) -> str:
     """The server's shell command making `key` the one that opens every match's video/ folder, then nginx reloaded: in the
     SERVICE container when the folder above `service` composes it, else on the server. The list is written in place, a
-    container mounting it by its inode; nginx's map takes the line as a pattern of any folder."""
+    container mounting it by its inode; nginx's map takes the line as a pattern of any folder. The former list put back
+    when nginx refuses it or cannot be reached: the next reload would otherwise take a key the app never kept."""
     keys, compose = service / "video_key.conf", shlex.quote(str(service.parent))
+    k, former = shlex.quote(str(keys)), shlex.quote(f"{keys}.former")
     line = shlex.quote(f'"~^[^:/]+:{key}$" 1;')
     reload = "nginx -t -q && nginx -s reload"
     composed = f"grep -qs '^  {SERVICE}:' docker-compose.yml docker-compose.yaml compose.yml compose.yaml"
-    return f"cd {compose} && printf '%s\\n' {line} > {shlex.quote(str(keys))} && if {composed}; then docker compose exec -T {SERVICE} sh -c '{reload}'; else {reload}; fi"
+    apply = f"if {composed}; then docker compose exec -T {SERVICE} sh -c '{reload}'; else {reload}; fi"
+    return f"cd {compose} && {{ cat {k} > {former} 2>/dev/null; printf '%s\\n' {line} > {k} && if {{ {apply}; }}; then rm -f {former}; else cat {former} > {k}; rm -f {former}; false; fi; }}"
 
 
 def feedback_address(url: str | None) -> str | None:
