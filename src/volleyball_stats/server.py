@@ -236,7 +236,7 @@ def restore(outputs: Path, copy: str, what: str, open_match: str | None = None, 
         try:
             # No -t: the files brought back are the newest, so the other machine takes them too (`sync.merge_shared`).
             sync.rsync(found, source, target, "--delete", "--backup", f"--backup-dir={aside.resolve() / name}", times=False)
-        except RuntimeError:
+        except sync.Missing:
             # Not in that copy.
             pass
     backup.note(outputs, shared=None)

@@ -333,7 +333,7 @@ def bring_password(outputs: Path, config: dict) -> None:
     if copy:
         try:
             rsync(config, f"{backup.ROOT}/{copy}/{matches.PASSWORD}", outputs / matches.PASSWORD, "--update")
-        except RuntimeError:
+        except Missing:
             # Not in that copy.
             pass
 
@@ -363,7 +363,7 @@ def merge_shared(outputs: Path, config: dict, copy: str | None = None, roster: b
                     join_lines(config, f"{day}/{name}/", target)
                 else:
                     rsync(config, f"{day}/{name}" + ("" if name.endswith(".json") else "/"), target, "--update")
-            except RuntimeError:
+            except Missing:
                 # Not in that copy.
                 pass
     if roster:
@@ -487,12 +487,16 @@ def listing(outputs: Path) -> dict[str, dict]:
     return remote(config, "list")["matches"] if config else {}
 
 
+class Missing(RuntimeError):
+    """rsync's source not on the server (its code 23); any other failure, a connection lost among them, a RuntimeError."""
+
+
 def rsync(config: dict, source: str, target: Path, *options: str, times: bool = True) -> None:
     """The server's `source` brought into `target`, its files' times kept unless not `times` (they are then now)."""
     host, ssh = backup.connection(config)
     run = subprocess.run(transfer.local(["rsync", "-rt" if times else "-r", *options, "-e", shlex.join(ssh), f"{host}:{source}", str(target)]), capture_output=True, text=True, timeout=backup.TIMEOUT_S, encoding="utf-8", errors="replace")
     if run.returncode:
-        raise RuntimeError(run.stderr.strip() or f"rsync: {run.returncode}")
+        raise (Missing if run.returncode == 23 else RuntimeError)(run.stderr.strip() or f"rsync: {run.returncode}")
 
 
 def pull(name: str, outputs: Path = DEFAULT_OUTPUTS, copy: str | None = None) -> Path:
