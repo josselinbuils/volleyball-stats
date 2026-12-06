@@ -27,6 +27,9 @@ export function NewReports({ mayLeave = async () => true }: { mayLeave?: () => P
     const teams = n.teams?.filter(Boolean);
     return teams?.length === 2 ? t('matchTitle', { one: teams[0], two: teams[1] }) : n.name;
   };
+  // The texts in the language shown now, for the reads of the timer set at the first render.
+  const said = useRef({ t, title });
+  said.current = { t, title };
   useEffect(() => {
     void fetch('/current')
       .then((r) => r.json() as Promise<{ name: string | null }>)
@@ -43,6 +46,7 @@ export function NewReports({ mayLeave = async () => true }: { mayLeave?: () => P
         setNews(found);
         const more = before ? found.filter((n) => n.count > (before.get(n.name) ?? 0)) : [];
         if (more.length && 'Notification' in window && Notification.permission === 'granted') {
+          const { t, title } = said.current;
           const shown = new Notification(t('newReports.count', { count: more.reduce((sum, n) => sum + n.count - (before?.get(n.name) ?? 0), 0) }), {
             body: more.map(title).join(' · '),
             tag: 'reports',
