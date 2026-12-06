@@ -12,8 +12,9 @@ export function autoReport(question: Question): boolean {
 }
 
 /** A rally's reports in its list: what each said, the moment to replay, and marking them handled; a record to confirm
- * (`review_questions.records`) is right (handled) or wrong (`onWrong`: its reading leaves the page). */
-export function ReportRow({ question, onPlay, onHandled, onWrong }: { question: Question; onPlay: (time: number) => void; onHandled: () => void; onWrong: () => void }) {
+ * (`review_questions.records`) is right (handled) or wrong (`onWrong`: its reading leaves the page). `saving`: the editor's action running (`useRunning`), its button's loader
+ * `report:ID` or `wrong:ID`, every one waiting. */
+export function ReportRow({ question, saving, onPlay, onHandled, onWrong }: { question: Question; saving: string | null; onPlay: (time: number) => void; onHandled: () => void; onWrong: () => void }) {
   const { t } = useTranslation();
   const f = useFormat();
   const at = question.reports?.[0]?.time ?? question.clip.start;
@@ -43,13 +44,13 @@ export function ReportRow({ question, onPlay, onHandled, onWrong }: { question: 
         {record ? (
           <>
             <Tip label={t('review.recordRightNote')}>
-              <Button variant="outline" size="xs" className="ml-auto bg-card" onClick={onHandled}>
+              <Button variant="outline" size="xs" className="ml-auto bg-card" busy={saving === `report:${question.id}`} disabled={saving !== null} onClick={onHandled}>
                 <Check aria-hidden />
                 {t('review.recordRight')}
               </Button>
             </Tip>
             <Tip label={t('review.recordWrongNote')}>
-              <Button variant="outline" size="xs" className="bg-card" onClick={onWrong}>
+              <Button variant="outline" size="xs" className="bg-card" busy={saving === `wrong:${question.id}`} disabled={saving !== null} onClick={onWrong}>
                 <X aria-hidden />
                 {t('review.recordWrong')}
               </Button>
@@ -57,7 +58,7 @@ export function ReportRow({ question, onPlay, onHandled, onWrong }: { question: 
           </>
         ) : (
           <Tip label={t('review.reportHandledNote')}>
-            <Button variant="outline" size="xs" className="ml-auto bg-card" onClick={onHandled}>
+            <Button variant="outline" size="xs" className="ml-auto bg-card" busy={saving === `report:${question.id}`} disabled={saving !== null} onClick={onHandled}>
               <Check aria-hidden />
               {t('review.reportHandled')}
             </Button>

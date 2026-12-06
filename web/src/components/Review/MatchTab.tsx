@@ -82,7 +82,7 @@ export function MatchTab({
   picks: Set<number>;
   onPick: (frame: number, picked: boolean) => void;
   timeouts: Timeout[];
-  onTimeout: (change: TimeoutChange) => void;
+  onTimeout: (change: TimeoutChange) => Promise<unknown>;
   /** The report questions left: each a rally's reports. */
   reports: Question[];
   /** The rallies an edit unchecked, by their key: as they were when last checked. */

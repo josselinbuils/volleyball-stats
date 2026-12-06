@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { AlertTriangle, Scissors, Split, Trash2 } from 'lucide-react';
+import { AlertTriangle, LoaderCircle, Scissors, Split, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { refusal, type Explained } from '@/lib/errors';
@@ -29,9 +29,10 @@ export function Conflicts({
   height: number;
   players: Named[];
   nameOf: NameOf;
-  onSplit: (conflict: Conflict) => void;
+  onSplit: (conflict: Conflict) => Promise<void>;
 }) {
   const { t, i18n } = useTranslation();
+  const [splitting, run] = useRunning();
   const list = new Intl.ListFormat(i18n.language, { type: 'conjunction' });
   return conflicts.map((c) => (
     <Card key={`${c.team}:${c.identity}`} className="border-destructive">
@@ -43,7 +44,13 @@ export function Conflicts({
           </h2>
         </CardTitle>
         {c.answers.length > 0 && <CardDescription>{t('review.conflictNote')}</CardDescription>}
-        <Button variant="outline" className="justify-self-start bg-card" onClick={() => onSplit(c)}>
+        <Button
+          variant="outline"
+          className="justify-self-start bg-card"
+          busy={splitting === `${c.team}:${c.identity}`}
+          disabled={splitting !== null}
+          onClick={() => void run(`${c.team}:${c.identity}`, () => onSplit(c))}
+        >
           <Split aria-hidden />
           {t('review.split')}
         </Button>
@@ -179,15 +186,19 @@ function Linked({ answer, width, height }: { answer: Linking; width: number; hei
 function Pinned({ conflict, players, nameOf }: { conflict: Conflict; players: Named[]; nameOf: NameOf }) {
   const { t, i18n } = useTranslation();
   const [failed, setFailed] = useState<Explained | null>(null);
-  const repin = async (id: string, who: string) => {
-    try {
-      if (!(await post('repin', { id, who })).cancelled) {
-        location.reload();
+  // The picture being moved shows a loader, the others' fields waiting; the page reloads once it is.
+  const [doing, run] = useRunning();
+  const repin = (id: string, who: string) =>
+    run(id, async () => {
+      setFailed(null);
+      try {
+        if (!(await post('repin', { id, who })).cancelled) {
+          await reloading();
+        }
+      } catch (thrown) {
+        setFailed(refusal(t, thrown));
       }
-    } catch (thrown) {
-      setFailed(refusal(t, thrown));
-    }
-  };
+    });
   return (
     <section className="grid gap-2">
       <h3 className="m-0 text-base font-semibold">{t('review.pinned', { names: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(conflict.names) })}</h3>
@@ -196,10 +207,13 @@ function Pinned({ conflict, players, nameOf }: { conflict: Conflict; players: Na
         {conflict.pinned.map((a) => (
           <figure key={a.id} className="m-0 grid w-36 content-start gap-1 text-xs">
             <img src={a.crop} alt="" loading="lazy" className="h-40 max-w-none justify-self-center rounded-md bg-muted" />
-            <figcaption className="text-center">
+            <figcaption className="flex items-center justify-center gap-1">
+              {doing === a.id && <LoaderCircle aria-hidden className="size-3.5 animate-spin" />}
               <span className="tabular-nums">{clock(a.time)}</span> · <span className="font-medium">= {a.claim}</span>
             </figcaption>
-            <PlayerSelect players={players} nameOf={nameOf} value="" empty={t('review.repin')} label={t('review.repin')} className="w-full" onChange={(who) => who && void repin(a.id, who)} />
+            <fieldset disabled={doing !== null} aria-busy={doing === a.id || undefined} className="contents">
+              <PlayerSelect players={players} nameOf={nameOf} value="" empty={t('review.repin')} label={t('review.repin')} className="w-full" onChange={(who) => who && void repin(a.id, who)} />
+            </fieldset>
           </figure>
         ))}
       </div>
