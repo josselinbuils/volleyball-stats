@@ -4,7 +4,9 @@
  * (`useReviewTime`). Measures only: nothing waits on them. */
 
 export type Input = 'key' | 'mouse' | 'touch';
-export type Did = { t: number; act: 'fix' | 'video'; what: string; by?: Input; since?: number; rally?: number; at?: number; from?: number; n?: number; rate?: number };
+/** A fix's touch (its frame) and what it changed: `was` the value before (an added touch's: what the page guessed), `to` after. */
+export type Detail = { frame?: number; was?: string; to?: string };
+export type Did = { t: number; act: 'fix' | 'video'; what: string; by?: Input; since?: number; rally?: number; at?: number; from?: number; n?: number; rate?: number } & Detail;
 
 // Seeks closer than this together are one (the arrow keys' frame steps, a scrub).
 export const SEEK_MERGE_S = 1;
@@ -34,12 +36,13 @@ export function tracker() {
       input = kind;
       inputAt = now;
     },
-    fix(what: string, rally: number | null | undefined, now = Date.now()) {
+    fix(what: string, rally: number | null | undefined, detail: Detail = {}, now = Date.now()) {
       queue.push({
         t: round(now / 1000, 10),
         act: 'fix',
         what,
         by: input,
+        ...Object.fromEntries(Object.entries(detail).filter(([, v]) => v !== undefined && v !== '')),
         ...(mark !== null ? { since: round(Math.min((now - mark) / 1000, SINCE_MAX_S), 10) } : {}),
         ...(rally != null ? { rally } : {}),
       });
@@ -78,6 +81,10 @@ export function tracker() {
     },
   };
 }
+
+/** The speed each video was last set to by the page itself (a slowdown near a touch, an arrow or a key held): a change to
+ * it is not the owner's speed choice, input or not. */
+export const pageRates = new WeakMap<HTMLMediaElement, number>();
 
 /** The review's own queue. */
 export const did = tracker();

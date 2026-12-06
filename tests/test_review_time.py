@@ -49,7 +49,7 @@ def test_what_the_page_did_keeps_the_fields_it_can_read_and_its_clock_when_near(
     body = {
         "tab": "match",
         "events": [
-            {"t": 1000.5, "act": "fix", "what": "player", "by": "key", "since": 4.25, "rally": 341},
+            {"t": 1000.5, "act": "fix", "what": "player", "by": "key", "since": 4.25, "rally": 341, "frame": 9000, "was": "0:3", "to": "<b>"},
             {"t": 1001, "act": "video", "what": "seek", "from": 10, "at": 10.06, "n": 3, "rally": True},
             {"t": 1e9, "act": "video", "what": "pause", "at": float("nan")},
             {"act": "fix", "what": "rm -rf"},
@@ -58,7 +58,7 @@ def test_what_the_page_did_keeps_the_fields_it_can_read_and_its_clock_when_near(
         ],
     }
     assert review_time.events(body, now=1010) == [
-        (1000.5, {"fix": "player", "tab": "match", "by": "key", "since": 4.25, "rally": 341}),
+        (1000.5, {"fix": "player", "tab": "match", "by": "key", "since": 4.25, "rally": 341, "frame": 9000, "was": "0:3"}),
         (1001, {"video": "seek", "tab": "match", "at": 10.06, "from": 10.0, "n": 3}),
         (1010, {"video": "pause", "tab": "match"}),
     ]

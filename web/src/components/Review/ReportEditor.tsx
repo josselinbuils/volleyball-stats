@@ -52,7 +52,7 @@ import { Tip } from '@/components/Tip';
 import { ask, choose } from '@/components/ask';
 import { fate, forget, keep, readKept } from '@/components/Review/helpers/kept';
 import { SLOW_BEFORE_S } from '@/helpers/slow';
-import { did } from '@/components/Review/helpers/did';
+import { did, type Detail } from '@/components/Review/helpers/did';
 import { covered, keyName, typing } from '@/lib/keys';
 
 export const TYPES = ['serve', 'pass', 'set', 'attack', 'relance', 'block', 'dig', 'fault', 'missed'] as const;
@@ -340,21 +340,21 @@ export function ReportEditor({
       edit(row, c);
     }
   };
-  // Each fix the owner makes, by the rally it is in (`did`, the owner's time).
-  const fixed = (what: string, k: number) => did.fix(what, shown[k]?.key);
+  // Each fix the owner makes, by the rally it is in, with its touch and what it changed (`did`, the owner's time).
+  const fixed = (what: string, k: number, detail?: Detail) => did.fix(what, shown[k]?.key, detail);
   // A playing fault is always one, its player's.
   const setType = (row: Row, type: string) => {
-    fixed('type', row.rally);
+    fixed('type', row.rally, { frame: row.frame, was: row.type, to: type });
     changeRow(row, { type, ...(noBall({ type }) ? { result: 'error', cause: 0 } : {}) });
   };
   // A touch added takes its player's team.
   const setPlayer = (row: Row, who: string) => {
-    fixed('player', row.rally);
+    fixed('player', row.rally, { frame: row.frame, was: row.player, to: who });
     return row.added ? editAdded(row.frame, { player: who, team: teamOf(who) }) : changeRow(row, { player: who });
   };
   // A touch's result or the touch its fault came from.
   const setResult = (row: Row, said: Fix) => {
-    fixed(said.cause !== undefined ? 'cause' : 'result', row.rally);
+    fixed(said.cause !== undefined ? 'cause' : 'result', row.rally, { frame: row.frame, ...(said.result ? { was: row.result, to: said.result } : {}) });
     changeRow(row, said);
   };
   // A fault shared with a second player of its team, '' for no one.
@@ -529,11 +529,12 @@ export function ReportEditor({
   const add = () => {
     const frame = freeFrame([...contacts.map((c) => c.f ?? frameOf(c.t)), ...added.map((a) => a.frame)], frameOf(timeOf()));
     const time = frame / match.fps;
-    fixed('add', rallyAt(shown, time));
     // What follows the touch before it in its rally; with none, a serve by the last rally's winner.
     const before = rows.filter((row) => !row.removed && row.time <= time).at(-1);
     const follows = before && before.rally === rallyAt(shown, time) && time - before.time < NEXT_TOUCH_S;
     const guess = nextTouch(follows ? before : undefined, (before && winnerOf(before.rally)) ?? before?.team ?? GROUPS[0], before ? time - before.time : Infinity);
+    // The type guessed: a later type fix on this frame says what it was.
+    fixed('add', rallyAt(shown, time), { frame, was: guess.type });
     // The ball played on after a point or a fault: that touch was in play (a playing fault stays one), the touch added
     // the fault ending the rally (a dig or a block after a winning attack).
     const ended = follows && before.result !== 'play' && !noBall(before);
@@ -568,7 +569,7 @@ export function ReportEditor({
   // A rally's last touch removed, the touch now last ends it as it ended: a point if its team won it, else a fault
   // (a touch in play said none: the rally's winner given).
   const remove = (row: Row) => {
-    fixed('remove', row.rally);
+    fixed('remove', row.rally, { frame: row.frame, was: row.type });
     const k = joinStart(row.rally, joins);
     const mine = mineOf(k);
     const won = winnerOf(k);

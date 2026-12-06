@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { BEAT_S, worked } from '@/components/Review/helpers/beat';
-import { did, inputOf } from '@/components/Review/helpers/did';
+import { did, inputOf, pageRates } from '@/components/Review/helpers/did';
 
 const post = (path: string, body: object) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(() => {});
 
@@ -31,7 +31,9 @@ export function useReviewTime(tab: string, where: () => { at: number; rally: num
       } else if (event.type === 'seeking') {
         did.seek(shown.get(video) ?? video.currentTime, video.currentTime);
       } else if (event.type === 'ratechange') {
-        did.video('rate', video.currentTime, video.playbackRate);
+        if (pageRates.get(video) !== video.playbackRate) {
+          did.video('rate', video.currentTime, video.playbackRate);
+        }
       } else {
         did.video(event.type as 'play' | 'pause', video.currentTime);
       }

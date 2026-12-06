@@ -6,13 +6,13 @@ describe('tracker', () => {
     const d = tracker();
     d.input('key', 1_000_000);
     d.video('pause', 12.345, undefined, 1_000_000);
-    d.fix('type', 341, 1_004_000);
+    d.fix('type', 341, { frame: 1200, was: 'attack', to: 'relance' }, 1_004_000);
     d.input('mouse', 1_009_000);
-    d.fix('player', null, 1_010_500);
-    d.fix('add', 400, 1_010_500 + (SINCE_MAX_S + 50) * 1000);
+    d.fix('player', null, { was: '' }, 1_010_500);
+    d.fix('add', 400, {}, 1_010_500 + (SINCE_MAX_S + 50) * 1000);
     expect(d.take(2_000_000)).toEqual([
       { t: 1000, act: 'video', what: 'pause', at: 12.35 },
-      { t: 1004, act: 'fix', what: 'type', by: 'key', since: 4, rally: 341 },
+      { t: 1004, act: 'fix', what: 'type', by: 'key', frame: 1200, was: 'attack', to: 'relance', since: 4, rally: 341 },
       { t: 1010.5, act: 'fix', what: 'player', by: 'mouse', since: 6.5 },
       { t: 1360.5, act: 'fix', what: 'add', by: 'mouse', since: SINCE_MAX_S, rally: 400 },
     ]);

@@ -26,6 +26,8 @@ SAVE_ACTS = ("mark", "unmark", "pick", "clear")
 NAME_HOWS = ("proposed", "suggested", "typed", "cleared")
 _lock = threading.Lock()
 _name = re.compile(r"[A-Za-z]{1,24}")
+# A fix's values before and after (a type, a result, a player's key): short words only.
+_value = re.compile(r"[\w:. -]{1,40}")
 
 
 def note(match: Path, event: dict, at: float | None = None) -> None:
@@ -78,8 +80,11 @@ def events(body: dict, now: float | None = None) -> list[tuple[float, dict]]:
         for k in ("since", "at", "from", "rate"):
             if _number(e.get(k)) is not None:
                 line[k] = round(_number(e[k]), 2)
-        for k in ("rally", "n"):
+        for k in ("rally", "n", "frame"):
             if isinstance(e.get(k), int) and not isinstance(e[k], bool):
+                line[k] = e[k]
+        for k in ("was", "to"):
+            if isinstance(e.get(k), str) and _value.fullmatch(e[k]):
                 line[k] = e[k]
         out.append((t if t is not None and abs(t - now) <= CLOCK_OFF_S else now, line))
     return out

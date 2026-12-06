@@ -43,7 +43,7 @@ def summary(match: Path) -> str:
     saves = [e for e in events if "save" in e]
     checks = sum(len(e.get("checked", [])) for e in saves)
     rows.append(f"- Saves {len(saves)}, rallies checked {checks}, applies {sum(e['save'] == 'apply' for e in saves)}")
-    rows += fixes(events) + video(events) + answers(events) + naming(events)
+    rows += fixes(events) + changed(events) + video(events) + answers(events) + naming(events)
     return "\n".join(rows) + "\n"
 
 
@@ -62,6 +62,24 @@ def fixes(events: list[dict]) -> list[str]:
     return rows
 
 
+def changed(events: list[dict]) -> list[str]:
+    """What the fixes changed (logged since 6 Dec): the commonest from -> to by kind, and the touches added whose guessed
+    type was changed after."""
+    moves: dict[str, Counter] = defaultdict(Counter)
+    for e in events:
+        if "fix" in e and "was" in e and "to" in e and e["fix"] != "player":
+            moves[e["fix"]][f"{e['was']} -> {e['to']}"] += 1
+    added = {e["frame"] for e in events if e.get("fix") == "add" and "frame" in e}
+    if not moves and not added:
+        return []
+    rows = [""] + [f"- {what}: " + ", ".join(f"{m} {n}" for m, n in done.most_common(5)) for what, done in moves.items()]
+    if added:
+        retyped = {e["frame"] for e in events if e.get("fix") == "type" and e.get("frame") in added}
+        named = {e["frame"] for e in events if e.get("fix") == "player" and e.get("frame") in added}
+        rows.append(f"- Touches added {len(added)}: type changed after {len(retyped)}, player {len(named)}")
+    return rows
+
+
 def video(events: list[dict]) -> list[str]:
     seeks = [e for e in events if e.get("video") == "seek" and "from" in e and "at" in e]
     back = [e for e in seeks if e["at"] < e["from"] - 0.5]
@@ -70,7 +88,7 @@ def video(events: list[dict]) -> list[str]:
     if not seeks and not rates:
         return []
     return ["", f"Video: {sum(e.get('video') == 'pause' for e in events)} pauses, {len(back)} times back ({sum(e['from'] - e['at'] for e in back):.0f} s rewound), "
-            f"{steps} frame steps, speeds {dict(rates) or 'never changed'}"]
+            f"{steps} frame steps, owner's speeds {dict(rates) or 'never changed'}"]
 
 
 def answers(events: list[dict]) -> list[str]:

@@ -14,6 +14,7 @@ import { autoView, boxAt, exchangeAt, panView, viewAt, zoomView, type View } fro
 import { wheelZoom } from '@/components/helpers/zoom';
 import { coarse, frameTime, stepFrames, stretchedTime, stretchedX } from '@/components/Review/helpers/scrub';
 import { nearTouch, SLOW_RATE } from '@/helpers/slow';
+import { pageRates } from '@/components/Review/helpers/did';
 import { Tip } from '@/components/Tip';
 
 /** Half a second of context around a clip, played in a loop, unless the clip says otherwise. */
@@ -201,6 +202,7 @@ export function ClipVideo({
   // Loading the video resets its rate to the default one: both are set.
   useEffect(() => {
     if (video.current) {
+      pageRates.delete(video.current);
       video.current.defaultPlaybackRate = speed;
       video.current.playbackRate = speed;
     }
@@ -229,6 +231,8 @@ export function ClipVideo({
       const slowed = clip.slow && v.currentTime >= clip.start && v.currentTime <= clip.end ? clip.slow : slowAt.current && nearTouch(slowAt.current, v.currentTime) ? SLOW_RATE : 1;
       const rate = held.current ? HOLD_RATE : arrowHeld.current ? ARROW_RATE : Math.min(slowed, picked);
       if (v.playbackRate !== rate) {
+        // The owner's speed choice is the buttons' (the effect above), not what the page sets meanwhile.
+        pageRates.set(v, rate);
         v.playbackRate = rate;
       }
       setTime(v.currentTime);
