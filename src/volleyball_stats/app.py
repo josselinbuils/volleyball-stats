@@ -1319,9 +1319,6 @@ def handle(
         if route == "stop":
             jobs.stop(OUTPUTS, str(body["id"]))
             return reply({})
-        if route == "forget":
-            jobs.forget(OUTPUTS, str(body["id"]))
-            return reply({})
         if route == "delete":
             delete(name)
             return reply({})
