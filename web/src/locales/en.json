@@ -1070,7 +1070,7 @@
   },
   "game": {
     "tab": "Quiz",
-    "intro": "Learn where to stand and the rules, on a 3D court.",
+    "intro": "Learn volleyball's rules and positioning.",
     "level": {
       "defence": "Defence",
       "reception": "Reception",
@@ -1135,6 +1135,7 @@
       "cross": "At the back, on the other side: the long diagonal, 6 m off the net.",
       "deep": "In the middle, 7 m off the net: the deep balls.",
       "receive": "Reception in a line: 6 m off the net, your third of the court.",
+      "front": "Front-row players wait at the net: out of the passers' way, ready to attack.",
       "setter": "The setter waits at the net, on the right: the pass comes to them.",
       "coverClose": "Low, close to the hitter: the block often sends it there.",
       "coverDeep": "Further back: the balls sent far.",

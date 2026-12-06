@@ -1070,7 +1070,7 @@
   },
   "game": {
     "tab": "Quiz",
-    "intro": "Apprenez à vous placer et les règles, sur un terrain en 3D.",
+    "intro": "Apprenez les règles et les placements au volley.",
     "level": {
       "defence": "Défense",
       "reception": "Réception",
@@ -1135,6 +1135,7 @@
       "cross": "Au fond, côté opposé : la grande diagonale, à 6 m.",
       "deep": "Au centre, à 7 m : les balles longues.",
       "receive": "Réception en ligne : à 6 m du filet, votre tiers du terrain.",
+      "front": "Les avants attendent au filet : hors du chemin de la réception, prêts à attaquer.",
       "setter": "Le passeur attend au filet, à droite : la réception vient à lui.",
       "coverClose": "Bas, tout près de l'attaquant : le contre renvoie souvent là.",
       "coverDeep": "Plus loin derrière : les ballons renvoyés loin.",

@@ -157,17 +157,21 @@ numbers stay public on each match page.
 
 A game to learn the game, on no match's data (`components/Game`): the "Quiz" tab of the match list (`#quiz`, online and in
 the app). Four themes, eight questions each (`helpers/scenes.ts`, each round scripted then drawn on the 3D court,
-`helpers/play.ts`), for a leisure team's textbook system:
+`helpers/play.ts`), for a leisure team's textbook system. Each theme has its colour (its touch's on the match page) on its
+card, its play's progress bar and its results; a card shows its stars and its best (a trophy). The question stands above
+the court; a dot per question turns green or red as it is answered.
 
 - Défense, Réception, Couverture: the play stops (seen from behind our team), "Vous" over one of our players; a tap on
   the floor sends them there (`floorAt`), "Valider" or the 10 s timer answers. Within 1.5 m of the textbook's spot it is
   right: the ball comes to them and the team counters; else it falls on the spot, shown on the floor. Spots: the
   perimeter defence of "Placement en défense" (`spots.perimeter`, `defense.py`'s), reception by the three back-row
-  players in a line 6 m off the net, the setter at the net, cover around the hitter. The player starts 2.5 to 3.5 m from
+  players in a line 6 m off the net, the setter and the other front players at the net (out of the passers' way), cover
+  around the hitter. A game gives each spot once before one comes back, never the same player twice in a row. The player starts 2.5 to 3.5 m from
   the spot: staying put never answers, and no tap before the time is a miss.
 - Règles: two answers, 8 s: a ball on a line (in, on it, out, seen from outside the court), touches (three, four, the block
   and three), a back-row attack (from behind the 3 m line or not), positions at the serve (`spots.overlap`, shirts'
-  numbers shown), a block-out.
+  numbers shown), a block-out (the camera behind the block, the ball off its hands then out, or missed then out). All
+  five topics come before one comes back, never one twice in a row.
 
 Points: 100 for right (a spot: 100 within 1 m, 70 to 1.5 m, 30 to 2.5 m), up to 50 more for a quick answer, ×2 from three
 right in a row, ×3 from five (`helpers/score.ts`); stars at 4, 6 and 8 right; each theme's best stays in the browser

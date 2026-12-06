@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, Flame, Hand, Shield, Star, Umbrella, type LucideIcon } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { ArrowLeft, BookOpen, CircleCheck, CircleX, Flame, Hand, Shield, Star, Trophy, Umbrella, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -14,6 +14,30 @@ import { LIMITS, loadBest, multiplier, roundPoints, saveBest, spotPoints, stars,
 import { distance, type Point } from '@/components/Game/helpers/spots';
 
 const ICONS: Record<Level, LucideIcon> = { defence: Shield, reception: Hand, cover: Umbrella, rules: BookOpen };
+// Each theme's colour, its touch's on the match page.
+const COLORS: Record<Level, string> = { defence: 'var(--dig)', reception: 'var(--pass)', cover: 'var(--block)', rules: 'var(--serve)' };
+const themed = (level: Level) => ({ '--theme': COLORS[level] }) as CSSProperties;
+
+/** A theme's icon on its colour's tint. */
+function ThemeIcon({ level, className }: { level: Level; className?: string }) {
+  const Icon = ICONS[level];
+  return (
+    <span className={cn('grid size-12 shrink-0 place-items-center rounded-xl bg-[color-mix(in_srgb,var(--theme)_14%,transparent)] text-[var(--theme)]', className)}>
+      <Icon aria-hidden className="size-1/2" />
+    </span>
+  );
+}
+
+/** A best score with its trophy. */
+function Best({ score, label, className }: { score: number | string; label: string; className?: string }) {
+  return (
+    <span className={cn('inline-flex items-center gap-1 rounded-full bg-amber-400/15 px-2 py-0.5 text-xs font-semibold text-amber-700 tabular-nums dark:text-amber-300', className)}>
+      <Trophy aria-hidden className="size-3.5" />
+      <span className="sr-only">{label}</span>
+      <span aria-hidden>{score}</span>
+    </span>
+  );
+}
 // How fast the player's figure runs to their tap while the play waits, in metres a second.
 const RUN = 6;
 
@@ -40,38 +64,42 @@ export function Game() {
   );
 }
 
-function Stars({ count, className }: { count: number; className?: string }) {
+function Stars({ count, className, pop }: { count: number; className?: string; pop?: boolean }) {
   const { t } = useTranslation();
   return (
     <span role="img" aria-label={t('game.stars', { count })} className={cn('inline-flex gap-0.5', className)}>
       {[0, 1, 2].map((k) => (
-        <Star key={k} aria-hidden className={cn('size-4', k < count ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground/40')} />
+        <Star
+          key={k}
+          aria-hidden
+          className={cn('size-4', k < count ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground/30', pop && k < count && 'animate-in zoom-in-0 fill-mode-both duration-500')}
+          style={pop ? { animationDelay: `${300 + k * 250}ms` } : undefined}
+        />
       ))}
     </span>
   );
 }
 
-/** The themes, each with its best. */
+/** The themes, each with its stars and best. */
 function Levels({ best, onPick }: { best: Best; onPick: (level: Level) => void }) {
   const { t } = useTranslation();
   return (
-    <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <ol className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
       {LEVELS.map((level) => {
-        const Icon = ICONS[level];
         const mine = best[level];
         return (
-          <li key={level}>
-            <button type="button" onClick={() => onPick(level)} className="group block h-full w-full rounded-[10px] text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-              <Card className="h-full gap-1.5 px-4 py-3.5 transition-colors group-hover:bg-muted">
-                <span className="flex items-center justify-between gap-2">
-                  <span className="grid size-9 place-items-center rounded-full bg-primary/10 text-primary">
-                    <Icon aria-hidden className="size-5" />
-                  </span>
-                  <Stars count={mine?.stars ?? 0} />
+          <li key={level} style={themed(level)}>
+            <button type="button" onClick={() => onPick(level)} className="group block h-full w-full rounded-xl text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+              <Card className="h-full flex-row items-center gap-4 px-4 transition-colors group-hover:bg-muted">
+                <ThemeIcon level={level} />
+                <span className="grid min-w-0 flex-1 gap-0.5">
+                  <span className="text-base leading-snug font-semibold">{t(`game.level.${level}`)}</span>
+                  <span className="text-sm text-muted-foreground">{t(`game.about.${level}`)}</span>
                 </span>
-                <h2 className="text-lg leading-snug font-semibold group-hover:underline">{t(`game.level.${level}`)}</h2>
-                <span className="text-sm text-muted-foreground">{t(`game.about.${level}`)}</span>
-                {mine && <span className="text-sm text-muted-foreground tabular-nums">{t('game.best', { best: mine.score })}</span>}
+                <span className="grid shrink-0 justify-items-end gap-1.5">
+                  <Stars count={mine?.stars ?? 0} />
+                  {mine && <Best score={mine.score} label={t('game.best', { best: mine.score })} />}
+                </span>
               </Card>
             </button>
           </li>
@@ -99,7 +127,8 @@ function Play({ level, best, onDone, onAgain, onBack }: { level: Level; best: nu
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
-  const [right, setRight] = useState(0);
+  const [results, setResults] = useState<boolean[]>([]);
+  const right = results.filter(Boolean).length;
   const [done, setDone] = useState(false);
   const [record, setRecord] = useState(false);
   // The play's clock and what it shows, moved at every frame.
@@ -122,7 +151,7 @@ function Play({ level, best, onDone, onAgain, onBack }: { level: Level; best: nu
   const reveal = (result: Outcome) => {
     setOutcome(result);
     setScore((s) => s + result.points);
-    setRight((n) => n + (result.good ? 1 : 0));
+    setResults((r) => [...r, result.good]);
   };
 
   const answer = (choice: number | null) => {
@@ -248,13 +277,21 @@ function Play({ level, best, onDone, onAgain, onBack }: { level: Level; best: nu
   if (done) {
     const earned = stars(right);
     return (
-      <Card className="mx-auto grid w-full max-w-md justify-items-center gap-3 px-6 py-6 text-center">
-        <h2 className="text-lg font-semibold">{t(`game.level.${level}`)}</h2>
-        <Stars count={earned} className="[&_svg]:size-8" />
-        <p className="text-4xl font-semibold tabular-nums">{t('game.points', { count: score })}</p>
-        <p className="text-muted-foreground">{record ? <span className="font-medium text-[var(--point)]">{t('game.record')}</span> : t('game.best', { best })}</p>
-        <p className="text-muted-foreground">{t('game.right', { count: right, of: QUESTIONS })}</p>
-        <div className="flex flex-wrap justify-center gap-2">
+      <Card style={themed(level)} className="mx-auto grid w-full max-w-md justify-items-center gap-3 px-6 py-8 text-center">
+        <ThemeIcon level={level} />
+        <h2 className="m-0 text-lg font-semibold">{t(`game.level.${level}`)}</h2>
+        <Stars count={earned} pop className="gap-2 [&_svg]:size-10" />
+        <p className="m-0 text-4xl font-bold tabular-nums">{t('game.points', { count: score })}</p>
+        {record ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 px-3 py-1 font-semibold text-amber-700 animate-in zoom-in-50 dark:text-amber-300">
+            <Trophy aria-hidden className="size-4" />
+            {t('game.record')}
+          </span>
+        ) : (
+          best > 0 && <Best score={best} label={t('game.best', { best })} className="px-3 py-1 text-sm" />
+        )}
+        <p className="m-0 text-muted-foreground">{t('game.right', { count: right, of: QUESTIONS })}</p>
+        <div className="mt-2 flex flex-wrap justify-center gap-2">
           <Button onClick={onAgain}>{t('game.again')}</Button>
           <Button variant="outline" onClick={onBack}>
             {t('game.levels')}
@@ -269,22 +306,32 @@ function Play({ level, best, onDone, onAgain, onBack }: { level: Level; best: nu
 
   const limit = round.kind === 'spot' ? LIMITS.spot : LIMITS.choice;
   return (
-    <div className="mx-auto grid w-full max-w-4xl gap-3">
+    <div style={themed(level)} className="mx-auto grid w-full max-w-4xl gap-3">
       <div className="flex items-center gap-2">
         <Button variant="ghost" size="sm" onClick={onBack}>
           <ArrowLeft aria-hidden data-icon="inline-start" />
           {t('game.levels')}
         </Button>
-        <span className="ml-auto text-sm text-muted-foreground tabular-nums">{t('game.question', { n: index + 1, count: list.length })}</span>
         {multiplier(streak) > 1 && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/15 px-2 py-0.5 text-sm font-medium text-orange-600 dark:text-orange-400">
+          <span
+            key={multiplier(streak)}
+            className="ml-auto inline-flex items-center gap-1 rounded-full bg-orange-500/15 px-2 py-0.5 text-sm font-semibold text-orange-600 animate-in zoom-in-50 dark:text-orange-400"
+          >
             <Flame aria-hidden className="size-4" />×{multiplier(streak)}
           </span>
         )}
-        <span className="font-semibold tabular-nums">{t('game.points', { count: score })}</span>
+        <span className={cn('rounded-full bg-muted px-3 py-0.5 font-semibold tabular-nums', multiplier(streak) <= 1 && 'ml-auto')}>{t('game.points', { count: score })}</span>
       </div>
+      <ol aria-label={t('game.question', { n: index + 1, count: list.length })} className="m-0 grid list-none grid-flow-col gap-1 p-0">
+        {list.map((_, k) => (
+          <li
+            key={k}
+            className={cn('h-1.5 rounded-full transition-colors', k < results.length ? (results[k] ? 'bg-[var(--point)]' : 'bg-destructive') : k === index ? 'bg-[var(--theme)]' : 'bg-muted')}
+          />
+        ))}
+      </ol>
+      <h2 className="m-0 text-lg leading-snug font-semibold">{tt(round.question)}</h2>
       <GameScene frame={frame} onFloor={round.kind === 'spot' && phase === 'ask' ? (at) => setPick(clamp(at)) : undefined}>
-        <p className="absolute top-2 left-2 m-0 max-w-[85%] rounded-md bg-card/85 px-2 py-1 text-sm font-medium">{tt(round.question)}</p>
         {phase === 'ask' && <TimeBar key={index} seconds={limit} />}
       </GameScene>
       <div className="grid min-h-24 content-start gap-2">
@@ -299,31 +346,51 @@ function Play({ level, best, onDone, onAgain, onBack }: { level: Level; best: nu
         )}
         {round.kind === 'choice' && phase !== 'watch' && (
           <div className="grid grid-cols-2 gap-2">
-            {round.choices.map((choice, k) => (
-              <Button
-                key={k}
-                size="lg"
-                variant={phase === 'play' && k === round.right ? 'default' : 'outline'}
-                className={cn(phase === 'play' && k === chosen && k !== round.right && 'border-destructive text-destructive')}
-                disabled={phase !== 'ask'}
-                onClick={() => answer(k)}
-              >
-                {tt(choice)}
-              </Button>
-            ))}
+            {round.choices.map((choice, k) => {
+              const shown = phase === 'play';
+              const isRight = shown && k === round.right;
+              const isWrong = shown && k === chosen && k !== round.right;
+              return (
+                <Button
+                  key={k}
+                  size="lg"
+                  variant="outline"
+                  className={cn(
+                    shown && 'disabled:opacity-100',
+                    isRight && 'border-[var(--point)] bg-[color-mix(in_srgb,var(--point)_12%,transparent)] text-[var(--point)]',
+                    isWrong && 'border-destructive bg-destructive/10 text-destructive',
+                    shown && !isRight && !isWrong && 'disabled:opacity-50',
+                  )}
+                  disabled={phase !== 'ask'}
+                  onClick={() => answer(k)}
+                >
+                  {isRight && <CircleCheck aria-hidden data-icon="inline-start" />}
+                  {isWrong && <CircleX aria-hidden data-icon="inline-start" />}
+                  {tt(choice)}
+                </Button>
+              );
+            })}
           </div>
         )}
         {phase === 'play' && !outcome && <p className="m-0 text-muted-foreground">{t('game.watch')}</p>}
         {outcome && (
           <div className="grid gap-2 animate-in fade-in slide-in-from-bottom-1">
-            <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className={cn('text-lg font-semibold', outcome.good ? 'text-[var(--point)]' : 'text-destructive')}>
-                {outcome.good ? t(`game.good.${level}`) : t(outcome.late ? 'game.late' : 'game.bad')}
-              </span>
-              {outcome.metres !== undefined && <span className="text-sm text-muted-foreground">{t('game.metres', { metres: f.dec(outcome.metres) })}</span>}
-              {outcome.points > 0 && <span className="font-semibold tabular-nums animate-in zoom-in-50 duration-300">+{outcome.points}</span>}
-            </p>
-            <p className="m-0">{tt(round.why)}</p>
+            <div
+              className={cn(
+                'grid gap-1 rounded-lg border px-4 py-3',
+                outcome.good ? 'border-[color-mix(in_srgb,var(--point)_35%,transparent)] bg-[color-mix(in_srgb,var(--point)_8%,transparent)]' : 'border-destructive/35 bg-destructive/8',
+              )}
+            >
+              <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1">
+                {outcome.good ? <CircleCheck aria-hidden className="size-5 text-[var(--point)]" /> : <CircleX aria-hidden className="size-5 text-destructive" />}
+                <span className={cn('text-lg font-semibold', outcome.good ? 'text-[var(--point)]' : 'text-destructive')}>
+                  {outcome.good ? t(`game.good.${level}`) : t(outcome.late ? 'game.late' : 'game.bad')}
+                </span>
+                {outcome.metres !== undefined && <span className="text-sm text-muted-foreground">{t('game.metres', { metres: f.dec(outcome.metres) })}</span>}
+                {outcome.points > 0 && <span className="ml-auto text-lg font-bold tabular-nums animate-in zoom-in-50 duration-300">+{outcome.points}</span>}
+              </p>
+              <p className="m-0">{tt(round.why)}</p>
+            </div>
             <div className="flex justify-end">
               <Button onClick={next}>{index + 1 >= list.length ? t('game.results') : t('game.next')}</Button>
             </div>
@@ -346,7 +413,7 @@ function TimeBar({ seconds }: { seconds: number }) {
   }, []);
   return (
     <div className="absolute inset-x-0 bottom-0 h-1.5 bg-muted/60">
-      <div className="h-full origin-left bg-primary" style={{ transform: `scaleX(${running ? 0 : 1})`, transition: running ? `transform ${seconds}s linear` : 'none' }} />
+      <div className="h-full origin-left bg-[var(--theme)]" style={{ transform: `scaleX(${running ? 0 : 1})`, transition: running ? `transform ${seconds}s linear` : 'none' }} />
     </div>
   );
 }

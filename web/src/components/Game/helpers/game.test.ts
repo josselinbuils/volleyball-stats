@@ -68,6 +68,28 @@ describe('rounds', () => {
     }
   });
 
+  it('ask every rules topic before one comes back, never one twice in a row', () => {
+    for (const game of games.filter((g) => g[0].level === 'rules')) {
+      const topics = game.map((r) => r.question[0]);
+      expect(new Set(topics.slice(0, 5)).size).toBe(5);
+      expect(topics.every((t, i) => t !== topics[i - 1])).toBe(true);
+    }
+  });
+
+  it('play each placement about once before one comes back, never the same player twice in a row', () => {
+    for (const level of LEVELS.filter((l) => l !== 'rules')) {
+      const levelGames = games.filter((g) => g[0].level === level);
+      const key = (r: Round) => (r.kind === 'spot' ? `${r.me}:${r.spot.x.toFixed(1)},${r.spot.y.toFixed(1)}` : '');
+      const all = new Set(levelGames.flat().map(key)).size;
+      for (const game of levelGames) {
+        // One may come back early when the last unseen is the player who just answered.
+        expect(new Set(game.map(key)).size).toBeGreaterThanOrEqual(Math.min(QUESTIONS, all) - 1);
+        const players = game.map((r) => (r.kind === 'spot' ? r.me : 0));
+        expect(players.every((p, i) => p !== players[i - 1])).toBe(true);
+      }
+    }
+  });
+
   it("put the spot on the team's half, the play stopping before the ball gets there", () => {
     for (const round of games.flat()) {
       if (round.kind === 'spot') {

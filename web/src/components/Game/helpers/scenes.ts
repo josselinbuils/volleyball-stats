@@ -99,11 +99,11 @@ function away(random: Random, [depth, across]: Spot, from = 1): Spot {
 }
 
 /** Our team's attack after a good dig or pass at `t` to `place` by `me`: a set, a hit, the ball down in the other court. */
-function counter(add: ReturnType<typeof touches>['add'], movers: Mover[], me: number, t: number, random: Random, setBy?: Mover): number {
-  const hitter = movers.find((m) => m.team === 1 && m.key === (me === 4 ? 2 : 4)) as Mover;
+function counter(add: ReturnType<typeof touches>['add'], movers: Mover[], me: number, t: number, random: Random, setBy?: Mover, hitBy?: Mover): number {
+  const hitter = hitBy ?? (movers.find((m) => m.team === 1 && m.key === (me === 4 ? 2 : 4)) as Mover);
   const setSpot = F([1.3, 1]);
   const setter = setBy ?? movers.filter((m) => m.team === 1 && m.key !== me && m.key !== hitter.key).sort((a, b) => distance(placeAt(a, t), setSpot) - distance(placeAt(b, t), setSpot))[0];
-  const across = hitter.key === 4 ? -3 : 3;
+  const across = hitter.key === 4 ? -3 : hitter.key === 3 ? 0 : 3;
   go(setter, t + 0.1, t + 0.85, F([1.5, 1]));
   go(hitter, t + 0.7, t + 1.95, F([0.7, across]));
   add(t + 1, 'set', setter, up(setSpot, 2.4));
@@ -203,7 +203,8 @@ export function defence(random: Random): SpotRound {
 
 /** The other team serves: where does `me` wait for it? The receivers in a line, the setter at the net. */
 export function reception(random: Random): SpotRound {
-  const me = pick(random, [...RECEIVERS, ...RECEIVERS, 2]);
+  const me = pick(random, [...RECEIVERS, 2, 4, 3]);
+  const front = me === 4 || me === 3;
   const SERVE = 1.3;
   const ask = 0.35;
   const PASS = SERVE + 1.15;
@@ -212,7 +213,7 @@ export function reception(random: Random): SpotRound {
   const spot = F(RECEPTION[me]);
   const served = me === 2 ? pick(random, RECEIVERS) : me;
   const serverAcross = pick(random, [-2.5, 0, 2.5]);
-  const land = me === 2 ? PASS + 1.1 : PASS;
+  const land = me === 2 ? PASS + 1.1 : front ? PASS + 1 : PASS;
   const clip = (answer: Answer | null): Clip => {
     const them = [4, 3, 2, 5, 6, 1].map((p) => theirs(p, [0, p === 1 ? [9.8, serverAcross] : THEIR_BASE[p]]));
     const us = [4, 3, 2, 5, 6, 1].map((p) => ours(p, [0, p === me ? startSpot : RECEPTION[p]]));
@@ -224,7 +225,17 @@ export function reception(random: Random): SpotRound {
     if (answer) {
       answered(by(me), ask, answer);
       const receive = F(RECEPTION[served]);
-      if (me !== 2) {
+      if (front) {
+        // The pass goes to the setter, who sets the front player waiting at the net: there or not.
+        add(PASS, 'pass', by(served), up(receive, 0.9));
+        if (answer.good) {
+          end = counter(add, movers, me, PASS, random, by(2), by(me));
+        } else {
+          add(land, 'set', by(2), up(F([1.5, 1]), 2.4));
+          add(land + 1, 'floor', null, up(F([0.9, me === 4 ? -3 : 0]), 0.11), 'point');
+          end = land + 2.2;
+        }
+      } else if (me !== 2) {
         if (answer.good) {
           add(PASS, 'pass', by(me), up(receive, 0.9));
           end = counter(add, movers, me, PASS, random);
@@ -245,7 +256,18 @@ export function reception(random: Random): SpotRound {
     }
     return { movers, contacts, places, end };
   };
-  return { kind: 'spot', level: 'reception', ask, cameras: [[0, BEHIND]], question: ['ask.reception', { n: me }], why: [me === 2 ? 'why.setter' : 'why.receive'], me, spot, land, clip };
+  return {
+    kind: 'spot',
+    level: 'reception',
+    ask,
+    cameras: [[0, BEHIND]],
+    question: ['ask.reception', { n: me }],
+    why: [me === 2 ? 'why.setter' : front ? 'why.front' : 'why.receive'],
+    me,
+    spot,
+    land,
+    clip,
+  };
 }
 
 /** Our team attacks: where does `me` cover the ball the block sends back? */
@@ -493,7 +515,8 @@ function blockOut(random: Random, kind: 'touched' | 'missed'): ChoiceRound {
     const k = blockers.indexOf(p);
     const m = ours(p, [0, k >= 0 ? [0.5, -sign * (inside - 0.45 + k * 0.9)] : (perimeter(-sign * 3, true).get(p) as Spot)]);
     if (k >= 0) {
-      m.jumps = [[1.1, 0.6]];
+      // High enough for the outer hand to meet the ball over the net.
+      m.jumps = [[1.12, 0.75]];
     }
     return m;
   });
@@ -501,58 +524,94 @@ function blockOut(random: Random, kind: 'touched' | 'missed'): ChoiceRound {
   const by = (key: number) => movers.find((m) => m.key === key) as Mover;
   const { contacts, places, add } = touches();
   add(0.05, 'set', by(THEIRS + (attacker === 2 ? 3 : 2)), up(O([0.8, 1]), 2.5));
-  add(1.05, 'attack', by(THEIRS + attacker), up(O([0.5, sign * 3]), 3.1));
+  add(1.05, 'attack', by(THEIRS + attacker), up(O([0.5, sign * 3]), 2.9));
+  // Touched: off the outer hand, the ball pops up and away, plain to see; missed: past it, untouched.
+  const land = kind === 'touched' ? 2.55 : 1.85;
   if (kind === 'touched') {
-    add(1.13, 'block', by(blockers[1]), up({ x: 0.3, y: sign * 3.55 }, 2.95));
-    add(1.95, 'floor', null, up({ x: 4.5, y: sign * 7.2 }, 0.11));
+    add(1.13, 'block', by(blockers[1]), up({ x: 0.4, y: sign * 3.45 }, 2.45));
+    add(land, 'floor', null, up({ x: 3.2, y: sign * 8.4 }, 0.11));
   } else {
-    add(1.85, 'floor', null, up({ x: 7.2, y: sign * 6.4 }, 0.11));
+    add(land, 'floor', null, up({ x: 7.2, y: sign * 6.4 }, 0.11));
   }
-  const behind: Camera = { eye: { x: 6.5, y: -sign * 0.5, h: 3.3 }, target: { x: 0, y: sign * 3.4, h: 2.3 }, fov: 42 };
+  // From behind the attacker, the blockers' hands facing the camera: the touch shows against them.
+  const facing: Camera = { eye: { x: -2.6, y: sign * 6.6, h: 2.9 }, target: { x: 0.4, y: sign * 3.3, h: 2.2 }, fov: 44 };
   return {
     kind: 'choice',
     level: 'rules',
-    ask: 2.15,
-    cameras: [[0, behind]],
+    ask: land + 0.3,
+    cameras: [[0, facing]],
     speed: 0.5,
     question: ['ask.blockout'],
     why: [`why.block_${kind}`],
     choices: [['choice.attack'], ['choice.defence']],
     right: kind === 'touched' ? 0 : 1,
-    clip: { movers, contacts, places, end: 2.15 },
+    clip: { movers, contacts, places, end: land + 0.3 },
   };
 }
 
-const RULES: ((random: Random) => ChoiceRound)[] = [
-  (r) => lineCall(r, 'in'),
-  (r) => lineCall(r, 'touch'),
-  (r) => lineCall(r, 'out'),
-  () => touchCount('three'),
-  () => touchCount('four'),
-  () => touchCount('block'),
-  (r) => backRow(r, 'ok'),
-  (r) => backRow(r, 'fault'),
-  (r) => overlapping(r, 'ok'),
-  (r) => overlapping(r, 'depth'),
-  (r) => overlapping(r, 'side'),
-  (r) => blockOut(r, 'touched'),
-  (r) => blockOut(r, 'missed'),
+// The rules' topics, each with its variants.
+const RULES: ((random: Random) => ChoiceRound)[][] = [
+  [(r) => lineCall(r, 'in'), (r) => lineCall(r, 'touch'), (r) => lineCall(r, 'out')],
+  [() => touchCount('three'), () => touchCount('four'), () => touchCount('block')],
+  [(r) => backRow(r, 'ok'), (r) => backRow(r, 'fault')],
+  [(r) => overlapping(r, 'ok'), (r) => overlapping(r, 'depth'), (r) => overlapping(r, 'side')],
+  [(r) => blockOut(r, 'touched'), (r) => blockOut(r, 'missed')],
 ];
+
+/** A rules game: every topic before one comes back, never one twice in a row, its variants each once. */
+function rulesGame(random: Random): ChoiceRound[] {
+  const variants = RULES.map((topic) => shuffled(random, topic));
+  const order: number[] = [];
+  while (order.length < QUESTIONS) {
+    let next = shuffled(
+      random,
+      RULES.map((_, i) => i),
+    );
+    if (next[0] === order[order.length - 1]) {
+      next = [...next.slice(1), next[0]];
+    }
+    order.push(...next);
+  }
+  return order.slice(0, QUESTIONS).map((topic) => {
+    const make = variants[topic].shift() ?? pick(random, RULES[topic]);
+    return make(random);
+  });
+}
+
+// Tries for a play not seen yet in the game before one may come back.
+const FRESH_TRIES = 200;
+
+/** A placement play's situation: who answers and where. */
+const situation = (round: SpotRound) => `${round.me}:${round.spot.x.toFixed(1)},${round.spot.y.toFixed(1)}`;
 
 const MAKERS: Record<Exclude<Level, 'rules'>, (random: Random) => SpotRound> = { defence, reception, cover: covering };
 
-/** A game of `level`: QUESTIONS rounds, none the same as the one before. */
+/** A game of `level`: QUESTIONS rounds, each situation once before any comes back, never the same player twice in a
+ * row. */
 export function rounds(level: Level, random: Random = Math.random): Round[] {
   if (level === 'rules') {
-    return shuffled(random, RULES)
-      .slice(0, QUESTIONS)
-      .map((make) => make(random));
+    return rulesGame(random);
   }
   const out: SpotRound[] = [];
+  const seen = new Set<string>();
   while (out.length < QUESTIONS) {
-    const round = MAKERS[level](random);
     const last = out[out.length - 1];
-    if (!last || last.me !== round.me || distance(last.spot, round.spot) > 0.5) {
+    let round: SpotRound | null = null;
+    let again: SpotRound | null = null;
+    for (let i = 0; i < FRESH_TRIES && !round; i++) {
+      const candidate = MAKERS[level](random);
+      if (candidate.me !== last?.me) {
+        if (!seen.has(situation(candidate))) {
+          round = candidate;
+        } else {
+          again ??= candidate;
+        }
+      }
+    }
+    // None new for another player: one seen comes back, the unseen ones still to come.
+    round ??= again;
+    if (round) {
+      seen.add(situation(round));
       out.push(round);
     }
   }
