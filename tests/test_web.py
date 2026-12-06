@@ -1058,13 +1058,13 @@ class TestWithLandings:
         assert "around" not in found[0]
 
     def test_leaves_a_landing_without_a_point_before_it_in_its_rally_or_a_place(self):
-        for contacts in (
+        for touches in (
             [self.contact("attack"), self.contact("floor")],
             [self.contact("attack", rally=1, result="point"), self.contact("floor")],
             [self.contact("attack", result="point"), self.contact("floor", x=None)],
             [self.contact("floor")],
         ):
-            assert "around" not in web.with_landings(contacts, self.players, 10.0)[-1]
+            assert "around" not in web.with_landings(touches, self.players, 10.0)[-1]
 
     def test_holds_a_player_no_longer_than_half_a_second(self):
         samples = [[1, 1.0, 1.0], [], [], [], [], [], [2, 2.0, 2.0]]
