@@ -236,11 +236,12 @@ class TestBackupFlow:
         a = self.machine(tmp_path, "a")
         m = self.match(a)
         sync.push(m)
-        server.save(a, {"address": "root@here", "folder": "/site", "key": "k"})
-        server.save(a, {"address": "root@here", "folder": "/site", "key": "k"})
+        (tmp_path / "k").write_text("", encoding="utf-8")
+        server.save(a, {"address": "root@here", "folder": "/site", "key": str(tmp_path / "k")})
+        server.save(a, {"address": "root@here", "folder": "/site", "key": str(tmp_path / "k")})
         sync.push(m)
         before = (m / "publish.json").stat().st_mtime_ns
-        server.save(a, {"address": "root@here", "folder": "/site", "key": "k"})
+        server.save(a, {"address": "root@here", "folder": "/site", "key": str(tmp_path / "k")})
         assert (m / "publish.json").stat().st_mtime_ns == before and not sync.changed(m)
 
     def test_a_failed_copy_is_noted_for_the_app(self, place, monkeypatch):

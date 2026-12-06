@@ -257,7 +257,11 @@ export function SiteTab() {
         show(r);
         setForm(r.server ?? EMPTY);
       }
-      setNote(r.ok ? { ok: true, text: t('server.saved') } : { ok: false, error: r.error === 'network' ? explain(t, r.error) : { text: t('server.invalid'), detail: null, log: false } });
+      setNote(
+        r.ok
+          ? { ok: true, text: t('server.saved') }
+          : { ok: false, error: r.error === 'network' ? explain(t, r.error) : { text: t(r.error === 'key' ? 'server.noKey' : 'server.invalid'), detail: null, log: false } },
+      );
     });
   };
   const test = () =>
