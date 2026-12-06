@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ofName } from '@/lib/format';
-import { groupName, match, playerLabel, rallies as allRallies, sets, versioned } from '@/lib/match';
+import { groupName, match, playerLabel, rallies as allRallies, versioned } from '@/lib/match';
 import { lineStarting, loadVoice, recordedIn, useCommentary, useRecorded } from '@/lib/voice';
 import { setUnder, usePlayer } from '@/lib/player';
+import { targets } from '@/helpers/plays';
 import { commentary, lineAt, type Line } from '@/components/Watch/helpers/commentary';
 import type { ReplayMoment } from '@/components/Watch/helpers/director';
 
@@ -29,7 +30,7 @@ export function useSaid(time: number, rally: number | null, replay: ReplayMoment
   const { t, i18n } = useTranslation();
   const recorded = useRecorded();
   const names = useMemo(() => ({ player: (person: number | null) => (person === null ? null : (match.people[person]?.name ?? null)), team: (g: 1 | 2) => groupName(t, g) }), [t]);
-  const said = useMemo(() => commentary(allRallies, names, sets.length), [names]);
+  const said = useMemo(() => commentary(allRallies, names, targets(match.scores)), [names]);
   const who = replay && playerLabel(t, replay.contact.person);
   if (replay) {
     return { text: who ? t('broadcast.replayOf', { name: who, ofName: ofName(who) }) : t('broadcast.replay'), line: null };

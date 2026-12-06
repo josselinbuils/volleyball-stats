@@ -32,6 +32,12 @@ describe('myMatch', () => {
       expect(highlights(rallies, ALEX, people).map((h) => h.kind)).toEqual(['setWon', 'longRally', 'lateTie', 'ace']);
     });
 
+    it('finds a late tie from 10 in a set to 15', () => {
+      const rallies = [rally(0, [touch(0, 'serve', 1)], [9, 10], 2), rally(1, [touch(1, 'attack', 1, 'point')], [10, 10]), rally(2, [touch(2, 'serve', 1)], [10, 11], 2)];
+      expect(highlights(rallies, ALEX, people).map((h) => h.kind)).toEqual([]);
+      expect(highlights(rallies, ALEX, people, 4, () => 15).map((h) => h.kind)).toEqual(['lateTie']);
+    });
+
     it("tells nothing of a point lost or another player's", () => {
       const rallies = [rally(0, [touch(0, 'serve', 2, 'point')], [1, 0]), rally(1, [touch(1, 'serve', 1, 'error')], [1, 1], 2)];
       expect(highlights(rallies, ALEX, people)).toEqual([]);

@@ -1,5 +1,5 @@
 import type { Contact, Rally } from '@/lib/match';
-import { scoresBefore } from '@/helpers/plays';
+import { LATE_BY, scoresBefore, targets } from '@/helpers/plays';
 import { insights, type Insight } from '@/components/Stats/helpers/insights';
 import type { Line, Stats } from '@/components/Stats/helpers/stats';
 
@@ -18,8 +18,7 @@ const ASSISTS_FROM = 3;
 const BLOCK_POINTS_FROM = 2;
 const LATE_FROM = 2;
 const SCORER_FROM = 5;
-// A point from this score, this close, is one when it counts.
-const LATE_SCORE = 20;
+// A point from LATE_BY short of its set's target, this close, is one when it counts.
 const CLOSE = 2;
 // Playing all around: this many kinds of touch, this many times each.
 const KINDS: ((s: Stats) => Contact[])[] = [(s) => s.receptions, (s) => s.sets, (s) => s.attacks, (s) => s.digs, (s) => s.blocks, (s) => s.relances];
@@ -45,16 +44,17 @@ function clean(key: string, s: Stats, team: Stats, of: (x: Stats) => Contact[], 
 }
 
 /** Each player's strengths among `lines` (a team's, the whole team's last), by line id: what the rates of `insights` show,
- * plus how present they are for the time they played (`seconds`), how reliable, what they give the others and when it counts.
+ * plus how present they are for the time they played (`seconds`), how reliable, what they give the others and when it counts,
+ * `target` the points each set was played to.
  * The rarest in the team come first, SHOWN at most. */
-export function strengths(found: Line[], seconds: (person: number) => number, rallies: Pick<Rally, 'i' | 'set' | 'score'>[]): Map<number, Insight[]> {
+export function strengths(found: Line[], seconds: (person: number) => number, rallies: Pick<Rally, 'i' | 'set' | 'score'>[], target = targets()): Map<number, Insight[]> {
   const team = found[found.length - 1].stats;
   const players = found.filter((l): l is Line & { id: number } => typeof l.id === 'number');
   const before = scoresBefore(rallies);
   const teamSeconds = players.reduce((sum, l) => sum + seconds(l.id), 0);
   const late = (c: Contact) => {
     const was = before.get(c.rally);
-    return was !== undefined && Math.max(...was) >= LATE_SCORE && Math.abs(was[0] - was[1]) <= CLOSE;
+    return was !== undefined && Math.max(...was) >= target(c.set) - LATE_BY && Math.abs(was[0] - was[1]) <= CLOSE;
   };
   const most = (value: (s: Stats) => number) => Math.max(...players.map((l) => value(l.stats)));
 

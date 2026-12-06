@@ -7,6 +7,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { SetBadge } from '@/components/SetBadge';
 import { Swatch } from '@/components/Swatch';
 import { GROUPS, groupName, hasTeams, match, playerLabel, playerMark, teamColor, teamRing, type Contact, type Group } from '@/lib/match';
+import { targets } from '@/helpers/plays';
 import { playerKey } from '@/helpers/players';
 import { usePhone } from '@/lib/phone';
 import { useSet } from '@/lib/sets';
@@ -35,7 +36,7 @@ export function PlayersTable() {
   const seconds = (person: number) => playingTime(person, set);
   const best = useMemo(() => (withPlayers ? bestPlayer() : null), [withPlayers]);
   const found = lines(contacts, match.people, group, dropped);
-  const earned = strengths(found, seconds, rallies);
+  const earned = strengths(found, seconds, rallies, targets(match.scores));
   const team = found[found.length - 1].stats;
   const rows = found
     .filter((line) => withPlayers || line.id === 'total')

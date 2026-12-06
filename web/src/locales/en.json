@@ -901,7 +901,7 @@
         "assists": "Winning attacks right after their sets: {{count}}.",
         "blockPoints": "Blocks that score the point: {{count}}.",
         "topScorer": "The most points scored in their team: {{count}}.",
-        "clutch": "Points scored from 20 points on, 2 points apart or less: {{count}}.",
+        "clutch": "Points scored late in a set, 2 points apart or less: {{count}}.",
         "versatile": "At least 3 times each: {{count}} kinds of touch among reception, set, attack, dig, block and free ball."
       },
       "usedSets": "Sets put to use · {{count}} of {{of}}"

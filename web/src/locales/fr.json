@@ -901,7 +901,7 @@
         "assists": "Attaques gagnantes juste après ses passes : {{count}}.",
         "blockPoints": "Contres qui marquent le point : {{count}}.",
         "topScorer": "Le plus de points marqués de son équipe : {{count}}.",
-        "clutch": "Points marqués à partir de 20 points, à 2 points d'écart ou moins : {{count}}.",
+        "clutch": "Points marqués en fin de set, à 2 points d'écart ou moins : {{count}}.",
         "versatile": "Au moins 3 fois chacune : {{count}} types de touche parmi réception, passe, attaque, défense, contre et relance."
       },
       "usedSets": "Passes bien exploitées · {{count}} sur {{of}}"

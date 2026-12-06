@@ -2,12 +2,10 @@ import type { Contact, Person, Rally } from '@/lib/match';
 import { isTouch } from '@/helpers/contacts';
 import { median } from '@/helpers/median';
 import { playerKey } from '@/helpers/players';
-import { scoresBefore, scoringTouch, teamFirst } from '@/helpers/plays';
+import { LATE_BY, scoresBefore, scoringTouch, targets, teamFirst } from '@/helpers/plays';
 
 // A point in a rally this long is a moment.
 const LONG_RALLY = 7;
-// From this many points a tie is a late one.
-const LATE = 20;
 // A team's best count of a stat is told from this many.
 const TOP_FROM = 3;
 // A player's usual serve speed is told from this many serves, their attack speed, height and jump from this many attacks
@@ -51,8 +49,8 @@ export interface Highlight {
 const KINDS: Highlight['kind'][] = ['setWon', 'longRally', 'lateTie', 'ace', 'block'];
 
 /** `key`'s best points, at most `most`: winning a set, ending a long rally, breaking or making a late
- * tie, then aces and blocks, in that order, each of the same kind by time. */
-export function highlights(rallies: Rally[], key: string, people: Record<string, Person>, most = 4): Highlight[] {
+ * tie, then aces and blocks, in that order, each of the same kind by time; `target` the points each set was played to. */
+export function highlights(rallies: Rally[], key: string, people: Record<string, Person>, most = 4, target = targets()): Highlight[] {
   const before = scoresBefore(rallies);
   const out: Highlight[] = [];
   for (const [k, r] of rallies.entries()) {
@@ -63,7 +61,7 @@ export function highlights(rallies: Rally[], key: string, people: Record<string,
     const was = before.get(r.i) as [number, number];
     const touches = r.contacts.filter(isTouch).length;
     const score = teamFirst(r.score, c.g);
-    const late = Math.max(...r.score) >= LATE && Math.abs(r.score[0] - r.score[1]) <= 1 && Math.abs(was[0] - was[1]) <= 1;
+    const late = Math.max(...r.score) >= target(r.set) - LATE_BY && Math.abs(r.score[0] - r.score[1]) <= 1 && Math.abs(was[0] - was[1]) <= 1;
     const kind: Highlight['kind'] | null =
       rallies[k + 1]?.set !== r.set && score[0] > score[1] ? 'setWon' : touches >= LONG_RALLY ? 'longRally' : late ? 'lateTie' : c.type === 'serve' ? 'ace' : c.type === 'block' ? 'block' : null;
     if (kind) {

@@ -46,6 +46,31 @@ export interface ServeRun {
 
 export const teamFirst = (score: [number, number], team: Group): [number, number] => (team === 1 ? score : [score[1], score[0]]);
 
+// A set is played to 25, the fifth to 15, as one the given score ends at 15.
+const SET_POINTS = 25;
+const SHORT_SET = 15;
+const TIE_BREAK_SET = 5;
+// A score is late from this many points short of its set's target: 20 in a set to 25.
+export const LATE_BY = 5;
+
+/** The points `set` was played to: 15 in the fifth, or when its `given` final score ("15-9", the user's) ends at 15 two up or
+ * past it two apart; else 25, a recording cut short of the set's end included. */
+export function targetOf(set: number, given?: string | null): number {
+  const final = given?.match(/^(\d+)-(\d+)$/);
+  if (set === TIE_BREAK_SET || !final) {
+    return set === TIE_BREAK_SET ? SHORT_SET : SET_POINTS;
+  }
+  const [won, lost] = [Math.max(Number(final[1]), Number(final[2])), Math.min(Number(final[1]), Number(final[2]))];
+  const to15 = won === SHORT_SET ? won - lost >= 2 : won > SHORT_SET && won < SET_POINTS && won - lost === 2;
+  return to15 ? SHORT_SET : SET_POINTS;
+}
+
+/** The points each set was played to, from the match's `given` final scores by set. */
+export const targets =
+  (given: (string | null)[] = []) =>
+  (set: number): number =>
+    targetOf(set, given[set - 1]);
+
 /** The score before each rally of `rallies`, set by set. */
 export function scoresBefore(rallies: Pick<Rally, 'i' | 'set' | 'score'>[]): Map<number, [number, number]> {
   const out = new Map<number, [number, number]>();
