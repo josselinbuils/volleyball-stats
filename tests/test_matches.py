@@ -9,7 +9,6 @@ import sys
 from pathlib import Path
 
 import cv2
-import numpy as np
 import pytest
 
 from volleyball_stats import backup, files, matches, sync
@@ -855,15 +854,27 @@ def test_sends_the_reports_beside_the_list():
 @pytest.mark.skipif(not shutil.which("sh"), reason="no sh")
 class TestKeyCommand:
     @staticmethod
-    def run(tmp_path, service, key):
+    def run(tmp_path, service, key, refused=False):
         bin_ = tmp_path / "bin"
         bin_.mkdir(exist_ok=True)
         for name in ("docker", "nginx"):
             fake = bin_ / name
-            fake.write_text(f'#!/bin/sh\necho "$@" >> {tmp_path}/{name}.log\n', encoding="utf-8")
+            fake.write_text(f'#!/bin/sh\necho "$@" >> {tmp_path}/{name}.log\n{"exit 1" if refused else ""}\n', encoding="utf-8")
             fake.chmod(0o755)
-        subprocess.run(["sh", "-c", matches.key_command(service, key)], check=True, env={**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}"})
-        return service / "video_key.conf"
+        return subprocess.run(["sh", "-c", matches.key_command(service, key)], check=not refused, env={**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}"})
+
+    def test_the_former_key_is_put_back_when_nginx_refuses_the_new_one(self, tmp_path):
+        service = tmp_path / "srv" / "site-parent"
+        service.mkdir(parents=True)
+        keys = service / "video_key.conf"
+        keys.write_text('"~^[^:/]+:111$" 1;\n', encoding="utf-8")
+        inode = keys.stat().st_ino
+
+        done = self.run(tmp_path, service, "333", refused=True)
+
+        assert done.returncode != 0
+        assert keys.read_text(encoding="utf-8") == '"~^[^:/]+:111$" 1;\n' and keys.stat().st_ino == inode
+        assert sorted(p.name for p in service.iterdir()) == ["video_key.conf"]
 
     def test_one_key_for_every_folder_in_place_the_former_ones_gone_then_reloads(self, tmp_path):
         service = tmp_path / "docker" / "volleyball-stats"
