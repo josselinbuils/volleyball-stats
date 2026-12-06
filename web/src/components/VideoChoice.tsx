@@ -84,12 +84,13 @@ export function VideoChoice() {
   };
   const enter = async (event: FormEvent) => {
     event.preventDefault();
-    if (!page || !password) {
+    // The spaces around dropped, as the app drops them: a phone's keyboard adds one after a word.
+    if (!page || !password.trim()) {
       return;
     }
     setState('checking');
     try {
-      setKey(await fingerprint(password));
+      setKey(await fingerprint(password.trim()));
     } catch {
       setState('failed');
       return;

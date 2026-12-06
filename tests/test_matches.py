@@ -684,6 +684,15 @@ class TestSetPassword:
         assert not (outputs / "matches" / "m" / matches.PASSWORD).exists()
         assert "videoKey" not in json.loads((outputs / "matches" / "m" / matches.PUBLISH).read_text(encoding="utf-8"))
 
+    def test_drops_the_spaces_around_it_as_the_video_page_does(self, tmp_path, monkeypatch):
+        outputs = self.outputs(tmp_path, monkeypatch, online=False)
+
+        matches.set_password(outputs, " new-password ")
+
+        assert matches.password(outputs) == "new-password" and matches.video_key(outputs) == KEY
+        with pytest.raises(ValueError, match="password"):
+            matches.set_password(outputs, "   short   ")
+
     def test_goes_to_the_servers_copies_at_once(self, tmp_path, monkeypatch):
         outputs = self.outputs(tmp_path, monkeypatch)
         sent = []
