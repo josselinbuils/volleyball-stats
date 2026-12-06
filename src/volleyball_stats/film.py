@@ -328,11 +328,9 @@ def lines_of(shots: list[dict], voice: dict | None, name: str) -> list[dict]:
                 if max(shot["start"], free) <= at < shot["start"] + shot["length"]:
                     out.append({"at": at, "file": clip})
                     free = at + length
-        elif shot["kind"] == "replay" and voice["replay"].get(name) and shot["start"] >= free:
-            out.append({"at": shot["start"], "file": voice["replay"][name]})
-        elif shot["kind"] == "replay" and voice["replay"].get(shot.get("who", {}).get("name")) and shot["start"] >= free:
-            out.append({"at": shot["start"], "file": voice["replay"][shot["who"]["name"]]})
-            free = shot["start"] + shot["length"]
+        elif shot["kind"] == "replay" and shot["start"] >= free and (said := voice["replay"].get(name) or voice["replay"].get(shot.get("who", {}).get("name"))):
+            # Nothing said over it until the replay ends.
+            out.append({"at": shot["start"], "file": said})
             free = shot["start"] + shot["length"]
     return out
 
