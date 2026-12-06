@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
+from volleyball_stats import files
 from volleyball_stats.speech import clip_name, read_spoken, replay_lines, script, spelled
 
 VOICE = "ff_siwis"
@@ -48,7 +49,11 @@ def main() -> None:
     folder = args.match / "voice"
     folder.mkdir(exist_ok=True)
     path = folder / "durations.json"
-    durations = json.loads(path.read_text(encoding="utf-8")) if path.exists() and not args.again else {}
+    try:
+        durations = files.read_json(path, {}) if not args.again else {}
+    except ValueError:
+        # Damaged: the clips made again.
+        durations = {}
     new = sorted(t for t in wanted if clip_name(t) not in durations or not (folder / clip_name(t)).exists())
     print(f"{len(wanted)} texts, {len(new)} to make")
     if new:
@@ -62,8 +67,8 @@ def main() -> None:
             durations[clip] = round(len(audio) / RATE, 2)
             if k % 25 == 0:
                 print(f"  {k + 1}/{len(new)}", flush=True)
-                path.write_text(json.dumps(durations), encoding="utf-8")
-        path.write_text(json.dumps(durations), encoding="utf-8")
+                files.write_text(path, json.dumps(durations))
+        files.write_text(path, json.dumps(durations))
     print(f"{sum(durations[clip_name(t)] for t in wanted):.0f} s of audio in {folder}")
 
 
