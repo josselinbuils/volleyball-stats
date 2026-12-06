@@ -106,6 +106,17 @@ def test_under_wsl_the_windows_drive_its_disk_grows_on_limits_the_room(tmp_path,
     assert doctor.room(tmp_path) == (int(500e9), None)
 
 
+def test_the_room_a_match_needs_is_the_import_s_smaller_where_it_is_re_encoded(tmp_path, monkeypatch):
+    from volleyball_stats import decode
+
+    monkeypatch.setattr(doctor, "room", lambda path: (int(50e9), None))
+    monkeypatch.setattr(doctor, "system", lambda: "linux")
+    monkeypatch.setattr(decode, "nvenc", lambda codec: True)
+    assert doctor.disk(tmp_path)["status"] == "warn" and doctor.disk(tmp_path)["need"] == 30
+    monkeypatch.setattr(decode, "nvenc", lambda codec: False)
+    assert doctor.disk(tmp_path)["status"] == "error" and doctor.disk(tmp_path)["need"] == 120
+
+
 def test_the_drive_is_found_by_the_distribution_name(monkeypatch):
     listing = (
         "\r\nHKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss\\{a}\r\n    BasePath    REG_SZ    D:\\wsl\\debian\r\n    DistributionName    REG_SZ    Debian\r\n"
