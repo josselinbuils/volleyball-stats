@@ -1,4 +1,5 @@
 import json
+import os
 import zipfile
 
 import pytest
@@ -33,6 +34,18 @@ def test_install_writes_the_code_then_an_update_removes_what_went(tmp_path):
     assert updates.commit(root) == SHA_B
     assert json.loads((root / updates.INSTALLED).read_text(encoding="utf-8"))["files"] == ["pyproject.toml", "src/kept.py", "src/new/one.py"]
     assert not list(root.glob(".update-*"))
+
+
+def test_an_update_leaves_a_file_the_same_as_it_was(tmp_path):
+    root = tmp_path / "app"
+    updates.install(root, archive(tmp_path / "1.zip", SHA_A, {"pyproject.toml": "a", "src/same.py": "s", "src/changed.py": "1"}))
+    for name in ("same.py", "changed.py"):
+        os.utime(root / "src" / name, (1000, 1000))
+
+    updates.install(root, archive(tmp_path / "2.zip", SHA_B, {"pyproject.toml": "a", "src/same.py": "s", "src/changed.py": "2"}))
+
+    assert (root / "src/same.py").stat().st_mtime == 1000 and (root / "src/changed.py").stat().st_mtime != 1000
+    assert (root / "src/changed.py").read_text(encoding="utf-8") == "2"
 
 
 def test_install_refuses_a_git_checkout_and_a_file_out_of_place(tmp_path):

@@ -1,3 +1,5 @@
+import os
+
 import numpy as np
 import pytest
 import torch
@@ -120,6 +122,19 @@ class TestTrack:
         resume.save(folder, resume.CHUNK, [], [], Counting())
         assert resume.done(tmp_path) == 0.5
         weights.write_bytes(b"new weights")
+        assert resume.done(tmp_path) == 0.0
+
+    def test_an_update_rewriting_the_code_the_same_keeps_what_was_tracked(self, tmp_path, monkeypatch):
+        package = tmp_path / "app" / "src" / "volleyball_stats"
+        package.mkdir(parents=True)
+        (package / "match.py").write_text("tracked = 1\n", encoding="utf-8")
+        monkeypatch.setattr(resume, "__file__", str(package / "resume.py"))
+        folder = tmp_path / resume.FOLDER
+        resume.start(folder, "k", 2 * resume.CHUNK)
+        resume.save(folder, resume.CHUNK, [], [], Counting())
+        os.utime(package / "match.py", (5000, 5000))
+        assert resume.done(tmp_path) == 0.5
+        (package / "match.py").write_text("tracked = 2\n", encoding="utf-8")
         assert resume.done(tmp_path) == 0.0
 
     def test_a_part_cut_short_is_left_out(self, tmp_path):

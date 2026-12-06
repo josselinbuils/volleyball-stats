@@ -130,6 +130,15 @@ def download(url: str, to: Path, told=None) -> None:
                 told(done, total)
 
 
+def same_file(new: Path, old: Path) -> bool:
+    """Whether `old` already holds `new`'s bytes and, off Windows, whether it runs alike."""
+    if not old.is_file() or old.stat().st_size != new.stat().st_size:
+        return False
+    if os.name != "nt" and (old.stat().st_mode ^ new.stat().st_mode) & 0o111:
+        return False
+    return old.read_bytes() == new.read_bytes()
+
+
 def install(root: Path, archive: Path | None = None) -> str:
     """The branch's code in `root` from its archive (downloaded unless `archive`): its files written, those an older
     install brought and this one has not removed, INSTALLED written last. Its commit. Refused in a git checkout."""
@@ -161,7 +170,9 @@ def install(root: Path, archive: Path | None = None) -> str:
                 mode = info.external_attr >> 16
                 if os.name != "nt" and mode & 0o111:
                     temporary.chmod(0o755)
-                replace(temporary, path)
+                # A file the same keeps its date: what reads the code's dates (`resume.light`) sees no change.
+                if not same_file(temporary, path):
+                    replace(temporary, path)
     remove(root, set((installed(root) or {}).get("files", [])) - set(files))
     (root / f"{INSTALLED}.new").write_text(json.dumps({"commit": sha, "files": sorted(files)}) + "\n", encoding="utf-8")
     replace(root / f"{INSTALLED}.new", root / INSTALLED)
