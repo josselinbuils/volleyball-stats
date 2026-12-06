@@ -294,7 +294,7 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
   faster, three films at once 125 s against 133 (the drawing, on the CPU, takes the rest).
 - A keyframe every 2 s (`-g 50`) keeps the jumps between clips from freezing: 21 frames to decode a jump instead of 131
   with `-g 250`, for +30% size in H.264, +60% in AV1.
-- The copies keep their source's date, so an upload skips an unchanged video.
+- An upload skips a copy not made again since the last one (rsync: same size and time; `web.linked` links the same file).
 - One password for every match's video, 10 characters at least (`matches.PASSWORD_MIN`, `VIDEO_MIN`): a shared link carries
   its unsalted SHA-256, which a short one gives away offline (one set shorter before 6 Dec still works). The service's nginx serves a `/volleyball/FOLDER/video/` file only with the
   cookie `video_key`, the SHA-256 of `volleyball:` and the password, in `volleyball-stats/video_key.conf` as one line
