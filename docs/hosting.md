@@ -87,7 +87,9 @@ path (`https://example.org/volleyball/`), name the site's folder after it (`/srv
 the path before the config's locations and patterns, as the owner's server below. After writing the key, the app runs
 `nginx -t -q && nginx -s reload`, inside a `volleyballstats` docker compose service when the folder above the site's one
 composes it (the owner's). Left out of `nginx.conf`: the owner's crawler block (below) and Cloudflare (whose visitor's
-address, `$http_cf_connecting_ip`, keys the limits there).
+address, `$http_cf_connecting_ip`, keys the limits there). Behind a proxy of your own (Cloudflare, Caddy, a load balancer),
+the limits see the proxy's address, every visitor sharing one: give nginx the visitor's with `set_real_ip_from <the proxy's
+addresses>;` and `real_ip_header X-Forwarded-For;` (Cloudflare: `CF-Connecting-IP`) in the `server` block.
 
 The app never rewrites `nginx.conf`: a server set up from an older copy takes its new lines by hand (6 Dec: the limits for
 all visitors together, `feedback_all` and `video_all`, against a sender with many addresses, and `X-Content-Type-Options`).
