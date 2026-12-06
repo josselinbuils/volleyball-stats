@@ -328,13 +328,20 @@ def retype(
     share: jobs.Share = jobs.quiet, told: Callable[[str], None] = print,
 ) -> list[actions.Typed]:
     """`typed` with each contact's type from its gesture (`typed_by`), the contacts as the heads saw them written to the
-    match's FILE (the rules' type in `rules`, for the training)."""
+    match's FILE (the rules' type in `rules`, for the training). Weights that cannot be read (a library's change, a file
+    cut short) leave the rules' types, as without weights, never a stopped run."""
     folder = weights(match)
     on = device()
+    try:
+        net = load(folder, on)
+    except Exception as error:  # noqa: BLE001 (safetensors and torch raise their own)
+        told(f"gesture: weights not read ({type(error).__name__}: {error}), the rules' types kept")
+        (match / FILE).unlink(missing_ok=True)
+        share(1.0)
+        return typed
     found = table(typed, touchers, windows, fps, calibration, places, boxes_near(rows, {t[0] for t in typed}), decode.size(video))
     part = jobs.parts(share, {"clips": 8, "model": 1})
     store, at = clips(video, found, files.root(match) / CACHE / match.name, part("clips"))
-    net = load(folder, on)
     kinds = typed_by(stacked(net.heads, scores(net, store, at, on, part("model")), tabular(found), on), [t["rules"] for t in found])
     for t, kind in zip(found, kinds):
         t["type"] = kind
