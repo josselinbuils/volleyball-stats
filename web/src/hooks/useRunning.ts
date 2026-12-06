@@ -9,10 +9,15 @@ export function useRunning<K extends string = string>() {
     try {
       return await action();
     } finally {
-      setRunning(null);
+      setRunning((current) => ended(current, key));
     }
   }, []);
   return [running, run] as const;
+}
+
+/** What runs once the action `key` ends: nothing if it was the one running, else the one that started since and still runs. */
+export function ended<K>(current: K | null, key: K): K | null {
+  return current === key ? null : current;
 }
 
 /** The page reloaded, the action that asked it running until it goes: its loader stays. */

@@ -163,7 +163,6 @@ export function SiteTab() {
   const [choosing, setChoosing] = useState(false);
   // The action running: saving, testing, starting a job, switching the automatic copies, a count or a copy removed.
   const [doing, run] = useRunning();
-  const removing = doing === 'keep' || !!doing?.startsWith('delete:');
   // Each state applied only when newer than the one shown: a slow poll's answer, sent before an action, comes after its own.
   const sent = useRef(0);
   const shown = useRef(0);
@@ -420,10 +419,10 @@ export function SiteTab() {
               </label>
             ))}
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" busy={doing === 'save'} disabled={!changed || doing === 'test'}>
+              <Button type="submit" busy={doing === 'save'} disabled={!changed || doing !== null}>
                 {t('server.save')}
               </Button>
-              <Button type="button" variant="outline" className="bg-card" busy={doing === 'test'} disabled={!saved || changed || doing === 'save'} onClick={() => void test()}>
+              <Button type="button" variant="outline" className="bg-card" busy={doing === 'test'} disabled={!saved || changed || doing !== null} onClick={() => void test()}>
                 <PlugZap aria-hidden />
                 {t('server.test')}
               </Button>
@@ -439,7 +438,7 @@ export function SiteTab() {
         <Card className="gap-3 px-4 py-3.5 max-lg:order-last">
           <h2 className="text-lg font-semibold">{t('server.backups')}</h2>
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={!!state.auto} disabled={!saved || doing === 'auto'} onChange={(e) => void setAuto(e.target.checked)} />
+            <input type="checkbox" checked={!!state.auto} disabled={!saved || doing !== null} onChange={(e) => void setAuto(e.target.checked)} />
             {t('server.auto')}
           </label>
           <div className="grid gap-1">
@@ -554,7 +553,7 @@ export function SiteTab() {
                             size="icon-sm"
                             aria-label={t('server.delete')}
                             busy={doing === `delete:${day}`}
-                            disabled={newest.length > 0 || removing}
+                            disabled={newest.length > 0 || doing !== null}
                             onClick={() => setConfirm({ day })}
                           >
                             <Trash2 aria-hidden />
@@ -574,7 +573,7 @@ export function SiteTab() {
               >
                 <label htmlFor="server-keep">{t('server.keep')}</label>
                 <input id="server-keep" type="number" min={1} max={365} required value={keep} onChange={(e) => setKeep(e.target.value)} className={`${INPUT} w-20 tabular-nums`} />
-                <Button type="submit" size="sm" variant="outline" className="bg-card" busy={doing === 'keep'} disabled={Number(keep) === copies.keep || removing}>
+                <Button type="submit" size="sm" variant="outline" className="bg-card" busy={doing === 'keep'} disabled={Number(keep) === copies.keep || doing !== null}>
                   {t('server.apply')}
                 </Button>
               </form>
@@ -645,7 +644,7 @@ export function SiteTab() {
             <p className="text-muted-foreground">{t('server.noneOnline')}</p>
           )}
           <div className="flex flex-wrap gap-2">
-            <Button busy={hosting} disabled={!saved || !(chosen.length || codeAlone)} onClick={host}>
+            <Button busy={hosting} disabled={!saved || !(chosen.length || codeAlone) || doing !== null} onClick={host}>
               <CloudUpload aria-hidden />
               {(chosen.length || codeAlone) && allPicked ? t(fresh.length ? 'server.putAllOnline' : 'server.hostAll') : t(fresh.length ? 'server.putOnline' : 'server.host', { count: chosen.length })}
             </Button>
