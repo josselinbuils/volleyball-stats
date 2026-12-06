@@ -9,7 +9,6 @@ from volleyball_stats import files, review_answers
 from volleyball_stats.identity import read_names
 from volleyball_stats.review_answers import (
     card_numbers,
-    chain,
     checked,
     constraints,
     corrections,
@@ -398,9 +397,9 @@ class TestReanchor:
         log = [{"id": "piece:3:60", "choice": "0", "same": [[self.piece, self.wrong]], "different": [[self.piece, {"track": 9, "frame": 1}]]},
                {"id": "piece:3:61", "choice": "player:2:5", "same": [[self.wrong, self.piece]]}]
 
-        log, names = reanchor(log, [{"ref": self.wrong, "name": "Laeticia"}], self.moved, self.segment_of)
+        log, names = reanchor(log, [{"ref": self.wrong, "name": "Bea"}], self.moved, self.segment_of)
 
-        assert names == [{"ref": self.kept, "name": "Laeticia"}]
+        assert names == [{"ref": self.kept, "name": "Bea"}]
         assert log[0]["same"] == [[self.piece, self.kept]] and log[1]["same"] == [[self.kept, self.piece]]
 
     def test_the_player_confirmed_with_pictures_follows_too(self):
@@ -416,27 +415,27 @@ class TestReanchor:
         assert reanchor(log, [], self.moved, self.segment_of)[0] == log
 
 
-class TestChain:
-    def test_gives_the_answers_on_the_shortest_path_between_two_names_pieces(self):
-        # Laeticia's piece L, a mixed piece M said to be Josselin's piece J by answer "piece:9:1".
+class TestPath:
+    def test_gives_the_steps_of_the_shortest_path_between_two_names_pieces(self):
+        # Bea's piece L, a mixed piece M said to be Ana's piece J by answer "piece:9:1".
         links = {"L": [("M", "odd:x")], "M": [("L", "odd:x"), ("J", "piece:9:1")], "J": [("M", "piece:9:1")], "K": [("J", None)]}
 
-        assert chain(links, {"L"}, {"J", "K"}) == ["odd:x", "piece:9:1"]
-        assert chain(links, {"L"}, {"Z"}) == []
+        assert path(links, {"L"}, {"J", "K"}) == [("L", None), ("M", "odd:x"), ("J", "piece:9:1")]
+        assert path(links, {"L"}, {"Z"}) == []
 
 
 class TestNameMerges:
-    josselin, laeticia, piece = {"track": 1, "frame": 10}, {"track": 2, "frame": 20}, {"track": 3, "frame": 30}
-    names = [{"ref": josselin, "name": "Josselin"}, {"ref": laeticia, "name": "Laeticia"}]
+    ana, bea, piece = {"track": 1, "frame": 10}, {"track": 2, "frame": 20}, {"track": 3, "frame": 30}
+    names = [{"ref": ana, "name": "Ana"}, {"ref": bea, "name": "Bea"}]
 
     @staticmethod
     def segment_of(ref):
         return ref["track"]
 
     def test_finds_two_names_the_answers_join(self):
-        log = [{"id": "a", "same": [[self.piece, self.josselin]]}, {"id": "b", "same": [[self.laeticia, self.piece]]}]
+        log = [{"id": "a", "same": [[self.piece, self.ana]]}, {"id": "b", "same": [[self.bea, self.piece]]}]
 
-        assert name_merges(log, self.names, self.segment_of) == {frozenset({"Josselin", "Laeticia"})}
+        assert name_merges(log, self.names, self.segment_of) == {frozenset({"Ana", "Bea"})}
         assert name_merges(log[:1], self.names, self.segment_of) == set()
 
 
