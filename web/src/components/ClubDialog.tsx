@@ -168,7 +168,8 @@ export function ClubDialog({ onClose }: { onClose: () => void }) {
       sponsors: form.sponsors.map((s) => ({ ...s, logo: s.logo?.replace(/^sponsors\//, '') ?? null })),
     });
   };
-  const ready = form.name.trim() !== '' && (!form.url.trim() || /^https?:\/\//.test(form.url.trim())) && form.sponsors.every((s) => s.name.trim());
+  const urlOk = !form.url.trim() || /^https?:\/\//.test(form.url.trim());
+  const ready = form.name.trim() !== '' && urlOk && form.sponsors.every((s) => s.name.trim());
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -216,7 +217,8 @@ export function ClubDialog({ onClose }: { onClose: () => void }) {
               </label>
               <label className="grid gap-1 font-medium">
                 {t('app.club.url')}
-                <input type="url" placeholder="https://" value={form.url} onChange={(e) => set({ url: e.target.value })} className={INPUT} />
+                <input type="url" placeholder="https://" value={form.url} aria-invalid={!urlOk} onChange={(e) => set({ url: e.target.value })} className={INPUT} />
+                {!urlOk && <span className="text-sm font-normal text-muted-foreground">{t('app.club.urlStart')}</span>}
               </label>
               <div className="grid gap-1">
                 <span className="font-medium">{t('app.club.logo')}</span>

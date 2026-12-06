@@ -2006,6 +2006,7 @@
       "none": "Nothing",
       "name": "Name",
       "url": "Website",
+      "urlStart": "Starts with https://",
       "logo": "Logo",
       "changePicture": "Change",
       "removePicture": "Remove the picture",
