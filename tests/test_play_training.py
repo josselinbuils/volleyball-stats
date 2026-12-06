@@ -157,3 +157,41 @@ class TestLearn:
         assert play_training.due(a) == []
         make(tmp_path, "c", [100, 200])
         assert [m.name for m, _ in play_training.due(a)] == ["a", "b", "c"]
+
+
+def test_a_card_short_of_memory_trains_on_fewer_clips_at_a_time(tmp_path, monkeypatch):
+    import torch
+
+    seen = []
+
+    class Tiny(torch.nn.Module):
+        """Runs out of memory above 2 clips at a time, as a smaller card would."""
+
+        def __init__(self):
+            super().__init__()
+            self.weight = torch.nn.Parameter(torch.zeros(2))
+
+        def forward(self, pixel_values):
+            seen.append(len(pixel_values))
+            if len(pixel_values) > 2:
+                raise torch.OutOfMemoryError("CUDA out of memory")
+            return type("Out", (), {"logits": pixel_values.mean(dim=(1, 2, 3, 4))[:, None] * self.weight})()
+
+        def save_pretrained(self, folder):
+            folder.mkdir(parents=True, exist_ok=True)
+            for name in ("config.json", playing.MODEL):
+                (folder / name).write_text("{}")
+
+    monkeypatch.setattr(play_training, "base", lambda size: Tiny())
+    monkeypatch.setattr(play_training, "frames", lambda *_: np.zeros((40, playing.HEIGHT, playing.WIDTH, 3), np.uint8))
+    monkeypatch.setattr(play_training, "spans", lambda match: [])
+    monkeypatch.setattr(play_training, "labels", lambda found, count: (np.arange(count - playing.T + 1) % 2, np.ones(count - playing.T + 1, bool)))
+    monkeypatch.setattr(play_training, "SMALL_BATCH", play_training.BATCH)
+    told = []
+
+    play_training.train([(tmp_path / "a", tmp_path / "a.mp4")], tmp_path, steps=2, on="cpu", told=told.append, folder=tmp_path / "w")
+
+    # 8 refused, then 4, then 2 at a time for good: every step's 8 clips still counted.
+    assert seen == [8, 4, 2, 2, 2, 2, 2, 2, 2, 2]
+    assert sum("short of memory" in line for line in told) == 2
+    assert (tmp_path / "w" / play_training.TRAINED).exists()

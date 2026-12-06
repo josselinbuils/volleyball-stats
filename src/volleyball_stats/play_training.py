@@ -32,7 +32,8 @@ CACHE = Path("cache") / "play"
 ROOT = Path(__file__).resolve().parents[2]
 # 2000 steps of 8 clips, half of them play: the recipe measured on two matches (`benchmarks/rallies/README.md`).
 STEPS, BATCH, LR = 2000, 8, 5e-5
-# Clips at a time off an NVIDIA card, their gradients added up to BATCH: the memory of a Mac.
+# Clips at a time off an NVIDIA card, their gradients added up to BATCH: the memory of a Mac. On a card, all of them
+# (16 GB); one with less memory halves them each time it runs out, down to one.
 SMALL_BATCH = 2
 # Play runs from a checked rally's serve to PLAY_AFTER_S after its last player touch (the ball's flight to the floor);
 # no play starts DEAD_AFTER_S after it, or at the window's end when later; between them, and EDGE_S around a serve, a
@@ -178,6 +179,13 @@ def frames(video: Path, cache: Path, name: str) -> np.ndarray:
     return np.memmap(path, np.uint8, "r", shape=(count, *shape))
 
 
+def base(size: tuple[int, int]):
+    """BASE, its head made for play or no play, for clips of `size`."""
+    from transformers import VideoMAEForVideoClassification
+
+    return VideoMAEForVideoClassification.from_pretrained(BASE, num_labels=2, ignore_mismatched_sizes=True, image_size=list(size))
+
+
 def train(
     found: list[tuple[Path, Path]], outputs: Path, steps: int = STEPS, on: str | None = None, told=print, folder: Path | None = None, share: jobs.Share = jobs.quiet,
     checked: dict | None = None,
@@ -186,7 +194,6 @@ def train(
     folder by default) once done, with what they were trained on and the `checked` scores; the share of its steps done
     told to `share`."""
     import torch
-    from transformers import VideoMAEForVideoClassification
 
     on = on or playing.device()
     data = []
@@ -199,7 +206,7 @@ def train(
         raise ValueError("no clip of play or of no play to learn from")
     told(f"training on {on}: {len(pools[1])} clips of play, {len(pools[0])} of no play, {steps} steps")
     size = (playing.HEIGHT, playing.WIDTH)
-    model = VideoMAEForVideoClassification.from_pretrained(BASE, num_labels=2, ignore_mismatched_sizes=True, image_size=list(size)).to(on)
+    model = base(size).to(on)
     mean = torch.tensor([0.485, 0.456, 0.406], device=on).view(1, 1, 3, 1, 1)
     std = torch.tensor([0.229, 0.224, 0.225], device=on).view(1, 1, 3, 1, 1)
     optimizer = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=0.05)
@@ -209,9 +216,9 @@ def train(
     small = BATCH if on == "cuda" else SMALL_BATCH
     start = time.time()
     model.train()
-    for step in range(1, steps + 1):
-        picks = [pools[c][rng.integers(len(pools[c]))] for c in rng.integers(0, 2, BATCH)]
-        flips = rng.random(BATCH) < 0.5
+
+    def learn(picks: list, flips: np.ndarray, small: int):
+        """The gradients of one step's clips added up, `small` at a time; its last part's loss."""
         for a in range(0, BATCH, small):
             part = picks[a : a + small]
             x = torch.from_numpy(np.stack([data[k][0][s : s + playing.T] for k, s in part])).to(on).permute(0, 1, 4, 2, 3).float().div_(255)
@@ -222,6 +229,24 @@ def train(
                 logits = model(pixel_values=((x - mean) / std).contiguous()).logits
             loss = torch.nn.functional.cross_entropy(logits.float(), y, label_smoothing=0.1)
             (loss * len(part) / BATCH).backward()
+        return loss
+
+    for step in range(1, steps + 1):
+        picks = [pools[c][rng.integers(len(pools[c]))] for c in rng.integers(0, 2, BATCH)]
+        flips = rng.random(BATCH) < 0.5
+        while True:
+            try:
+                loss = learn(picks, flips, small)
+                break
+            except torch.OutOfMemoryError:
+                if small == 1:
+                    raise
+            # Out of the except: its traceback no longer holds the step's tensors.
+            optimizer.zero_grad(set_to_none=True)
+            if on == "cuda":
+                torch.cuda.empty_cache()
+            small //= 2
+            told(f"short of memory: {small} clips at a time")
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()
         optimizer.zero_grad(set_to_none=True)
