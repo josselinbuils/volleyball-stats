@@ -26,6 +26,8 @@ const FREE_SPAN = [20, 70];
 /** A press on the video held this long plays it at HOLD_RATE until released. */
 const HOLD_MS = 250;
 const HOLD_RATE = 0.25;
+/** An arrow key held moves the video this fast (×), on or back. */
+const ARROW_RATE = 0.5;
 /** Each zoom button's step, towards the middle of the view. */
 const ZOOM_STEP = 1.5;
 /** A press moving this far drags the zoomed view: no click, no slowing down. */
@@ -136,6 +138,7 @@ export function ClipVideo({
   const [nudge, setNudge] = useState<number | null>(null);
   // A press held on the video: slowed down while it lasts, no play or pause on its release.
   const held = useRef(false);
+  const arrowHeld = useRef<{ step: number; paused: boolean; frame: number } | null>(null);
   const holdTimer = useRef(0);
   const wasPaused = useRef(false);
   const [paused, setPaused] = useState(true);
@@ -224,7 +227,7 @@ export function ClipVideo({
         setAnchor(v.currentTime);
       }
       const slowed = clip.slow && v.currentTime >= clip.start && v.currentTime <= clip.end ? clip.slow : slowAt.current && nearTouch(slowAt.current, v.currentTime) ? SLOW_RATE : 1;
-      const rate = held.current ? HOLD_RATE : Math.min(slowed, picked);
+      const rate = held.current ? HOLD_RATE : arrowHeld.current ? ARROW_RATE : Math.min(slowed, picked);
       if (v.playbackRate !== rate) {
         v.playbackRate = rate;
       }
@@ -273,6 +276,44 @@ export function ClipVideo({
     if (v) {
       v.currentTime = free ? Math.min(match.duration, Math.max(0, at)) : Math.min(to, Math.max(from, at));
       setTime(v.currentTime);
+    }
+  };
+  // An arrow pressed moves the video a frame; held, it moves it steadily at ARROW_RATE: played on, or back by seeks asked one
+  // at a time, each once the last one's frame shows (asked faster, each cancels the last: the picture froze until released).
+  const arrowDown = (step: number, repeat: boolean) => {
+    const v = video.current;
+    if (!v || arrowHeld.current) {
+      return;
+    }
+    if (!repeat) {
+      moveTo(stepFrames(v.currentTime, step, match.fps));
+      return;
+    }
+    const hold = { step, paused: v.paused, frame: 0 };
+    arrowHeld.current = hold;
+    if (step > 0) {
+      void v.play().catch(() => {});
+      return;
+    }
+    v.pause();
+    const start = v.currentTime;
+    const since = performance.now();
+    const back = () => {
+      const at = Math.max(free ? 0 : from, start - ((performance.now() - since) / 1000) * ARROW_RATE);
+      if (!v.seeking && v.currentTime - at >= 1 / match.fps) {
+        moveTo(at);
+      }
+      hold.frame = requestAnimationFrame(back);
+    };
+    back();
+  };
+  const arrowUp = () => {
+    const hold = arrowHeld.current;
+    const v = video.current;
+    arrowHeld.current = null;
+    if (hold && v) {
+      cancelAnimationFrame(hold.frame);
+      void (hold.paused ? v.pause() : v.play().catch(() => {}));
     }
   };
   const moveToPointer = (event: PointerEvent) => {
@@ -340,12 +381,28 @@ export function ClipVideo({
       }
       if (step && video.current && ours && !event.shiftKey) {
         event.preventDefault();
-        moveTo(stepFrames(video.current.currentTime, step, match.fps));
+        arrowDown(step, event.repeat);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [free]);
+  // A key released anywhere, or the window left, ends an arrow held (the bar's own included).
+  useEffect(() => {
+    const onUp = (event: KeyboardEvent) => {
+      const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+      if (step && arrowHeld.current?.step === step) {
+        arrowUp();
+      }
+    };
+    window.addEventListener('keyup', onUp);
+    window.addEventListener('blur', arrowUp);
+    return () => {
+      window.removeEventListener('keyup', onUp);
+      window.removeEventListener('blur', arrowUp);
+      arrowUp();
+    };
+  }, []);
   const keys: Record<string, (shift: boolean) => number> = {
     ArrowLeft: (shift) => (shift ? time - 5 : stepFrames(time, -1, match.fps)),
     ArrowRight: (shift) => (shift ? time + 5 : stepFrames(time, 1, match.fps)),
@@ -611,7 +668,11 @@ export function ClipVideo({
             onPointerMove={dragBar}
             onKeyDown={(event) => {
               const next = keys[event.key];
-              if (next) {
+              const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+              if (step && !event.shiftKey) {
+                event.preventDefault();
+                arrowDown(step, event.repeat);
+              } else if (next) {
                 event.preventDefault();
                 moveTo(next(event.shiftKey));
               }

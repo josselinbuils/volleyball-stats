@@ -196,7 +196,7 @@ here changes there too.
 
 ### The video
 
-- It plays the match freely, with its sound (a button cuts it), the arrow keys moving it by a frame. Its controls sit in a
+- It plays the match freely, with its sound (a button cuts it), the arrow keys moving it by a frame, held at half speed either way. Its controls sit in a
   black bar under it, as on the match page (`VideoButton`, shared), full screen at its right end.
 - Its seek bar goes frame by frame on a small drag (a frame every 3 px, ±12, the count above the thumb; it pauses the
   video), the bar stretched around the press meanwhile so the thumb stays under the pointer; past that it moves at the
