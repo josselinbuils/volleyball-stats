@@ -50,33 +50,36 @@ def plan(data: dict, ball: np.ndarray) -> list[list[float]]:
         if end > start:
             spans.append((start, end, speed))
 
-    def rally(start: float, end: float) -> None:
+    def rally(start: float, end: float, before: float) -> float:
+        """Plays the rally, its close calls slowed and held; its end, past its own when a bounce comes after it (the
+        rally ended at the landing touch), never at the next one's start `before`."""
         at = start
-        for b in (b for b in held if start <= b <= end):
+        for b in (b for b in held if start <= b <= min(end + BOUNCE_S, before)):
             play(at, max(at, b - SLOW_S))
             play(max(at, b - SLOW_S), b, SLOW)
             spans.append((b, b, 0.0))
             at = b
         play(at, end)
+        return max(at, end)
 
     play(max(0.0, rallies[0]["start"] - KEEP_S), rallies[0]["start"])
     for k, r in enumerate(rallies):
-        rally(r["start"], r["end"])
-        if k + 1 == len(rallies):
-            play(r["end"], min(data["duration"], r["end"] + KEEP_S))
+        following = rallies[k + 1] if k + 1 < len(rallies) else None
+        end = rally(r["start"], r["end"], following["start"] if following else data["duration"])
+        if following is None:
+            play(end, min(data["duration"], end + KEEP_S))
             break
-        following = rallies[k + 1]
-        gap = following["start"] - r["end"]
+        gap = following["start"] - end
         paused = following["set"] != r["set"] or gap > LONG_BREAK_S or any(o["start"] < following["start"] and o["end"] > r["end"] for o in timeouts)
         if paused and gap > 2 * KEEP_S:
-            play(r["end"], r["end"] + KEEP_S)
+            play(end, end + KEEP_S)
             play(following["start"] - KEEP_S, following["start"])
         elif gap > 2 * CALM_S:
-            play(r["end"], r["end"] + CALM_S)
-            play(r["end"] + CALM_S, following["start"] - CALM_S, FAST)
+            play(end, end + CALM_S)
+            play(end + CALM_S, following["start"] - CALM_S, FAST)
             play(following["start"] - CALM_S, following["start"])
         else:
-            play(r["end"], following["start"])
+            play(end, following["start"])
     pieces: list[list[float]] = []
     out = 0.0
     for start, end, speed in spans:

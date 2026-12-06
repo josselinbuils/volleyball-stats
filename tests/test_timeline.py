@@ -39,6 +39,17 @@ def test_a_close_call_slows_down_to_its_bounce_and_holds_it():
     assert tl.retimed({**data, "contacts": []}, pieces)["lineCalls"] == [{"t": pytest.approx(7.67)}]
 
 
+def test_a_bounce_just_after_the_rallys_end_is_slowed_and_held_too():
+    ball = np.array([[t / 100, 0.5, 0.3 + (0.1 if t == 1607 else 0)] for t in range(1550, 1650)])
+    data = match([(10, 16, 1), (30, 40, 1)], calls=[{"t": 15.95}])
+
+    pieces = tl.plan(data, ball)
+
+    # The rally marked ended at 16, its bounce at 16.07: slowed, held, then the break from there.
+    assert [p[:2] for p in pieces][:4] == [[8, 15.47], [15.47, 16.07], [16.07, 16.07], [16.07, 17.07]]
+    assert tl.held(pieces) == [(pytest.approx(8.67), pytest.approx(10.67))]
+
+
 def test_times_both_ways():
     pieces = [[8, 20, 0, 12], [20, 30, 12, 17], [50, 60, 17, 27], [60, 60, 27, 29], [60, 70, 29, 39]]
 
