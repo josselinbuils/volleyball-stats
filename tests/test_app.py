@@ -332,6 +332,9 @@ class TestApp:
         assert app.handle("POST", "/app/learn", "", {}, list, lambda: True)[2] == 409
         assert not started
         assert app.handle("POST", "/app/learn", "", {}, list, lambda: False)[2] == 200
+        # Nor an upload, an export or a bringing of matches.
+        for route in ("server/host", "export", "server/pull"):
+            assert app.handle("POST", f"/app/{route}", "", {}, list, lambda: True)[2] == 409
         assert started == [["volleyball_stats.learn", "--update", str(app.MATCHES)]]
         # From a match's review, that match only.
         app.handle("POST", "/app/learn", "", {"here": True}, list, lambda: False, open_match="m")
