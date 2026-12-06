@@ -20,8 +20,6 @@ export function Timeline() {
   const { set, rallies } = useSet();
   const [hover, setHover] = useState(-1);
   const current = useVideoTime((time) => rallyAt(rallies, time)?.i ?? -1);
-  // ponytail: the playhead moves in quarter seconds, enough at this scale and 4 renders a second.
-  const head = useVideoTime((time) => Math.round(time * 4) / 4);
   const [from, to] = set === null ? [0, match.duration] : span(rallies, match.duration);
   const top = Math.ceil(Math.max(1, ...rallies.map((r) => lasted(r))));
   const pct = (time: number) => `${(100 * (time - from)) / (to - from)}%`;
@@ -73,7 +71,7 @@ export function Timeline() {
             </Fragment>
           );
         })}
-        {head >= from && head <= to && <div aria-hidden className="pointer-events-none absolute top-0 -bottom-1.5 w-px bg-foreground" style={{ left: pct(head) }} />}
+        <Playhead from={from} to={to} />
       </div>
       <div />
       <div aria-hidden className="relative h-6">
@@ -88,4 +86,14 @@ export function Timeline() {
       </div>
     </div>
   );
+}
+
+/** The video's time on the timeline, alone in moving 4 times a second: the rallies stay drawn. */
+function Playhead({ from, to }: { from: number; to: number }) {
+  // ponytail: in quarter seconds, enough at this scale.
+  const head = useVideoTime((time) => Math.round(time * 4) / 4);
+  if (head < from || head > to) {
+    return null;
+  }
+  return <div aria-hidden className="pointer-events-none absolute top-0 -bottom-1.5 w-px bg-foreground" style={{ left: `${(100 * (head - from)) / (to - from)}%` }} />;
 }
