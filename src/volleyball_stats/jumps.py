@@ -112,9 +112,10 @@ def pose_all(video: Path, attacks: list[tuple[int, int]], rows: dict[tuple[int, 
     if not todo:
         share(1.0)
         return kept
-    from ultralytics import YOLO
-
     from volleyball_stats.actions import POSE_MODEL
+    from volleyball_stats.tools import yolo
+
+    YOLO = yolo()
 
     model, device, hole = YOLO(str(POSE_MODEL)), default_device(), round(HOLE_S * fps)
     boxes = {(f, t): at(rows[(f, t)], window(f, fps), hole)[:, :4] for f, t in todo}

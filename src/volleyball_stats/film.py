@@ -727,8 +727,9 @@ class Maker:
     """Makes the films of a match, its models and what they read loaded once."""
 
     def __init__(self, match: Path, video: Path, court: Path, page: dict):
-        from ultralytics import YOLO
+        from volleyball_stats.tools import yolo
 
+        YOLO = yolo()
         self.match, self.video, self.page = match, video, page
         self.cal = Calibration.load(court).with_lens((SOURCE_W, SOURCE_H))
         self.times = frame_times(video)

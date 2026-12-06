@@ -110,3 +110,15 @@ class TestKeptPhotos:
         pictures.kept_photos(built, tmp_path, tmp_path)
 
         assert built[5]["photo"].startswith("players/5.webp?v=") and "photo" not in built[6]
+
+
+class TestUpscaler:
+    def test_a_download_of_other_bytes_is_never_kept(self, tmp_path, monkeypatch):
+        import io
+        import urllib.request
+
+        monkeypatch.setattr(pictures, "UPSCALER", tmp_path / "upscaler.safetensors")
+        monkeypatch.setattr(pictures, "LOADED_UPSCALER", [])
+        monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"cut short"))
+        assert pictures.upscaler() is None
+        assert not pictures.UPSCALER.exists()
