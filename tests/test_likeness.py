@@ -89,3 +89,23 @@ def test_looks_go_only_beside_the_video_and_never_for_a_blurred_team():
         shown = people()
         hide_looks(shown, blurred)
         assert [k for k, p in shown.items() if "look" in p] == kept
+
+
+def test_a_failed_load_is_tried_again_later_not_kept(monkeypatch):
+    from volleyball_stats import ball
+
+    tries = []
+
+    def refuse():
+        tries.append(1)
+        raise RuntimeError("no card")
+
+    monkeypatch.setattr(ball, "default_device", refuse)
+    monkeypatch.setattr(likeness, "LOADED", [])
+    monkeypatch.setattr(likeness, "FAILED", [])
+    assert likeness.model() is None
+    assert likeness.model() is None
+    assert len(tries) == 1
+    monkeypatch.setattr(likeness, "RETRY_S", 0)
+    assert likeness.model() is None
+    assert len(tries) == 2

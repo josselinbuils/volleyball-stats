@@ -10,6 +10,8 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import sys
+import time
 from pathlib import Path
 
 import cv2
@@ -55,22 +57,32 @@ CHOICES = "likeness_choices.json"
 # The name a card gets from its jersey number alone (`review_answers.propose`): another player in each match, whose choices stay in it.
 NUMBERED = re.compile(r"Joueur \d+")
 
+# The model once loaded; when it last failed to (monotonic seconds).
 LOADED: list = []
+FAILED: list[float] = []
+# A failed load is tried again after this long, not before: the review server runs for days, an apply asks many times.
+RETRY_S = 300
 
 
 def model() -> tuple | None:
     """The parsing model, its processor and device, downloaded the first time; None when it cannot
-    be had (offline): the figures keep their made-up looks."""
-    if not LOADED:
-        try:
-            from transformers import AutoModelForSemanticSegmentation, SegformerImageProcessor
+    be had (offline, a card refusing it): the figures keep their made-up looks until a later try loads it."""
+    if LOADED:
+        return LOADED[0]
+    if FAILED and time.monotonic() - FAILED[0] < RETRY_S:
+        return None
+    try:
+        from transformers import AutoModelForSemanticSegmentation, SegformerImageProcessor
 
-            from volleyball_stats.ball import default_device
+        from volleyball_stats.ball import default_device
 
-            device = default_device()
-            LOADED.append((AutoModelForSemanticSegmentation.from_pretrained(MODEL).to(device).eval(), SegformerImageProcessor.from_pretrained(MODEL), device))
-        except OSError:
-            LOADED.append(None)
+        device = default_device()
+        LOADED.append((AutoModelForSemanticSegmentation.from_pretrained(MODEL).to(device).eval(), SegformerImageProcessor.from_pretrained(MODEL), device))
+    except Exception as error:
+        FAILED[:] = [time.monotonic()]
+        print(f"The looks' model did not load, the figures keep made-up looks: {error}", file=sys.stderr, flush=True)
+        return None
+    FAILED.clear()
     return LOADED[0]
 
 
@@ -162,7 +174,7 @@ def dress(match: Path, people: dict[int, dict], cards: dict[int, Path]) -> None:
     new = [key for key in cards if hashes[key] not in seen]
     if new:
         found = parse([(picture, (0, 0, picture.shape[1], picture.shape[0])) for picture in (cv2.imread(str(cards[key])) for key in new)])
-        if LOADED and LOADED[0] is not None:
+        if LOADED:
             seen.update({hashes[key]: f for key, f in zip(new, found)})
             files.write_text(path, json.dumps({h: seen[h] for h in set(hashes.values()) if h in seen}))
         else:
