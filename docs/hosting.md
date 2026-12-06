@@ -89,6 +89,9 @@ the path before the config's locations and patterns, as the owner's server below
 composes it (the owner's). Left out of `nginx.conf`: the owner's crawler block (below) and Cloudflare (whose visitor's
 address, `$http_cf_connecting_ip`, keys the limits there).
 
+The app never rewrites `nginx.conf`: a server set up from an older copy takes its new lines by hand (6 Dec: the limits for
+all visitors together, `feedback_all` and `video_all`, against a sender with many addresses, and `X-Content-Type-Options`).
+
 ## The Site tab
 
 The app's "Site" tab (on the list, `#site`, `server.py`, `SiteTab.tsx` in `app.js`, never hosted):
