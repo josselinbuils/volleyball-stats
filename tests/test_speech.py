@@ -43,6 +43,10 @@ class TestWords:
         assert spelled("Ace de Sam ! Déjà 3 aces, service à 72 km/h.", {}) == "Èsse de Sam ! Déjà trois èsses, service à soixante-douze kilomètres heure."
         assert spelled("Le service de Grace ne passe pas.", {}) == "Le service de Grace ne passe pas."
 
+    def test_names_are_spelled_as_whole_words_in_one_pass(self):
+        spoken = {"Max": "Maxe", "Laure": "Lore", "Lore": "Laure"}
+        assert spelled("Max sert, Maxime reçoit, Laure attaque, l'ASPOM.", {**spoken, "ASPOM": "Aspomme"}) == "Maxe sert, Maxime reçoit, Lore attaque, l'Aspomme."
+
     def test_spells_words_for_the_voice(self):
         assert spelled("Attaque de Loick", {"Loick": "Lo-ïk"}) == "Attaque de Lo-ïk"
 
