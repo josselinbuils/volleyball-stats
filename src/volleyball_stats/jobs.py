@@ -231,23 +231,33 @@ def is_running(outputs: Path, job_id: str) -> bool:
     return record.exists() and running(json.loads(record.read_text(encoding="utf-8")))
 
 
+# A job asked twice at once (two of the app's requests) started once.
+STARTING = threading.Lock()
+
+
 def start(outputs: Path, job_id: str, kind: str, steps: list[tuple[str, list[str]]], **extra) -> dict:
     """Starts the `steps` (name, command arguments after `python -m`) one after the other; Running when the job
     `job_id` still runs."""
     record = record_of(outputs, job_id)
     record.parent.mkdir(parents=True, exist_ok=True)
     jobs = record.parent
-    if is_running(outputs, job_id):
-        raise Running(job_id)
-    job = {"id": job_id, "kind": kind, "steps": [{"name": n, "args": a} for n, a in steps], "started": time.time(), **extra}
-    files.write_text(record, json.dumps(job, indent=1))
+    with STARTING:
+        if is_running(outputs, job_id):
+            raise Running(job_id)
+        job = {"id": job_id, "kind": kind, "steps": [{"name": n, "args": a} for n, a in steps], "started": time.time(), **extra}
+        files.write_text(record, json.dumps(job, indent=1))
     log = open(jobs / f"{job_id}.log", "w", encoding="utf-8")
-    # UTF-8 on every system (Windows' default is its code page) for its output, the log, and the files it writes.
-    process = procs.start_apart(
-        [sys.executable, "-m", "volleyball_stats.jobs", str(record)],
-        stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, env={**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONUTF8": "1"},
-    )
-    log.close()
+    try:
+        # UTF-8 on every system (Windows' default is its code page) for its output, the log, and the files it writes.
+        process = procs.start_apart(
+            [sys.executable, "-m", "volleyball_stats.jobs", str(record)],
+            stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, env={**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONUTF8": "1"},
+        )
+    except OSError:
+        update(record, ended=time.time(), failed=steps[0][0] if steps else None)
+        raise
+    finally:
+        log.close()
     job.update(pid=process.pid, pidStarted=started_at(process.pid), pidKey=process_key(process.pid))
     update(record, pid=job["pid"], pidStarted=job["pidStarted"], pidKey=job["pidKey"])
     return job
@@ -303,7 +313,12 @@ def alive(pid: int | None, since: str | None = None, key: str | None = None) -> 
 
 
 def running(job: dict) -> bool:
-    return "ended" not in job and alive(job.get("pid"), job.get("pidStarted"), job.get("pidKey"))
+    if "ended" in job:
+        return False
+    # Its runner starting: its number not written yet (`start`).
+    if "pid" not in job:
+        return time.time() - job.get("started", 0) < PID_WAIT_S
+    return alive(job.get("pid"), job.get("pidStarted"), job.get("pidKey"))
 
 
 def tail(path: Path) -> str:
@@ -410,8 +425,17 @@ def forget(outputs: Path, job_id: str) -> None:
         path.unlink(missing_ok=True)
 
 
+# How long a runner waits for `start` to write its number in the record.
+PID_WAIT_S = 30.0
+
+
 def run(record: Path) -> None:
     """The runner: each step in turn, stopping at the first that fails, the machine kept awake (`battery` told)."""
+    # Its first write after `start`'s, which writes the runner's number: written together, one was lost (another process's
+    # write in between), a job without its number then seen ended as it ran.
+    waited = time.monotonic() + PID_WAIT_S
+    while "pid" not in json.loads(record.read_text(encoding="utf-8")) and time.monotonic() < waited:
+        time.sleep(0.05)
     job = json.loads(record.read_text(encoding="utf-8"))
     with awake.held(lambda on: update(record, battery=on)):
         for step in job["steps"]:
