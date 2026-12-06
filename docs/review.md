@@ -34,7 +34,7 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   last duration.
 - A run that fails opens an alert with its step and error, even after a reload, until closed (`/failure`); the traceback
   is in the app's log.
-- The app's log: what the server prints, kept in `outputs/app.log` too (`applog.py`, trimmed past 2 MB), shown by
+- The app's log: what the server prints, kept in `outputs/app.log` too (`applog.py`, each line stamped with its time, trimmed past 2 MB as it writes), shown by
   "Journal de l'app" in Diagnostic and by "Voir le détail" beside a failure (`/app/log`): the shortcut starts the app
   with no terminal.
 - The owner's time in the review is measured (29 Nov, the goal: half of it): every 10 s the page sends a beat while it
