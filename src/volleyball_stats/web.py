@@ -1595,7 +1595,8 @@ def build(
     part("views")(1.0)
     # The commentary placed on the time the video plays, none of it over a cut, which fades the sound out.
     voice = voice_index(match, timeline.retimed(data, pieces), tuple(at + side * timeline.CUT_FADE_S for at in timeline.cuts(pieces) for side in (-1, 1))) if pieces else voice_index(match, data)
-    write_site(data, players, None if blurred is None else light or footage_video(match, video, blurred), site, copy, av1, ball, small, voice, match / "films", pieces)
+    # The films show every player unblurred: only beside the full footage.
+    write_site(data, players, None if blurred is None else light or footage_video(match, video, blurred), site, copy, av1, ball, small, voice, None if blurred else match / "films", pieces)
     part("write")(1.0)
     if not review:
         (site / "review-app.js").unlink(missing_ok=True)
