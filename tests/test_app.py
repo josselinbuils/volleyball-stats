@@ -15,6 +15,11 @@ OSMO = {"model": "DJI OsmoAction3", "size": [3840, 2160], "fps": 50.0}
 
 
 class TestApp:
+    @pytest.fixture(autouse=True)
+    def room(self, monkeypatch):
+        """Room for every run: no test depends on the machine's free disk (CI's runners have less than a run asks)."""
+        monkeypatch.setattr(doctor, "room", lambda path: (1e12, None))
+
     @pytest.fixture
     def place(self, tmp_path, monkeypatch):
         monkeypatch.setattr(app, "OUTPUTS", tmp_path / "outputs")
