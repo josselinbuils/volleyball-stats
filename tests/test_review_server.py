@@ -21,6 +21,16 @@ def server(tmp_path, monkeypatch):
     found.server_close()
 
 
+def test_the_server_starts_without_looking_up_the_machines_name(tmp_path, monkeypatch):
+    """`socket.getfqdn` took 35 s on GitHub's Macs before the server answered."""
+    monkeypatch.setattr(app, "OUTPUTS", tmp_path)
+    monkeypatch.setattr(review_server.socketserver.socket, "getfqdn", lambda *a: pytest.fail("looked the name up"))
+    found = review_server.Server(tmp_path, "none", 0, tmp_path / "roster.json")
+    found.server_close()
+
+    assert found.port > 0 and found.server_port == found.port
+
+
 def ask(server, method, path, body=None, headers=None):
     """The status, headers and body of `path` asked of `server`."""
     connection = http.client.HTTPConnection("127.0.0.1", server.port, timeout=10)

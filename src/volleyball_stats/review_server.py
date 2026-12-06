@@ -9,6 +9,7 @@ import argparse
 import json
 import re
 import shutil
+import socketserver
 import subprocess
 import sys
 import threading
@@ -1371,6 +1372,13 @@ class Server(ThreadingHTTPServer):
         super().__init__((network.bind(app.OUTPUTS), port), Handler)
         # The one given, or the one found for port 0.
         self.port = self.server_address[1]
+
+    def server_bind(self) -> None:
+        """HTTPServer's, without its look-up of the machine's full name (`socket.getfqdn`), unused here: 35 s on some
+        Macs (GitHub's) before the server answers."""
+        socketserver.TCPServer.server_bind(self)
+        host, self.server_port = self.server_address[:2]
+        self.server_name = str(host)
 
     @property
     def lock(self):

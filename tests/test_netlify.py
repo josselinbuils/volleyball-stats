@@ -1,5 +1,6 @@
 import hashlib
 import json
+import socketserver
 import threading
 from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -90,9 +91,13 @@ def api(monkeypatch):
 
         do_GET = do_POST = do_PUT = handle_one
 
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    class Quick(ThreadingHTTPServer):
+        # Without the look-up of the machine's full name: 35 s on GitHub's Macs.
+        server_bind = socketserver.TCPServer.server_bind
+
+    server = Quick(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    monkeypatch.setattr(netlify, "API", f"http://127.0.0.1:{server.server_port}/api/v1")
+    monkeypatch.setattr(netlify, "API", f"http://127.0.0.1:{server.server_address[1]}/api/v1")
     monkeypatch.setattr(netlify, "CLIENT_ID", "app-id")
     monkeypatch.setattr(netlify, "POLL_S", 0.0)
     monkeypatch.setattr(netlify.time, "sleep", lambda s: None)
