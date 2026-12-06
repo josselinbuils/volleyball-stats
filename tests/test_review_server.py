@@ -328,3 +328,15 @@ def test_corrections_sent_from_a_state_another_window_changed_are_refused(tmp_pa
     for body in ({**sent, "seen": fingerprint(log)}, sent):
         with pytest.raises(Past):
             Review.post_answer(me, Edit("/answer", list(log), list(log)), body)
+
+
+def test_an_unknown_change_or_putting_online_a_match_never_hosted_fails_and_saves_nothing(tmp_path):
+    from types import SimpleNamespace
+
+    from volleyball_stats.review_server import Edit, Review
+
+    me = SimpleNamespace(posts={}, edits={"/host": None}, match=tmp_path, video=None)
+    assert Review.post(me, "/nothing", {}).status == 404
+    for change in (Review.post_host, Review.post_host_all, Review.post_reports):
+        refused = change(me, Edit("/host", [], []), {"video": False})
+        assert refused.status == 409 and json.loads(refused.body) == {"error": "this match has no hosting"}
