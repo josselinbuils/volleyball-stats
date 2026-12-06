@@ -38,7 +38,7 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   "Journal de l'app" in Diagnostic and by "Voir le détail" beside a failure (`/app/log`): the shortcut starts the app
   with no terminal.
 - The owner's time in the review is measured (29 Nov, the goal: half of it): every 10 s the page sends a beat while it
-  is visible and worked on (a key, click or scroll within a minute, a video playing, a run waited on within 5 min:
+  is visible and worked on (a key, click or scroll within a minute, a video playing or a run waited on within 5 min:
   `helpers/beat.ts`), with its tab and, on the Match tab, the rally its video is on; every save is noted too (its
   rallies checked, how many corrections it holds by kind). One line each in `outputs/matches/MATCH/review_time.jsonl`
   (`review_time.py`), backed up with the match; `uv run python benchmarks/review_time/summary.py` sums it per match.
