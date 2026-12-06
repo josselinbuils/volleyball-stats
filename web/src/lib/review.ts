@@ -164,6 +164,8 @@ interface ReviewData {
   /** Each set's start, as written, the first one's "0:00". */
   sets?: string[];
   answered: number;
+  /** The answers' log as this page saw it last (review_answers.fingerprint): corrections sent from another are refused. */
+  seen?: string;
   /** Answers not applied yet; whether the answers (or the jersey numbers read), and the names, differ
    * from what the players were last computed from. */
   pending: number;
@@ -236,6 +238,9 @@ declare global {
 
 export const review = window.REVIEW ?? null;
 
+// The log as the last answer from the server left it: corrections sent with it, refused ("stale") when another window saved since.
+let seen = review?.seen;
+
 /** What the review server tells after a request: the answers saved, those and the names not applied
  * yet, whether the identities and the pages were rebuilt, and the answer an undo removed. */
 /** A timeout, in frames; its team once the owner picked it. */
@@ -250,6 +255,7 @@ export type TimeoutChange = { frame: number } | { start: number; end: number; te
 
 export interface Saved {
   answered?: number;
+  seen?: string;
   pending?: number;
   changed?: boolean;
   namesPending?: boolean;
@@ -376,7 +382,7 @@ export async function post(
     | 'sync/keep',
   body: object = {},
 ): Promise<Saved> {
-  const text = JSON.stringify(body);
+  const text = JSON.stringify(path === 'answer' && 'changes' in body && seen ? { ...body, seen } : body);
   // An answer sent as the page goes (a reload, the window closed) still lands: `keepalive` takes up to 64 kB.
   const keepalive = (path === 'answer' || path === 'comment') && text.length < 60_000;
   // No answer at all (the server stopped): said so.
@@ -402,7 +408,9 @@ export async function post(
     const said = (await response.json().catch(() => null)) as { error?: string } | null;
     throw Object.assign(new Error(`${path}: ${response.status}`), { refused: said?.error });
   }
-  return (await response.json()) as Saved;
+  const saved = (await response.json()) as Saved;
+  seen = saved.seen ?? seen;
+  return saved;
 }
 
 /** A piece of track looking like a player, with its picture. */

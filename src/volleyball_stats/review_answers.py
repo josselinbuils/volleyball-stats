@@ -7,6 +7,7 @@ remembers the named players across matches with their re-identification embeddin
 ROSTER_MATCHES matches, suggests the names of those who look most like each new identity and proposes one per card.
 """
 
+import hashlib
 import json
 from collections import Counter, defaultdict, deque
 from collections.abc import Callable
@@ -736,6 +737,11 @@ def write_names(match: Path, entries: list[dict]) -> None:
 
 def load_log(path: Path) -> list[dict]:
     return files.read_json(path, {}).get("log", [])
+
+
+def fingerprint(log: list[dict]) -> str:
+    """The log as a page last saw it: a save of corrections made from another state is refused (`post_answer`)."""
+    return hashlib.sha1(json.dumps(log, sort_keys=True).encode()).hexdigest()[:12]
 
 
 def log_of(match: Path) -> list[dict]:

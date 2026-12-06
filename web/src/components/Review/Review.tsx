@@ -180,7 +180,7 @@ export function Review({
   const [busy, setBusy] = useState<Action | 'update' | null>(updating ? 'update' : running ? (ACTIONS.find((a) => a === running) ?? 'apply') : null);
   const [showOther, setShowOther] = useState(false);
   // A save that failed: true, or the server's reason when it refused (an undo after a restart).
-  const [error, setError] = useState<boolean | Explained>(false);
+  const [error, setError] = useState<boolean | (Explained & { stale?: boolean })>(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   useEffect(() => {
     void readFailure().then(setFailure);
@@ -242,6 +242,10 @@ export function Review({
   // A failure's words: the server's reason when it refused (the app updating, an undo after a restart).
   const why = (thrown: unknown) => {
     const refused = (thrown as { refused?: string } | null)?.refused;
+    // Another window saved since: this one's corrections would replace its (review_server's `post_answer`).
+    if (refused === 'stale') {
+      return { text: t('review.stale'), detail: null, log: false, stale: true };
+    }
     return refused ? explain(t, refused) : true;
   };
   // A save's failure shows under the header until one goes through: whether it did.
@@ -480,7 +484,28 @@ export function Review({
   // The question fills the screen, no card: the video as high as the screen, the question and its answers right beside it.
   const block = useRef<HTMLDivElement>(null);
   const [full, toggleFull] = useFullscreen(block);
-  const failed = error && <ErrorNote {...(error === true ? {} : error)} className="rounded-lg border border-destructive px-3 py-2 text-sm" />;
+  const failed = error && (
+    <ErrorNote
+      {...(error === true ? {} : error)}
+      action={
+        error !== true &&
+        error.stale && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              // The note said these corrections were not saved: the reload is not asked about again.
+              leaving.current = true;
+              location.reload();
+            }}
+          >
+            {t('review.reload')}
+          </Button>
+        )
+      }
+      className="rounded-lg border border-destructive px-3 py-2 text-sm"
+    />
+  );
   // Who the field lists first.
   const first = useWhoFirst(question);
   // Above the video, or in full screen atop the answers.

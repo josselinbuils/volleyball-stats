@@ -32,6 +32,7 @@ from volleyball_stats.review_answers import (
     ROSTER,
     checked,
     constraints,
+    fingerprint,
     follow_teams,
     given_sets,
     load_log,
@@ -484,7 +485,7 @@ class Review:
         return waiting(self.match, log, self.shown)
 
     def answered(self, log: list[dict], rebuilt: bool = False, undone: str | None = None, **more) -> Reply:
-        return reply({"answered": len(log), **self.waiting(log), "rebuilt": rebuilt, "undone": undone, **more})
+        return reply({"answered": len(log), "seen": fingerprint(log), **self.waiting(log), "rebuilt": rebuilt, "undone": undone, **more})
 
     def page_changed(self) -> None:
         """The review's page written: whether the online one is late read again."""
@@ -812,6 +813,7 @@ class Review:
             "matchEnd": given_end(match),
             "sets": given_sets(match),
             "answered": len(log),
+            "seen": fingerprint(log),
             **self.waiting(log),
             "comments": commented(read_comments(match), questions.page, log),
             "picks": sorted(film.read_picks(match)),
@@ -1079,6 +1081,9 @@ class Review:
             given = identity.named(questions.table, identity.read_names(match))
             # An edit sent without corrections only checks or unchecks rallies: the corrections stay.
             sent = choice == "report" and "changes" in body
+            # Corrections sent from a state the log has left (another window saved since): they would replace its.
+            if sent and body.get("seen") is not None and body["seen"] != fingerprint(log):
+                return reply({"error": "stale"}, 409)
             changes = body.get("changes") or {}
             teams, windows, keys = questions.page_index()
             fixes = report_answer(changes, teams, windows, given, round(web.LEAD_S * questions.fps), keys) if sent else {}

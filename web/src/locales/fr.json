@@ -239,6 +239,8 @@
   "scoreFinal": "Score final",
   "scoreHint": "Calculé automatiquement à partir de la fin de chaque échange.",
   "review": {
+    "reload": "Recharger",
+    "stale": "Non enregistré : la revue a changé dans une autre fenêtre. Rechargez la page.",
     "title": "Vérifier les joueurs",
     "intro": "Les doutes de l'analyse, les plus importants d'abord. « Appliquer » met vos réponses dans la page du match.",
     "introReviewed": "Match validé : restent les questions utiles aux prochains matchs.",

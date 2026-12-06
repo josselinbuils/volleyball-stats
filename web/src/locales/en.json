@@ -239,6 +239,8 @@
   "scoreFinal": "Final score",
   "scoreHint": "Worked out automatically from the end of each rally.",
   "review": {
+    "reload": "Reload",
+    "stale": "Not saved: the review changed in another window. Reload the page.",
     "title": "Check the players",
     "intro": "The analysis's doubts, the most important first. “Apply” puts your answers into the match page.",
     "introReviewed": "Match checked: the questions left help the next matches.",
