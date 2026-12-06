@@ -168,13 +168,16 @@ class TestApp:
         folder = self.match(place, "one")
         (folder / "source.json").write_text(json.dumps({"video": str(folder / "one.mp4"), "court": str(folder / "court.json")}), encoding="utf-8")
         (folder / "publish.json").write_text(json.dumps({"club": 2, "video": True}), encoding="utf-8")
-        body = {"address": "root@1.2.3.4", "folder": "/srv/site", "key": "~/.ssh/k", "url": "https://x.org/v"}
+        (place / "k").write_text("", encoding="utf-8")
+        body = {"address": "root@1.2.3.4", "folder": "/srv/site", "key": str(place / "k"), "url": "https://x.org/v"}
         answer = app.handle("POST", "/app/server", "", body, list)
         assert answer[2] == 200 and json.loads(answer[0])["server"] == {**body, "folder": "/srv/site/", "url": "https://x.org/v/"}
         assert json.loads((place / "outputs" / "matches" / "one" / "publish.json").read_text(encoding="utf-8")) == {
-            "club": 2, "video": True, "upload": "root@1.2.3.4:/srv/site/", "key": "~/.ssh/k", "url": "https://x.org/v/", "site": "outputs/hosted"
+            "club": 2, "video": True, "upload": "root@1.2.3.4:/srv/site/", "key": str(place / "k"), "url": "https://x.org/v/", "site": "outputs/hosted"
         }
         assert app.handle("POST", "/app/server", "", {**body, "address": "nobody"}, list)[2] == 400
+        assert app.handle("POST", "/app/server", "", {**body, "address": "-oProxyCommand@x"}, list)[2] == 400
+        assert app.handle("POST", "/app/server", "", {**body, "key": str(place / "gone")}, list)[0] == json.dumps({"error": "key"}).encode()
 
     def test_looks_for_a_court_in_a_named_gym_renames_and_deletes_gyms_and_keeps_a_view_found_elsewhere(self, place, monkeypatch):
         from volleyball_stats.court import Calibration

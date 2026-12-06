@@ -1154,6 +1154,7 @@
     "save": "Enregistrer",
     "saved": "Enregistré.",
     "invalid": "Adresse ou dossier invalide.",
+    "noKey": "Clé introuvable sur cette machine.",
     "test": "Tester",
     "reached": "Connexion réussie.",
     "missing": "Connecté, mais le dossier du site n'existe pas.",

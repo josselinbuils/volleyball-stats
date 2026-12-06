@@ -1154,6 +1154,7 @@
     "save": "Save",
     "saved": "Saved.",
     "invalid": "Invalid address or folder.",
+    "noKey": "Key not found on this machine.",
     "test": "Test",
     "reached": "Connected.",
     "missing": "Connected, but the site folder does not exist.",

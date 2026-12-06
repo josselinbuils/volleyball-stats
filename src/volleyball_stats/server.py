@@ -15,7 +15,8 @@ from volleyball_stats import backup, files, matches, sync
 
 # Where this machine builds the hosted site before uploading it.
 SITE = "outputs/hosted"
-ADDRESS = re.compile(r"[\w.-]+@[\w.-]+")
+# Never starting with "-", which ssh and rsync would read as an option.
+ADDRESS = re.compile(r"\w[\w.-]*@\w[\w.-]*")
 URL = re.compile(r"https?://\S+")
 
 
@@ -29,10 +30,13 @@ def read(outputs: Path) -> dict | None:
 
 
 def save(outputs: Path, body: dict) -> None:
-    """The server the tab sent, in server.json and every match's publish.json; ValueError for one it cannot reach."""
+    """The server the tab sent, in server.json and every match's publish.json; ValueError for one it cannot reach, "key" for a key
+    file not on this machine."""
     address, folder, key, url = (str(body.get(k) or "").strip() for k in ("address", "folder", "key", "url"))
     if not ADDRESS.fullmatch(address) or not folder.startswith("/") or not key or (url and not URL.fullmatch(url)):
         raise ValueError("server")
+    if not Path(key).expanduser().is_file():
+        raise ValueError("key")
     hosting = {"upload": f"{address}:{folder.rstrip('/')}/", "key": key, "url": url and url.rstrip("/") + "/", "site": SITE}
     files.write_text(outputs / sync.SERVER, json.dumps(hosting, indent=2) + "\n")
     for path in sorted((outputs / "matches").glob(f"*/{matches.PUBLISH}")):
