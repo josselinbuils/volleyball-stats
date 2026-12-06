@@ -1849,8 +1849,8 @@
         "ok_drive": "{{gb}} Go libres sur {{drive}}.",
         "warn": "{{gb}} Go libres : de quoi importer un ou deux matchs.",
         "warn_drive": "{{gb}} Go libres sur {{drive}} : de quoi importer un ou deux matchs.",
-        "error": "{{gb}} Go libres : trop peu pour importer un match (60 Go par match en 4K).",
-        "error_drive": "{{gb}} Go libres sur {{drive}} : trop peu pour importer un match (60 Go par match en 4K).",
+        "error": "{{gb}} Go libres : il faut {{need}} Go pour importer un match de 2 h.",
+        "error_drive": "{{gb}} Go libres sur {{drive}} : il faut {{need}} Go pour importer un match de 2 h.",
         "slow": "{{gb}} Go libres, mais sur le disque de Windows : la lecture y est bien plus lente. Installez dans le dossier Ubuntu."
       },
       "models": {

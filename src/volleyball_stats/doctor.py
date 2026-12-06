@@ -17,9 +17,9 @@ from pathlib import Path
 
 from volleyball_stats import files, git_check, procs
 
-# A 2-hour match: about 8 GB of RAM at its peak (docs/setup.md), its 4K video about 60 GB, twice that while it is imported.
+# A 2-hour match: about 6.3 GB of RAM at its peak (docs/setup.md); its 4K video off the camera's card about 60 GB.
 RAM_GB, WARN_RAM_GB = 12, 16
-DISK_GB, WARN_DISK_GB = 60, 150
+MATCH_S, MATCH_GB = 7200, 60
 MODELS = Path("models")
 # Where Windows lists WSL's systems, each with its folder (`BasePath`, holding its disk: ext4.vhdx).
 LXSS = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Lxss"
@@ -133,14 +133,25 @@ def room(path: Path) -> tuple[int, str | None]:
     return (host, f"{drive.name.upper()}:") if host < free else (free, None)
 
 
+def import_gb() -> float:
+    """The GB free a 2-hour 4K match's import needs here, as the import counts it (`import_match.needed`): a quarter
+    where it is re-encoded smaller."""
+    from volleyball_stats import decode, import_match
+
+    compacts = decode.compact(MATCH_GB * 8e9 / MATCH_S) is not None
+    return 2 * MATCH_GB * (import_match.COMPACT_SHARE if compacts else 1)
+
+
 def disk(data: Path) -> dict:
     data.mkdir(parents=True, exist_ok=True)
     free, drive = room(data)
     free /= 1e9
-    status = "error" if free < DISK_GB else "warn" if free < WARN_DISK_GB else "ok"
+    need = import_gb()
+    # A warning while there is room for one or two.
+    status = "error" if free < need else "warn" if free < 2 * need else "ok"
     # Windows' disks read from WSL2 are several times slower.
     slow = system() == "wsl" and str(data.resolve()).startswith("/mnt/")
-    return {"id": "disk", "status": "warn" if slow and status == "ok" else status, "gb": round(free), "slow": slow, "drive": drive}
+    return {"id": "disk", "status": "warn" if slow and status == "ok" else status, "gb": round(free), "need": round(need), "slow": slow, "drive": drive}
 
 
 def model_files() -> list[Path]:

@@ -1849,8 +1849,8 @@
         "ok_drive": "{{gb}} GB free on {{drive}}.",
         "warn": "{{gb}} GB free: room to import one or two matches.",
         "warn_drive": "{{gb}} GB free on {{drive}}: enough to import one or two matches.",
-        "error": "{{gb}} GB free: too little to import a match (60 GB per 4K match).",
-        "error_drive": "{{gb}} GB free on {{drive}}: too little to import a match (60 GB per match in 4K).",
+        "error": "{{gb}} GB free: a 2-hour match needs {{need}} GB to import.",
+        "error_drive": "{{gb}} GB free on {{drive}}: a 2-hour match needs {{need}} GB to import.",
         "slow": "{{gb}} GB free, but on Windows' disk: reading there is much slower. Install in the Ubuntu folder."
       },
       "models": {

@@ -17,6 +17,8 @@ export interface Check {
   kind?: 'cuda' | 'mps' | 'cpu' | 'driver' | 'torch';
   name?: string | null;
   gb?: number | null;
+  /** disk: the GB a 2-hour match's import needs here. */
+  need?: number;
   wsl?: boolean;
   slow?: boolean;
   /** disk: the Windows drive WSL's disk grows on, when it has less room than Linux sees. */
