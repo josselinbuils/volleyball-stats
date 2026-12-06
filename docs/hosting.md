@@ -432,8 +432,7 @@ match (the owner's rule, 8 Nov: no machine holds one).
 - By hand: `uv run python -m volleyball_stats.sync list | pull NAME... | pull --all | push outputs/matches/MATCH` (`pull --all`
   is "Tout récupérer"); a machine
   with no match yet first sets the server in the Site tab (the key copied there).
-- The videos never go through the server: copied by hand between the machines (the app's exchange, `data_sync.py`, was
-  removed on 18 Nov, the owner's call).
+- The videos never go through the server: they are copied by hand between the machines.
 
 Uploads with two machines: never an older version online.
 

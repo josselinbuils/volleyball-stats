@@ -51,7 +51,7 @@ In short: one fixed camera on a sideline, aligned with the net, framing both end
 
 ## Camera settings (Osmo Action 3)
 
-In short: 4K (2.7K minimum) at 50 fps, Standard field of view, everything locked, shutter 1/500.
+In short: 4K (2.7K minimum) at 50 fps, Standard field of view, everything locked, shutter 1/250 to 1/320.
 
 | Setting | Réglage | Where | Value | Why |
 | --- | --- | --- | --- | --- |
@@ -61,8 +61,8 @@ In short: 4K (2.7K minimum) at 50 fps, Standard field of view, everything locked
 | Stabilisation | Stabilisation | Swipe up, top right | Off (no RockSteady, no HorizonBalancing) | Fixed camera; stabilisation warps each frame |
 | Mode | Mode | Parameters icon | PRO | Locked exposure |
 | Field of view | Champ de vision | PRO | Standard; Wide or Ultra Wide only if the stand is too close to frame the court | 6 m from the sideline it frames the whole court; wider ones shrink the players and bend the lines |
-| Shutter speed | Vitesse d'obturation | PRO, Exposure: Manual | 1/500 | Sharp ball and arms: at 1/200 the ball is a smear; at 1/1000 the ISO it needs (12800) makes the camera's grain cleanup wipe out detail (test of 3 Dec) |
-| ISO | ISO | PRO, Exposure: Manual | The one that exposes 1/500 correctly, set at the gym (6400 at Bègles) | Locked exposure |
+| Shutter speed | Vitesse d'obturation | PRO, Exposure: Manual | 1/250 to 1/320 | A sharper ball than 1/200 at a moderate ISO: the 3 Dec match at 1/500 (ISO 6400) kept half the detail of the earlier ones at 1/200 (ISO 3200), the camera's grain cleanup making it waxy, and the ball was found in 62% of rally frames against 69-75% |
+| ISO | ISO | PRO, Exposure: Manual | The lowest that exposes the shutter correctly, set at the gym | Locked exposure; a high ISO costs more detail than blur does |
 | White balance | Balance des blancs | PRO | Manual, set at the gym (often 4500–5500 K under LEDs) | Stable jersey colours for the teams |
 | Colour | Couleur | PRO | Normal, not D-Cinelike | Natural colours for the teams |
 | Enhanced image quality | Qualité d'image améliorée | PRO | Off, On only facing sunlit windows | Made for strong light contrast; more power and heat |

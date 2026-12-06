@@ -76,7 +76,7 @@ The second match's real folder (429 corrections) predates the 5 Nov rally fixes:
    - ball: a training set to fine-tune the ball model on the two matches (the ball is about 4 px wide at the model's 512x288;
      the same model size, so no slower on either machine), labels from the reviewed touches' flights: dropped end to end.
 3. Done (12 Nov): the models the owner asked about on 11 Nov ("do we use the best models?"): re-identification dropped, the
-   play / no-play model kept, a learned touch type not wired in, the pose comparison (see "State").
+   play / no-play model kept, a learned touch type not wired in, the pose comparison (`benchmarks/pose/README.md`, `benchmarks/actions/README.md`, "Re-identification").
 
 ## Kept
 
@@ -419,7 +419,7 @@ run bears (`bench.unknown_names`). Rescored: `both-20nov` 281 and 338 (players 7
   matches, where the backup shares them between the machines, its stage and its training run on any device (measured on the
   PC's card and on its processor alone, and on the Mac's GPU), and "Apprendre de mes réponses" trains it.
 - The weights in the repository (12 Nov)? Not as they are: "are they generic enough to improve performance for any new user
-  or too specific to me?" was measured, and they do not help the one other match there is ("State", item 6).
+  or too specific to me?" was measured, and they do not help the one other match there is (`benchmarks/rallies/README.md`, "On someone else's footage").
 - Licences (12 Nov): a non-commercial one is no obstacle, the project is not sold.
 - Runtime (11 Nov): the pipeline got much faster, so a model taking more time is fine if it is clearly better; candidates
   that only run on the PC or carry another licence are tested too, and reported for the owner to decide.
@@ -427,7 +427,7 @@ run bears (`bench.unknown_names`). Rescored: `both-20nov` 281 and 338 (players 7
   meant it, a dig when not. So no single type for it: only a cue of intent could retype it (how hard the attack came in,
   arms above the head or a low forearm save; not tried, 23 such touches on the two matches, relance 13, dig 10).
 - Settled (14 Nov), by what is seen, not intent: one hand sending the ball over is an attack on any touch, both hands a relance
-  on the 2nd or 3rd touch only, a dig on the first (`actions.first_touch_digs`, the review's `relanceFirst` report). On
+  on the 2nd or 3rd touch only, a dig on the first (`actions.relances_by_touch` since, the review's `relanceFirst` report). On
   `play-main`'s output (types only change; attribution reads dig and relance alike): 281 -> 284 and 351 -> 348 against the
   answers as they are, 289 -> 278 and 357 -> 342 against them with the rule applied (8 and 8 first-touch relances in the
   checked rallies, 3 on the 12 Nov match's, asked again in the review).
@@ -497,47 +497,6 @@ What differs (`breakdown-m4-heldout.md`): to add, the ball seen in under half of
 window 37 (5 checked rallies without one, 15 touches), no player at the ball 15 (5); "Balle manquée" (new on 18 Nov) 29
 corrections, 15 of them a pipeline floor; types: relance and attack confused both ways 30, attack -> set 11, block -> attack 10;
 players: 87 of 101 another named player, 81 on the right team.
-
-## State (13 Nov): the hand-over then
-
-Past: the third and fourth matches are reviewed since; what is next today is in "Next (29 Nov)".
-
-Today's code with the play model's weights: 281 and 351 corrections (294 and 410 at the start, 283 and 389 on 11 Nov); 279
-and 345 since the blocks away from the net are dropped (12 Nov, evening); 271 and 339 with the ball's width (13 Nov).
-Five changes kept ("Kept"), all merged and pushed; nothing runs, no worktree is left.
-
-Done on 12 Nov, each with its numbers further down or in its benchmark's README:
-
-1. Re-identification, end to end: dropped ("Re-identification").
-2. Rally ends: the play / no-play model, kept ("Kept", `benchmarks/rallies/README.md` "12 Nov: the play model in the
-   pipeline"). The 11 Nov agent's other candidates (`play_candidates.py`, `play_audio.py`, never run) were not pursued:
-   copies in `outputs/benchmarks/play/scripts/`.
-3. Touch types from the gesture: at the bar on the pipeline of 11 Nov, under it with the play model: not wired in
-   (`benchmarks/actions/README.md`).
-4. Pose: eight models compared with YOLO11m-pose (`benchmarks/pose/README.md`): none gains, YOLO11m-pose stays.
-5. The owner's rule of 12 Nov (nothing for a single system, `CLAUDE.md`): the play model's weights moved to
-   `outputs/learned/play/`, shared between the machines by the backup (sent to the server's backup on 12 Nov, 15:39);
-   its stage and its training run on a card, a Mac's GPU or a processor (`play_training.py`); "Apprendre de mes réponses"
-   on a fully checked match trains it again. Measured on the PC's card and processor, and on the Mac ("Next", item 4).
-6. The weights are not published (the owner asked whether they belong in the repository): on the one other match there
-   is, the model's windows are worse (F1 ±1 s 0.87 -> 0.66), so the stage stays on the camera's 4K footage and someone
-   else trains their own (`benchmarks/rallies/README.md`, "On someone else's footage").
-
-Waiting on the owner:
-
-- The third match's review. Filmed on 12 Nov, processed on the PC on 13 Nov, its pipeline's output copied aside before any
-  review (`outputs/benchmarks/corrections/2026-11-12-aspom-1-vs-le-haillan-1-automatic`): the only output of a match
-  nothing was tuned or trained on. Once reviewed: "Next", items 1 and 2 (the ball model fine-tuned on both matches tracking it;
-  `finetune.py` takes one match today).
-
-On disk, not in the repository: `outputs/benchmarks/bench/play/` (22 GB: the frames `play.py` trains held-out models from)
-and `outputs/cache/play/` (22 GB: the training's frames, made again when missing), kept for the third match's training.
-Deleted on 13 Nov (128 GB): the frames of `pose/`, `reid/`, `act/`, `act-play/` and `ball_finetune/` (their weights, scores,
-runs and scripts kept; each script makes its frames again) and the candidates' weights in `models/pose_candidates/` and
-`models/reid_candidates/`.
-
-Runs: `ls outputs/benchmarks/corrections/*/runs/` (`play-eskb`: the kept change, held out; `play-main`, `play-main2`: the
-merged code, the same numbers; `play-stage`, `play-stage2`: the stage run inside the pipeline, not held out).
 
 ## Re-identification: the models compared (11-12 Nov), dropped end to end
 
@@ -645,44 +604,6 @@ A pipeline touch used to stand for every truth touch within `SAME_S` (found abov
 nearest first: `score real`, total before / after: 291 / 285, 428 / 420, 480 / 465, 498 / 487 (adds +8 to +32, types and
 players lower as many). Older runs' numbers are on the old count.
 
-## Next, as of 13 Nov (done or dropped since)
-
-What was left with the play model in (run `play-eskb`, first / second match: 281 / 351), `breakdown.py`:
-
-- To add (62 / 62): the ball seen under half of ±0.4 s 30 / 39; ball seen, no contact 16 / 13; outside every window 8 / 2
-  (26 / 53 before); a contact with no player at the ball 5 / 6.
-- To remove 47 / 74, types 82 / 105, players 81 / 103, winners 9 / 7.
-
-1. A third reviewed match: the touch-type model and the play model both train on about 900-1,200 touches and 130-150 rallies
-   a match, and every threshold here was set on two matches.
-   Done: the third and fourth matches reviewed and held out ("The third match", "The fourth match"); the plan was, in this order:
-   - before any retraining, `bench.py freeze` then `bench.py score real` on it: the first numbers on a match nothing was tuned
-     or trained on (the play model's windows, `actions.SET_OVER_S`'s 1.3 s, the touch on a nameless piece of track);
-   - then the play model and the touch-type model trained on two matches and tested on the third, each way round, and
-     the final play weights trained on the three.
-2. The ball unseen around a touch (69 touches to add). The fine-tuned ball model is ruled out for good (the owner, 22 Nov:
-   3% fewer corrections, 1,075 -> 1,040 on three matches, not worth a second ball pass; "The third match"), in any variant:
-   never to be proposed again. The pretrained model on zoomed crops in the gaps 1,075 -> 1,157, dropped (15 Nov, same place).
-   The sound, the rally's order and looser hidden contacts dropped too (20 Nov): no lead left, not pursued (22 Nov).
-3. Done (12 Nov, evening): the block right after an attack. The blocks away from the net dropped (279 / 345, "Kept"); the
-   merged attack and block and the rest out of a rule's reach ("Tried and dropped", "The block right after an attack").
-4. Done (12 Nov): the play model on the Mac (M4 Pro, `play_device.py --cpu`, one minute of the first match): its GPU (MPS)
-   gives the processor's P(play) (0 clips of 233 differ) at 1.32 times the video's length, about 1 h 30 a match (10 min
-   on the 5080), the processor alone 2.66 times; a training step 8.6 s, about 5 hours for the 2000. No fix needed. The
-   weights came from the server's copy (`sync.merge_shared`, nothing sent).
-5. Done (20 Nov): a retrained play model is checked before it replaces the weights (`play_training.check`), as the learned
-   order is: the same training without the match the weights do not know yet, then that match's sure clips placed right by the
-   windows it moves (`playing.moved`, `added`) against the pipeline's windows with no model. The weights are trained on every
-   match only when it gains; else they stay, the matches are written in `refused.json` beside them and are not tried again
-   until another rally or match is checked. One training more (about 15 min on the 5080, hours on a Mac). Held out today
-   (clips placed right, no model -> model): third match 91.8% -> 93.9%, fourth 95.5% -> 96.7%; the first two, not held out,
-   96.6% -> 96.9% and 95.3% -> 96.8%.
-6. The play model on someone else's footage: its windows are worse on the one other match (`benchmarks/rallies/README.md`);
-   a threshold or uses set per footage, or training on more views, before it runs on anything but the footage it knows.
-7. Done (13 Nov, day): the two leads on the wrong names, the side check near the net and the attacker's hole, both dropped
-   offline ("The wrong names, again"). A rerun, when one is wanted: `bench.py run NAME MATCH --play runs/play-main/MATCH/play.npz`
-   through `flock /tmp/vb-rerun.lock`, then `score NAME MATCH --compare block-net`; about 3 min a match.
-
 ## Next (29 Nov)
 
 Run `nohold-28nov`, the four matches: 1,350 corrections, players 378, types 329, the rest (touches to add or remove,
@@ -692,7 +613,8 @@ winners) 643.
    video model of the toucher gains +11 to +20 of them, not built for now ("The learned order's wrong
    picks"), to reopen with more matches. Re-identification models were dropped end to end ("Re-identification").
 2. Each new reviewed match: `bench.py freeze`, then `bench.py score` held out before any retraining; the play model and the
-   learned order then retrain on it, each checked before it replaces its weights (item 5 of the 13 Nov list).
+   learned order then retrain on it, each checked before it replaces its weights (`play_training.check`, 20 Nov: held out, the third match's sure clips placed
+   right 91.8% -> 93.9%, the fourth's 95.5% -> 96.7%).
 3. Not pursued (22 Nov): the ball unseen around touches and how rallies end; only a new idea with a credible gain brings
    them back. The fine-tuned ball model is ruled out for good.
 4. The play model on someone else's footage: `state.md`, item 4.

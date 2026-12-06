@@ -316,7 +316,10 @@ here changes there too.
 - Any rally not joined can be deleted (the bin in its header; on one with no touch and no end said, "Supprimer" takes the
   place of "Valider"): saved at once, no play (`play`), or its split undone if the review started it. "Rétablir" takes it
   back until the apply.
-- A save failing, leaving (another tab, an action that reloads) asks before losing it (`useLeave`). Saved corrections not yet
+- Corrections not saved yet stay in the browser (`kept.ts`) through a restart of the app, a reload or a closed tab, and are
+  sent once the app answers; when the saved ones changed meanwhile (another window), "Reprendre les corrections non
+  enregistrées ?" asks. While the app restarts, a badge says so ("L'app redémarre…", `useAppDown`); still gone after a
+  minute, "Pas de réponse de l'app". Leaving with a save failed asks first (`useLeave`). Saved corrections not yet
   in the review's page show in the editor (the last report answer carries them all,
   `review_answers.superseded`).
 
