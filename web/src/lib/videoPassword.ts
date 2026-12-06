@@ -60,13 +60,15 @@ export function newPassword(): string {
 const TRIED = 3;
 
 /** Whether this browser's key opens the video of one of the matches in `folders` (each ending in /), newest first: the
- * server lets only the right key through, and redirects a folder without a video too. */
-export async function keyOpens(folders: string[]): Promise<boolean> {
+ * server lets only the right key through, and redirects a folder without a video too; null when the server never answered. */
+export async function keyOpens(folders: string[]): Promise<boolean | null> {
+  let answered = false;
   for (const folder of folders.slice(0, TRIED)) {
     const found = await fetch(`${folder}video/`, { method: 'HEAD', cache: 'no-store', redirect: 'manual' }).catch(() => null);
     if (found?.ok) {
       return true;
     }
+    answered ||= !!found;
   }
-  return false;
+  return answered ? false : null;
 }

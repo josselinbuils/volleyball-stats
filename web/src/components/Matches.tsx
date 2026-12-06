@@ -6,6 +6,7 @@ import type { Due } from '@/components/Update';
 import type { FirstState } from '@/components/Setup/helpers/setup';
 import { ClubBar } from '@/components/ClubBar';
 import { Season } from '@/components/Season/Season';
+import { SeasonUnlock } from '@/components/Season/SeasonUnlock';
 import { seasonTeams } from '@/components/Season/helpers/season';
 import { Swatch } from '@/components/Swatch';
 import { Settings } from '@/components/Settings';
@@ -69,7 +70,7 @@ export function useListTab<T extends string>(tabs: ListTab<T>[]): [T, (id: T) =>
 }
 
 /** The list's page: the club's band, the heading with `note` under it, then `children`. */
-export function ListPage({ club, note, children }: { club: Club | null; note?: ReactNode; children: ReactNode }) {
+export function ListPage({ club, note, action, children }: { club: Club | null; note?: ReactNode; action?: ReactNode; children: ReactNode }) {
   const { t } = useTranslation();
   const heading = t('matches.heading');
   useEffect(() => {
@@ -84,7 +85,12 @@ export function ListPage({ club, note, children }: { club: Club | null; note?: R
             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{heading}</h1>
             {note}
           </div>
-          {!club && <Settings />}
+          {(action || !club) && (
+            <div className="flex shrink-0 items-center gap-2">
+              {action}
+              {!club && <Settings />}
+            </div>
+          )}
         </header>
         {children}
       </main>
@@ -176,35 +182,47 @@ export function MatchCards({ matches, state }: { matches: ListedMatch[]; state?:
 
 /** Whether this browser holds the videos' password, which the season needs (the owner's rule): at once from its key, then
  * as the server tells (`keyOpens`). */
-function useVideoKey(matches: ListedMatch[]): boolean {
+function useVideoKey(matches: ListedMatch[]): [boolean, (open: boolean) => void] {
   const [open, setOpen] = useState(hasVideoKey);
   useEffect(() => {
     if (!hasVideoKey()) {
       return;
     }
     let current = true;
-    void keyOpens(matches.map((m) => m.path)).then((opens) => current && setOpen(opens));
+    void keyOpens(matches.map((m) => m.path)).then((opens) => current && setOpen(!!opens));
     return () => {
       current = false;
     };
   }, [matches]);
-  return open;
+  return [open, setOpen];
 }
 
 /** The online list of the match pages, newest first, each a card linking to it, and the season's tab when there is one
- * and the viewer holds the videos' password. */
+ * and the viewer holds the videos' password, else a button asking it. */
 export function Matches({ matches, club }: MatchList) {
   const { t } = useTranslation();
-  const open = useVideoKey(matches);
+  const [open, setOpen] = useVideoKey(matches);
+  const season = seasonTeams(matches, club?.teams).length > 0;
   const tabs: ListTab<'matches' | 'season'>[] = [
     { id: 'matches', hash: '', label: t('matches.title') },
-    ...(open && seasonTeams(matches, club?.teams).length ? [{ id: 'season' as const, hash: '#saison', label: t('season.title') }] : []),
+    ...(open && season ? [{ id: 'season' as const, hash: '#saison', label: t('season.title') }] : []),
   ];
   const [picked, setTab] = useListTab(tabs);
   // A key the server turned down takes the season away.
   const tab = tabs.some((t) => t.id === picked) ? picked : 'matches';
+  // From the disk, no server checks a password.
+  const unlock = season && !open && location.protocol !== 'file:' && (
+    <SeasonUnlock
+      folders={matches.map((m) => m.path)}
+      onOpen={() => {
+        setOpen(true);
+        setTab('season');
+        history.replaceState(null, '', '#saison');
+      }}
+    />
+  );
   return (
-    <ListPage club={club}>
+    <ListPage club={club} action={unlock || undefined}>
       <ListTabs tabs={tabs} value={tab} onChange={setTab} />
       <p className="px-1 text-muted-foreground">{t(tab === 'season' ? 'season.intro' : 'matches.intro')}</p>
       {tab === 'season' ? <Season matches={matches} club={club?.teams} /> : <MatchCards matches={matches} />}

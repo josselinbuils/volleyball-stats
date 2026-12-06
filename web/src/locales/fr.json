@@ -1070,6 +1070,8 @@
   },
   "season": {
     "title": "Saison",
+    "unlock": "Entrez le mot de passe des vidéos.",
+    "open": "Ouvrir",
     "win": "Victoire",
     "loss": "Défaite",
     "draw": "Nul",

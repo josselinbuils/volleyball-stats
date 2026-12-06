@@ -144,7 +144,8 @@ a short how-to, its key point and a court diagram (players, the feeder, the ball
 "what cost the most points" rows and "Mon match" open them; written by Claude, checked by the owner (6 Dec).
 
 The list's Saison tab shows only with the video password's key (`Matches.tsx`: a stored key, checked with a request to up to
-3 matches' `video/`, `keyOpens`; a refused key hides it). Its "Ma saison" card, for the player picked (remembered by name
+3 matches' `video/`, `keyOpens`; a refused key hides it). Without it, a lock "Saison" button in the list's header asks the
+password (`SeasonUnlock`), kept for the whole site as a match page keeps it, and opens the tab. Its "Ma saison" card, for the player picked (remembered by name
 or jersey, `lib/mySeason.ts`, from "Mon match" too): their match pages' strengths added up over the season (2 at most), a tile per rating and per measure (points per set, the four
 ratings, serve and attack speed, jump), its last value, the change from the match before, a line through the matches
 (a dot's match and value on hover or focus), the speeds' record; then at most two goals to aim at (`goals`): the thing to

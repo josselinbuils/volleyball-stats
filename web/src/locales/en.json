@@ -1070,6 +1070,8 @@
   },
   "season": {
     "title": "Season",
+    "unlock": "Enter the videos' password.",
+    "open": "Open",
     "win": "Win",
     "loss": "Loss",
     "draw": "Draw",

@@ -24,7 +24,7 @@ describe('videoPassword', () => {
     expect(await keyOpens(['a/', 'b/', 'c/', 'd/'])).toBe(false);
     expect(asked.slice(2)).toEqual(['a/video/', 'b/video/', 'c/video/']);
     vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
-    expect(await keyOpens(['a/'])).toBe(false);
+    expect(await keyOpens(['a/'])).toBe(null);
   });
 
   it('makes new passwords of twelve readable letters', () => {
