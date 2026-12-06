@@ -26,6 +26,7 @@ from pathlib import Path
 
 import numpy as np
 
+from volleyball_stats import files
 from volleyball_stats.actions import LEAD_S, NET_M, Typed
 from volleyball_stats.court import LENGTH, WIDTH, Calibration
 from volleyball_stats.teams import parse_score
@@ -193,7 +194,7 @@ def points(typed: list[Typed], crossings: list[int], windows: list[tuple[int, in
 
 def write_points(path: Path, windows: list[tuple[int, int]], found: list[dict]) -> None:
     """points.csv: each rally's set, server, winner, reason and the score after it."""
-    with open(path, "w", newline="", encoding="utf-8") as f:
+    with files.replacing(path, newline="") as f:
         out = csv.writer(f)
         out.writerow(["start_frame", "end_frame", "set", "server", "winner", "reason", "score_1", "score_2"])
         for (start, end), p in zip(windows, found):

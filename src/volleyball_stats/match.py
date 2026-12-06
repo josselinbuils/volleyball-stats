@@ -474,8 +474,9 @@ def main() -> None:
         starts = teams.known_starts(out / "teams.json", sets)
     except ValueError:
         parser.error(f"Not set starts: {args.sets or out / 'teams.json'} (use m:ss or h:mm:ss, e.g. 0:00,24:10)")
+    fps = decode.fps(args.video)
     cap = cv2.VideoCapture(str(args.video))
-    fps, frame_count = cap.get(cv2.CAP_PROP_FPS), int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     cap.release()
     calibration = court.Calibration.load(args.court) if args.court else None
     try:
@@ -668,7 +669,7 @@ def main() -> None:
         tracks = {names[0]: counts[1], names[1]: counts[2]}
         text = report(args.video, fps, frame_count, windows, typed, crossings, timings, tracks, names, contact_teams, sets, settled["date"], settled["title"])
         text += "\n" + "\n".join(f"- {line}" for line in points.summary(found_points, settled["scores"])) + "\n"
-    (out / "report.md").write_text(text, encoding="utf-8")
+    files.write_text(out / "report.md", text)
     if args.players:
         analysis.write(out, made)
     print(text, end="")
