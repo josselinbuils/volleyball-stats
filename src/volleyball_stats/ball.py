@@ -22,6 +22,7 @@ from volleyball_stats import decode, files
 from volleyball_stats.vendor.wasb_hrnet import HRNet
 
 WEIGHTS_GDRIVE_ID = "1M9y4wPJqLc0K-z-Bo5DP8Ft5XwJuLqIS"
+WEIGHTS_SHA256 = "26a4e383bfae3216efacf1c6d89107512d580a84fbe125364e72f1cce558a048"
 WEIGHTS_PATH = Path("models/wasb_volleyball.pth.tar")
 WIDTH, HEIGHT = 512, 288
 WINDOW = 3
@@ -75,8 +76,7 @@ def load_model(device: str, path: Path = WEIGHTS_PATH) -> nn.Module:
     if not path.exists():
         import gdown
 
-        path.parent.mkdir(parents=True, exist_ok=True)
-        gdown.download(id=WEIGHTS_GDRIVE_ID, output=str(path), quiet=True)
+        files.fetched(path, WEIGHTS_SHA256, lambda to: gdown.download(id=WEIGHTS_GDRIVE_ID, output=str(to), quiet=True))
     model = HRNet(AttrDict(MODEL_CONFIG))
     state = torch.load(path, map_location="cpu", weights_only=True)["model_state_dict"]
     model.load_state_dict({k.removeprefix("module."): v for k, v in state.items()})

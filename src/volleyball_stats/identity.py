@@ -44,6 +44,7 @@ from volleyball_stats.teams import match_end, side_bounds, side_group
 
 REID = Path("models/osnet_ain_x1_0_msmt17.pth")
 REID_GDRIVE_ID = "1SigwBE6mPdqiJMqhuIY4aqC7--5CsMal"
+REID_SHA256 = "8a07e8da38946f7cee37f4561617bf8b6d2fe8f3a4027852893ea092e46d919f"
 REID_SIZE = (128, 256)
 MEAN, STD = np.array([0.485, 0.456, 0.406]), np.array([0.229, 0.224, 0.225])
 # Weight of the box halves' embeddings next to the whole box's; three 512-d parts.
@@ -210,8 +211,7 @@ def load_reid(device: str, path: Path = REID):
     if not path.exists():
         import gdown
 
-        path.parent.mkdir(parents=True, exist_ok=True)
-        gdown.download(id=REID_GDRIVE_ID, output=str(path), quiet=True)
+        files.fetched(path, REID_SHA256, lambda to: gdown.download(id=REID_GDRIVE_ID, output=str(to), quiet=True))
     state = {k.removeprefix("module."): v for k, v in torch.load(path, map_location="cpu", weights_only=True).items()}
     model = osnet_ain_x1_0(num_classes=state["classifier.weight"].shape[0], pretrained=False)
     model.load_state_dict(state)

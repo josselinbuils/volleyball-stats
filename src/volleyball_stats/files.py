@@ -113,6 +113,26 @@ def write_bytes(path: Path, data: bytes) -> None:
         f.write(data)
 
 
+def fetched(path: Path, sha256: str, download: Callable[[Path], object]) -> None:
+    """`path` downloaded by `download(to)` when missing, kept only with its bytes' SHA-256 `sha256`: a download cut or
+    changed on the way raises OSError, nothing kept."""
+    if path.exists():
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    try:
+        download(temporary)
+        digest = hashlib.sha256()
+        with open(temporary, "rb") as f:
+            while chunk := f.read(1 << 20):
+                digest.update(chunk)
+        if digest.hexdigest() != sha256:
+            raise OSError(f"{path.name}: the download is not the expected file")
+        replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def aliases(match: Path) -> list[str]:
     """The names `match` had before (rename.py), which viewers' reports and choices may still carry."""
     path = match / SOURCE
