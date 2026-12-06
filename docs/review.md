@@ -20,9 +20,9 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   démarrage" is ticked (`outputs/network.json`), no code (the owner's calls, 16 Nov): the server starts again listening on
   every address and takes requests named by an IP address, a `.local` name or the machine's name (any other name stays
   out: a site rebinding its domain to this machine), other sites' requests still refused. The dialog gives the address
-  to type there. Under WSL, "Configurer Windows" first sets `networkingMode=mirrored` in `.wslconfig` (its old copy
-  `.wslconfig.bak`) and adds WSL's firewall rule for the port (`New-NetFirewallHyperVRule`, an administrator's approval
-  asked), then the computer restarts.
+  to type there. Under WSL, "Configurer Windows" first adds WSL's firewall rule for the port (`New-NetFirewallHyperVRule`,
+  an administrator's approval asked), then once it is in sets `networkingMode=mirrored` in `.wslconfig` (its old copy
+  `.wslconfig.bak`), then the computer restarts.
 - `uv run stats stop` refuses while an apply runs (`curl -s 127.0.0.1:8765/progress` gives `{}` once none does).
 - A run (an apply, the films, an upload) holds the review's lock until it ends, but nothing waits on it: a page opened
   meanwhile gets the review as the run started (`at_start`, `running` naming its request), follows its progress and
