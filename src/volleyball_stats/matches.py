@@ -1140,26 +1140,30 @@ def main() -> None:
         if not found and not (args.code and config):
             told.stopped.set()
             return None
-        for k, (match, video, court, c) in enumerate(found):
-            if match.name in encode:
-                told.start(f"copies:{match.name}")
-                ensure_review_page(match, video, court, args.theme)
-                found[k] = (match, video, court, add_copies(match, video, told.share_of_stage))
-        for match, video, court, _ in found:
-            if match.name in filmed:
-                told.start(f"films:{match.name}")
-                film.build(match, video, court, share=told.share_of_stage)
-        told.start("mirror")
-        from volleyball_stats import hosted
+        try:
+            for k, (match, video, court, c) in enumerate(found):
+                if match.name in encode:
+                    told.start(f"copies:{match.name}")
+                    ensure_review_page(match, video, court, args.theme)
+                    found[k] = (match, video, court, add_copies(match, video, told.share_of_stage))
+            for match, video, court, _ in found:
+                if match.name in filmed:
+                    told.start(f"films:{match.name}")
+                    film.build(match, video, court, share=told.share_of_stage)
+            told.start("mirror")
+            from volleyball_stats import hosted
 
-        # Each page as the upload begins: a change made while it runs stays late. One pulled from the other machine comes
-        # without it: made first, its upload is recorded too.
-        for match, video, court, _ in found:
-            ensure_review_page(match, video, court, args.theme)
-        taken = {m: hosted.page_taken(m) for m, *_ in found}
-        if config:
-            mirror(config, told.share_of_stage)
-        host_all(found, args.theme, mirrored=config is not None, told=told, config=config)
+            # Each page as the upload begins: a change made while it runs stays late. One pulled from the other machine comes
+            # without it: made first, its upload is recorded too.
+            for match, video, court, _ in found:
+                ensure_review_page(match, video, court, args.theme)
+            taken = {m: hosted.page_taken(m) for m, *_ in found}
+            if config:
+                mirror(config, told.share_of_stage)
+            host_all(found, args.theme, mirrored=config is not None, told=told, config=config)
+        finally:
+            # A step failing before the upload stops telling its share, as the upload does.
+            told.stopped.set()
         for match, page in taken.items():
             hosted.record_hosted(match, page)
         return None

@@ -134,15 +134,19 @@ def copied(command: list[str], expected: float, stages: jobs.Stages) -> None:
     process = subprocess.Popen([*command[:1], "-progress", "pipe:1", "-nostats", *command[1:]], stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
     first = stages.plan[0]
     stages.start(first)
-    for line in process.stdout:
-        key, _, value = line.strip().partition("=")
-        if key == "out_time_us" and value.isdigit() and expected > 0:
-            stages.share_of_stage(int(value) / 1e6 / expected)
-            # Written to the end: the index moves to the front.
-            if int(value) / 1e6 >= expected - 1 and stages.key == first:
-                stages.start("index")
-    if process.wait():
-        raise subprocess.CalledProcessError(process.returncode, command)
+    try:
+        for line in process.stdout:
+            key, _, value = line.strip().partition("=")
+            if key == "out_time_us" and value.isdigit() and expected > 0:
+                stages.share_of_stage(int(value) / 1e6 / expected)
+                # Written to the end: the index moves to the front.
+                if int(value) / 1e6 >= expected - 1 and stages.key == first:
+                    stages.start("index")
+        if process.wait():
+            raise subprocess.CalledProcessError(process.returncode, command)
+    finally:
+        # A failed try stops telling its share: else it goes on beside the copy made instead, the bar jumping between them.
+        stages.stopped.set()
     stages.start(None)
 
 
