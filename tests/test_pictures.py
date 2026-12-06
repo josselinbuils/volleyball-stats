@@ -7,6 +7,22 @@ import pytest
 from volleyball_stats import pictures
 
 
+@pytest.fixture(autouse=True)
+def no_models(monkeypatch):
+    """The pose, re-identification and looks models left out (their 15 s to load, the looks' a download): on the tests'
+    plain frames they find nobody and everyone looks alike, as the stubs say."""
+
+    def describe(crops, model, device):
+        return np.ones((len(crops), 64), np.float32) / 8
+
+    def looks(shots):
+        return [(0.0, 0.0, 0.0, 0, None, cv2.cvtColor(p, cv2.COLOR_BGR2LAB).reshape(-1, 3).mean(0).tolist()) for p, _ in shots]
+
+    monkeypatch.setattr(pictures, "looks", looks)
+    monkeypatch.setattr(pictures, "LOADED_REID", [None, "cpu", describe])
+    monkeypatch.setattr(pictures.likeness, "model", lambda: None)
+
+
 class TestPhotos:
     @staticmethod
     def match(tmp_path):
