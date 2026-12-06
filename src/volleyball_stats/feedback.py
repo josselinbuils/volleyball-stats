@@ -1,7 +1,7 @@
 """Viewers' reports of what is wrong in a match page's moments (web.py --feedback), from the hosting's
 log: one JSON object a line, the body the page sent in its "report". Listed by match, then time.
 
-    scp -i ~/.ssh/id_ed25519_ovh root@<OVH IP>:/home/ubuntu/docker/volleyball-stats/feedback/feedback.log outputs/feedback/feedback.log
+    scp -i ~/.ssh/KEY root@SERVER:/PATH/volleyball-stats/feedback/feedback.log outputs/feedback/feedback.log
     uv run python -m volleyball_stats.feedback outputs/feedback/feedback.log
 """
 
