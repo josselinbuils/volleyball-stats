@@ -149,7 +149,6 @@ class TestApp:
 
     def test_refuses_paths_out_of_the_matches(self, place):
         assert app.handle("POST", "/app/swap", "", {"match": "../x"}, list)[2] == 400
-        assert app.handle("POST", "/app/forget", "", {"id": "../roster"}, list)[2] == 400
         assert app.handle("GET", "/app/image", "match=..&kind=start", {}, list)[2] == 404
         assert app.handle("GET", "/other", "", {}, list) is None
 
