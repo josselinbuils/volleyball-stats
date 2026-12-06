@@ -28,13 +28,13 @@ class TestLayout:
 
 
     def test_shifts_laetitias_block_inside_and_sends_the_line_digger_deep_on_the_line(self):
-        found = defense.layout("laeticia", 3.0, True)
+        found = defense.layout("laetitia", 3.0, True)
 
         assert [(depth, round(x, 2), p) for depth, x, p in found[:2]] == [(0.5, 1.35, 3), (0.5, 2.25, 2)]
         assert (6.05, 3.9, 1) in found and (2.4, -0.4, 4) in found
         # Mirrored, the line digger is 5; through the middle under a double block, 4 drops off alone.
-        assert (6.05, -3.9, 5) in defense.layout("laeticia", -3.0, True)
-        assert sorted(p for _, _, p in defense.layout("laeticia", 0.5, True)) == [1, 2, 3, 4, 5, 6]
+        assert (6.05, -3.9, 5) in defense.layout("laetitia", -3.0, True)
+        assert sorted(p for _, _, p in defense.layout("laetitia", 0.5, True)) == [1, 2, 3, 4, 5, 6]
 
 
 class TestAssign:
@@ -61,5 +61,5 @@ class TestTable:
         assert found["attackers"]["right"] == 3.0
         assert found["spots"]["perimeter"]["right"]["1"][2:6] == [0.5, 3.0, 3.0, 1.5]
         # Laëtitia's block 0.8 m inside it, 2 near the line behind it; six spots in each.
-        assert found["spots"]["laeticia"]["right"]["1"][2:6] == [0.5, 2.2, 2.5, 3.6]
+        assert found["spots"]["laetitia"]["right"]["1"][2:6] == [0.5, 2.2, 2.5, 3.6]
         assert all(len(spots) == 12 for mode in found["spots"].values() for side in mode.values() for spots in side.values())

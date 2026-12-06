@@ -17,6 +17,8 @@ const HIT_DEPTH = -1;
 const NOBODY = 'nobody';
 // Where the setter plays in front: the team's at 2, else at 3.
 const SETTERS = [2, 3];
+// A mode's name in pages made before 6 Dec.
+const RENAMED: Record<string, string> = { laeticia: 'laetitia' };
 
 /** A defence system, the setter's position and, if picked, one of `g`'s players; a card per side the other team attacks from and block, with
  * every position's spot in the system and, where the player defended there, their usual place at each position. */
@@ -41,7 +43,7 @@ export function Placement({ g, contacts }: { g: Group; contacts: Contact[] }) {
           <SelectContent>
             {match.defense.modes.map((m, n) => (
               <SelectItem key={m} value={String(n)}>
-                {t(`coach.placement.modes.${m}`)}
+                {t(`coach.placement.modes.${RENAMED[m] ?? m}`)}
               </SelectItem>
             ))}
           </SelectContent>

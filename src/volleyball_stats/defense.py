@@ -8,7 +8,7 @@ import itertools
 
 import numpy as np
 
-MODES = ("perimeter", "laeticia", "up", "rotation")
+MODES = ("perimeter", "laetitia", "up", "rotation")
 # The positions in court order: the front row left to right, then the back row.
 POSITIONS = (4, 3, 2, 5, 6, 1)
 # Where an attack comes from on each side, as the page draws it: metres toward the defenders' right.
@@ -63,7 +63,7 @@ def layout(mode: str, across: float, double: bool) -> list[Spot]:
         return [(depth, -x, MIRRORED.get(p, p)) for depth, x, p in layout(mode, -across, double)]
     middle = across <= MIDDLE_M
     front = block(across, double)
-    if mode == "laeticia":
+    if mode == "laetitia":
         if middle:
             return front + [s for s in LAETITIA["middle"] if s[2] not in {b[2] for b in front}]
         return [(depth, x - INSIDE[double], p) for depth, x, p in front] + LAETITIA["double" if double else "single"]
