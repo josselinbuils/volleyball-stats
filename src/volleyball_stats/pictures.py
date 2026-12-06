@@ -60,7 +60,9 @@ BUST, HEADROOM, KEYPOINT = 0.55, 0.08, 0.5
 # into UPSCALER, and brought back to PHOTO_PX tall.
 UPSCALER = Path("models/4xNomosWebPhoto_RealPLKSR.safetensors")
 SMEARS, CLEAN = 120, 200
-UPSCALER_URL = "https://huggingface.co/Phips/4xNomosWebPhoto_RealPLKSR/resolve/main/4xNomosWebPhoto_RealPLKSR.safetensors"
+UPSCALER_URL = "https://huggingface.co/Phips/4xNomosWebPhoto_RealPLKSR/resolve/49d5da19489e645e870eb076ea84815471f27ef4/4xNomosWebPhoto_RealPLKSR.safetensors"
+# Its bytes' SHA-256: a download cut or changed on the way is never loaded.
+UPSCALER_SHA256 = "9be0228f98156a100d6636d99b373ed2785b999723f9adc4cca504329ab157f2"
 # Last, the gym's yellow cast taken off by WARMTH of a gray world balance, local contrast (CLAHE at
 # CONTRAST), and, without the upscaler, sharpened by SHARPEN (unsharp mask).
 WARMTH, CONTRAST, SHARPEN = 0.35, 1.5, 0.4
@@ -119,8 +121,11 @@ def upscaler() -> tuple | None:
     try:
         if not UPSCALER.exists():
             UPSCALER.parent.mkdir(parents=True, exist_ok=True)
-            with urllib.request.urlopen(UPSCALER_URL, context=updates.tls()) as response:
-                files.write_bytes(UPSCALER, response.read())
+            with urllib.request.urlopen(UPSCALER_URL, context=updates.tls(), timeout=60) as response:
+                data = response.read()
+            if hashlib.sha256(data).hexdigest() != UPSCALER_SHA256:
+                return None
+            files.write_bytes(UPSCALER, data)
     except OSError:
         return None
     from spandrel import ModelLoader
@@ -179,9 +184,10 @@ def looks(pictures: list[tuple[np.ndarray, tuple]]) -> list[tuple[float, float, 
     the keypoints; the variance of the Laplacian (of the `bust`); the other people found as large as OTHER of the box; the
     nose's y and the shoulders' middle x and y, None unless all three are seen (KEYPOINT); the mean
     Lab colour of their top (the box's rows from a fifth to under half its height, its middle half)."""
-    from ultralytics import YOLO
-
     from volleyball_stats.actions import POSE_MODEL
+    from volleyball_stats.tools import yolo
+
+    YOLO = yolo()
 
     model, out = YOLO(str(POSE_MODEL)), []
     for (picture, box), found in zip(pictures, model.predict([p for p, _ in pictures], imgsz=384, verbose=False, stream=True)):

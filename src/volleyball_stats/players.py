@@ -71,8 +71,9 @@ def on_court(court: np.ndarray, end: float = END_MARGIN, side: float = SIDE_MARG
 
 
 def load_model(path: Path = MODEL):
-    from ultralytics import YOLO
+    from volleyball_stats.tools import yolo
 
+    YOLO = yolo()
     path.parent.mkdir(parents=True, exist_ok=True)
     return YOLO(str(path))
 

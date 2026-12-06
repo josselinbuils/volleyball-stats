@@ -369,8 +369,9 @@ def mark_relances(video: Path, typed: list[Typed], fps: float, cache: Path | Non
         nonlocal model, fresh
         if str(frame) not in kept:
             if model is None:
-                from ultralytics import YOLO
+                from volleyball_stats.tools import yolo
 
+                YOLO = yolo()
                 model = YOLO(str(POSE_MODEL))
             image = images.get(frame)
             found = model.predict(image, imgsz=1280, conf=0.25, verbose=False)[0].boxes.xyxy.cpu().numpy() if image is not None else np.empty((0, 4))

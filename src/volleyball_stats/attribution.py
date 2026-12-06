@@ -222,8 +222,9 @@ def by_wrists(
     posed = lambda kind, found: len(found) >= 2 and (learned is not None or kind in BELOW_HEAD)  # noqa: E731
     wanted = [(frame, x, y) for (frame, x, y, kind, _), found in zip(typed, candidates) if posed(kind, found) and f"{frame}:{x}:{y}" not in kept]
     if wanted:
-        from ultralytics import YOLO
+        from volleyball_stats.tools import yolo
 
+        YOLO = yolo()
         kept.update(poses_of(YOLO(str(POSE_MODEL)), video, wanted, share))
         if cache:
             files.write_text(cache, json.dumps(kept, separators=(",", ":")))

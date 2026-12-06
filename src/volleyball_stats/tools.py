@@ -50,6 +50,26 @@ BUILDS = {
 PROGRAMS = ("ffmpeg", "ffprobe")
 
 
+def quiet() -> None:
+    """The libraries told to install nothing by themselves and to send no usage report (Ultralytics' own: `yolo`)."""
+    os.environ.setdefault("YOLO_AUTOINSTALL", "false")
+    os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+
+
+def yolo():
+    """Ultralytics' YOLO, its usage reports to Ultralytics (on by default) off."""
+    from ultralytics import YOLO
+
+    try:
+        from ultralytics.utils.events import events
+
+        events.enabled = False
+    except ImportError:
+        # Another version: its reports as it sends them.
+        pass
+    return YOLO
+
+
 def add_to_path() -> None:
     """DIR's programs before the system's."""
     if BIN.is_dir() and str(BIN) not in os.environ.get("PATH", "").split(os.pathsep):
