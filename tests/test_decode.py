@@ -8,6 +8,15 @@ import pytest
 from volleyball_stats import decode
 from volleyball_stats.decode import SEEK, frame_at, frames, frames_at, scaled
 
+# OpenCV's pixels to 3 levels in 255: Apple chips' ffmpeg turns YUV into BGR its own way (the app's 9.1 against OpenCV's 7.1,
+# by up to 3 levels on 87% of the pixels), where x86's gives them exactly. Another colour matrix, range or frame is
+# tens of levels away.
+NEAR = 3
+
+
+def like_opencv(found, expected) -> bool:
+    return found.shape == expected.shape and int(np.abs(found.astype(int) - expected.astype(int)).max()) <= NEAR
+
 
 def test_nvenc_is_false_for_an_encoder_ffmpeg_lacks():
     assert decode.nvenc("nonexistent") is False
@@ -45,7 +54,7 @@ class TestFrames:
         found = list(frames(path))
 
         assert len(found) == len(expected) == 12
-        assert all(np.array_equal(a, b) for a, b in zip(found, expected))
+        assert all(like_opencv(a, b) for a, b in zip(found, expected))
 
     def test_scales_down_and_stops_ffmpeg_when_the_reader_stops(self, tmp_path, monkeypatch):
         # More frames than the pipe holds: ffmpeg waits for the reader until it is stopped.
@@ -71,7 +80,7 @@ class TestFrames:
         found = list(frames_at(path, [7, 2, 3, 7]))
 
         assert [index for index, _ in found] == [2, 3, 7]
-        assert all(np.array_equal(image, expected[index]) for index, image in found)
+        assert all(like_opencv(image, expected[index]) for index, image in found)
 
     def test_frames_at_stops_ffmpeg_after_the_last_wanted_frame(self, tmp_path, monkeypatch):
         started, popen = [], subprocess.Popen
@@ -87,7 +96,7 @@ class TestFrames:
         found = list(frames_at(path, [3, SEEK + 10, SEEK + 12]))
 
         assert [index for index, _ in found] == [3, SEEK + 10, SEEK + 12]
-        assert all(np.array_equal(image, expected[index]) for index, image in found)
+        assert all(like_opencv(image, expected[index]) for index, image in found)
 
     def test_frames_at_selects_scattered_frames_in_one_run_and_after_a_seek(self, tmp_path):
         path = self.video(tmp_path, 80)
@@ -97,9 +106,9 @@ class TestFrames:
         found = list(frames_at(path, wanted))
 
         assert [index for index, _ in found] == wanted
-        assert all(np.array_equal(image, expected[index]) for index, image in found)
+        assert all(like_opencv(image, expected[index]) for index, image in found)
         assert [index for index, _ in frames_at(path, [40, 42, 45])] == [40, 42, 45]
-        assert all(np.array_equal(image, expected[index]) for index, image in frames_at(path, [40, 42, 45]))
+        assert all(like_opencv(image, expected[index]) for index, image in frames_at(path, [40, 42, 45]))
 
     def test_frames_at_restarts_after_selected_runs(self, tmp_path, monkeypatch):
         path = self.video(tmp_path, 30)
@@ -111,7 +120,7 @@ class TestFrames:
         found = list(frames_at(path, [1, 2, 5, 8, 9, 20]))
 
         assert [index for index, _ in found] == [1, 2, 5, 8, 9, 20]
-        assert all(np.array_equal(image, expected[index]) for index, image in found)
+        assert all(like_opencv(image, expected[index]) for index, image in found)
         assert len([p for p in started if "rawvideo" in p.args]) == 2
 
     def test_frames_at_stops_at_the_video_s_end(self, tmp_path):
@@ -124,7 +133,7 @@ class TestFrames:
         subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-vf", "setpts='if(gte(N,20),PTS+0.4/TB,PTS)'", "-fps_mode", "passthrough", "-c:v", "libx264", "-crf", "0", str(irregular)], check=True)
         assert decode.timestamps(irregular)[20] - decode.timestamps(irregular)[19] > 0.3
         expected = self.expected(irregular)
-        assert np.array_equal(frame_at(irregular, 30), expected[30])
+        assert like_opencv(frame_at(irregular, 30), expected[30])
 
     def test_from_a_frame_of_a_video_cut_without_re_encoding_gives_that_of_a_decoding_from_the_start(self, tmp_path):
         source, cut = tmp_path / "source.mp4", tmp_path / "cut.mp4"
@@ -156,7 +165,7 @@ class TestApart:
         found = dict(decode.frames_apart(path, [0, 3, 17, 18, 39], workers=3))
 
         assert sorted(found) == [0, 3, 17, 18, 39]
-        assert all(np.array_equal(found[f], expected[f]) for f in found)
+        assert all(like_opencv(found[f], expected[f]) for f in found)
 
 
 def test_frames_apart_keeps_within_limit_readers(monkeypatch):
