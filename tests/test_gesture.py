@@ -171,3 +171,16 @@ class TestWeights:
         monkeypatch.setenv(gesture.OVERRIDE, str(tmp_path / "held"))
         assert gesture.weights(match) == tmp_path / "held" / "a"
         assert gesture.weights(tmp_path / "matches" / "b") == tmp_path / "held"
+
+    def test_weights_that_cannot_be_read_leave_the_rules_types(self, tmp_path, monkeypatch):
+        match = tmp_path / "matches" / "a"
+        match.mkdir(parents=True)
+        (match / gesture.FILE).write_text("{}", encoding="utf-8")
+        (tmp_path / gesture.WEIGHTS).mkdir(parents=True)
+        (tmp_path / gesture.WEIGHTS / gesture.MODEL).write_bytes(b"cut short")
+        typed = [(10, 0.5, 0.5, "pass", None)]
+        said = []
+
+        kept = gesture.retype(tmp_path / "v.mp4", match, typed, [None], [(0, 100)], [], None, {}, 50.0, told=said.append)
+
+        assert kept == typed and not (match / gesture.FILE).exists() and "rules' types kept" in said[0]
