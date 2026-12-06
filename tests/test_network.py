@@ -1,4 +1,7 @@
 import json
+import subprocess
+
+import pytest
 
 from volleyball_stats import network
 from volleyball_stats.network import mirrored_config, named_here
@@ -60,3 +63,17 @@ def test_state_names_the_address_only_where_it_is_reachable(tmp_path, monkeypatc
     assert network.state(tmp_path, 8765)["url"] == "http://192.168.1.20:8765/"
     monkeypatch.setattr(network, "wsl_mode", lambda: None)
     assert json.loads(json.dumps(network.state(tmp_path, 8765)))["url"] == "http://192.168.1.20:8765/"
+
+
+def test_wsl_set_up_for_the_network_only_once_the_firewall_rule_is_in(tmp_path, monkeypatch):
+    config = tmp_path / ".wslconfig"
+    config.write_text("[wsl2]\nmemory=16GB\n")
+    monkeypatch.setattr(network, "wsl_config", lambda: config)
+    code = [1]
+    monkeypatch.setattr(network.subprocess, "run", lambda cmd, **_: subprocess.CompletedProcess(cmd, code[0], "", "refused"))
+    with pytest.raises(OSError, match="refused"):
+        network.configure_windows(8765)
+    assert config.read_text() == "[wsl2]\nmemory=16GB\n"
+    code[0] = 0
+    network.configure_windows(8765)
+    assert "networkingMode=mirrored" in config.read_text()

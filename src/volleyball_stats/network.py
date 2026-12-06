@@ -145,21 +145,24 @@ def configure_windows(port: int) -> None:
     path = wsl_config()
     if path is None:
         raise OSError("no .wslconfig found")
-    text = path.read_text(encoding="utf-8") if path.exists() else ""
-    if text:
-        files.write_text(path.with_name(".wslconfig.bak"), text)
-    files.write_text(path, mirrored_config(text))
+    # The administrator's PowerShell stops at its first error and gives its code back (else the rule not made, or the
+    # approval refused, passed for done); WSL's setting changed only once the rule is in.
     rule = (
+        f"`$ErrorActionPreference = 'Stop'; "
         f"Remove-NetFirewallHyperVRule -Name {RULE} -ErrorAction SilentlyContinue; "
         f"New-NetFirewallHyperVRule -Name {RULE} -DisplayName 'Volleyball stats review' -Direction Inbound "
         f"-VMCreatorId '{WSL_VM}' -Protocol TCP -LocalPorts {int(port)} -Action Allow"
     )
     run = subprocess.run(
-        ["powershell.exe", "-NoProfile", "-Command", f"Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-Command',\"{rule}\""],
+        ["powershell.exe", "-NoProfile", "-Command", f"$ErrorActionPreference = 'Stop'; $p = Start-Process powershell -Verb RunAs -PassThru -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-Command',\"{rule}\"; exit $p.ExitCode"],
         capture_output=True, text=True, timeout=300, encoding="utf-8", errors="replace",
     )
     if run.returncode:
         raise OSError(run.stderr.strip() or "the firewall rule was not added")
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    if text:
+        files.write_text(path.with_name(".wslconfig.bak"), text)
+    files.write_text(path, mirrored_config(text))
 
 
 def state(outputs: Path, port: int) -> dict:
