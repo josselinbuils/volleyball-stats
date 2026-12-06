@@ -5,7 +5,7 @@ import subprocess
 import numpy as np
 import pytest
 
-from volleyball_stats import film, web
+from volleyball_stats import film, fonts, web
 
 
 def contact(i, t, kind, person, g=1, result="play", rally=0, **more):
@@ -380,3 +380,23 @@ class TestFrames:
         path = film.holds(np.array([0.0, 2.0, -2.0, 1.0, 20.0, 40.0]), 5.0)
         assert np.ptp(path[:4]) < 3
         assert path[-1] > 30
+
+
+class TestFonts:
+    def test_the_mac_s_font_first_then_its_stand_ins_then_opencv_s_own(self, tmp_path, monkeypatch):
+        mac, windows, linux = tmp_path / "mac", tmp_path / "windows", tmp_path / "linux"
+        (linux / "liberation").mkdir(parents=True)
+        (linux / "liberation" / "LiberationSans-Bold.ttf").write_bytes(b"")
+        windows.mkdir()
+        (windows / "bahnschrift.ttf").write_bytes(b"")
+        monkeypatch.setattr(fonts, "folders", lambda: [(mac, False), (windows, False), (linux, True)])
+        fonts.path.cache_clear()
+
+        assert fonts.path("DIN Alternate Bold.ttf") == str(windows / "bahnschrift.ttf")
+        assert fonts.path("Arial Bold.ttf") == str(linux / "liberation" / "LiberationSans-Bold.ttf")
+        assert fonts.path("Arial Bold Italic.ttf") is None
+        mac.mkdir()
+        (mac / "Arial Bold.ttf").write_bytes(b"")
+        fonts.path.cache_clear()
+        assert fonts.path("Arial Bold.ttf") == str(mac / "Arial Bold.ttf")
+        fonts.path.cache_clear()
