@@ -28,9 +28,9 @@ class TestJobs:
         assert failed["failed"] == "one" and failed["error"]
 
     def test_tells_progress_and_stage(self):
-        assert jobs.progress("::stage tracking\n::progress 0.25\n") == (0.25, "tracking")
-        assert jobs.progress("::progress 0.9\n::stage rallies\n") == (None, "rallies")
-        assert jobs.progress("frame=1 time=00:01:30.00 bitrate", total_s=180) == (0.5, None)
+        assert jobs.told("::stage tracking\n::progress 0.25\n") == {"stage": "tracking", "progress": 0.25}
+        assert jobs.told("::progress 0.9\n::stage rallies\n") == {"stage": "rallies", "progress": None}
+        assert jobs.told("frame=1 time=00:01:30.00 bitrate", total_s=180) == {"stage": None, "progress": 0.5}
 
     def test_reads_the_stage_s_share_and_the_time_left_a_command_tells(self):
         found = jobs.told("::stage wrists\n::progress 0.6200 part=0.400 left=1234\n")

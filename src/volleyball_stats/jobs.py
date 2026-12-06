@@ -338,12 +338,6 @@ def told(text: str, total_s: float | None = None) -> dict:
     return found
 
 
-def progress(text: str, total_s: float | None = None) -> tuple[float | None, str | None]:
-    """The last progress (0-1) and stage a log tells (`told`)."""
-    found = told(text, total_s)
-    return found["progress"], found["stage"]
-
-
 def error_of(text: str) -> str | None:
     """The line saying why a command failed: its last one."""
     lines = [line.strip() for line in text.split("\n") if line.strip() and not line.startswith(("::", "frame=", "size="))]

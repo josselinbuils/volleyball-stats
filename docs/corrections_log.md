@@ -401,7 +401,7 @@ each), so about 5 of 1,501 at best: dropped.
 ### A renamed player in the truth (20 Nov)
 
 The first two matches' 20 Nov runs said 328 and 432 corrections against 273 and 332 on 15 Nov, players 72 -> 126 and
-92 -> 192: "Laëticia", renamed "Laëtitia" in the review after the freeze (11 Nov), stood in their `truth.json` on 56 and 107
+92 -> 192: a player's name, its spelling corrected in the review after the freeze (11 Nov), stood in their `truth.json` on 56 and 107
 named touches, which the runs' names no longer matched (48 and 92 counted wrong). The scorer now takes the truth's `renames`
 (`{"old": "new"}`, set on both, applied unless the run still knows the old name) and warns of a truth name no player of the
 run bears (`bench.unknown_names`). Rescored: `both-20nov` 281 and 338 (players 79, 98), the four 1,501 (types 447, players

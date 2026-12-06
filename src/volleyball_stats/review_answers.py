@@ -375,11 +375,6 @@ def path(links: dict, starts: set, goals: set) -> list[tuple]:
     return []
 
 
-def chain(links: dict, starts: set, goals: set) -> list[str]:
-    """The answers (ids, in order) along the shortest path of `links` between `starts` and `goals`."""
-    return list(dict.fromkeys(a for _, a in path(links, starts, goals) if a))
-
-
 def meeting(steps: list[tuple]) -> list:
     """The nodes of a path where two different answers meet: a piece each says is someone, most
     likely showing both."""
