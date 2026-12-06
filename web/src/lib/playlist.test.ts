@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Contact, Rally } from '@/lib/match';
 import type { TFunction } from 'i18next';
 import type { Format } from '@/lib/format';
-import { clipLabel, contactClips, rallyAt, rallyClips, rallyNear, rallyReported } from '@/lib/playlist';
+import { clipLabel, contactClips, matchTime, rallyAt, rallyClips, rallyNear, rallyReported } from '@/lib/playlist';
 
 describe('contactClips', () => {
   // The player's key is their number here.
@@ -75,6 +75,20 @@ describe('rallyClips', () => {
       expect(rallyNear(rallies, 90)?.i).toBe(1);
       expect(rallyNear([], 5)).toBeUndefined();
     });
+  });
+});
+
+describe('matchTime', () => {
+  it("gives a shorter video's moment on the match's own time, by its rally", () => {
+    const rallies = [
+      { start: 10, end: 20, real: [100, 112] as [number, number] },
+      { start: 22, end: 30, real: [200, 208] as [number, number] },
+    ];
+    expect(matchTime(rallies, 13)).toBe(103);
+    expect(matchTime(rallies, 25)).toBe(203);
+    // Slowed down: never past its rally's end.
+    expect(matchTime([{ start: 10, end: 30, real: [100, 112] }], 29)).toBe(112);
+    expect(matchTime([{ start: 10, end: 20 }], 13)).toBe(13);
   });
 });
 
