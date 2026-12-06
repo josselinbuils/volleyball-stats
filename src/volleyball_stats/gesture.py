@@ -5,8 +5,9 @@ each match typed by a model trained on the other three, 18 to 33 more right type
 
 Without the weights the stage does not run and the types are the rules'. The weights sit beside the matches
 (`outputs/learned/gesture/`, shared by the backup as the play model's) and are trained on the matches whose every rally is
-checked (`gesture_training`). The clips are kept in `outputs/cache/gesture/` by contact and crop (4 to 6 GB a match, made
-again when missing: safe to delete), so a run again only cuts those of the contacts it moved.
+checked (`gesture_training`). The clips are kept in `outputs/cache/gesture/` by contact and crop (5 to 7 GB a match, made
+again when missing: safe to delete), so a run again only cuts those of the contacts it moved; cut again whole once
+the contacts moved away leave more than those asked.
 """
 
 import json
@@ -25,6 +26,8 @@ MODEL, CONFIG = "model.safetensors", "config.json"
 # trained without it, `gesture_training --held`).
 OVERRIDE = "GESTURE_WEIGHTS"
 CACHE = Path("cache") / "gesture"
+# The clips kept for a match cut again whole past this many times those asked.
+STALE = 2
 # Its base weights are CC BY-NC 4.0, as the play model's.
 BASE = "MCG-NJU/videomae-base-finetuned-kinetics"
 LABELS = ("serve", "pass", "dig", "set", "attack", "block", "relance", "floor", "net", "none")
@@ -186,6 +189,9 @@ def clips(video: Path, rows: list[dict], folder: Path, share: jobs.Share = jobs.
     index, data = folder / "index.json", folder / "clips.u8"
     made = {"size": video.stat().st_size, "time": int(video.stat().st_mtime)}
     keys = known(video, folder)
+    # The clips of contacts moved away by the runs again, never asked any more: the file only grows else.
+    if len(keys) > STALE * len(rows):
+        keys = {}
     shape, nbytes = CLIP, NBYTES
     missing = {key(t): t for t in rows if key(t) not in keys}
     if missing:

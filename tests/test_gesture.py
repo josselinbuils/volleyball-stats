@@ -107,6 +107,18 @@ class TestClips:
         assert len(asked) == 3 and store.shape[0] == 1
 
 
+    def test_cut_again_whole_once_the_clips_no_longer_asked_outnumber_the_others(self, tmp_path, monkeypatch):
+        video = tmp_path / "match.mp4"
+        video.write_bytes(b"video")
+        monkeypatch.setattr(decode, "frames_apart", lambda path, wanted, workers=None: ((f, np.full((2160, 3840, 3), 9, np.uint8)) for f in sorted(set(wanted))))
+        rows, cache = table(), tmp_path / "cache"
+        gesture.clips(video, rows, cache)
+
+        store, at = gesture.clips(video, rows[:1], cache)
+
+        assert store.shape[0] == 1 and len(gesture.known(video, cache)) == 1 and (cache / "clips.u8").stat().st_size == gesture.NBYTES
+
+
 RALLIES = [{"key": 1, "start": 2.0, "end": 8.0}]
 
 
