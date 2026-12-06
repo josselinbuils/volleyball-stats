@@ -400,3 +400,11 @@ class TestFonts:
         fonts.path.cache_clear()
         assert fonts.path("Arial Bold.ttf") == str(mac / "Arial Bold.ttf")
         fonts.path.cache_clear()
+
+
+class TestLines:
+    def test_nothing_is_said_over_the_players_replay(self):
+        voice = {"lines": [(1.0, "late.mp3", 1.0), (6.0, "after.mp3", 1.0)], "replay": {"Ana": "ana.mp3"}}
+        shots = [{"kind": "replay", "start": 0.0, "length": 4.0}, {"kind": "live", "start": 2.0, "length": 8.0, "from": 0.0}]
+
+        assert film.lines_of(shots, voice, "Ana") == [{"at": 0.0, "file": "ana.mp3"}, {"at": 8.0, "file": "after.mp3"}]
