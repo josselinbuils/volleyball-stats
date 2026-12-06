@@ -110,6 +110,8 @@ def failed(error: BaseException, status: int) -> Reply:
 NOT_FOUND = Reply(b"Not found", "text/plain", 404)
 FORBIDDEN = Reply(b"", "text/plain", 403)
 BUSY = Reply(b'{"error": "busy"}', "application/json", 503)
+# Putting online, or reading the viewers' reports, of a match the review has no hosting for (`matches.PUBLISH`).
+NOT_ONLINE = Reply(b'{"error": "this match has no hosting"}', "application/json", 409)
 
 
 def moved(location: str) -> Reply:
@@ -922,6 +924,8 @@ class Review:
         route = self.posts.get(path)
         if route:
             return route(body)
+        if path not in self.edits and path != "/apply":
+            return reply({"error": f"unknown {path}"}, 404)
         # The app's update makes this match again: nothing changes under it, and what it made is read first.
         if self.updating():
             return reply({"error": "updating"}, 409)
@@ -1202,9 +1206,9 @@ class Review:
         e.log.append({"id": f"cut:{track}:{cut[0]['frame']}", "choice": "cut", **constraints("cut", {"choices": []}, cut=cut), "applied": False})
         return None
 
-    def post_reports(self, e: Edit, body: dict) -> Reply | None:
+    def post_reports(self, e: Edit, body: dict) -> Reply:
         if not (self.match / matches.PUBLISH).exists():
-            return None
+            return NOT_ONLINE
 
         def fetched() -> None:
             try:
@@ -1217,10 +1221,10 @@ class Review:
         self.run_steps([("reports", fetched), ("questions", self.questions.load)])
         return self.answered(e.log, fetched=self.fetched)
 
-    def post_host(self, e: Edit, body: dict) -> Reply | None:
+    def post_host(self, e: Edit, body: dict) -> Reply:
         match, video = self.match, self.video
         if not (match / matches.PUBLISH).exists():
-            return None
+            return NOT_ONLINE
         config = json.loads((match / matches.PUBLISH).read_text(encoding="utf-8"))
         if "video" not in config:
             if body.get("video") and not matches.password(self.outputs):
@@ -1238,9 +1242,9 @@ class Review:
         self.run_steps([*copies, *films, *(self.pages() if films else []), ("hosting", self.hosting)])
         return self.answered(e.log)
 
-    def post_host_all(self, e: Edit, body: dict) -> Reply | None:
+    def post_host_all(self, e: Edit, body: dict) -> Reply:
         if not (self.match / matches.PUBLISH).exists():
-            return None
+            return NOT_ONLINE
         # As each match's own upload: the video copies missing or at a former height made first.
         copies = [("copies", lambda m=m, v=v: matches.add_copies(m, v, self.shared)) for m, v, _, c in matches.online(self.match.parent) if c["video"] and v.exists() and matches.copies_missing(c)]
         self.run_steps([*copies, ("hostingAll", lambda: self.hosting(every=True))])
