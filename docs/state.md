@@ -19,8 +19,8 @@ The pipeline's weak spots and what is left to do, most useful first.
 ## Open
 
 0. Easier for anyone (agreed 25 Nov): the plan, its order and where it stands are in [easier.md](easier.md). Step 8's
-   PC checks were done on 28 Nov (two Windows bugs fixed, `start.ps1` switched on). It waits on the owner: a friend's
-   `setup.exe` run again, the fresh Windows and Mac accounts. Then step 9 waits on Netlify's client id.
+   PC checks were done on 28 Nov (two Windows bugs fixed, `start.ps1` switched on). The fresh-account
+   tests were dropped (the owner, 6 Dec). Step 9 waits on Netlify's client id.
 1. The camera's shutter (5 Dec, in [recording.md](recording.md)): 1/250 to 1/320 at the lowest ISO that exposes it. The 3 Dec
    match at 1/500 ISO 6400 kept about half the fine detail of the earlier ones at 1/200 ISO 3200 (Laplacian variance 24
    against 42-52), the camera's grain cleanup making it waxy, and the ball was found in 62% of rally frames against 69-75%.
@@ -35,9 +35,6 @@ The pipeline's weak spots and what is left to do, most useful first.
    three corrections or more, added touches the costliest fix; a snap of added touches to the ball's flight was tried and
    not kept ([corrections_log.md](corrections_log.md), "The fifth match's review time"). After each review, run
    `uv run python benchmarks/review_time/summary.py MATCH` and `outputs/app.log`'s "page error" lines.
-3. VR (history item 20): standalone in the Quest Browser on the hosted page (HTTPS), once uploaded with the owner; the
-   comfort of the teleport and snap turn (`ARC_SPEED`, `FADE_S`, `SNAP` in `scene3d/scene.ts`), the video panel on the left
-   hand (`PANEL_AT`, `PANEL_TILT`), the name tags' size, the frame rate standalone (the 2048 shadow map).
 4. The play model on someone else's footage: the owner's weights are worse on the one other match and never leave the
    owner's machines; a newcomer's first model is trained on their first checked match alone, and on ours one match gains
    on the next every time, near a model trained on three (28 Nov, `benchmarks/rallies/README.md`). Footage under 1440 rows
