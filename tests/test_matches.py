@@ -253,6 +253,7 @@ class TestHost:
         monkeypatch.setattr(matches, "ensure_review_page", lambda *args: None)
         monkeypatch.setattr(matches, "make_voice", lambda match: built.append(("voice", match)))
         monkeypatch.setattr(matches.web, "publish", lambda *args: built.append((args[4]["footage"], args[4].get("link"), args[5])) or args[5].mkdir(parents=True, exist_ok=True) or ({}, {}))
+        monkeypatch.setattr(sync, "bring_password", lambda outputs, config: None)
         monkeypatch.setattr(matches.web, "computed", lambda *args: ({}, None))
         monkeypatch.setattr(matches, "build", lambda site, theme, url, retired=None: [{"name": "first", "path": "2026-10-29-a-vs-b/"}])
         monkeypatch.setattr(matches.subprocess, "run", lambda command, **kwargs: ran.append(command) or matches.subprocess.CompletedProcess(command, 0, ""))
@@ -357,6 +358,7 @@ class TestHostAll:
             (site / name / "data.js").write_text(f"window.MATCH = {json.dumps({'name': name, 'rallies': []})};\n", encoding="utf-8")
             hosted.append((match, tmp_path / f"{name}.mp4", Path("court.json"), config))
         monkeypatch.setattr(matches, "video_key", lambda outputs: "abc")
+        monkeypatch.setattr(sync, "bring_password", lambda outputs, config: None)
         monkeypatch.setattr(matches, "head_commit", lambda: "c0ffee")
         monkeypatch.setattr(matches, "ensure_review_page", lambda *args: None)
         monkeypatch.setattr(matches, "make_voice", lambda match: built.append(("voice", match.name)))
@@ -393,6 +395,16 @@ class TestHostAll:
         assert built == [("voice", "first"), ("first", "full", site / "first" / "video"), ("first", "none", site / "first"), ("voice", "second"), ("second", "none", site / "second")]
         assert [command[0] for command in ran] == ["rsync", "ssh", "rsync", "rsync"] and "--delay-updates" in ran[3]
         assert "--include=/first/**.mp4" in ran[3] and "--include=/second/**.mp4" in ran[3]
+
+    def test_the_newer_password_is_brought_from_the_server_before_its_key_is_read(self, tmp_path, monkeypatch):
+        hosted, _, _, _ = self.matches_of(tmp_path, monkeypatch)
+        done = []
+        monkeypatch.setattr(sync, "bring_password", lambda outputs, config: done.append(("bring", outputs)))
+        monkeypatch.setattr(matches, "video_key", lambda outputs: done.append(("key", outputs)) or "abc")
+
+        matches.host_all(hosted, "aspom")
+
+        assert done == [("bring", tmp_path), ("key", tmp_path)]
 
     def test_only_puts_the_page_s_code_in_a_match_built_from_the_same_inputs(self, tmp_path, monkeypatch):
         hosted, built, ran, site = self.matches_of(tmp_path, monkeypatch)
@@ -639,6 +651,7 @@ class TestSetPassword:
         files.write_secret(match / matches.PASSWORD, '{"v": 1}')
         monkeypatch.setattr(matches, "online", lambda folder: [(match, Path("v.mp4"), Path("c.json"), json.loads((match / matches.PUBLISH).read_text(encoding="utf-8")))] if online else [])
         monkeypatch.setattr(matches, "hosted_folder", lambda m, s: site / "m")
+        monkeypatch.setattr(backup, "backup_shared", lambda outputs, config: None)
         return tmp_path
 
     def test_goes_online_then_is_kept_for_its_user_alone_then_checked(self, tmp_path, monkeypatch):
@@ -656,6 +669,17 @@ class TestSetPassword:
         # The match's own, from before 19 Nov, gone.
         assert not (outputs / "matches" / "m" / matches.PASSWORD).exists()
         assert "videoKey" not in json.loads((outputs / "matches" / "m" / matches.PUBLISH).read_text(encoding="utf-8"))
+
+    def test_goes_to_the_servers_copies_at_once(self, tmp_path, monkeypatch):
+        outputs = self.outputs(tmp_path, monkeypatch)
+        sent = []
+        monkeypatch.setattr(matches, "install_key", lambda config, key: None)
+        monkeypatch.setattr(matches, "opens", lambda url, key: True)
+        monkeypatch.setattr(backup, "backup_shared", lambda outputs, config: sent.append((outputs, config["upload"], matches.password(outputs))))
+
+        matches.set_password(outputs, "new-password")
+
+        assert sent == [(outputs, "host:/srv/site/", "new-password")]
 
     def test_a_copy_s_wider_rights_are_narrowed_on_reading(self, tmp_path, monkeypatch):
         outputs = self.outputs(tmp_path, monkeypatch, online=False)

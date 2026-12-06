@@ -326,6 +326,18 @@ def newest_copy(config: dict) -> str | None:
     return max(days) if days else None
 
 
+def bring_password(outputs: Path, config: dict) -> None:
+    """The videos' password from the server's newest copy when it is newer than this machine's: an upload from here then
+    never puts back the key the other machine replaced."""
+    copy = newest_copy(config)
+    if copy:
+        try:
+            rsync(config, f"{backup.ROOT}/{copy}/{matches.PASSWORD}", outputs / matches.PASSWORD, "--update")
+        except RuntimeError:
+            # Not in that copy.
+            pass
+
+
 def ssh_run(config: dict, command: str, timeout: float = 60) -> str:
     host, ssh = backup.connection(config)
     run = subprocess.run([*ssh, host, command], capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
@@ -507,8 +519,9 @@ def pull(name: str, outputs: Path = DEFAULT_OUTPUTS, copy: str | None = None) ->
         # (`check`, `push`), never sent as this machine's (`changed`). The files changed go in place together at the end.
         files.write_text(match / STATE, json.dumps({**local(match), "pulling": {"copy": copy, "aside": set_aside}}) + "\n")
         rsync(config, f"{day}/{name}/", match, "--delete", "--delay-updates", *[f"--exclude={p}" for p in backup.SKIP], *aside)
+        # Before its signature: the paths made this machine's are no change of its own to send back.
+        relative_copies(match)
         remember(match, found[name]["version"], None if copy else backup.signature([match]))
-    relative_copies(match)
     merge_shared(outputs, config, copy or found[name]["day"], roster=False)
     merge_roster(outputs / "matches", config, pulled=name, claims=found)
     return match
