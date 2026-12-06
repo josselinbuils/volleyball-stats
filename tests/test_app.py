@@ -355,6 +355,33 @@ class TestApp:
             monkeypatch.setattr(app.procs, "WINDOWS", windows)
             assert ("--no-sync" not in app.restart_command(["--port", "1"])) == synced
 
+    def test_an_update_over_a_change_of_this_machine_takes_the_new_code_and_keeps_the_change_in_the_stash(self, monkeypatch, tmp_path, capsys):
+        def git(where, *args):
+            subprocess.run(["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", *args], check=True, capture_output=True)
+
+        (tmp_path / "up").mkdir()
+        git(tmp_path / "up", "init", "-q", "-b", "main")
+        (tmp_path / "up" / "w.json").write_text('{"a": 1}\n')
+        git(tmp_path / "up", "add", "w.json")
+        git(tmp_path / "up", "commit", "-qm", "one")
+        git(tmp_path, "clone", "-q", "up", "down")
+        (tmp_path / "up" / "w.json").write_text('{"a": 2}\n')
+        git(tmp_path / "up", "commit", "-qam", "two")
+        (tmp_path / "down" / "w.json").write_text('{"a": 3}\n')
+        # The stash a commit: a machine without git's identity (CI) has it from here.
+        for key in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"):
+            monkeypatch.setenv(key, "t@t")
+        monkeypatch.setattr(app.git_check, "ROOT", tmp_path / "down")
+        monkeypatch.setattr(app.updates, "git", lambda root: True)
+        monkeypatch.setattr(app, "uv", lambda: None)
+
+        app.update()
+
+        assert (tmp_path / "down" / "w.json").read_text() == '{"a": 2}\n'
+        assert "w.json" in capsys.readouterr().err
+        stash = subprocess.run(["git", "-C", str(tmp_path / "down"), "stash", "show", "-p"], capture_output=True, text=True).stdout
+        assert '+{"a": 3}' in stash
+
     def test_an_update_whose_libraries_failed_stays_due_and_holds_nothing(self, monkeypatch, tmp_path):
         monkeypatch.setattr(app.git_check, "ROOT", tmp_path)
         monkeypatch.setattr(app.updates, "git", lambda root: False)
