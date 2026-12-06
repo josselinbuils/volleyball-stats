@@ -1230,6 +1230,10 @@ def handle(
                 raise ValueError("on")
             sync.set_auto(OUTPUTS, body["on"])
             return reply(server_state())
+        # Not under an apply: the open match's pages and answers are rewritten meanwhile, the upload, the export or the
+        # bringing would take or leave them half old, half new.
+        if route in ("server/host", "export", "server/pull") and busy():
+            return reply({"error": "busy"}, 409)
         if route == "server/host":
             # The matches picked, else every match online; those not online yet with the first upload's choice. `code`: the
             # pages' code alone (`matches --code`).
