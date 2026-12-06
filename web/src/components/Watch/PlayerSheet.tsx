@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { useFocusTrap } from '@/lib/focusTrap';
 import { usePlayer } from '@/lib/player';
 import { cn } from '@/lib/utils';
 
@@ -14,6 +15,7 @@ export function PlayerSheet({ title, className, children }: { title: string; cla
   const place = useRef<HTMLDivElement>(null);
   const height = useRef(0);
   const closeButton = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const id = useId();
   useEffect(() => {
     const box = place.current;
@@ -26,7 +28,8 @@ export function PlayerSheet({ title, className, children }: { title: string; cla
     observer.observe(box);
     return () => observer.disconnect();
   }, []);
-  // Focus goes to "Fermer", then back to what played it; Escape closes.
+  useFocusTrap(panel, sheet);
+  // Focus goes to "Fermer", stays in the sheet, then back to what played it; Escape closes.
   useEffect(() => {
     if (!sheet) {
       return;
@@ -49,6 +52,7 @@ export function PlayerSheet({ title, className, children }: { title: string; cla
     <div ref={place} style={sheet ? { height: height.current } : undefined}>
       {sheet && <div aria-hidden className="fixed inset-0 z-40 touch-none bg-black/50 animate-in fade-in-0" onClick={closeSheet} />}
       <div
+        ref={panel}
         role={sheet ? 'dialog' : undefined}
         aria-modal={sheet || undefined}
         aria-labelledby={sheet ? id : undefined}
