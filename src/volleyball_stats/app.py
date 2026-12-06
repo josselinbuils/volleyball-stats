@@ -961,6 +961,12 @@ def update() -> None:
         pull = subprocess.run(["git", "-C", str(git_check.ROOT), "pull", "--ff-only", "--autostash"], capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL, timeout=120, encoding="utf-8", errors="replace")
         if pull.returncode:
             raise RuntimeError(((pull.stderr.strip() or pull.stdout.strip()).splitlines() or [f"git pull: exit {pull.returncode}"])[-1])
+        # A change of this machine's that the new code also changed: git says done, the file left with both between
+        # conflict markers. The new code's is put back, this machine's stays in git's stash.
+        torn = subprocess.run(["git", "-C", str(git_check.ROOT), "diff", "--name-only", "--diff-filter=U"], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.split()
+        if torn:
+            subprocess.run(["git", "-C", str(git_check.ROOT), "checkout", "HEAD", "--", *torn], capture_output=True, check=True)
+            print(f"Update: this machine's changes to {', '.join(torn)} kept in git's stash, the new code's taken", file=sys.stderr, flush=True)
     else:
         updates.install(git_check.ROOT)
     tool = uv()
