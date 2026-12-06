@@ -118,14 +118,12 @@ def upscaler() -> tuple | None:
     if LOADED_UPSCALER:
         return LOADED_UPSCALER[0]
 
+    def download(to: Path) -> None:
+        with urllib.request.urlopen(UPSCALER_URL, context=updates.tls(), timeout=60) as response:
+            files.write_bytes(to, response.read())
+
     try:
-        if not UPSCALER.exists():
-            UPSCALER.parent.mkdir(parents=True, exist_ok=True)
-            with urllib.request.urlopen(UPSCALER_URL, context=updates.tls(), timeout=60) as response:
-                data = response.read()
-            if hashlib.sha256(data).hexdigest() != UPSCALER_SHA256:
-                return None
-            files.write_bytes(UPSCALER, data)
+        files.fetched(UPSCALER, UPSCALER_SHA256, download)
     except OSError:
         return None
     from spandrel import ModelLoader

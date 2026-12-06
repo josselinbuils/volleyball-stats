@@ -47,3 +47,15 @@ def test_under_names_only_files_inside_the_folder_its_links_followed(tmp_path):
         assert files.under(site, "video.mp4") == site / "video.mp4"
     for rel in ("", "/", "a", "../secret.js", "a/../../secret.js", "..\\secret.js", f"{tmp_path}/secret.js", "C:/secret.js", "C:secret.js", "a/b.js:stream", "a/./b.js"):
         assert files.under(site, rel) is None, rel
+
+
+class TestFetched:
+    def test_kept_only_with_its_hash(self, tmp_path):
+        import hashlib
+
+        path, good = tmp_path / "models" / "w.pth", b"weights"
+        with pytest.raises(OSError):
+            files.fetched(path, hashlib.sha256(good).hexdigest(), lambda to: to.write_bytes(b"cut"))
+        assert not path.exists() and list(path.parent.iterdir()) == []
+        files.fetched(path, hashlib.sha256(good).hexdigest(), lambda to: to.write_bytes(good))
+        assert path.read_bytes() == good
