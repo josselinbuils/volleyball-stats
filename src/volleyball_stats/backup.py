@@ -45,6 +45,7 @@ REMOTE = Path(__file__).with_name("backup_remote.py")
 # How this machine's last copies went.
 STATE_FILE = "backup_state.json"
 KEEP = 30
+ASIDE_DAYS = 30
 # Left free on the server after a copy or an upload at least: it also runs the owner's websites. What goes up is
 # measured first (`sent_bytes`); a fixed 5 GB floor (1 Nov) refused hourly copies of 0.01-0.1 GB once an upload of video
 # copies had taken the room (15 Nov).
@@ -282,8 +283,16 @@ def upload(own: list[Path], beside: list[Path], config: dict, name: str | None, 
         days, day = now, max(later)
     days.setdefault(day, set()).update([name] if name else [])
     old = stale(days, kept(settings))
-    # The copy's folder touched: its time is its last save's (`server.copies`), the hour naming it only its first's.
-    remote(f"touch {shlex.quote(f'{root}/{day}')}" + ("; rm -rf " + " ".join(shlex.quote(f"{root}/{d}") for d in old) if old else ""))
+    remote(tidy(root, day, old))
+
+
+def tidy(root: str, day: str, old: list[str]) -> str:
+    """The server's command ending a copy: the copy `day`'s folder touched (its time is its last save's, `server.copies`, the
+    hour naming it only its first's), the `old` copies removed, and a match's copy set aside by "Celle d'ici"
+    (`sync_remote.ASIDE`) once ASIDE_DAYS old: the dated copies it shares files with gone, it holds a whole match."""
+    gone = "; rm -rf " + " ".join(shlex.quote(f"{root}/{d}") for d in old) if old else ""
+    aside = f"; find {shlex.quote(f'{root}/aside')} -mindepth 1 -maxdepth 1 -mtime +{ASIDE_DAYS} -exec rm -rf {{}} + 2>/dev/null; true"
+    return f"touch {shlex.quote(f'{root}/{day}')}{gone}{aside}"
 
 
 def connection(config: dict) -> tuple[str, list[str]]:

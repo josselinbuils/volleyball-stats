@@ -1,8 +1,10 @@
 import os
+import subprocess
+import time
 
 import pytest
 
-from volleyball_stats import backup_remote
+from volleyball_stats import backup, backup_remote
 from volleyball_stats.backup import held, kept, listed, newest, rsync_command, signature, sources, stale, vanished
 
 
@@ -115,3 +117,17 @@ class TestRoom:
         room(MARGIN_GB + 1, 1024**3 // 2)
         with pytest.raises(RuntimeError, match="free on the server"):
             room(MARGIN_GB + 1, 2 * 1024**3)
+
+
+class TestTidy:
+    @pytest.mark.skipif(os.name != "posix", reason="the server's shell")
+    def test_removes_the_old_copies_and_what_was_set_aside_long_ago(self, tmp_path):
+        for name in ("2026-12-05T10", "2026-11-01T09", "aside/20261115-200439-v135/m", "aside/20261205-100000-v3/m"):
+            (tmp_path / name).mkdir(parents=True)
+        long_ago = time.time() - (backup.ASIDE_DAYS + 1) * 86400
+        os.utime(tmp_path / "aside" / "20261115-200439-v135", (long_ago, long_ago))
+
+        subprocess.run(["sh", "-c", backup.tidy(str(tmp_path), "2026-12-05T10", ["2026-11-01T09"])], check=True)
+
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["2026-12-05T10", "aside"]
+        assert [p.name for p in (tmp_path / "aside").iterdir()] == ["20261205-100000-v3"]
