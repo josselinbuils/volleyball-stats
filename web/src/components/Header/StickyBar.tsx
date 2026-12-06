@@ -108,6 +108,11 @@ function SectionLinks() {
     }
     e.preventDefault();
     scrollTo({ top: scrollY + section.getBoundingClientRect().top - bar.offsetHeight - GAP, behavior: smooth() });
+    // The keyboard goes on from the section reached, not from the bar.
+    if (!section.hasAttribute('tabindex')) {
+      section.setAttribute('tabindex', '-1');
+    }
+    section.focus({ preventScroll: true });
   };
 
   const fade = (side: string) => `linear-gradient(to ${side}, transparent, #000 1.5rem)`;
