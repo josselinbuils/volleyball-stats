@@ -1510,6 +1510,8 @@ def main() -> None:
         return
     command, args = parse(args)
     os.chdir(git_check.ROOT)
+    # The app tells whether the code is late (`/git`): the jobs it starts, `python -m` each, fetch nothing more.
+    os.environ[git_check.CHECKED_ENV] = "1"
     club_settings.migrate()
     shortcut.update_launcher()
     port = int(args[args.index("--port") + 1]) if "--port" in args[:-1] else review_server.PORT

@@ -490,8 +490,12 @@ class TestApp:
         monkeypatch.setattr(app.shortcut, "update_launcher", lambda: None)
         monkeypatch.setattr(app, "already_open", lambda port: False)
         monkeypatch.setattr(app.sys, "argv", ["stats", "server"])
+        # Set back as it was once the test ends.
+        monkeypatch.setenv(app.git_check.CHECKED_ENV, "")
         with pytest.raises(SystemExit, match="lowered priority"):
             app.main()
+        # The jobs it starts fetch nothing: the app tells whether the code is late.
+        assert os.environ[app.git_check.CHECKED_ENV] == "1"
 
     def test_hears_from_the_pages(self, monkeypatch):
         pages = presence.Presence()
