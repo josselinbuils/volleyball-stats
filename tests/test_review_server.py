@@ -289,3 +289,26 @@ class TestTeamRename:
         got = r.post_team(None, {"team": 1, "name": "B"})
         got.then()
         assert got.status == 400 and json.loads(got.body) == {"error": "in use"} and opened == ["old"]
+
+
+def test_corrections_sent_from_a_state_another_window_changed_are_refused(tmp_path):
+    from types import SimpleNamespace
+
+    from volleyball_stats.review_answers import fingerprint
+    from volleyball_stats.review_server import Edit, Review
+
+    class Past(Exception):
+        """The save went on past the check."""
+
+    def page_index():
+        raise Past
+
+    log = [{"id": "edit:1", "choice": "report", "changes": {"touches": [1]}, "applied": False}]
+    me = SimpleNamespace(match=tmp_path, questions=SimpleNamespace(build=lambda asked: ({}, {}), table=[], page_index=page_index), shown=set())
+    sent = {"id": "edit:2", "choice": "report", "changes": {}}
+
+    refused = Review.post_answer(me, Edit("/answer", list(log), list(log)), {**sent, "seen": fingerprint([])})
+    assert refused.status == 409 and json.loads(refused.body) == {"error": "stale"}
+    for body in ({**sent, "seen": fingerprint(log)}, sent):
+        with pytest.raises(Past):
+            Review.post_answer(me, Edit("/answer", list(log), list(log)), body)
