@@ -2,7 +2,7 @@
 the ball, box size, wrists, place of the ball on the box, track age and distance on the court to the
 ball's 3D place (held out set by set on the first ASPOM match's 692 checked touches: 640 -> 652), trained by
 `benchmarks/attribution/ranker.py` on the review's touch answers and the labelled school clips
-(attribution_ranker.json beside this module). First ASPOM match, each set held out in turn: 117 of 139 answered
+(attribution_ranker.json beside this module, or learned/ranker.json in the outputs folder once trained again there). First ASPOM match, each set held out in turn: 117 of 139 answered
 touches right against 107 for the rule (`attribution.wrist_order`); on the 720p school clips it
 loses 2-5 of 120, so it runs on footage of MIN_HEIGHT pixels or more only.
 """
@@ -12,7 +12,12 @@ from pathlib import Path
 
 import numpy as np
 
+from volleyball_stats import files
+
 WEIGHTS = Path(__file__).with_name("attribution_ranker.json")
+# Trained again on this machine's reviewed matches (`learn.train`): with the other learned models in the outputs folder,
+# shared between machines, never written into the code (an update then met it as a change of this machine's).
+LEARNED = Path("learned") / "ranker.json"
 MIN_HEIGHT = 1440
 BELOW_HEAD = {"pass", "set", "dig", "relance"}
 # The width's misfit says no more past WIDTH_FAR, and is read again up to WIDTH_NEAR (log of a ratio).
@@ -67,6 +72,12 @@ def scores(model: dict, x: np.ndarray) -> np.ndarray:
 def reads_width(model: dict) -> bool:
     """Whether `model` was fit with the ball's width among its columns."""
     return len(model["w"]) > 34
+
+
+def weights(match: Path) -> Path:
+    """The learned order `match`'s folder reads: the one trained again here, else the code's."""
+    own = files.root(match) / LEARNED
+    return own if own.exists() else WEIGHTS
 
 
 def load(path: Path = WEIGHTS) -> dict | None:

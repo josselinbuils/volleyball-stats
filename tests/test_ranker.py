@@ -32,3 +32,26 @@ class TestRanker:
         old = {"w": [1.0] * 34, "mean": [0.0] * 34, "std": [1.0] * 34}
         assert not reads_width(old) and reads_width({"w": [0.0] * 40})
         assert np.allclose(scores(old, np.array([near, far])), [sum(near[:34])] * 2)
+
+
+def test_reads_the_order_trained_again_in_the_outputs_folder_before_the_code_s(tmp_path, monkeypatch):
+    from volleyball_stats import analysis, ranker
+
+    shipped = tmp_path / "code" / "attribution_ranker.json"
+    shipped.parent.mkdir()
+    shipped.write_text('{"w": [1]}\n')
+    monkeypatch.setattr(ranker, "WEIGHTS", shipped)
+    monkeypatch.setattr(analysis, "modules", lambda: [])
+    match = tmp_path / "outputs" / "matches" / "m"
+    match.mkdir(parents=True)
+    assert ranker.weights(match) == shipped
+    before = analysis.fingerprint(match)
+
+    learned = tmp_path / "outputs" / ranker.LEARNED
+    learned.parent.mkdir()
+    learned.write_text('{"w": [1]}\n')
+    assert ranker.weights(match) == learned
+    # The same weights moved: no match made late by it.
+    assert analysis.fingerprint(match) == before
+    learned.write_text('{"w": [2]}\n')
+    assert analysis.fingerprint(match) != before

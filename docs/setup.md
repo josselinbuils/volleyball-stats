@@ -17,8 +17,9 @@
 - Code can be written on any machine and run on the GPU machine over SSH (e.g. VS Code Remote-SSH).
 - **Two machines** (the Mac and the PC): the matches' results go through the hosting server (`sync`, the review opening
   each match on its newest copy), the videos copied by hand: [hosting.md](hosting.md).
-  The code goes through git: pull before working. The committed build and `attribution_ranker.json` conflict when both
-  machines change them: take either side, then rebuild or retrain.
+  The code goes through git: pull before working. The committed build conflicts when both machines change it: take
+  either side, then rebuild. "Réanalyser" trains the learned order of who touched the ball again into the outputs
+  folder (`learned/ranker.json`, shared with the matches), never into the code.
 - Older repositories pinning older PyTorch or TensorFlow versions are ported to this environment
   rather than run as-is.
 

@@ -571,7 +571,7 @@ def main() -> None:
         stage("wrists")
         start = time.perf_counter()
         # The learned order on the camera footage it was trained on, the wrists' rule elsewhere.
-        learned = ranker.load() if decode.size(args.video)[1] >= ranker.MIN_HEIGHT else None
+        learned = ranker.load(ranker.weights(out)) if decode.size(args.video)[1] >= ranker.MIN_HEIGHT else None
         # The parts' weights are a guess (no timing taken): the poses decode and read the most frames.
         part = jobs.parts(told(), {"places": 1, "widths": 2, "poses": 4})
         places = ball3d.flight_places(typed, windows, lead, track_path, calibration, fps, part("places")) if learned else None

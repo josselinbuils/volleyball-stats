@@ -1,7 +1,8 @@
 """Train the learned candidate order (volleyball_stats.ranker) on the review's touch answers of the
 matches given and the labelled school clips, score it with each group held out in turn (each set of
 a match, each clip) against the rule (attribution.by_wrists without it), then write the weights fit
-on everything to src/volleyball_stats/attribution_ranker.json.
+on everything (`--write`: to src/volleyball_stats/attribution_ranker.json, or the path given; the app's "Réanalyser"
+gives the outputs folder's learned/ranker.json).
 
     uv run --group bench python benchmarks/attribution/ranker.py outputs/matches/2026-10-29-aspom-1-vs-aspom-2:data/matches/2026-10-29-aspom-1-vs-aspom-2/2026-10-29-aspom-1-vs-aspom-2.mp4:outputs/matches/2026-10-29-aspom-1-vs-aspom-2/court.json [--clips side_club side_long side_holdout] [--write]
 
@@ -124,7 +125,7 @@ def main() -> None:
     parser.add_argument("matches", nargs="*", help="MATCH_DIR:VIDEO[:COURT_JSON], answered in the review")
     parser.add_argument("--clips", nargs="*", default=["side_club", "side_long", "side_holdout"])
     parser.add_argument("--l2", type=float, default=0.01)
-    parser.add_argument("--write", action="store_true", help=f"Write the weights fit on everything to {ranker.WEIGHTS}")
+    parser.add_argument("--write", nargs="?", const=ranker.WEIGHTS, type=Path, metavar="PATH", help=f"Write the weights fit on everything to PATH, else {ranker.WEIGHTS}")
     parser.add_argument("--if-better", action="store_true", help="With --write, only when the matches' held-out touches gain on the rule")
     parser.add_argument("--summaries", action="store_true", help="Write each match's held-out scores in its folder's ranker.json (JSON: touches, rule, learned, kept)")
     args = parser.parse_args()
@@ -149,11 +150,11 @@ def main() -> None:
     print(f"{'held out, all':24} {total[0]:4} touches: rule {total[1]:4}, learned {total[2]:4}")
     kept = args.write and (not args.if_better or matches[2] > matches[1])
     if kept:
-        ranker.WEIGHTS.parent.mkdir(exist_ok=True)
-        ranker.WEIGHTS.write_text(json.dumps({**ranker.fit(trainable(data), args.l2), "touches": len(trainable(data))}) + "\n", encoding="utf-8")
-        print(f"{ranker.WEIGHTS} written")
+        args.write.parent.mkdir(parents=True, exist_ok=True)
+        args.write.write_text(json.dumps({**ranker.fit(trainable(data), args.l2), "touches": len(trainable(data))}) + "\n", encoding="utf-8")
+        print(f"{args.write} written")
     elif args.write:
-        print(f"{ranker.WEIGHTS} kept: no gain on the rule held out ({matches[2]} against {matches[1]} of {matches[0]})")
+        print(f"{args.write} kept: no gain on the rule held out ({matches[2]} against {matches[1]} of {matches[0]})")
     if args.summaries:
         for folder in folders:
             found = each[folder.name]
