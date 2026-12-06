@@ -27,7 +27,7 @@ from volleyball_stats import ball as tracker
 from volleyball_stats import decode, files, fonts, jobs, tables
 from volleyball_stats.court import Calibration, distort, undistort
 from volleyball_stats.web import BALL_R, HALF_X, HALF_Y, film_keys
-from volleyball_stats.ball_path import BALL_CACHE, FPS, SOURCE_H, SOURCE_W, closed, decoder, film_path, frame_times, read_picture, search_ball
+from volleyball_stats.ball_path import BALL_CACHE, FPS, SOURCE_H, SOURCE_W, film_path, frame_times, pictures, search_ball
 from volleyball_stats.points import set_scores
 
 FILMS = "films"
@@ -1054,13 +1054,14 @@ class Maker:
         fresh, self.on_rally = shot["rally"] != self.on_rally, shot["rally"]
         first = int(round(ms.min() * FPS))
         last = int(round(ms.max() * FPS))
-        process = decoder(self.video, self.times, first, last - first + 2)
+        read = pictures(self.video, self.times, first, last - first + 2)
         got, picture = first - 1, None
         people = np.zeros((HEIGHT, WIDTH), bool)
         for i, moment in enumerate(ms):
             want = int(round(moment * FPS))
             while got < want:
-                next_picture = read_picture(process)
+                next_picture = next(read, None)
+                # Past the video's last frame: the one before held.
                 if next_picture is None:
                     break
                 picture, got = next_picture, got + 1
@@ -1095,7 +1096,7 @@ class Maker:
                 self.end_card(g, tau)
             self.stinger(g, shot["start"] + tau)
             encoder.stdin.write(g.tobytes())
-        closed(process)
+        read.close()
 
     def outlines(self, g: np.ndarray) -> np.ndarray:
         result = self.seg.predict(g, imgsz=640, classes=[0], device=tracker.default_device(), verbose=False, retina_masks=True)[0]

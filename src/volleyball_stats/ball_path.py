@@ -4,7 +4,8 @@ them in the frames the films show (`search_ball`, kept in BALL_CACHE whatever ch
 
 import json
 import subprocess
-from collections.abc import Callable
+import tempfile
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import cv2
@@ -284,22 +285,21 @@ def frame_times(video: Path) -> np.ndarray:
     return decode.timestamps(video)
 
 
-def decoder(video: Path, times: np.ndarray, frame: int, count: int) -> subprocess.Popen:
-    """The video's frames from `frame`, exactly, as raw pictures: decoded on the GPU when ffmpeg can, through yuv420p for
-    the CPU's pixels (decode.piped). Three films at once on the Avia match: 125 s against 133, the reading 1.6x faster (the
-    drawing takes the rest)."""
-    flags = decode.hardware(video)
+def decoder(video: Path, times: np.ndarray, frame: int, count: int, flags: tuple[str, ...] | None = None, errors=None) -> subprocess.Popen:
+    """The video's frames from `frame`, exactly, as raw pictures: decoded on the GPU when ffmpeg can (`flags`, else
+    decode.hardware's), through yuv420p for the CPU's pixels (decode.piped). Three films at once on the Avia match: 125 s
+    against 133, the reading 1.6x faster (the drawing takes the rest). ffmpeg's errors go to `errors`, a file."""
+    flags = decode.hardware(video) if flags is None else flags
     return decode.popen(
-        ["ffmpeg", "-v", "quiet", *flags, "-ss", f"{times[frame] - 0.004:.4f}", "-i", str(video), "-frames:v", str(count), "-an", *(("-vf", "format=yuv420p") if flags else ()), "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
+        ["ffmpeg", "-v", "error", *flags, "-ss", f"{times[frame] - 0.004:.4f}", "-i", str(video), "-frames:v", str(count), "-an", *(("-vf", "format=yuv420p") if flags else ()), "-f", "rawvideo", "-pix_fmt", "bgr24", "-"],
+        stderr=errors if errors is not None else subprocess.DEVNULL,
     )
 
 
-
-
-def read_picture(process: subprocess.Popen) -> np.ndarray | None:
-    size = SOURCE_W * SOURCE_H * 3
-    raw = process.stdout.read(size)
-    return np.frombuffer(raw, np.uint8).reshape(SOURCE_H, SOURCE_W, 3) if len(raw) == size else None
+def read_picture(process: subprocess.Popen, size: tuple[int, int] = (SOURCE_W, SOURCE_H)) -> np.ndarray | None:
+    w, h = size
+    raw = process.stdout.read(w * h * 3)
+    return np.frombuffer(raw, np.uint8).reshape(h, w, 3) if len(raw) == w * h * 3 else None
 
 
 def closed(process: subprocess.Popen) -> None:
@@ -308,6 +308,29 @@ def closed(process: subprocess.Popen) -> None:
     process.wait()
 
 
+def pictures(video: Path, times: np.ndarray, frame: int, count: int) -> Iterator[np.ndarray]:
+    """The video's `count` frames from `frame` (`decoder`), never fewer: a GPU decoder stopping early (a card busy with other
+    work) is taken over on the CPU from the frame it reached, and a CPU one stopping before the video's last frame raises
+    RuntimeError with ffmpeg's words, instead of a film frozen or missing frames, or a search marking frames it never read."""
+    count, size, flags, done = min(count, len(times) - frame), decode.size(video), decode.hardware(video), 0
+    while done < count:
+        with tempfile.TemporaryFile() as errors:
+            process = decoder(video, times, frame + done, count - done, flags, errors)
+            try:
+                while done < count and (picture := read_picture(process, size)) is not None:
+                    done += 1
+                    yield picture
+            finally:
+                closed(process)
+            # The index may count one frame more than the video gives.
+            if done < count and frame + done < len(times) - 1:
+                if flags:
+                    flags = ()
+                    continue
+                errors.seek(0)
+                said = errors.read().decode(errors="replace").strip().splitlines()
+                raise RuntimeError(said[-1] if said else f"the video stops at frame {frame + done} of {len(times)}")
+            return
 
 
 def search_ball(match: Path, video: Path, court: Path, shown: list[tuple[int, float, float]], page: dict, share: jobs.Share = jobs.quiet) -> dict:
@@ -355,7 +378,7 @@ def search_ball(match: Path, video: Path, court: Path, shown: list[tuple[int, fl
         """Searches `frames`, around `centre`, in the sharper crop where the wider one misses or doubts."""
         asked = set(frames)
         for a, b in ranges(frames):
-            process = decoder(video, times, a - 1, b - a + 3)
+            read = pictures(video, times, a - 1, b - a + 3)
             rolling, pending = [], []
             current = a - 2
 
@@ -371,10 +394,7 @@ def search_ball(match: Path, video: Path, court: Path, shown: list[tuple[int, fl
                         found.pop(q, None)
                 pending.clear()
 
-            while current < b + 1:
-                picture = read_picture(process)
-                if picture is None:
-                    break
+            for picture in read:
                 current += 1
                 rolling = [*rolling[-2:], picture]
                 if len(rolling) == 3 and current - 1 in asked:
@@ -383,7 +403,6 @@ def search_ball(match: Path, video: Path, court: Path, shown: list[tuple[int, fl
                         flush()
             if pending:
                 flush()
-            closed(process)
 
     @torch.no_grad()
     def follow(k: int, frames: list[int], last: int) -> None:
@@ -393,12 +412,8 @@ def search_ball(match: Path, video: Path, court: Path, shown: list[tuple[int, fl
             return
         merged = {**detected, **found}
         place, at, velocity = np.array(merged[known[-1]][:2], float), known[-1], np.zeros(2)
-        process = decoder(video, times, last - 1, frames[-1] - last + 3)
         rolling, current = [], last - 2
-        while current < frames[-1] + 1:
-            picture = read_picture(process)
-            if picture is None:
-                break
+        for picture in pictures(video, times, last - 1, frames[-1] - last + 3):
             current += 1
             rolling = [*rolling[-2:], picture]
             if len(rolling) < 3 or current - 1 <= last:
@@ -421,30 +436,24 @@ def search_ball(match: Path, video: Path, court: Path, shown: list[tuple[int, fl
                     place, at = spot, q
                     if q not in detected:
                         found[q] = best[1]
-        closed(process)
 
     def measure(frames: list[int]) -> None:
         """The size of every detection at `frames`."""
         for a, b in ranges(frames):
-            process = decoder(video, times, a - SIZE_GAP - 1, b - a + 2 * SIZE_GAP + 3)
-            pictures: dict[int, np.ndarray] = {}
+            kept: dict[int, np.ndarray] = {}
             current = a - SIZE_GAP - 2
-            while current < b + SIZE_GAP:
-                picture = read_picture(process)
-                if picture is None:
-                    break
+            for picture in pictures(video, times, a - SIZE_GAP - 1, b - a + 2 * SIZE_GAP + 2):
                 current += 1
-                pictures[current] = picture
+                kept[current] = picture
                 q = current - SIZE_GAP
-                if q >= a and q - SIZE_GAP in pictures:
+                if q >= a and q - SIZE_GAP in kept:
                     for place in (found.get(q), detected.get(q)):
                         if place:
-                            size = ball_size(pictures[q - SIZE_GAP], pictures[q], picture, place[0], place[1])
+                            size = ball_size(kept[q - SIZE_GAP], kept[q], picture, place[0], place[1])
                             if size is not None:
                                 sizes[size_key(q, place[0], place[1])] = round(size, 1)
                     sized.add(q)
-                pictures.pop(current - 2 * SIZE_GAP - 1, None)
-            closed(process)
+                kept.pop(current - 2 * SIZE_GAP - 1, None)
 
     def save() -> None:
         files.write_text(path, json.dumps({"seen": sorted(seen), "found": {str(q): v for q, v in found.items()}, "sizes": sizes, "sized": sorted(sized), "rejected": {str(q): v for q, v in rejected.items()}}, separators=(",", ":")))
