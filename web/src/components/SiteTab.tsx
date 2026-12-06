@@ -28,7 +28,7 @@ import { LateCauses } from '@/components/LateCauses';
 import { VideoPassword } from '@/components/VideoPassword';
 import { HostChoice, type HostBody } from '@/components/Review/HostChoice';
 import { INPUT, call } from '@/lib/app';
-import { explain, type Explained } from '@/lib/errors';
+import { explain, failedAs, type Explained } from '@/lib/errors';
 import { useFormat } from '@/lib/format';
 import type { PageChange } from '@/lib/hostedChanges';
 import { ask } from '@/components/ask';
@@ -76,6 +76,8 @@ interface ServerState {
   conflicts: (Named & { machine: string })[];
   /** The code all pages online share (`hosted.site_code`): late when the app's changed since; null with no match online. */
   code: { behind: boolean; change: PageChange } | null;
+  /** Whether the app offers the free Netlify site (its client id set). */
+  netlify: boolean;
 }
 
 type Named = Pick<SiteMatch, 'name' | 'title' | 'teams'>;
@@ -120,10 +122,10 @@ function Loading({ text }: { text: string }) {
 }
 
 /** A line of the backups' state: fine (muted, a check) or wrong (red, a warning), with what it adds below. */
-function Status({ ok, children }: { ok: boolean; children: ReactNode }) {
+function Status({ ok, alert = !ok, children }: { ok: boolean; alert?: boolean; children: ReactNode }) {
   const Icon = ok ? CircleCheck : TriangleAlert;
   return (
-    <div role={ok ? undefined : 'alert'} className={`flex gap-2 [overflow-wrap:anywhere] ${ok ? 'text-muted-foreground' : 'text-destructive'}`}>
+    <div role={alert ? 'alert' : undefined} className={`flex gap-2 [overflow-wrap:anywhere] ${ok ? 'text-muted-foreground' : 'text-destructive'}`}>
       <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
       <div className="min-w-0">{children}</div>
     </div>
@@ -401,7 +403,7 @@ export function SiteTab() {
       {/* Two columns of their own, each card its own height; on a phone one list, the backups last. */}
       <div className="contents lg:grid lg:gap-3">
         {/* Without a server of one's own, the free site first. */}
-        {!saved && <NetlifyCard />}
+        {!saved && state.netlify && <NetlifyCard />}
         <Card className="gap-3 px-4 py-3.5">
           <h2 className="text-lg font-semibold">{t('server.connection')}</h2>
           <p className="text-muted-foreground">
@@ -443,9 +445,8 @@ export function SiteTab() {
           </label>
           <div className="grid gap-1">
             {state.last.error ? (
-              <Status ok={false}>
-                <p>{t('server.lastFailed')}</p>
-                <p className="text-xs text-muted-foreground">{state.last.error}</p>
+              <Status ok={false} alert={false}>
+                <ErrorNote {...failedAs(t, t('server.lastFailed'), state.last.error)} />
               </Status>
             ) : (
               <Status ok={!!state.last.at}>{state.last.at ? t('server.lastAt', { at: f.when(state.last.at) }) : t('server.never')}</Status>
@@ -644,7 +645,7 @@ export function SiteTab() {
             <p className="text-muted-foreground">{t('server.noneOnline')}</p>
           )}
           <div className="flex flex-wrap gap-2">
-            <Button busy={hosting} disabled={!saved || !(chosen.length || codeAlone) || doing !== null} onClick={host}>
+            <Button busy={hosting} disabled={!saved || !(chosen.length || codeAlone) || serverBusy} onClick={host}>
               <CloudUpload aria-hidden />
               {(chosen.length || codeAlone) && allPicked ? t(fresh.length ? 'server.putAllOnline' : 'server.hostAll') : t(fresh.length ? 'server.putOnline' : 'server.host', { count: chosen.length })}
             </Button>
@@ -679,7 +680,7 @@ export function SiteTab() {
           <h2 className="text-lg font-semibold">{t('export.title')}</h2>
           <ExportSite />
         </Card>
-        {saved && <NetlifyCard />}
+        {saved && state.netlify && <NetlifyCard />}
       </div>
       {choosing && (
         <HostChoice

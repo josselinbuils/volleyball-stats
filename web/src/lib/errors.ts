@@ -25,6 +25,13 @@ export function diskError(error: string | null | undefined): [string, Record<str
   return ['error.disk', drive ? { gb, drive, context: 'drive' } : { gb }];
 }
 
+/** A failure already named by `text` (its status line): the server's `error` below it, in words when its code is known,
+ * with the log's link. */
+export function failedAs(t: TFunction, text: string, error: string): Explained {
+  const found = explain(t, error);
+  return { text, detail: found.detail ?? found.text, log: true };
+}
+
 /** A request that threw in words: the server's refusal (lib/review's `post` names it `refused`) when it gave one. */
 export function refusal(t: TFunction, thrown: unknown, fallback?: string): Explained {
   return explain(t, (thrown as { refused?: string } | null)?.refused, fallback);

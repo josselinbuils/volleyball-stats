@@ -4,6 +4,7 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 function Dialog({
   ...props
@@ -56,6 +57,7 @@ function DialogContent({
   // Where it is put: the body unless given (full screen shows only its element).
   container?: Element | null
 }) {
+  const { t } = useTranslation()
   return (
     <DialogPortal container={container}>
       <DialogOverlay />
@@ -77,7 +79,7 @@ function DialogContent({
             >
               <XIcon
               />
-              <span className="sr-only">Close</span>
+              <span className="sr-only">{t("sheetClose")}</span>
             </Button>
           </DialogPrimitive.Close>
         )}
@@ -104,6 +106,7 @@ function DialogFooter({
 }: React.ComponentProps<"div"> & {
   showCloseButton?: boolean
 }) {
+  const { t } = useTranslation()
   return (
     <div
       data-slot="dialog-footer"
@@ -116,7 +119,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>
-          <Button variant="outline">Close</Button>
+          <Button variant="outline">{t("sheetClose")}</Button>
         </DialogPrimitive.Close>
       )}
     </div>

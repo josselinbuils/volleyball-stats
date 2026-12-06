@@ -16,7 +16,7 @@ import { ImportDialog } from './ImportDialog';
 import { NetworkDialog } from './NetworkDialog';
 import { PreparingCard } from './PreparingCard';
 import { UpdateLine } from '@/components/Update';
-import { explain, type Explained } from '@/lib/errors';
+import { explain, failedAs, type Explained } from '@/lib/errors';
 import { call } from '@/lib/app';
 import { useFormat } from '@/lib/format';
 import { reloadWhenFree } from '@/lib/reload';
@@ -142,10 +142,13 @@ export function Setup({ first: given, onReview, reviewing }: { first?: FirstStat
         <Alert variant={state.backup.kind === 'off' || state.backup.kind === 'old' ? 'warning' : 'destructive'}>
           <TriangleAlert aria-hidden />
           <AlertDescription className="grid gap-2">
-            <span className="[overflow-wrap:anywhere]">
-              {state.backup.kind === 'old' ? (state.backup.at ? t('app.backup.old', { at: f.when(state.backup.at) }) : t('app.backup.never')) : t(`app.backup.${state.backup.kind}`)}
-            </span>
-            {state.backup.error && <span className="text-xs [overflow-wrap:anywhere] text-muted-foreground">{state.backup.error}</span>}
+            {state.backup.error ? (
+              <ErrorNote {...failedAs(t, t(`app.backup.${state.backup.kind}`), state.backup.error)} />
+            ) : (
+              <span className="[overflow-wrap:anywhere]">
+                {state.backup.kind === 'old' ? (state.backup.at ? t('app.backup.old', { at: f.when(state.backup.at) }) : t('app.backup.never')) : t(`app.backup.${state.backup.kind}`)}
+              </span>
+            )}
             <Button size="sm" variant="outline" className="w-fit bg-card" asChild>
               <a href="#site">{t('app.backup.open')}</a>
             </Button>

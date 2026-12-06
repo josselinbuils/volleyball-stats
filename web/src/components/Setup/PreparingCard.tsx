@@ -15,7 +15,7 @@ import { JobProgress, roughly, useDuration } from '@/components/JobProgress';
 import { importing } from '@/components/Tasks';
 import { Zoomable } from '@/components/Zoomable';
 import { call } from '@/lib/app';
-import { explain, type Explained } from '@/lib/errors';
+import { explain, failedAs, type Explained } from '@/lib/errors';
 import { imageUrl, teamNames, type Check, type Preparing } from './helpers/setup';
 
 /** When work of `seconds` started now ends: its time today, else its day too. */
@@ -99,10 +99,11 @@ export function PreparingCard({ item, onChange }: { item: Preparing; onChange: (
         <JobProgress label={status} fraction={job.progress ?? null} part={item.state === 'running' ? job.part : null} left={item.left} battery={job.battery} task={job.id}>
           {status}
         </JobProgress>
+      ) : item.state === 'failed' && job?.error && !stopped ? (
+        <ErrorNote {...failedAs(t, status, job.error)} />
       ) : (
         <p className={(item.state === 'failed' && !stopped) || item.fitFailed || item.missed ? 'text-destructive' : undefined}>{status}</p>
       )}
-      {item.state === 'failed' && job?.error && !stopped && <p className="text-xs [overflow-wrap:anywhere] text-muted-foreground">{job.error}</p>}
       {item.state === 'failed' && (job?.why || job?.failed === 'import') && (
         <p className="text-sm">
           {[job.why && t(`app.why.${job.why}`, { drive: job.drive, context: job.drive ? 'drive' : undefined }), job.failed === 'import' && t('app.importAgain')].filter(Boolean).join(' ')}
