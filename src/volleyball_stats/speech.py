@@ -453,9 +453,11 @@ def read_spoken(match: Path) -> dict[str, str]:
 
 
 def spelled(text: str, spoken: dict[str, str]) -> str:
-    """`text` spelled for the voice: the names as `spoken` says, then "ace", "km/h" and the figures in words."""
-    for word, sound in spoken.items():
-        text = text.replace(word, sound)
+    """`text` spelled for the voice: the names as `spoken` says, then "ace", "km/h" and the figures in words. A name is
+    replaced as a whole word, in one pass: "Max" leaves "Maxime" as it is, and a sound never meets another name's."""
+    if spoken:
+        names = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(w) for w in sorted(spoken, key=len, reverse=True)) + r")(?!\w)")
+        text = names.sub(lambda m: spoken[m.group()], text)
     for pattern, sound in SAID:
         text = pattern.sub(sound, text)
     return FIGURES.sub(lambda m: number(int(m.group())), text)
