@@ -7,8 +7,8 @@ their checked rallies, written beside the matches (`outputs/learned/play/`) wher
 of such matches changed since the last training (`due`). The new weights replace the old ones only when the same training
 without the newest of these matches places that match's rallies better than the pipeline does with no model (`check`),
 as the learned order is kept only when it gains on the rule held out. It runs on any machine: fast on an NVIDIA card (half an hour),
-hours on a Mac or a processor alone. Each match's frames at the model's size are kept in `outputs/cache/play/` (10 GB a
-match, made again when missing: safe to delete).
+hours on a Mac or a processor alone. Each match's frames at the model's size are kept in `outputs/cache/play/` (9 to 15 GB
+a match, made again when missing: safe to delete).
 """
 
 import argparse
@@ -29,6 +29,8 @@ from volleyball_stats import files, jobs, playing, review_answers, web
 BASE = "MCG-NJU/videomae-base-finetuned-kinetics"
 TRAINED = "trained.json"
 CACHE = Path("cache") / "play"
+# The frames' format (`playing`'s FPS, WIDTH, HEIGHT, FULL_HEIGHT) of the notes written before they named it (6 Dec).
+FORMAT_BEFORE = [8, 448, 224, 252]
 ROOT = Path(__file__).resolve().parents[2]
 # 2000 steps of 8 clips, half of them play: the recipe measured on two matches (`benchmarks/rallies/README.md`).
 STEPS, BATCH, LR = 2000, 8, 5e-5
@@ -161,12 +163,12 @@ def check(found: list[tuple[Path, Path]], held: tuple[Path, Path], outputs: Path
 
 def frames(video: Path, cache: Path, name: str) -> np.ndarray:
     """The video's frames as the model sees them (`playing.frames`), kept in `cache` and read from it while the video is
-    the same."""
+    the same and the frames' format too."""
     path, note = cache / f"{name}.u8", cache / f"{name}.json"
     shape = (playing.HEIGHT, playing.WIDTH, 3)
-    made = {"size": video.stat().st_size, "time": int(video.stat().st_mtime)}
+    made = {"size": video.stat().st_size, "time": int(video.stat().st_mtime), "format": [playing.FPS, playing.WIDTH, playing.HEIGHT, playing.FULL_HEIGHT]}
     if path.exists() and note.exists():
-        known = json.loads(note.read_text(encoding="utf-8"))
+        known = {"format": FORMAT_BEFORE, **json.loads(note.read_text(encoding="utf-8"))}
         if {k: known.get(k) for k in made} == made:
             return np.memmap(path, np.uint8, "r", shape=(known["count"], *shape))
     cache.mkdir(parents=True, exist_ok=True)

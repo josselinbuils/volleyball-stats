@@ -96,6 +96,22 @@ class TestFrames:
         play_training.frames(video, tmp_path / "cache", "match")
         assert len(calls) == 2
 
+    def test_made_again_for_another_format_never_read_through_the_wrong_shape(self, tmp_path, monkeypatch):
+        video = tmp_path / "match.mp4"
+        video.write_bytes(b"video")
+        calls = []
+        monkeypatch.setattr(playing, "frames", lambda v: calls.append(v) or iter([np.zeros((playing.HEIGHT, playing.WIDTH, 3), np.uint8)]))
+        play_training.frames(video, tmp_path / "cache", "match")
+        note = tmp_path / "cache" / "match.json"
+        # A note written before it named the format: the one used since.
+        note.write_text(json.dumps({k: v for k, v in json.loads(note.read_text(encoding="utf-8")).items() if k != "format"}), encoding="utf-8")
+        play_training.frames(video, tmp_path / "cache", "match")
+        assert len(calls) == 1
+
+        monkeypatch.setattr(playing, "FPS", playing.FPS * 2)
+        play_training.frames(video, tmp_path / "cache", "match")
+        assert len(calls) == 2
+
 
 class TestHeldOut:
     def test_the_last_match_the_weights_do_not_know_as_it_is(self, tmp_path):
