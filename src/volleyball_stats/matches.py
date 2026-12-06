@@ -485,9 +485,15 @@ def protected(url: str) -> bool:
     return False
 
 
-def unguarded_videos(site: Path) -> list[Path]:
-    """The site's videos outside a match's video/ folder, the only one the password guards."""
-    return [p for p in site.rglob("*.mp4") if "video" not in p.relative_to(site).parts[:-1]]
+def unguarded_footage(site: Path) -> list[Path]:
+    """What the site holds from the footage outside a match's video/ folder, the only one the password guards: videos, a
+    poster, players' pictures."""
+    found = []
+    for path in site.rglob("*"):
+        parts = path.relative_to(site).parts
+        if path.is_file() and "video" not in parts[:-1] and (path.suffix.lower() in (*web.VIDEOS, ".webm") or path.name == "poster.webp" or "players" in parts[:-1]):
+            found.append(path)
+    return sorted(found)
 
 
 def imported(match: Path, video: Path) -> bool:
@@ -1029,9 +1035,9 @@ def send(hosted: list[tuple[Path, Path, Path, dict]], config: dict, site: Path, 
     if guarded:
         install_key(config, key)
     # Real footage only behind the password.
-    outside = unguarded_videos(site)
+    outside = unguarded_footage(site)
     if outside:
-        raise RuntimeError(f"videos outside a password's folder: {', '.join(p.name for p in outside)}: not uploaded")
+        raise RuntimeError(f"footage outside a password's folder: {', '.join(p.relative_to(site).as_posix() for p in outside[:5])}: not uploaded")
     rebuilt = [paths[match.name].rstrip("/") for match, *_ in hosted]
     # The video's copies of those built again only: a renewed page has none here (`mirror`), its online ones stay.
     copied = [paths[match.name].rstrip("/") for match, *_ in hosted if match not in renewed]
