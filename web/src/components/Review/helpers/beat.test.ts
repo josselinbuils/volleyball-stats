@@ -10,6 +10,9 @@ describe('worked', () => {
     expect(worked(BEAT_S, false, 0, true, false)).toBe(0);
     expect(worked(BEAT_S, true, IDLE_S + 1, false, false)).toBe(0);
   });
+  it('counts a video looping on with no input only until the owner has gone', () => {
+    expect(worked(BEAT_S, true, WAIT_IDLE_S + 1, true, false)).toBe(0);
+  });
   it('counts an apply waited on, not once the owner has gone', () => {
     expect(worked(BEAT_S, true, IDLE_S + 1, false, true)).toBe(BEAT_S);
     expect(worked(BEAT_S, true, WAIT_IDLE_S + 1, false, true)).toBe(0);

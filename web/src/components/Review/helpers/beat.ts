@@ -2,7 +2,7 @@
  * still count as working with no video playing: a rally watched again paused, a list read. */
 export const BEAT_S = 10;
 export const IDLE_S = 60;
-// Waiting on an apply counts this long after the last input: longer, the owner has gone.
+// A video playing (a question's loops) or an apply waited on counts this long after the last input: longer, the owner has gone.
 export const WAIT_IDLE_S = 300;
 
 /** The seconds since the last beat to count as work (0: none), the page `visible`, `sinceInput` seconds after the last
@@ -11,7 +11,7 @@ export function worked(elapsed: number, visible: boolean, sinceInput: number, pl
   if (!visible || elapsed <= 0) {
     return 0;
   }
-  const active = playing || sinceInput < IDLE_S || (busy && sinceInput < WAIT_IDLE_S);
+  const active = sinceInput < IDLE_S || ((playing || busy) && sinceInput < WAIT_IDLE_S);
   return active ? Math.min(elapsed, 3 * BEAT_S) : 0;
 }
 
