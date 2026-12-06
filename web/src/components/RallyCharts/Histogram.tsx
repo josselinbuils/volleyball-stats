@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tip } from '@/components/Tip';
 import { useFormat } from '@/lib/format';
 import { isTouch } from '@/helpers/contacts';
 import { match } from '@/lib/match';
@@ -40,15 +40,10 @@ export function Histogram() {
               />
             </button>
           );
-          return rs.length ? (
-            <Tooltip key={k}>
-              <TooltipTrigger asChild>{bar}</TooltipTrigger>
-              <TooltipContent>{label}</TooltipContent>
-            </Tooltip>
-          ) : (
-            <span key={k} className="contents">
+          return (
+            <Tip key={k} label={rs.length ? label : undefined}>
               {bar}
-            </span>
+            </Tip>
           );
         })}
       </div>

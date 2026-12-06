@@ -2,7 +2,6 @@ import { Fragment, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Swatch } from '@/components/Swatch';
 import { Tip } from '@/components/Tip';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useFormat } from '@/lib/format';
 import { groupName, match, rallies as allRallies, teamColor, teamRing, timeoutLabel } from '@/lib/match';
 import { usePlayer, useVideoTime } from '@/lib/player';
@@ -167,18 +166,15 @@ function Chart({ chapters, moments, top, bottom, named, height }: { chapters: Ch
         {placed.map((p) => {
           const label = `${t('story.point', { n: p.rally + 1, score: score(p.rally) })} · ${t('watchRally')}`;
           return (
-            <Tooltip key={p.rally}>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={label}
-                  onClick={() => playAt(p.rally)}
-                  className="absolute inset-y-0 -translate-x-1/2 cursor-pointer rounded-sm outline-none hover:bg-foreground/10 focus-visible:ring-3 focus-visible:ring-ring/60"
-                  style={{ left: `${px(p.x)}%`, width: `max(8px, ${100 / width}%)` }}
-                />
-              </TooltipTrigger>
-              <TooltipContent>{t('story.point', { n: p.rally + 1, score: score(p.rally) })}</TooltipContent>
-            </Tooltip>
+            <Tip key={p.rally} label={t('story.point', { n: p.rally + 1, score: score(p.rally) })}>
+              <button
+                type="button"
+                aria-label={label}
+                onClick={() => playAt(p.rally)}
+                className="absolute inset-y-0 -translate-x-1/2 cursor-pointer rounded-sm outline-none hover:bg-foreground/10 focus-visible:ring-3 focus-visible:ring-ring/60"
+                style={{ left: `${px(p.x)}%`, width: `max(8px, ${100 / width}%)` }}
+              />
+            </Tip>
           );
         })}
         {pauses.map((o) => {
@@ -212,28 +208,25 @@ function Chart({ chapters, moments, top, bottom, named, height }: { chapters: Ch
           );
         })}
         {marks.map(({ moment, n, left, y }) => (
-          <Tooltip key={n}>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                aria-label={`${n} · ${momentText(t, moment, f.secs)}`}
-                onClick={() =>
-                  play(
-                    (tr) => momentText(tr, moment, f.secs),
-                    rallyClips(
-                      allRallies.filter((r) => moment.rallies.includes(r.i)),
-                      match.duration,
-                    ),
-                  )
-                }
-                className="tap absolute inline-grid size-6 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-foreground text-xs font-semibold text-background ring-2 ring-card outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
-                style={{ left: `${left}%`, top: y }}
-              >
-                {n}
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>{momentText(t, moment, f.secs)}</TooltipContent>
-          </Tooltip>
+          <Tip key={n} label={momentText(t, moment, f.secs)}>
+            <button
+              type="button"
+              aria-label={`${n} · ${momentText(t, moment, f.secs)}`}
+              onClick={() =>
+                play(
+                  (tr) => momentText(tr, moment, f.secs),
+                  rallyClips(
+                    allRallies.filter((r) => moment.rallies.includes(r.i)),
+                    match.duration,
+                  ),
+                )
+              }
+              className="tap absolute inline-grid size-6 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-foreground text-xs font-semibold text-background ring-2 ring-card outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
+              style={{ left: `${left}%`, top: y }}
+            >
+              {n}
+            </button>
+          </Tip>
         ))}
       </div>
     </div>

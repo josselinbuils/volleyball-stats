@@ -34,6 +34,18 @@ describe('Tip', () => {
     expect(found).toEqual([]);
   });
 
+  it("is the only one using the design system's tooltip, the provider aside", () => {
+    const direct = readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((f) => f.endsWith('.tsx') && !f.startsWith(join('components', 'ui')) && f !== join('components', 'Tip.tsx'))
+      .filter((f) =>
+        /\bimport\s*\{([^}]*)\}\s*from '@\/components\/ui\/tooltip'/
+          .exec(readFileSync(join(src, f), 'utf8'))?.[1]
+          .split(',')
+          .some((n) => n.trim() !== 'TooltipProvider'),
+      );
+    expect(direct).toEqual([]);
+  });
+
   it('hands the props of a wrapping asChild to its child, with or without a label', () => {
     for (const label of ['Plus', undefined]) {
       const tip = createElement(Tip, { label, children: createElement('button', null, '…') });

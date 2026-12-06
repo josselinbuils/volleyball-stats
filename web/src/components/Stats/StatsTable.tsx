@@ -3,8 +3,8 @@ import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { cn } from '@/lib/utils';
+import { Tip } from '@/components/Tip';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { CountButton } from '@/components/CountButton';
 import { clock, useFormat } from '@/lib/format';
 import { match } from '@/lib/match';
@@ -223,30 +223,21 @@ export function StatsTable({
   );
 }
 
-/** A column's title, `about` explaining it on hover, focus or tap (a tap does not open a tooltip on
- * its own); a click also sorts by it (`onSort`), its `order` shown by an arrow. */
+/** A column's title, `about` explaining it on hover, focus or tap; a click also sorts by it (`onSort`), its `order` shown
+ * by an arrow. */
 function ColumnTitle({ title, about, order, onSort }: { title: string; about: string; order?: 'ascending' | 'descending'; onSort?: () => void }) {
-  const [open, setOpen] = useState(false);
   const Arrow = order === 'ascending' ? ArrowUp : ArrowDown;
   return (
-    <Tooltip open={open} onOpenChange={setOpen}>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          className={cn('tap relative inline-flex items-center gap-0.5 rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50', order && 'font-semibold text-foreground')}
-          onClick={(e) => {
-            // Kept open: the trigger's own click handler would close it.
-            e.preventDefault();
-            setOpen(true);
-            onSort?.();
-          }}
-        >
-          {title}
-          {order && <Arrow aria-hidden className="size-3 shrink-0" />}
-        </button>
-      </TooltipTrigger>
-      <TooltipContent>{about}</TooltipContent>
-    </Tooltip>
+    <Tip label={about} tap>
+      <button
+        type="button"
+        className={cn('tap relative inline-flex items-center gap-0.5 rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50', order && 'font-semibold text-foreground')}
+        onClick={onSort}
+      >
+        {title}
+        {order && <Arrow aria-hidden className="size-3 shrink-0" />}
+      </button>
+    </Tip>
   );
 }
 
@@ -263,22 +254,19 @@ export function InsightChip({ insight: i, who }: { insight: Insight; who: (t: TF
       ? t(`stats.insights.about.${i.key}`, { count: i.n })
       : t('stats.insights.detail', { n: i.n, of: i.of, p: f.pct(i.n / i.of), restN: i.restN, restOf: i.restOf, restP: f.pct(i.restN / i.restOf) });
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={`${label(t)} · ${detail} · ${t('watchN', { count: i.picked.length })}`}
-          className={cn(
-            chipLook(i.strength),
-            'outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-            i.strength ? 'hover:bg-emerald-200 dark:hover:bg-emerald-900' : 'hover:bg-amber-200 dark:hover:bg-amber-900',
-          )}
-          onClick={() => play((tr) => `${label(tr)}, ${who(tr)}`, contactClips(i.picked, match.duration))}
-        >
-          {label(t)}
-        </button>
-      </TooltipTrigger>
-      <TooltipContent>{detail}</TooltipContent>
-    </Tooltip>
+    <Tip label={detail}>
+      <button
+        type="button"
+        aria-label={`${label(t)} · ${detail} · ${t('watchN', { count: i.picked.length })}`}
+        className={cn(
+          chipLook(i.strength),
+          'outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+          i.strength ? 'hover:bg-emerald-200 dark:hover:bg-emerald-900' : 'hover:bg-amber-200 dark:hover:bg-amber-900',
+        )}
+        onClick={() => play((tr) => `${label(tr)}, ${who(tr)}`, contactClips(i.picked, match.duration))}
+      >
+        {label(t)}
+      </button>
+    </Tip>
   );
 }
