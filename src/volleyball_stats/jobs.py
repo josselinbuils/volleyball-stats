@@ -12,6 +12,7 @@ import subprocess
 import sys
 import threading
 import time
+import weakref
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -51,7 +52,7 @@ class Stages:
         self.key, self.done, self.since, self.own, self.base = None, 0.0, time.time(), None, 0.0
         self.stopped = threading.Event()
         if told:
-            threading.Thread(target=self.tell, daemon=True).start()
+            threading.Thread(target=tell_every, args=(weakref.ref(self), self.stopped), daemon=True).start()
 
     def expected(self, key: str) -> float:
         return self.scale * self.took.get(key, self.took.get(key.split(":")[0], 0.0))
@@ -75,11 +76,6 @@ class Stages:
     def line(self) -> str:
         part = "" if self.own is None else f"{self.own:.3f}"
         return f"{PROGRESS}{self.share():.4f} part={part} left={self.left():.0f}"
-
-    def tell(self) -> None:
-        while not self.stopped.wait(TELL_EVERY_S):
-            if self.key:
-                print(self.line(), flush=True)
 
     def share_of_stage(self, share: float) -> None:
         """The stage running tells its own share done (0-1)."""
@@ -120,6 +116,18 @@ class Stages:
         alike = [k for k in self.plan if k.split(":")[0] == kind]
         print(f"{STAGE}{kind}{f' {alike.index(key) + 1}/{len(alike)}' if ':' in key and key in alike else ''}", flush=True)
         print(self.line(), flush=True)
+
+
+def tell_every(stages: weakref.ref, stopped: threading.Event) -> None:
+    """The share of `stages` told every TELL_EVERY_S until they end, or are dropped without ending (their command failed):
+    the thread holds them only weakly."""
+    while not stopped.wait(TELL_EVERY_S):
+        alive = stages()
+        if alive is None:
+            return
+        if alive.key:
+            print(alive.line(), flush=True)
+        del alive
 
 
 Share = Callable[[float], None]

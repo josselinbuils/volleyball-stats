@@ -114,6 +114,22 @@ class TestJobs:
 
 
 class TestStages:
+    def test_stages_dropped_without_ending_stop_telling(self, monkeypatch):
+        import gc
+        import threading
+
+        monkeypatch.setattr(jobs, "TELL_EVERY_S", 0.01)
+        before = threading.active_count()
+        stages = jobs.Stages(None, ["a"], {"a": 1.0})
+        assert threading.active_count() == before + 1
+        # A command failing between two stages never says its end: its stages only go out of reach.
+        del stages
+        gc.collect()
+        deadline = time.monotonic() + 2
+        while threading.active_count() > before and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert threading.active_count() == before
+
     def test_the_share_done_counts_each_match_as_it_last_took(self, tmp_path):
         (tmp_path / "took.json").write_text(json.dumps({"mirror": 10.0, "match:long": 80.0, "upload": 10.0}), encoding="utf-8")
         stages = jobs.Stages(tmp_path / "took.json", ["mirror", "match:long", "match:new", "upload"], {"match": 15.0}, told=False)

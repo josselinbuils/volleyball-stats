@@ -14,7 +14,8 @@ os.environ[git_check.CHECKED_ENV] = "1"
 def stages_end():
     """A test leaves no stages telling their share (`jobs.Stages`): their thread would print into a later test's output."""
     yield
-    left = [t._target.__self__ for t in threading.enumerate() if getattr(getattr(t, "_target", None), "__func__", None) is jobs.Stages.tell and not t._target.__self__.stopped.is_set()]
+    telling = [t._args for t in threading.enumerate() if getattr(t, "_target", None) is jobs.tell_every]
+    left = [stages for ref, stopped in telling if (stages := ref()) is not None and not stopped.is_set()]
     for stages in left:
         stages.stopped.set()
     assert not left, f"stages left telling: {[s.plan for s in left]}"
