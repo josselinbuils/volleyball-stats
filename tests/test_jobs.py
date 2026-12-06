@@ -27,6 +27,18 @@ class TestJobs:
         failed = self.wait(tmp_path, "ko")
         assert failed["failed"] == "one" and failed["error"]
 
+    def test_the_runner_writes_after_its_number_and_counts_as_running_meanwhile(self, tmp_path, monkeypatch):
+        record = tmp_path / "jobs" / "j.json"
+        record.parent.mkdir()
+        record.write_text(json.dumps({"id": "j", "kind": "court", "steps": [], "started": time.time()}))
+        assert jobs.running(json.loads(record.read_text()))
+        assert not jobs.running({"started": time.time() - 2 * jobs.PID_WAIT_S})
+        # `start` writes the number while the runner waits: its own writes come after, none lost.
+        monkeypatch.setattr(jobs.time, "sleep", lambda s: jobs.update(record, pid=1))
+        jobs.run(record)
+        done = json.loads(record.read_text())
+        assert done["pid"] == 1 and "ended" in done
+
     def test_tells_progress_and_stage(self):
         assert jobs.told("::stage tracking\n::progress 0.25\n") == {"stage": "tracking", "progress": 0.25}
         assert jobs.told("::progress 0.9\n::stage rallies\n") == {"stage": "rallies", "progress": None}
