@@ -1021,6 +1021,7 @@
       "faults_other": "fautes",
       "download": "Télécharger la carte",
       "copy": "Copier la carte",
+      "copied": "Carte copiée",
       "mvp": "MVP",
       "mvpWhy": "MVP du match : le meilleur bilan par minute de jeu, points marqués moins fautes, de tous les joueurs des deux équipes qui ont joué au moins la moitié du temps du plus présent. {{points}} points marqués (attaques, aces, contres) pour {{faults}} fautes en {{time}} de jeu : +{{balance}}."
     }

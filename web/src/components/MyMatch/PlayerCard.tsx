@@ -1,5 +1,5 @@
-import { useRef } from 'react';
-import { Copy, Download } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, Copy, Download } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
@@ -59,6 +59,9 @@ function Play({ stat, row, className }: { stat: Stat; row: CardRow; className?: 
   );
 }
 
+// How long the button under the card says it was copied.
+const COPIED_MS = 2000;
+
 /** The name a card shows: the one given, else the number. */
 function cardName(t: TFunction, person: number): string {
   return match.people[person]?.name ?? playerLabel(t, person) ?? '';
@@ -80,7 +83,20 @@ export function PlayerCard({ row: r, g, mvp }: CardProps) {
   };
   const save = (blob: Blob) => saveFile(new File([blob], `carte-${fileName(cardName(t, r.key))}.png`, { type: 'image/png' }));
   // The clipboard takes the picture still being drawn, within the click; refused (no permission), the card is saved instead.
-  const copy = () => void navigator.clipboard.write([new ClipboardItem({ 'image/png': new Promise<Blob>((resolve) => picture(resolve)) })]).catch(() => picture(save));
+  const copy = () =>
+    void navigator.clipboard
+      .write([new ClipboardItem({ 'image/png': new Promise<Blob>((resolve) => picture(resolve)) })])
+      .then(() => setCopied(true))
+      .catch(() => picture(save));
+  // The menu closes as it copies: the button below says it a moment.
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) {
+      return;
+    }
+    const done = setTimeout(() => setCopied(false), COPIED_MS);
+    return () => clearTimeout(done);
+  }, [copied]);
   // A page in plain http (the local network's) has no clipboard for pictures: no Copy then.
   const copies = typeof ClipboardItem !== 'undefined' && typeof navigator.clipboard?.write === 'function';
   return (
@@ -170,8 +186,8 @@ export function PlayerCard({ row: r, g, mvp }: CardProps) {
         </ContextMenuContent>
       </ContextMenu>
       <Button variant="outline" className="w-full" onClick={() => picture((blob) => save(blob))}>
-        <Download aria-hidden />
-        {t('players.cards.download')}
+        {copied ? <Check aria-hidden /> : <Download aria-hidden />}
+        <span role="status">{t(copied ? 'players.cards.copied' : 'players.cards.download')}</span>
       </Button>
     </div>
   );
