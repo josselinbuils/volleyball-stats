@@ -3,11 +3,11 @@ import { formatters, ofName } from '@/lib/format';
 
 describe('ofName', () => {
   it('elides before a vowel', () => {
-    expect(ofName('Anthony')).toBe("d'Anthony");
+    expect(ofName('Elliot')).toBe("d'Elliot");
     expect(ofName('Élodie')).toBe("d'Élodie");
-    expect(ofName('Olivier')).toBe("d'Olivier");
+    expect(ofName('Inès')).toBe("d'Inès");
     expect(ofName('ASPOM 01')).toBe("d'ASPOM 01");
-    expect(ofName('Manon')).toBe('de Manon');
+    expect(ofName('Mathis')).toBe('de Mathis');
   });
 });
 

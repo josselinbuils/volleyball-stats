@@ -15,7 +15,7 @@ def rally(start, score, winner=1, set_number=1, **extra):
 
 
 def match(rallies, contacts):
-    people = {"1": {"team": 1, "number": 1, "name": "Anthony"}, "2": {"team": 1, "number": 2, "name": "Manon"}, "3": {"team": 2, "number": 3, "name": "Sam"}, "4": {"team": 1, "number": 4, "name": None}}
+    people = {"1": {"team": 1, "number": 1, "name": "Elliot"}, "2": {"team": 1, "number": 2, "name": "Mathis"}, "3": {"team": 2, "number": 3, "name": "Sam"}, "4": {"team": 1, "number": 4, "name": None}}
     return {"teams": [{"name": "ASPOM 01"}, {"name": "ASPOM 02"}], "people": people, "rallies": rallies, "contacts": contacts}
 
 
@@ -34,8 +34,8 @@ class TestWords:
         ]
 
     def test_elides_before_a_vowel(self):
-        assert of_name("Attaque de Anthony !") == "Attaque d'Anthony !"
-        assert of_name("Attaque de Manon !") == "Attaque de Manon !"
+        assert of_name("Attaque de Elliot !") == "Attaque d'Elliot !"
+        assert of_name("Attaque de Mathis !") == "Attaque de Mathis !"
         assert of_name("De Élodie") == "D'Élodie"
 
     def test_says_figures_aces_and_speeds_in_words(self):
@@ -44,11 +44,11 @@ class TestWords:
         assert spelled("Le service de Grace ne passe pas.", {}) == "Le service de Grace ne passe pas."
 
     def test_names_are_spelled_as_whole_words_in_one_pass(self):
-        spoken = {"Max": "Maxe", "Laure": "Lore", "Lore": "Laure"}
-        assert spelled("Max sert, Maxime reçoit, Laure attaque, l'ASPOM.", {**spoken, "ASPOM": "Aspomme"}) == "Maxe sert, Maxime reçoit, Lore attaque, l'Aspomme."
+        spoken = {"Max": "Maxe", "Lison": "Lizon", "Lizon": "Lison"}
+        assert spelled("Max sert, Maxime reçoit, Lison attaque, l'ASPOM.", {**spoken, "ASPOM": "Aspomme"}) == "Maxe sert, Maxime reçoit, Lizon attaque, l'Aspomme."
 
     def test_spells_words_for_the_voice(self):
-        assert spelled("Attaque de Loick", {"Loick": "Lo-ïk"}) == "Attaque de Lo-ïk"
+        assert spelled("Attaque de Lohan", {"Lohan": "Lo-anne"}) == "Attaque de Lo-anne"
 
 
 class TestScript:
@@ -56,27 +56,27 @@ class TestScript:
 
     def test_names_who_scored_with_the_score(self):
         found = texts(match(self.two, [touch(0, 11, "serve", 3, 2), touch(0, 13, "attack", 2, 1, "point"), touch(1, 41, "serve", 2, 1, "point")]))
-        assert any("Manon" in t and "un à zéro" in t and "ASPOM un" in t for t in found)
+        assert any("Mathis" in t and "un à zéro" in t and "ASPOM un" in t for t in found)
         assert any("Èsse" in t and "deux à zéro" in t for t in found)
 
     def test_names_who_gave_the_point_away(self):
         found = texts(match([rally(10, [0, 1], winner=2), rally(40, [0, 2], winner=2)], [touch(0, 11, "serve", 3, 2), touch(0, 12, "attack", 1, 1, "error")]))
-        assert any(t.startswith("L'attaque d'Anthony") and "ASPOM deux" in t and "un à zéro" in t for t in found)
+        assert any(t.startswith("L'attaque d'Elliot") and "ASPOM deux" in t and "un à zéro" in t for t in found)
 
     def test_credits_the_attack_over_the_touch_that_lost_it(self):
         contacts = [touch(0, 11, "attack", 3, 2, "point"), touch(0, 12, "dig", 2, 1, "error")]
         found = texts(match([rally(10, [0, 1], winner=2), rally(40, [0, 2], winner=2)], contacts))
         assert any("Sam" in t for t in found)
-        assert not any("Manon" in t for t in found)
+        assert not any("Mathis" in t for t in found)
 
     def test_says_the_team_when_no_one_is_named(self):
         found = texts(match(self.two, [touch(0, 11, "attack", 4, 1, "point")]))
-        assert any("ASPOM un" in t and "Anthony" not in t and ("Attaque gagnante" in t or "conclut" in t) and t.count("ASPOM") == 1 for t in found)
+        assert any("ASPOM un" in t and "Elliot" not in t and ("Attaque gagnante" in t or "conclut" in t) and t.count("ASPOM") == 1 for t in found)
 
     def test_calls_the_set_and_its_server_at_its_start(self):
         found = script(match(self.two, [touch(0, 11, "serve", 2, 1)]))
         serve = next(line for line in found if line.get("kind") == "serve")
-        assert serve["t"] == 10.1 and serve["text"].startswith("C'est parti pour le premier set ! ") and "Manon" in serve["text"] and serve["short"] == "Manon"
+        assert serve["t"] == 10.1 and serve["text"].startswith("C'est parti pour le premier set ! ") and "Mathis" in serve["text"] and serve["short"] == "Mathis"
 
     def test_calls_set_points_and_late_ties_before_the_serve(self):
         rallies = [rally(10, [24, 22]), rally(40, [25, 22]), rally(70, [0, 0], set_number=2)]
@@ -101,7 +101,7 @@ class TestScript:
         assert script({"teams": None, "people": {}, "rallies": [], "contacts": []}) == []
 
     def test_gives_a_replay_line_per_player(self):
-        assert replay_lines(match([], []))["Anthony"] == "Revoyons ce point au ralenti, à la place d'Anthony."
+        assert replay_lines(match([], []))["Elliot"] == "Revoyons ce point au ralenti, à la place d'Elliot."
 
 
 class TestCalls:
@@ -121,8 +121,8 @@ class TestCalls:
 
     def test_a_call_offers_the_name_alone(self):
         line = next(line for line in script(match(self.two, [touch(0, 11, "serve", 3, 2), touch(0, 12, "set", 2, 1)])) if line.get("kind") == "set")
-        assert line["short"] == "Manon"
-        assert "Manon" in line["text"]
+        assert line["short"] == "Mathis"
+        assert "Mathis" in line["text"]
 
 
 class TestFitted:
@@ -184,7 +184,7 @@ class TestFitted:
         assert fitted([self.line(1, "a", True)], {}, {}) == []
 
     def test_finds_the_audio_of_the_spelled_text(self):
-        assert fitted([self.line(1, "Loick", True)], {clip_name("Lo-ik"): 1.0}, {"Loick": "Lo-ik"}) == [[1, clip_name("Lo-ik"), 1.0, "Loick"]]
+        assert fitted([self.line(1, "Lohan", True)], {clip_name("Lo-an"): 1.0}, {"Lohan": "Lo-an"}) == [[1, clip_name("Lo-an"), 1.0, "Lohan"]]
 
     def test_a_remark_ends_before_the_next_serve_or_is_not_said(self):
         lines = [{**self.line(1, "end", True), "late": True}, {**self.line(1, "remark"), "late": True, "until": 4}]
@@ -261,7 +261,7 @@ class TestLively:
     def test_counts_a_player_s_aces(self):
         contacts = [touch(k, 11 + 30 * k, "serve", 2, 1, "point") for k in range(3)]
         found = texts(self.points([((k + 1, 0), 1) for k in range(3)], contacts))
-        assert any("Manon" in t and ("Deuxième èsse" in t or "de deux" in t) for t in found)
+        assert any("Mathis" in t and ("Deuxième èsse" in t or "de deux" in t) for t in found)
         assert any("trois èsses" in t for t in found)
 
     def test_a_joke_now_and_then_never_more_often(self):

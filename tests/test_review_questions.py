@@ -130,8 +130,8 @@ class TestToOtherTeam:
 
 
 class TestSeparated:
-    anthony, josselin, good = {"track": 1, "frame": 5}, {"track": 2, "frame": 5}, {"track": 3, "frame": 5}
-    names = [{"ref": anthony, "name": "Anthony"}, {"ref": josselin, "name": "Josselin"}]
+    elliot, josselin, good = {"track": 1, "frame": 5}, {"track": 2, "frame": 5}, {"track": 3, "frame": 5}
+    names = [{"ref": elliot, "name": "Elliot"}, {"ref": josselin, "name": "Josselin"}]
 
     @staticmethod
     def questions():
@@ -140,20 +140,20 @@ class TestSeparated:
         return questions
 
     def test_takes_only_the_piece_a_more_answer_got_wrong(self):
-        log = [{"id": "more:2:11:1", "choice": "more", "same": [[self.anthony, self.good, self.josselin]], "different": []}]
+        log = [{"id": "more:2:11:1", "choice": "more", "same": [[self.elliot, self.good, self.josselin]], "different": []}]
 
         assert self.questions().separated(log, self.names, 2, 17) == [
-            {"id": "more:2:11:1", "choice": "more", "same": [[self.anthony, self.good]], "different": [[self.anthony, self.josselin]]}
+            {"id": "more:2:11:1", "choice": "more", "same": [[self.elliot, self.good]], "different": [[self.elliot, self.josselin]]}
         ]
 
     def test_forgets_any_other_answer_whole_and_keeps_the_rest(self):
-        joining = {"id": "piece:3:0", "choice": "same", "same": [[self.anthony, self.good], [self.good, self.josselin]]}
+        joining = {"id": "piece:3:0", "choice": "same", "same": [[self.elliot, self.good], [self.good, self.josselin]]}
         other = {"id": "pin", "choice": "pinned"}
 
         assert self.questions().separated([joining, other], self.names, 2, 17) == [other]
 
     def test_leaves_answers_joining_nobody(self):
-        log = [{"id": "more:2:11:1", "choice": "more", "same": [[self.anthony, self.good]]}]
+        log = [{"id": "more:2:11:1", "choice": "more", "same": [[self.elliot, self.good]]}]
 
         assert self.questions().separated(log, self.names, 2, 17) == log
 

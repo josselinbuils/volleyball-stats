@@ -2,7 +2,7 @@
 
 The script comes from the page's data alone, so that every build says what the page shows: a line whose audio is not
 there yet (`voice.py` makes it) is left out. A line is written as the page shows it (figures, "ace", "km/h") and spelled
-for the voice (`spelled`); `outputs/matches/MATCH/spoken.json` spells words for it too ({"Loick": "Lo-ïk"}).
+for the voice (`spelled`); `outputs/matches/MATCH/spoken.json` spells words for it too ({"Lohan": "Lo-anne"}).
 
 Like a commentator: each touch called, a different way each time; between rallies a remark on what the score or the
 players just did (a streak, a comeback, a record, a milestone) and, now and then, a joke, never at a named player's
@@ -158,7 +158,7 @@ def number(n: int) -> str:
 
 
 def of_name(text: str) -> str:
-    """"de Manon" written as "d'Anthony" before a vowel."""
+    """"de Mathis" written as "d'Elliot" before a vowel."""
     for vowel in "aeiouyhàâäéèêëîïôöùûüAEIOUYHÀÂÉÈÊËÎÏÔÖÙÛÜ":
         text = text.replace(f" de {vowel}", f" d'{vowel}").replace(f"De {vowel}", f"D'{vowel}")
     return text

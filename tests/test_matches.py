@@ -914,9 +914,9 @@ def test_a_match_from_the_other_machine_gets_its_review_page_before_the_voice(tm
 
 class TestRemovedFilms:
     ITEMIZED = "\n".join([
-        "*deleting   a/video/films/1-manon.mp4",
+        "*deleting   a/video/films/1-mathis.mp4",
         "*deleting   a/video/films/manifest.json",
-        "*deleting   b/video/films/2-sylvain.mp4",
+        "*deleting   b/video/films/2-simon.mp4",
         "*deleting   c/video/old.mp4",
         "<f+++++++++ a/data.js",
     ])  # fmt: skip
@@ -932,10 +932,10 @@ class TestAdoptFilms:
     def page(self, tmp_path):
         page = tmp_path / "site" / "m" / "video"
         (page / "films").mkdir(parents=True)
-        films = {"*": "films/resume.mp4?v=aaa", "Loïck": "films/2-loick.mp4?v=bbb", "Gone": "films/1-gone.mp4?v=ccc"}
+        films = {"*": "films/resume.mp4?v=aaa", "Maëlys": "films/2-maelys.mp4?v=bbb", "Gone": "films/1-gone.mp4?v=ccc"}
         (page / "data.js").write_text("window.MATCH = " + json.dumps({"name": "m", "films": films}) + ";\n", encoding="utf-8")
         (page / "films" / "resume.mp4").write_bytes(b"r")
-        (page / "films" / "2-loick.mp4").write_bytes(b"l")
+        (page / "films" / "2-maelys.mp4").write_bytes(b"l")
         return page
 
     def test_takes_the_films_online_with_their_names_when_this_machine_has_none(self, tmp_path):
@@ -943,8 +943,8 @@ class TestAdoptFilms:
         match.mkdir()
         assert matches.adopt_films(match, self.page(tmp_path)) == 2
         made = json.loads((match / "films" / "manifest.json").read_text(encoding="utf-8"))
-        assert {n: (e["file"], e["hash"]) for n, e in made.items()} == {"*": ("resume.mp4", "aaa"), "Loïck": ("2-loick.mp4", "bbb")}
-        assert (match / "films" / "2-loick.mp4").read_bytes() == b"l"
+        assert {n: (e["file"], e["hash"]) for n, e in made.items()} == {"*": ("resume.mp4", "aaa"), "Maëlys": ("2-maelys.mp4", "bbb")}
+        assert (match / "films" / "2-maelys.mp4").read_bytes() == b"l"
 
     def test_leaves_this_machines_own_films(self, tmp_path):
         match = tmp_path / "match"

@@ -145,9 +145,9 @@ here changes there too.
   (`Questions.likely`, `GET /likely` without `identity`), as a marked picture's list does; a touch question's, those
   nearest the ball.
 - A card named as another card of its team is (two cards one person) joins it by its one pin, and the name it had goes
-  absent unless another card holds it (`review_answers.name_absent`): Milenka's card was Killian's, she never came
+  absent unless another card holds it (`review_answers.name_absent`): player B's card was player A's, B never came
   (5 Dec). Pinning every piece of it pushed 10 min of his first card out to two cards of no one, 34 touches; renamed
-  alone, the card empties, Killian 103 -> 106 touches, no card left over after two applies.
+  alone, the card empties, player A 103 -> 106 touches, no card left over after two applies.
   A name absent leaves the other cards at once (no reload, `Names.save`) and the list under a name field
   (`review_answers.typed_names`); typed in full it is still given.
 - A card whose every picture is marked as someone else is no one: bits of several players. Its pieces leave with its

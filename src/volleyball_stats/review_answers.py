@@ -612,7 +612,7 @@ def read_absent(match: Path) -> list[tuple[int, str]]:
 
 def typed_names(known: list[dict], teams: list, absent: list[tuple[int, str]]) -> list[list[dict]]:
     """The roster's players each team's name field lists, all of them for an unnamed team; not those absent from its side in
-    this match (Milenka listed after her card became Killian's, 5 Dec): typed in full, a name is still given."""
+    this match (a player listed after their card became another player's, 5 Dec): typed in full, a name is still given."""
     gone = {(t, n.casefold()) for t, n in absent}
     return [
         [{"name": p["name"], "jersey": p.get("jersey")} for p in known if (not team or not p.get("team") or p["team"] == team) and (g, p["name"].casefold()) not in gone]
@@ -622,8 +622,8 @@ def typed_names(known: list[dict], teams: list, absent: list[tuple[int, str]]) -
 
 def name_absent(match: Path, table: list, team: int, name: str | None, removed: str | None) -> None:
     """ABSENT after a card of `team` was named `name`: that name no longer absent; the name `removed` from it (given or
-    only proposed) absent when it got none, or that of another card (two cards one person: Milenka's card was Killian,
-    she never came, 5 Dec), unless another card of the team still holds it."""
+    only proposed) absent when it got none, or that of another card (two cards one person: a card was another
+    player's, its name's player never came, 5 Dec), unless another card of the team still holds it."""
     absent = read_absent(match)
     given = {(t, n): v["name"].strip().casefold() for (t, n), v in identity.named(table, identity.read_names(match)).items() if v.get("name")}
     name = (name or "").strip()

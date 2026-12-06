@@ -343,12 +343,12 @@ class TestNamed:
     def test_keeps_the_jersey_number_given_on_either_card_of_a_player_joined(self):
         table = [(1, 0, 30, 1, 5)]
         names = [
-            {"ref": {"track": 1, "frame": 5}, "name": "Maeva", "jersey": None},
+            {"ref": {"track": 1, "frame": 5}, "name": "Jade", "jersey": None},
             {"ref": {"track": 1, "frame": 15}, "name": "Léa", "jersey": 8},
-            {"ref": {"track": 1, "frame": 25}, "name": "Maeva", "jersey": 10},
+            {"ref": {"track": 1, "frame": 25}, "name": "Jade", "jersey": 10},
         ]
 
-        assert named(table, names) == {(1, 5): {"name": "Maeva", "jersey": 10}}
+        assert named(table, names) == {(1, 5): {"name": "Jade", "jersey": 10}}
 
 
 class TestLookup:
@@ -431,7 +431,7 @@ class TestDoubts:
 class TestLeftovers:
     def test_an_unnamed_sliver_of_a_team_s_time_is_no_card(self):
         seconds = {(2, 1): 2700.0, (2, 2): 2500.0, (2, 3): 2900.0, (2, 18): 93.0, (2, 19): 90.0, (1, 4): 100.0, (1, 5): 120.0}
-        assert leftovers(seconds, {(2, 19): {"name": "Théo"}}) == {(2, 18)}
+        assert leftovers(seconds, {(2, 19): {"name": "Noé"}}) == {(2, 18)}
 
     def test_time_on_court_adds_each_identity_s_pieces(self):
         # track, start, end, team, identity; identity 0 is no one.
