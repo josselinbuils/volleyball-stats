@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
-/** "de Manon", "d'Anthony": the French wording around a name. */
+/** "de Mathis", "d'Elliot": the French wording around a name. */
 export function ofName(name: string): string {
   return /^[aeiouyhàâäéèêëîïôöùûü]/i.test(name) ? `d'${name}` : `de ${name}`;
 }

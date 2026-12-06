@@ -129,25 +129,25 @@ class TestNames:
         table = [(1, 0, 10, 1, 3), (2, 0, 10, 1, 4)]
         write_names(tmp_path, [{"ref": {"track": 2, "frame": 5}, "name": "Léa", "jersey": None}])
 
-        review_answers.name_absent(tmp_path, table, 1, None, "Anthony")
-        review_answers.name_absent(tmp_path, table, 1, None, "anthony ")
+        review_answers.name_absent(tmp_path, table, 1, None, "Elliot")
+        review_answers.name_absent(tmp_path, table, 1, None, "elliot ")
         # Léa still named on another card: removing her from one says nothing.
         review_answers.name_absent(tmp_path, table, 1, None, "Léa")
-        assert review_answers.read_absent(tmp_path) == [(1, "Anthony")]
+        assert review_answers.read_absent(tmp_path) == [(1, "Elliot")]
 
-        review_answers.name_absent(tmp_path, table, 1, "ANTHONY", None)
+        review_answers.name_absent(tmp_path, table, 1, "ELLIOT", None)
         assert review_answers.read_absent(tmp_path) == []
 
     def test_a_card_renamed_as_another_cards_player_leaves_its_name_absent(self, tmp_path):
-        # Card 4 was proposed Milenka and named so; it was Killian's, card 3's: she never came.
+        # Card 4 was proposed Mila and named so; it was Bastien's, card 3's: she never came.
         table = [(1, 0, 10, 1, 3), (2, 0, 10, 1, 4)]
-        write_names(tmp_path, [{"ref": {"track": 1, "frame": 5}, "name": "Killian", "jersey": None}, {"ref": {"track": 2, "frame": 5}, "name": "Killian", "jersey": None}])
-        review_answers.name_absent(tmp_path, table, 1, "Killian", "Milenka")
-        assert review_answers.read_absent(tmp_path) == [(1, "Milenka")]
+        write_names(tmp_path, [{"ref": {"track": 1, "frame": 5}, "name": "Bastien", "jersey": None}, {"ref": {"track": 2, "frame": 5}, "name": "Bastien", "jersey": None}])
+        review_answers.name_absent(tmp_path, table, 1, "Bastien", "Mila")
+        assert review_answers.read_absent(tmp_path) == [(1, "Mila")]
         # A card renamed with a name no other card holds says nothing of the one it had.
-        write_names(tmp_path, [{"ref": {"track": 1, "frame": 5}, "name": "Killian", "jersey": None}, {"ref": {"track": 2, "frame": 5}, "name": "Léa", "jersey": None}])
-        review_answers.name_absent(tmp_path, table, 1, "Léa", "Anthony")
-        assert review_answers.read_absent(tmp_path) == [(1, "Milenka")]
+        write_names(tmp_path, [{"ref": {"track": 1, "frame": 5}, "name": "Bastien", "jersey": None}, {"ref": {"track": 2, "frame": 5}, "name": "Léa", "jersey": None}])
+        review_answers.name_absent(tmp_path, table, 1, "Léa", "Elliot")
+        assert review_answers.read_absent(tmp_path) == [(1, "Mila")]
 
 
 class TestRoster:
@@ -512,7 +512,7 @@ class TestPieceConflict:
 
 
 class TestSupersede:
-    landy, milenka, piece, other = {"track": 1, "frame": 10}, {"track": 2, "frame": 20}, {"track": 3, "frame": 30}, {"track": 4, "frame": 40}
+    romy, mila, piece, other = {"track": 1, "frame": 10}, {"track": 2, "frame": 20}, {"track": 3, "frame": 30}, {"track": 4, "frame": 40}
 
     @staticmethod
     def segment_of(ref):
@@ -520,19 +520,19 @@ class TestSupersede:
 
     def test_an_earlier_answer_lets_go_of_a_piece_marked_in_its_players_card(self):
         log = [
-            {"id": "piece:3:30", "same": [[self.piece, self.landy]]},
-            {"id": "more:1:1:0", "same": [[self.landy, self.piece, self.other]]},
-            {"id": "odd:x", "same": [[self.milenka, self.piece]]},
+            {"id": "piece:3:30", "same": [[self.piece, self.romy]]},
+            {"id": "more:1:1:0", "same": [[self.romy, self.piece, self.other]]},
+            {"id": "odd:x", "same": [[self.mila, self.piece]]},
         ]
 
         log = supersede(log, [self.piece], "odd:x", lambda r: r["track"] == 1, self.segment_of)
 
-        assert [e["same"] for e in log] == [[], [[self.landy, self.other]], [[self.milenka, self.piece]]]
+        assert [e["same"] for e in log] == [[], [[self.romy, self.other]], [[self.mila, self.piece]]]
 
 
 class TestMeeting:
     def test_finds_the_piece_two_answers_claim(self):
-        # Manon's pin M, a card saying piece P is Manon, another card saying P is Quentin (pin Q).
+        # Mathis's pin M, a card saying piece P is Mathis, another card saying P is Victor (pin Q).
         links = {"M": [("P", "odd:a")], "P": [("M", "odd:a"), ("Q", "odd:b")], "Q": [("P", "odd:b")]}
 
         assert meeting(path(links, {"M"}, {"Q"})) == ["P"]
@@ -553,11 +553,11 @@ class TestSetTeam:
 class TestSetPhoto:
     def test_keeps_the_picture_picked_by_the_players_name(self, tmp_path):
         table = [(1, 0, 30, 2, 5)]
-        write_names(tmp_path, [{"ref": {"track": 1, "frame": 10}, "name": "Maeva", "jersey": None}])
+        write_names(tmp_path, [{"ref": {"track": 1, "frame": 10}, "name": "Jade", "jersey": None}])
 
         set_photo(tmp_path, table, 2, 5, 12, [1, 2, 3, 4])
 
-        assert json.loads((tmp_path / "photo_choices.json").read_text(encoding="utf-8")) == {"Maeva": {"frame": 12, "box": [1, 2, 3, 4]}}
+        assert json.loads((tmp_path / "photo_choices.json").read_text(encoding="utf-8")) == {"Jade": {"frame": 12, "box": [1, 2, 3, 4]}}
 
     def test_keeps_it_on_the_card_of_a_player_without_a_name(self, tmp_path):
         set_photo(tmp_path, [(1, 0, 30, 2, 5)], 2, 5, 12, [1, 2, 3, 4])
@@ -608,6 +608,6 @@ class TestSetStart:
 
 
 def test_names_absent_from_a_side_are_not_listed_for_typing():
-    known = [{"name": "Milenka", "team": "A"}, {"name": "Killian", "team": "A", "jersey": 23}, {"name": "Zoé", "team": "B"}, {"name": "Léo"}]
-    names = review_answers.typed_names(known, ["A", "B"], [(1, "milenka"), (2, "Léo")])
-    assert names == [[{"name": "Killian", "jersey": 23}, {"name": "Léo", "jersey": None}], [{"name": "Zoé", "jersey": None}]]
+    known = [{"name": "Mila", "team": "A"}, {"name": "Bastien", "team": "A", "jersey": 23}, {"name": "Zoé", "team": "B"}, {"name": "Léo"}]
+    names = review_answers.typed_names(known, ["A", "B"], [(1, "mila"), (2, "Léo")])
+    assert names == [[{"name": "Bastien", "jersey": 23}, {"name": "Léo", "jersey": None}], [{"name": "Zoé", "jersey": None}]]

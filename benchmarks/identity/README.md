@@ -81,10 +81,10 @@ the two, and 0.5% of the named time changes name across an apply against 5% (the
 without names, keep their scores).
 
 On 13 Nov, the third match (one kit, named while its review went on): its pending apply moved 3,690 s of named
-time, Jessy's card losing 2,017 s (the 1,376 s left of it an unnamed card again), and `STAY` gave no steady fix
+time, one player's card losing 2,017 s (the 1,376 s left of it an unnamed card again), and `STAY` gave no steady fix
 (0.2, 0.4, 0.6, 1.0: 3,690, 1,273, 3,108, 2,094 s moved). Kept: a named card's pieces no answer names joined to the
 name, a piece reading a named player's jersey number joined to them, one reading another's leaving (`kept_cards`):
-named time lost 2,382 -> 134 s, newly named 1,273 -> 3,457 s, given another name 35 -> 83 s (Joffrey's unnamed second card, 1,398 s, all its 387 reads 22;
+named time lost 2,382 -> 134 s, newly named 1,273 -> 3,457 s, given another name 35 -> 83 s (another player's unnamed second card, 1,398 s, all its 387 reads 22;
 four of its unread pieces checked by eye, all him). Held-out answers unchanged without a previous run (first match
 422/565, second 224/338).
 
@@ -208,8 +208,8 @@ filled per match, 4 to 13 touches moved; the fourth's card made of other players
 only: 4.0 min there, the card 4.7 min (most of it between rallies).
 
 On 5 Dec, a card named as another card of its team is gets a pin on every piece (`review_answers.joined`), not one on
-its longest: on the 3 Dec match, Killian's second card (496 s, 370 s of it seen at once with his first one, other people
-there), re-run on a copy. With one pin, 237 s went to Killian and 258 s came back as a card of no one, proposed another
+its longest: on the 3 Dec match, player A's second card (496 s, 370 s of it seen at once with his first one, other people
+there), re-run on a copy. With one pin, 237 s went to player A and 258 s came back as a card of no one, proposed another
 name; with every piece pinned, all 496 s are his, and his first card gives up the 434 s that were other people at those
 moments (to two new cards). Taking a card's pieces by likeness to its pins rather than by length (`kept_cards`) changed
 nothing there (336 s unnamed either way) and lost 43 s of named pieces against 3: not kept.
@@ -222,8 +222,8 @@ front. A picture whose box holds half a body (another player in front; wider tha
 to the players' upper halves: 33% first, against 76% with the piece; dropped. The spread fitted again, 0.025 -> 0.015:
 the chances said 49% were right 71% of the time, now 50% -> 58%.
 
-Undone the same day: on the live match, the card left over (548 s, named Milenka, who never came) renamed Killian on a
-copy, pinned whole: his first card gave 10 min to two new cards of no one (424 s and 432 s, 34 touches), Killian 103 -> 80
+Undone the same day: on the live match, the card left over (548 s, named player B, who never came) renamed player A on a
+copy, pinned whole: his first card gave 10 min to two new cards of no one (424 s and 432 s, 34 touches), player A 103 -> 80
 touches; pinned but for its pieces seen at once with his first card: 87 touches, two unnamed cards (359 s, 391 s, 26
-touches); renamed alone (its one pin): the card empties, Killian 3,951 -> 4,181 s, 103 -> 106 touches, no unnamed card,
+touches); renamed alone (its one pin): the card empties, player A 3,951 -> 4,181 s, 103 -> 106 touches, no unnamed card,
 the same after a second apply. The pin alone is kept, and the name the card had goes absent.

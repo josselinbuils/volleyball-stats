@@ -76,22 +76,22 @@ describe('players', () => {
   });
 
   it('offers its own team first, then the other, each name once', () => {
-    const anthony = { name: 'Anthony', jersey: 38 };
+    const elliot = { name: 'Elliot', jersey: 38 };
     const lea = { name: 'Léa', jersey: null };
     const given = { name: 'Paul', jersey: 3 };
 
-    expect(offeredNames([[lea], [anthony, { name: 'léa', jersey: 7 }]], [[], [given]], 1)).toEqual([
+    expect(offeredNames([[lea], [elliot, { name: 'léa', jersey: 7 }]], [[], [given]], 1)).toEqual([
       { ...lea, other: false },
-      { ...anthony, other: true },
+      { ...elliot, other: true },
       { ...given, other: true },
     ]);
   });
 
   it('proposes a name whatever the accents typed', () => {
-    const names = [{ label: 'Laëtitia' }, { label: 'Théo' }];
+    const names = [{ label: 'Laëtitia' }, { label: 'Noé' }];
 
     expect(matching(names, 'laet').map((e) => e.label)).toEqual(['Laëtitia']);
-    expect(matching(names, 'THEO').map((e) => e.label)).toEqual(['Théo']);
+    expect(matching(names, 'NOE').map((e) => e.label)).toEqual(['Noé']);
   });
 
   it('puts the players without a name first, keeping their order', () => {
@@ -144,12 +144,12 @@ describe('players', () => {
     expect(jerseyOf(paul, players, nameOf)).toBeNull();
   });
   it('leaves absent the name a card loses to another card’s player, or emptied, unless another card holds it', () => {
-    expect(goneName('Milenka', 'Killian', ['Killian', 'Quentin'])).toBe('Milenka');
-    expect(goneName('Milenka', 'killian ', ['Killian'])).toBe('Milenka');
-    expect(goneName('Milenka', '', ['Killian'])).toBe('Milenka');
-    expect(goneName('Milenka', 'Léa', ['Killian'])).toBeNull();
-    expect(goneName('Milenka', 'Killian', ['Killian', 'Milenka'])).toBeNull();
-    expect(goneName('Milenka', 'milenka', ['Milenka'])).toBeNull();
-    expect(goneName('', 'Killian', ['Killian'])).toBeNull();
+    expect(goneName('Mila', 'Bastien', ['Bastien', 'Victor'])).toBe('Mila');
+    expect(goneName('Mila', 'bastien ', ['Bastien'])).toBe('Mila');
+    expect(goneName('Mila', '', ['Bastien'])).toBe('Mila');
+    expect(goneName('Mila', 'Léa', ['Bastien'])).toBeNull();
+    expect(goneName('Mila', 'Bastien', ['Bastien', 'Mila'])).toBeNull();
+    expect(goneName('Mila', 'mila', ['Mila'])).toBeNull();
+    expect(goneName('', 'Bastien', ['Bastien'])).toBeNull();
   });
 });

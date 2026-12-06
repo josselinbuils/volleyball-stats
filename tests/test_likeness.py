@@ -30,23 +30,23 @@ def test_the_figure_and_hair_set_by_name_hold_across_matches(tmp_path):
     a, b = tmp_path / "a", tmp_path / "b"
     a.mkdir()
     b.mkdir()
-    choose(a, "Landy", "figure", "woman")
+    choose(a, "Romy", "figure", "woman")
     choose(a, "1:3", "figure", "woman")
-    choose(a, "Landy", "hair", "grey")
-    (b / likeness.CHOICES).write_text(json.dumps({"Landy": {"hair": "blond", "skin": 4}}), encoding="utf-8")
+    choose(a, "Romy", "hair", "grey")
+    (b / likeness.CHOICES).write_text(json.dumps({"Romy": {"hair": "blond", "skin": 4}}), encoding="utf-8")
 
     # Another match's by name, not by card, this match's over it; nothing but the figure and the hair.
-    assert chosen(b) == {"Landy": {"figure": "woman", "hair": "blond"}}
+    assert chosen(b) == {"Romy": {"figure": "woman", "hair": "blond"}}
     assert chosen(a)["1:3"] == {"figure": "woman"}
-    assert corrected({"hair": "dark", "style": "short", "skin": 2}, chosen(b)["Landy"]) == {"hair": "blond", "style": "short", "skin": 2, "figure": "woman"}
+    assert corrected({"hair": "dark", "style": "short", "skin": 2}, chosen(b)["Romy"]) == {"hair": "blond", "style": "short", "skin": 2, "figure": "woman"}
     choose(a, "1:3", "figure", None)
     assert "1:3" not in json.loads((a / likeness.CHOICES).read_text(encoding="utf-8"))
     with pytest.raises(ValueError):
-        choose(a, "Landy", "figure", "child")
+        choose(a, "Romy", "figure", "child")
     with pytest.raises(ValueError):
-        choose(a, "Landy", "skin", 4)
+        choose(a, "Romy", "skin", 4)
     with pytest.raises(ValueError):
-        choose(a, "Landy", "hair", "green")
+        choose(a, "Romy", "hair", "green")
     choose(a, "1:3", "hair", "bald")
     assert chosen(a)["1:3"] == {"hair": "bald"}
     # A name from the jersey number alone is another player in each match.
@@ -65,8 +65,8 @@ def test_dress_parses_each_card_once(tmp_path, monkeypatch):
     monkeypatch.setattr(likeness, "LOADED", [object()])
     card = tmp_path / "0.webp"
     cv2.imwrite(str(card), np.zeros((40, 30, 3), np.uint8))
-    choose(tmp_path, "Laure", "figure", "woman")
-    people = {0: {"team": 2, "number": 4, "name": "Laure"}, 1: {"team": 1, "number": 2, "name": None}, 2: {"team": 1, "number": None}}
+    choose(tmp_path, "Lison", "figure", "woman")
+    people = {0: {"team": 2, "number": 4, "name": "Lison"}, 1: {"team": 1, "number": 2, "name": None}, 2: {"team": 1, "number": None}}
 
     dress(tmp_path, people, {0: card})
     dress(tmp_path, people, {0: card})

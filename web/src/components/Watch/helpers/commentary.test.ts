@@ -3,7 +3,7 @@ import type { Contact, Group, Rally } from '@/lib/match';
 import { commentary, lineAt, type Names } from '@/components/Watch/helpers/commentary';
 
 describe('commentary', () => {
-  const names: Names = { player: (p) => (p === null ? null : ({ 1: 'Anthony', 2: 'Manon', 3: 'Sam' } as Record<number, string>)[p]), team: (g: Group) => `T${g}` };
+  const names: Names = { player: (p) => (p === null ? null : ({ 1: 'Elliot', 2: 'Mathis', 3: 'Sam' } as Record<number, string>)[p]), team: (g: Group) => `T${g}` };
 
   function touch(t: number, type: Contact['type'], g: Group, person: number | null = 1, result: Contact['result'] = 'play'): Contact {
     return { i: t, t, type, g, team: g, side: g === 1 ? 'left' : 'right', rally: 0, set: 1, x: 0, y: 0, zone: null, result, person, player: null, name: null };
@@ -25,7 +25,7 @@ describe('commentary', () => {
   });
 
   it('names who scored', () => {
-    expect(last([rally(0, [touch(0, 'serve', 1, 2, 'point')], 1)])).toMatchObject({ key: 'servePoint', vars: { name: 'Manon', team: 'T1', score: '1-0' } });
+    expect(last([rally(0, [touch(0, 'serve', 1, 2, 'point')], 1)])).toMatchObject({ key: 'servePoint', vars: { name: 'Mathis', team: 'T1', score: '1-0' } });
   });
 
   it('gives the score with the winner first', () => {
@@ -35,7 +35,7 @@ describe('commentary', () => {
   it('names who gave the point away', () => {
     const fault = last([rally(0, [touch(0, 'serve', 2, 3), touch(1, 'attack', 1, 2, 'error')], 2, [0, 1])]);
     expect(fault?.key).toBe('attackFaultNamed');
-    expect(fault?.vars).toMatchObject({ name: 'Manon', ofName: 'de Manon', team: 'T2', other: 'T1' });
+    expect(fault?.vars).toMatchObject({ name: 'Mathis', ofName: 'de Mathis', team: 'T2', other: 'T1' });
   });
 
   it('says the team when no one is named on the fault', () => {

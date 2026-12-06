@@ -73,9 +73,9 @@ describe('playerKey', () => {
 
 describe('initials', () => {
   it('takes a letter a word', () => {
-    expect(initials(['Sylvain', 'jean-luc', 'Anne Marie Dupont'])).toEqual(
+    expect(initials(['Simon', 'jean-luc', 'Anne Marie Dupont'])).toEqual(
       new Map([
-        ['Sylvain', 'S'],
+        ['Simon', 'S'],
         ['jean-luc', 'JL'],
         ['Anne Marie Dupont', 'AMD'],
       ]),
@@ -83,12 +83,12 @@ describe('initials', () => {
   });
 
   it('parts names sharing them with more letters, only as many as they need', () => {
-    expect(initials(['Manon', 'Milenka', 'Marie', 'Pierre'])).toEqual(
+    expect(initials(['Mathis', 'Mila', 'Marie', 'Paul'])).toEqual(
       new Map([
-        ['Manon', 'Man'],
-        ['Milenka', 'Mi'],
+        ['Mathis', 'Mat'],
+        ['Mila', 'Mi'],
         ['Marie', 'Mar'],
-        ['Pierre', 'P'],
+        ['Paul', 'P'],
       ]),
     );
   });
@@ -102,12 +102,12 @@ describe('playerMarks', () => {
   const player = (team: 1 | 2, number: number | null, name: string | null, jersey: number | null = null) => ({ team, number, name, jersey });
 
   it('shows the jersey, else initials, else the number for the match', () => {
-    const marks = playerMarks({ 0: player(1, 1, 'Théo', 10), 1: player(1, 2, 'Sylvain'), 2: player(1, 3, null), 3: player(1, null, null), 4: player(1, 4, null, 7) });
+    const marks = playerMarks({ 0: player(1, 1, 'Noé', 10), 1: player(1, 2, 'Simon'), 2: player(1, 3, null), 3: player(1, null, null), 4: player(1, 4, null, 7) });
     expect(marks).toEqual({ 0: '10', 1: 'S', 2: '3', 3: null, 4: '7' });
   });
 
   it('parts initials within a team only, and not from a player with a jersey', () => {
-    const marks = playerMarks({ 0: player(1, 1, 'Laure'), 1: player(1, 2, 'Loick'), 2: player(2, 3, 'Lea'), 3: player(1, 4, 'Lucie', 5) });
-    expect(marks).toEqual({ 0: 'La', 1: 'Lo', 2: 'L', 3: '5' });
+    const marks = playerMarks({ 0: player(1, 1, 'Lison'), 1: player(1, 2, 'Lohan'), 2: player(2, 3, 'Lea'), 3: player(1, 4, 'Lucie', 5) });
+    expect(marks).toEqual({ 0: 'Li', 1: 'Lo', 2: 'L', 3: '5' });
   });
 });

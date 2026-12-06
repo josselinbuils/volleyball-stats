@@ -654,21 +654,21 @@ def test_a_look_set_by_name_shows_on_the_players_other_matches_whose_hosted_copy
         (site / "index.html").write_text('<script src="data.js?v=a"></script>', encoding="utf-8")
 
     a, b, c = (tmp_path / n for n in "abc")
-    page(a, {"1": {"team": 1, "number": 3, "name": "Landy", "look": {"hair": "dark"}}})
-    page(b, {"4": {"team": 2, "number": 7, "name": "Landy", "look": {"hair": "dark", "skin": 2}}, "5": {"team": 2, "number": 8, "name": "Zoé"}})
+    page(a, {"1": {"team": 1, "number": 3, "name": "Romy", "look": {"hair": "dark"}}})
+    page(b, {"4": {"team": 2, "number": 7, "name": "Romy", "look": {"hair": "dark", "skin": 2}}, "5": {"team": 2, "number": 8, "name": "Zoé"}})
     page(c, {"1": {"team": 1, "number": 3, "name": "Zoé"}})
-    (b / likeness.CHOICES).write_text(json.dumps({"Landy": {"hair": "dark"}}), encoding="utf-8")
+    (b / likeness.CHOICES).write_text(json.dumps({"Romy": {"hair": "dark"}}), encoding="utf-8")
     hosted.record_hosted(b)
     hosted.record_hosted(c)
     monkeypatch.setattr(identity, "read_names", lambda match: {})
-    monkeypatch.setattr(identity, "named", lambda table, names: {(1, 3): {"name": "Landy"}})
+    monkeypatch.setattr(identity, "named", lambda table, names: {(1, 3): {"name": "Romy"}})
 
     review_answers.set_look(a, [], 1, 3, "hair", "red")
 
     assert web.page_data(b / "review")["people"]["4"]["look"] == {"hair": "red", "skin": 2}
     assert "look" not in web.page_data(b / "review")["people"]["5"]
     # Its own choice follows, a rebuild keeping it; the match without the player is untouched.
-    assert likeness.chosen(b)["Landy"]["hair"] == "red"
+    assert likeness.chosen(b)["Romy"]["hair"] == "red"
     assert hosted.read_hosted(b)["behind"] and not hosted.read_hosted(c)["behind"]
 
     # A name from the jersey number alone is another player in each match.
