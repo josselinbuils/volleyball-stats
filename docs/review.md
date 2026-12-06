@@ -104,6 +104,9 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
 
 ## The statistics' reading
 
+The review's "Règles" tab (`Review/Rules.tsx`) lists these rules and the Match tab's, each with its reason: a rule changed
+here changes there too.
+
 - Attack or relance by what is seen, never by intent (the owner's rule, 14 Nov): a ball sent over with one hand (a hit, a tip,
   a placed ball, jumped or not) is an attack, on any touch; one played with both hands (forearm or overhead pass) is a dig (or
   reception) on the first touch; on the second, a relance when the other team plays next, a set when its own plays on (by
