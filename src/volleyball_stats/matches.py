@@ -941,6 +941,9 @@ def upload_all(hosted: list[tuple[Path, Path, Path, dict]], theme: str, mirrored
         # again before an upload).
         if c["video"] and (gone := copies_gone(c)):
             raise RuntimeError(f"{named(match)}video copies not found: {', '.join(gone)}")
+        # A page built for copies made otherwise would play on their times as if they were the source's.
+        if c["video"] and video_copies.made_otherwise(match, Path(c["light"]).expanduser()):
+            raise RuntimeError(f"{named(match)}video copies made on another machine or before their record: make them again")
         if not video.exists():
             raise RuntimeError(f"{named(match)}video not found: {video}")
     key = None

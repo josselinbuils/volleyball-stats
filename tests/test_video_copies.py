@@ -1,3 +1,4 @@
+import json
 import subprocess
 
 import numpy as np
@@ -97,3 +98,26 @@ def test_how_they_were_made_goes_with_its_copy_only(tmp_path):
     light.write_bytes(b"made again")
     assert video_copies.recorded(tmp_path, light) is None
     assert video_copies.recorded(tmp_path, tmp_path / "other.mp4") is None
+
+
+def test_the_record_sits_beside_the_copies_which_the_other_machine_makes_its_own(tmp_path):
+    match, copies = tmp_path / "match", tmp_path / "data" / "reencoded"
+    match.mkdir()
+    copies.mkdir(parents=True)
+    light = copies / "m_1440p.mp4"
+    light.write_bytes(b"made here")
+    made = {"map": [[0, 10, 0, 10]], "camera": []}
+    # Copies made before 6 Dec: their record in the match's folder.
+    (match / video_copies.MADE).write_text(json.dumps({"light": light.name, "size": light.stat().st_size, **made}), encoding="utf-8")
+    assert video_copies.recorded(match, light) == made and not video_copies.made_otherwise(match, light)
+
+    # The other machine's record comes with the match: its copies are not these.
+    (match / video_copies.MADE).write_text(json.dumps({"light": light.name, "size": 123, **made}), encoding="utf-8")
+    assert video_copies.recorded(match, light) is None and video_copies.made_otherwise(match, light)
+
+    video_copies.record(match, light, made)
+    assert (copies / video_copies.MADE).exists() and video_copies.recorded(match, light) == made and not video_copies.made_otherwise(match, light)
+    # Copies from before the record: not cut, the page zooms itself.
+    (copies / video_copies.MADE).unlink()
+    (match / video_copies.MADE).unlink()
+    assert video_copies.recorded(match, light) is None and not video_copies.made_otherwise(match, light)

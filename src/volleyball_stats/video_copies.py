@@ -291,18 +291,32 @@ def make(video: Path, made_by: dict, share: jobs.Share = jobs.quiet) -> dict[str
 
 
 def record(match: Path, light: Path, made: dict) -> None:
-    """The copies of `match` whose `light` one was just `made` so (`timeline.cut`: MADE)."""
-    files.write_text(match / MADE, json.dumps({"light": light.name, "size": light.stat().st_size, **made}, separators=(",", ":")) + "\n")
+    """The copies of `match` whose `light` one was just `made` so (`timeline.cut`: MADE), beside them: the match's folder
+    goes to the other machine, which makes its own copies."""
+    files.write_text(light.parent / MADE, json.dumps({"light": light.name, "size": light.stat().st_size, **made}, separators=(",", ":")) + "\n")
+
+
+def saved(match: Path, light: Path) -> dict | None:
+    """The record of the copies beside `light`, else the one copies made before 6 Dec left in the match's folder."""
+    for path in (light.parent / MADE, match / MADE):
+        if path.exists():
+            return json.loads(path.read_text(encoding="utf-8"))
+    return None
 
 
 def recorded(match: Path, light: Path) -> dict | None:
     """How the copies of `match` were made (`timeline.cut`), if `light` is the copy made with them; None for copies made
     before 16 Nov (the whole picture, which the page zoomed) or another one."""
-    path = match / MADE
-    if not path.exists() or not light.exists():
+    if not light.exists() or not (found := saved(match, light)):
         return None
-    saved = json.loads(path.read_text(encoding="utf-8"))
-    return {"map": saved["map"], "camera": saved["camera"]} if saved.get("light") == light.name and saved.get("size") == light.stat().st_size and "map" in saved else None
+    return {"map": found["map"], "camera": found["camera"]} if found.get("light") == light.name and found.get("size") == light.stat().st_size and "map" in found else None
+
+
+def made_otherwise(match: Path, light: Path) -> bool:
+    """Whether the copy `light` is cut (copies made since 16 Nov all are) but the record found is another copy's, the other
+    machine's say: a page built for it would play on the wrong times."""
+    found = saved(match, light) if light.exists() else None
+    return bool(found and "map" in found) and recorded(match, light) is None
 
 
 def main() -> None:
