@@ -474,7 +474,7 @@ def club_page(name: str, site: Path) -> dict | None:
     data["favicon"] = icon.favicon(icon.colours({"logo": data.get("logo"), "accent": data.get("light", {}).get("accent")}, path.parent))
     if data.get("logo"):
         (site / "club").mkdir(parents=True, exist_ok=True)
-        logo = cv2.imread(str(path.parent / data["logo"]), cv2.IMREAD_UNCHANGED)
+        logo = club_picture(path.parent / data["logo"])
         if logo.shape[0] > LOGO_PX:
             logo = cv2.resize(logo, (round(logo.shape[1] * LOGO_PX / logo.shape[0]), LOGO_PX), interpolation=cv2.INTER_AREA)
         target = site / "club" / f"{Path(data['logo']).stem}.webp"
@@ -484,10 +484,18 @@ def club_page(name: str, site: Path) -> dict | None:
     data["sponsors"] = files.read_json(sponsors / "sponsors.json", [])
     # A sponsor without a logo shows as text.
     for sponsor in (s for s in data["sponsors"] if s.get("logo")):
-        picture = cv2.imread(str(sponsors / sponsor["logo"]), cv2.IMREAD_UNCHANGED)
+        picture = club_picture(sponsors / sponsor["logo"])
         picture = cv2.resize(picture, (round(picture.shape[1] * SPONSOR_PX / picture.shape[0]), SPONSOR_PX), interpolation=cv2.INTER_AREA)
         sponsor["logo"] = "data:image/webp;base64," + base64.b64encode(cv2.imencode(".webp", picture, [cv2.IMWRITE_WEBP_QUALITY, LOGO_QUALITY])[1]).decode()
     return data
+
+
+def club_picture(path: Path) -> np.ndarray:
+    """The club's or a sponsor's picture; RuntimeError naming it when it is missing or unreadable."""
+    picture = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
+    if picture is None:
+        raise RuntimeError(f"unreadable picture: {path.name}")
+    return picture
 
 
 def poster(video: Path, frame: int, path: Path) -> bool:

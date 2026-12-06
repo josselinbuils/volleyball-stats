@@ -90,6 +90,12 @@ def picture(value, folder: Path, stem: str, kept: set[str]) -> str | None:
     found = DATA_URL.fullmatch(value)
     if found:
         data = base64.b64decode(found[2])
+        import cv2
+        import numpy as np
+
+        # The page's build reads it.
+        if cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_UNCHANGED) is None:
+            raise ValueError("picture")
         name = f"{stem}-{hashlib.sha256(data).hexdigest()[:8]}.{'jpg' if found[1] == 'jpeg' else found[1]}"
         files.write_bytes(folder / name, data)
         return name
