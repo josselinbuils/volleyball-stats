@@ -434,6 +434,92 @@
     },
     "changedWhich": "{{part}}: {{keys}}",
     "tabMatch": "Match",
+    "tabRules": "Rules",
+    "rulesIntro": "How to label each touch, and why.",
+    "rules": {
+      "type": {
+        "title": "A touch's type",
+        "oneHand": {
+          "term": "Sent over with one hand",
+          "text": "Attack, on any touch: a hit, a tip or a placed ball, jumped or not.",
+          "why": "What is seen, never the intent: the video does not show it."
+        },
+        "first": {
+          "term": "1st touch with both hands",
+          "text": "Reception after a serve, else Dig, even when sent straight back.",
+          "why": "The first contact saves the ball: whether they meant to send it over cannot be told."
+        },
+        "second": {
+          "term": "2nd touch with both hands",
+          "text": "Set if their team plays next, else Relance, even a set gone over by mistake.",
+          "why": "\"Sets attacked\" counts the sets their team attacks: a set lost to the other side is not one."
+        },
+        "third": {
+          "term": "3rd touch with both hands",
+          "text": "Relance.",
+          "why": "The team's last touch sends the ball over without attacking."
+        },
+        "fault": {
+          "term": "Playing fault",
+          "text": "A fault without the ball: net, centre line, rotation.",
+          "why": "The analysis cannot see it: only the review adds it, in the player's faults."
+        },
+        "missed": {
+          "term": "Missed ball",
+          "text": "A ball the player should have played and let fall, when it passes them.",
+          "why": "The serve or attack keeps its point, and the player gets a missed reception or dig."
+        }
+      },
+      "result": {
+        "title": "The result",
+        "asPlayed": {
+          "term": "What happened",
+          "text": "An attack badly dug stays \"In play\", the dig is the \"Fault\".",
+          "why": "The videos show the rally as it was played; the statistics still give the attack its point."
+        },
+        "last": {
+          "term": "Point or Fault",
+          "text": "On the rally's last touch only.",
+          "why": "A point followed by another touch contradicts itself: the rally turns orange."
+        },
+        "blocked": {
+          "term": "Blocked attack",
+          "text": "Attack \"In play\", block \"Point\".",
+          "why": "The statistics count it as the attacker's fault: they lost the point."
+        },
+        "redo": {
+          "term": "To replay",
+          "text": "The rally stays, nobody scores.",
+          "why": "The score follows the referee, who had it replayed."
+        },
+        "referee": {
+          "term": "Wrong call",
+          "text": "The winner stays the team that got the point; the last touch tells what really happened.",
+          "why": "The score follows the referee, the touches what was played."
+        }
+      },
+      "faults": {
+        "title": "Faults",
+        "cause": {
+          "term": "Because of",
+          "text": "Under the fault's player: the bad set or reception just before, which caused it.",
+          "why": "The fault counts for who caused it, not for who suffered it."
+        },
+        "shared": {
+          "term": "Fault shared with",
+          "text": "A second player of the team shares the fault.",
+          "why": "A ball fallen between two: a fault each, one for the team."
+        }
+      },
+      "who": {
+        "title": "Who touched it",
+        "anyone": {
+          "term": "The player",
+          "text": "Pick the right one, even in the other team: the touch takes their team.",
+          "why": "A touch's team is often wrong."
+        }
+      }
+    },
     "namesIntro": "Name each player: the same name makes two numbers one.",
     "name": "Name",
     "jersey": "Jersey",
