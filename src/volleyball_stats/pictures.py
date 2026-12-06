@@ -333,8 +333,14 @@ def photos(match: Path, video: Path, people: dict[int, dict], folder: Path, team
             wanted.setdefault(f, []).append(b)
         pictures: dict[str, tuple] = {}
         boxes: dict[str, np.ndarray] = {}
+        flushed = []
+
+        def save() -> None:
+            files.write_bytes(vectors_path, packed(vectors))
+            files.write_text(path, json.dumps({"stamp": stamp, "scores": scores}))
 
         def flush() -> None:
+            flushed.append(bool(boxes or pictures))
             if boxes:
                 if not reid:
                     from volleyball_stats.ball import default_device
@@ -355,6 +361,9 @@ def photos(match: Path, video: Path, people: dict[int, dict], folder: Path, team
         scored_any = False
         for frame, image in frames_apart(video, wanted):
             if stop():
+                # The batches already scored kept: the next time starts from them (the review comes back to the match).
+                if any(flushed):
+                    save()
                 raise Stopped
             for box in wanted[frame]:
                 part, (left, top, scale) = framed(image, box)
@@ -367,8 +376,7 @@ def photos(match: Path, video: Path, people: dict[int, dict], folder: Path, team
                 flush()
         flush()
         if scored_any:
-            files.write_bytes(vectors_path, packed(vectors))
-            files.write_text(path, json.dumps({"stamp": stamp, "scores": scores}))
+            save()
 
     scored(moments)
     scored(kits)

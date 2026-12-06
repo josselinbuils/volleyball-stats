@@ -2,12 +2,15 @@ import json
 
 import cv2
 import numpy as np
+import pytest
 
 from volleyball_stats import pictures
 
 
 class TestPhotos:
-    def test_saves_a_picture_of_each_numbered_player_from_their_longest_piece(self, tmp_path, monkeypatch):
+    @staticmethod
+    def match(tmp_path):
+        """A match of one player, numbered, in a grey video of 20 frames; its video."""
         video = tmp_path / "clip.mp4"
         writer = cv2.VideoWriter(str(video), cv2.VideoWriter_fourcc(*"mp4v"), 10, (64, 48))
         for _ in range(20):
@@ -18,6 +21,21 @@ class TestPhotos:
         (tmp_path / "identities.csv").write_text("track,start_frame,end_frame,team,identity,runner_up,confidence\n1,0,19,1,3,,1.0\n", encoding="utf-8")
         (tmp_path / "identity_candidates.json").write_text('{"segments": [], "merges": []}', encoding="utf-8")
         (tmp_path / "rallies.csv").write_text("start_frame,end_frame\n0,19\n", encoding="utf-8")
+        return video
+
+    def test_given_up_keeps_the_moments_already_scored(self, tmp_path, monkeypatch):
+        video = self.match(tmp_path)
+        monkeypatch.setattr(pictures, "upscaler", lambda: None)
+        monkeypatch.setattr(pictures, "SCORE_BATCH", 1)
+        asked = []
+
+        with pytest.raises(pictures.Stopped):
+            pictures.photos(tmp_path, video, {0: {"team": 1, "number": 3}}, tmp_path / "players", stop=lambda: asked.append(1) or len(asked) > 2)
+
+        assert len(json.loads((tmp_path / pictures.PHOTO_SCORES).read_text(encoding="utf-8"))["scores"]) == 2
+
+    def test_saves_a_picture_of_each_numbered_player_from_their_longest_piece(self, tmp_path, monkeypatch):
+        video = self.match(tmp_path)
         people = {0: {"team": 1, "number": 3}, 1: {"team": 2, "number": None}}
 
         # The picture as cut, without the upscaler.
