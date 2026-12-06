@@ -192,14 +192,15 @@ class TestShare:
 
 
 class TestHost:
-    def test_finds_a_video_outside_the_password_s_folder(self, tmp_path):
-        (tmp_path / "m" / "video" / "films").mkdir(parents=True)
-        (tmp_path / "m" / "video" / "match.mp4").write_bytes(b"")
-        (tmp_path / "m" / "video" / "films" / "1-ana.mp4").write_bytes(b"")
-        assert matches.unguarded_videos(tmp_path) == []
-        (tmp_path / "m" / "films").mkdir()
-        (tmp_path / "m" / "films" / "1-ana.mp4").write_bytes(b"")
-        assert [p.name for p in matches.unguarded_videos(tmp_path)] == ["1-ana.mp4"]
+    def test_finds_footage_outside_the_password_s_folder(self, tmp_path):
+        for name in ("video/match.mp4", "video/films/1-ana.mp4", "video/poster.webp", "video/players/1-7.webp", "preview.png", "club/logo.webp"):
+            (tmp_path / "m" / name).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / "m" / name).write_bytes(b"")
+        assert matches.unguarded_footage(tmp_path) == []
+        for name in ("films/1-ana.MOV", "poster.webp", "players/1-7.webp"):
+            (tmp_path / "m" / name).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / "m" / name).write_bytes(b"")
+        assert [p.relative_to(tmp_path / "m").as_posix() for p in matches.unguarded_footage(tmp_path)] == ["films/1-ana.MOV", "players/1-7.webp", "poster.webp"]
 
     @pytest.mark.parametrize("code, location, expected", [(302, "/volleyball/m/?video=denied", True), (403, None, False), (302, "/elsewhere", False)])
     def test_protected_only_by_the_redirect_to_the_password(self, monkeypatch, code, location, expected):

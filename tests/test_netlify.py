@@ -264,7 +264,7 @@ class TestPages:
         for name in ("build", "write_code"):
             monkeypatch.setattr(netlify.matches, name, lambda *a, **k: None)
         monkeypatch.setattr(netlify.matches, "page_format", lambda p: 0)
-        monkeypatch.setattr(netlify.matches, "unguarded_videos", lambda site: [])
+        monkeypatch.setattr(netlify.matches, "unguarded_footage", lambda site: [])
 
         class Told:
             share_of_stage = staticmethod(lambda s: None)
