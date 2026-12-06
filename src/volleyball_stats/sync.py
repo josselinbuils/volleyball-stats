@@ -260,7 +260,6 @@ def sending(match: Path, force: bool) -> None:
     backup.backup(match)
     # Stopped between the commit and `remember`, this machine knows its copy by this mark (`settle`).
     files.write_text(match / STATE, json.dumps({**local(match), "sending": {"from": found["version"], "signature": list(signature)}}) + "\n")
-    # ponytail: a machine pulling while another sends may get a half-written copy; `pull` waiting on `pushing` would close it.
     done = remote(config, "commit", match.name, base)
     if not done["ok"]:
         raise RuntimeError("the copy was cut off: try again")
@@ -514,6 +513,9 @@ def pull(name: str, outputs: Path = DEFAULT_OUTPUTS, copy: str | None = None) ->
         found = remote(config, "list")["matches"]
         if name not in found:
             raise LookupError(name)
+        # Its newest copy half written.
+        if not copy and found[name].get("busy"):
+            raise RuntimeError(f"{found[name]['pushing']['machine']} is sending it: try again in a moment")
         match.mkdir(parents=True, exist_ok=True)
         cut = local(match).get("pulling") or {}
         set_aside = bool(copy or cut.get("aside") or changed(match))

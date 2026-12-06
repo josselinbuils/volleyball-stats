@@ -54,16 +54,22 @@ def newest(root):
     return found
 
 
+def sending(record, machine):
+    """Whether another machine than `machine` is copying the match now."""
+    pushing = record["pushing"]
+    return bool(pushing and pushing["machine"] != machine and time.time() - pushing["at"] < COPY_S)
+
+
 def run(root, op, match, machine, base=0, force=False):
     """`status` gives the match's record; `begin` says whether `machine` may copy the match from `base` (the server's
     version, or any with `force`, the server's copy then set aside first) and marks it copying; `commit` moves the
     version on after the copy; `list` gives every match with a copy, its day and record."""
     if op == "list":
         days = newest(root)
-        return {"ok": True, "matches": {name: dict(read(root, name), day=day) for name, day in days.items()}}
+        return {"ok": True, "matches": {name: dict(record, day=day, busy=sending(record, machine)) for name, day in days.items() for record in [read(root, name)]}}
     record = dict(read(root, match), day=newest(root).get(match))
     pushing = record["pushing"]
-    busy = bool(pushing and pushing["machine"] != machine and time.time() - pushing["at"] < COPY_S)
+    busy = sending(record, machine)
     if op == "status":
         return dict(record, ok=True, busy=busy)
     if op == "begin":

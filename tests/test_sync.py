@@ -67,6 +67,19 @@ class TestRemote:
 
         assert {k: v["day"] for k, v in found.items()} == {"m": "2026-11-03", "old": "2026-11-01"}
         assert found["m"]["version"] == 0 and found["m"]["pushedBy"] is None
+        sync_remote.run(str(tmp_path), "begin", "m", "pc", 0)
+        assert sync_remote.run(str(tmp_path), "list", "-", "mac")["matches"]["m"]["busy"]
+        assert not sync_remote.run(str(tmp_path), "list", "-", "pc")["matches"]["m"]["busy"]
+
+    def test_a_match_the_other_machine_is_sending_is_not_brought_half_copied(self, tmp_path, monkeypatch):
+        brought = []
+        monkeypatch.setattr(sync, "server", lambda outputs: {"upload": "root@host:/site/"})
+        monkeypatch.setattr(sync, "remote", lambda *a, **k: {"matches": {"m": {"day": "2026-11-08", "version": 3, "busy": True, "pushing": {"machine": "pc"}}}})
+        monkeypatch.setattr(sync, "rsync", lambda *a, **k: brought.append(a))
+
+        with pytest.raises(RuntimeError, match="pc is sending it"):
+            sync.pull("m", tmp_path / "outputs")
+        assert brought == [] and not (tmp_path / "outputs" / "matches" / "m" / sync.STATE).exists()
 
 
 class TestMerged:
