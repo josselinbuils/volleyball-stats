@@ -1643,8 +1643,6 @@
       "toHere": "End here",
       "start": "Import",
       "exists": "This match is already imported.",
-      "disk": "Not enough space: {{gb}} GB free needed.",
-      "disk_drive": "Not enough space on {{drive}}: {{gb}} GB free needed.",
       "badTimes": "The start is after the end.",
       "failed": "Import failed.",
       "unreadable": "Unreadable video: {{name}}. It may have been cut (empty battery).",
@@ -1966,6 +1964,8 @@
     }
   },
   "error": {
+    "disk": "Not enough space: {{gb}} GB free needed.",
+    "disk_drive": "Not enough space on {{drive}}: {{gb}} GB free needed.",
     "failed": "Failed: try again.",
     "noAnswer": "No answer from the app: check it still runs.",
     "busy": "An analysis or a page update is running: try again after.",

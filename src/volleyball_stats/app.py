@@ -63,6 +63,9 @@ EXPORT = "export"
 NETLIFY = "netlify"
 # Every match waiting brought up to date (learn.update).
 LEARN = "learn"
+# The room an analysis needs (the gesture clips, about 6 GB a match, the tracks and pages), and a training (a match's
+# frames for the play model, 10-15 GB, and its clips): under it, refused at once instead of failing hours in.
+PIPELINE_ROOM, LEARN_ROOM = 10e9, 20e9
 # What the server prints, for the page (applog.py).
 LOG = OUTPUTS / "app.log"
 
@@ -468,10 +471,7 @@ def import_steps(body: dict) -> tuple[str, str, list, float]:
     if target.exists() or (MATCHES / name).exists():
         raise FileExistsError(name)
     DATA.mkdir(parents=True, exist_ok=True)
-    needed = import_match.needed(chapters)
-    free, drive = doctor.room(DATA)
-    if free < needed:
-        raise OSError(f"disk:{round(needed / 1e9)}{':' + drive if drive else ''}")
+    room_for(DATA, import_match.needed(chapters))
     net = float(body.get("net") or 0) or None
     if net is not None and not import_match.NET_RANGE[0] <= net <= import_match.NET_RANGE[1]:
         raise ValueError("net")
@@ -732,6 +732,13 @@ def told(job: dict, now: float) -> dict:
     return {"stage": stage or None, "n": int(n) if n.isdigit() else None, "of": int(of) if of.isdigit() else None, "elapsed": now - job["started"], "left": time_left(job, now)}
 
 
+def room_for(folder: Path, needed: float) -> None:
+    """OSError "disk:GB" (":C:" when WSL's disk grows on that fuller Windows drive) when `folder` has under `needed` bytes free."""
+    free, drive = doctor.room(folder)
+    if free < needed:
+        raise OSError(f"disk:{round(needed / 1e9)}{':' + drive if drive else ''}")
+
+
 def run_pipeline(name: str, anyway: bool) -> dict | None:
     """Starts the pipeline on `name`; the machine's state instead when it is busy and not `anyway`."""
     busy = doctor.busy()
@@ -743,6 +750,7 @@ def run_pipeline(name: str, anyway: bool) -> dict | None:
     from volleyball_stats import import_match
 
     video = video_of(name)
+    room_for(OUTPUTS, PIPELINE_ROOM)
     command = ["volleyball_stats.match", str(video), "--court", str(court), "--players", "--anyway"]
     jobs.start(OUTPUTS, name, "pipeline", [("pipeline", command)], duration=import_match.probe(video).duration)
     keep_view(name)
@@ -1279,6 +1287,7 @@ def handle(
                 return reply({"error": "busy"}, 409)
             # From a match's review, that match only (the owner's rule); from the list, every match waiting.
             only = ["--only", open_match] if body.get("here") and open_match else []
+            room_for(OUTPUTS, LEARN_ROOM)
             jobs.start(OUTPUTS, LEARN, LEARN, [(LEARN, ["volleyball_stats.learn", "--update", str(MATCHES), *only])])
             return reply(learn_state(listed()))
         if route == "server/delete":

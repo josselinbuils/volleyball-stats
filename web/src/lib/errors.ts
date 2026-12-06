@@ -14,6 +14,17 @@ const KNOWN: Record<string, string> = {
   'newer code online: update the app': 'error.newerCode',
 };
 
+/** Too little room on the disk ("disk:120", or "disk:120:C:" when WSL's disk grows on a fuller Windows drive, app.py's
+ * `room_for`): its text key and values, null for another error. */
+export function diskError(error: string | null | undefined): [string, Record<string, string>] | null {
+  const code = error?.replace(/^\w+Error: /, '');
+  if (!code?.startsWith('disk:')) {
+    return null;
+  }
+  const [gb, drive] = code.slice('disk:'.length).split(/:(.*)/);
+  return ['error.disk', drive ? { gb, drive, context: 'drive' } : { gb }];
+}
+
 /** A server's refusal `error` in words: its code's sentence when known, else `fallback`'s (with `values`) with the server's
  * words as the detail. */
 export function explain(t: TFunction, error: string | null | undefined, fallback = 'error.failed', values?: Record<string, unknown>): Explained {
@@ -21,6 +32,10 @@ export function explain(t: TFunction, error: string | null | undefined, fallback
   const known = error && KNOWN[error.replace(/^\w+Error: /, '')];
   if (known) {
     return { text: t(known), detail: null, log: false };
+  }
+  const disk = diskError(error);
+  if (disk) {
+    return { text: t(...disk), detail: null, log: false };
   }
   return { text: t(fallback, values), detail: error || null, log: true };
 }

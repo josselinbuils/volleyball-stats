@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from volleyball_stats import app, awake, files, jobs, lens, matches, presence
+from volleyball_stats import app, awake, doctor, files, jobs, lens, matches, presence
 
 # The camera of the owner's matches, as its card's files name it.
 OSMO = {"model": "DJI OsmoAction3", "size": [3840, 2160], "fps": 50.0}
@@ -121,6 +121,20 @@ class TestApp:
         self.match(place, "b", "identity_answers.json")
         with pytest.raises(PermissionError):
             app.delete("b")
+
+    def test_refuses_an_analysis_or_a_training_without_room_for_it(self, place, monkeypatch):
+        self.match(place, "a")
+        started = []
+        monkeypatch.setattr(doctor, "busy", lambda: {"status": "ok"})
+        monkeypatch.setattr(app, "court_of", lambda name: place)
+        monkeypatch.setattr(jobs, "start", lambda *a, **k: started.append(a[1]))
+        monkeypatch.setattr(doctor, "room", lambda path: (5e9, "C:"))
+        for route, needed in (("run", 10), ("learn", 20)):
+            answer = app.handle("POST", f"/app/{route}", "", {"match": "a"}, list)
+            assert answer[2] == 409 and json.loads(answer[0])["error"] == f"disk:{needed}:C:"
+        assert not started
+        monkeypatch.setattr(doctor, "room", lambda path: (1e12, None))
+        assert app.handle("POST", "/app/learn", "", {}, list)[2] == 200 and started == [app.LEARN]
 
     def test_carries_the_teams_to_the_import(self):
         assert app.team_flag([{"name": " A ", "colour": "#ff0000"}, {"name": "B"}]) == "A:#ff0000,B"

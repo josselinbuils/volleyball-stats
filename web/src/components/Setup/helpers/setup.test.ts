@@ -25,8 +25,8 @@ describe('setup', () => {
 
   it('says why an import was refused', () => {
     expect(importError('unreadable:DJI_0003.MP4')).toEqual(['app.import.unreadable', { name: 'DJI_0003.MP4' }]);
-    expect(importError('disk:120')).toEqual(['app.import.disk', { gb: '120' }]);
-    expect(importError('disk:120:C:')).toEqual(['app.import.disk', { gb: '120', drive: 'C:', context: 'drive' }]);
+    expect(importError('disk:120')).toEqual(['error.disk', { gb: '120' }]);
+    expect(importError('disk:120:C:')).toEqual(['error.disk', { gb: '120', drive: 'C:', context: 'drive' }]);
     expect(importError('running')).toEqual(['app.import.running', {}]);
     expect(importError('boom')).toEqual(['app.import.failed', {}, 'boom']);
     expect(importError('network')).toEqual(['error.noAnswer', {}]);
