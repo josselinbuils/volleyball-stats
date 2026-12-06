@@ -283,7 +283,7 @@ def make(video: Path, made_by: dict, share: jobs.Share = jobs.quiet) -> dict[str
                 if abs(duration(part(path)) - expected) > TOLERANCE_S:
                     raise RuntimeError(f"{part(path).name} lasts {duration(part(path)):.1f} s instead of {expected:.1f} s")
             for path in made.values():
-                part(path).replace(path)
+                files.replace(part(path), path)
         finally:
             for path in made.values():
                 part(path).unlink(missing_ok=True)
