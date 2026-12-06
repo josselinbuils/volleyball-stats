@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Keyboard } from 'lucide-react';
 import { VideoButton } from '@/components/VideoButton';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { ADD_KEY, TYPE_KEYS, VALIDATE_KEY } from '@/components/Review/ReportEditor';
+import { NEXT_KEY } from '@/components/Review/MatchTimeline';
+import { ADD_KEY, PLAYER_KEY, TYPE_KEYS, VALIDATE_KEY } from '@/components/Review/ReportEditor';
 
 /** A titled list of keys, its keys in the column the dialog's sections share. */
 function Section({ title, rows }: { title: string; rows: [string, string][] }) {
@@ -52,6 +53,8 @@ export function Shortcuts() {
               rows={[
                 [t('review.spaceKey'), t('review.shortcutPlay')],
                 ['← →', t('review.shortcutStep')],
+                ['↑ ↓', t('review.shortcutTouches')],
+                [NEXT_KEY.toUpperCase(), t('review.nextToCheck')],
               ]}
             />
             <Section
@@ -59,6 +62,8 @@ export function Shortcuts() {
               rows={[
                 [ADD_KEY.toUpperCase(), t('review.shortcutAdd')],
                 [VALIDATE_KEY.toUpperCase(), t('review.shortcutValidate')],
+                [PLAYER_KEY.toUpperCase(), t('review.shortcutPlayer')],
+                [t('review.deleteKey'), t('review.shortcutRemove')],
               ]}
             />
             <Section title={t('review.shortcutType')} rows={Object.entries(TYPE_KEYS).map(([key, type]) => [key.toUpperCase(), t(`types.${type}`)])} />

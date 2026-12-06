@@ -60,6 +60,10 @@ export const TYPE_KEYS: Record<string, (typeof TYPES)[number]> = { s: 'serve', r
 /** Outside the fields, this key validates the rally on the video, this one adds a touch at its moment. */
 export const VALIDATE_KEY = 'v';
 export const ADD_KEY = 'n';
+export const PLAYER_KEY = 'j';
+export const REMOVE_KEYS = ['delete', 'backspace'];
+// Between two touches a key moves past, a frame's doubt.
+const STEP_PAST_S = 0.04;
 export const RESULTS = ['play', 'point', 'error'] as const;
 export const SELECT = 'h-8 min-w-0 flex-1 rounded-md border bg-background px-1.5 text-sm disabled:opacity-50';
 /** A touch's row lights up, and the video's caption names it, as the video slows down at it. */
@@ -851,6 +855,24 @@ export function ReportEditor({
     } else if (key === ADD_KEY && canAdd) {
       event.preventDefault();
       add();
+    } else if (key === PLAYER_KEY && named && !named.removed) {
+      // The video stops on the touch, its player field ready to type in.
+      event.preventDefault();
+      onPause(timeOf());
+      setFresh({ key: `t${named.frame}` });
+    } else if (REMOVE_KEYS.includes(key) && named && !named.removed) {
+      event.preventDefault();
+      remove(named);
+    } else if (key === 'arrowup' || key === 'arrowdown') {
+      // The touch before or after the one the video is on (one coming counts as on), the video stopped on it.
+      const at = timeOf();
+      const on = named?.time ?? at;
+      const left = allRows.filter((row) => !row.removed);
+      const to = key === 'arrowup' ? left.findLast((row) => row.time < Math.min(at, on) - STEP_PAST_S) : left.find((row) => row.time > Math.max(at, on) + STEP_PAST_S);
+      if (to) {
+        event.preventDefault();
+        onPause(to.time);
+      }
     }
   });
   const spans: Span[] = shown.flatMap((r, k) =>

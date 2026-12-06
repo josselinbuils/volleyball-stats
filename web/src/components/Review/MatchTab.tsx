@@ -23,6 +23,20 @@ import { slowStarts } from '@/components/Review/helpers/scrub';
  * under it, the touches around where it stands beside it, each rally's reports left to handle under
  * its header. */
 /** Focuses a list and opens it, where the browser can (else focused, the keys open it). */
+// Where the video stood when the page reloaded (an undo, a team changed): it opens there again, not at the first rally to
+// check.
+const placeKey = () => `review.at.${match.video}`;
+function keptPlace(): number | null {
+  try {
+    const stood = sessionStorage.getItem(placeKey());
+    sessionStorage.removeItem(placeKey());
+    const reloaded = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload';
+    return reloaded && stood !== null && Number.isFinite(Number(stood)) ? Number(stood) : null;
+  } catch {
+    return null;
+  }
+}
+
 const openList = (select: HTMLSelectElement | null) => {
   select?.focus();
   try {
@@ -92,9 +106,20 @@ export function MatchTab({
   const [spans, setSpans] = useState<Span[]>(() => pageSpans(rallies, match.fps));
   const playing = useRef(false);
   const [clip] = useState(() => {
-    const at = openingTime(rallies, checked, reports, match.fps);
+    const at = keptPlace() ?? openingTime(rallies, checked, reports, match.fps);
     return { start: at, end: at, around: 0, boxes: [] };
   });
+  useEffect(() => {
+    const keep = () => {
+      try {
+        sessionStorage.setItem(placeKey(), String(clipTime.current));
+      } catch {
+        // No storage: the page opens at the first rally to check.
+      }
+    };
+    window.addEventListener('pagehide', keep);
+    return () => window.removeEventListener('pagehide', keep);
+  }, []);
   // During the video's lead-in to where it opened, the list already shows that rally.
   const opened = clip.start + REPORT_LEAD_S;
   const listNow = now >= clip.start && now < opened ? opened : now;

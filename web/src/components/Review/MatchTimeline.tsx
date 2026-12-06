@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useKeydown } from '@/hooks/useKeydown';
+import { covered, keyName, typing } from '@/lib/keys';
 import { ChevronLeft, ChevronRight, Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { clock } from '@/lib/format';
@@ -10,6 +12,8 @@ import type { ReportChanges, Timeout } from '@/lib/review';
 import { tickStep, zoomed } from '@/components/Review/helpers/timeline';
 import { Tip } from '@/components/Tip';
 
+/** Goes to the next rally to check. */
+export const NEXT_KEY = 't';
 /** The closest zoom, in pixels a second: a touch a few pixels from the next. */
 const MAX_SCALE = 40;
 /** Each zoom button's step. */
@@ -132,6 +136,15 @@ export function MatchTimeline({
   const toCheck = rallies.filter((r) => warned.has(r.key) || !green.has(r.key));
   const previous = toCheck.findLast((r) => r.end < now);
   const next = toCheck.find((r) => r.start > now + 0.5);
+  useKeydown((event) => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.repeat || typing(event.target) || covered()) {
+      return;
+    }
+    if (keyName(event) === NEXT_KEY && next) {
+      event.preventDefault();
+      onSeek(next.start);
+    }
+  });
   const seekTo = (event: MouseEvent<SVGSVGElement>) => {
     const left = event.currentTarget.getBoundingClientRect().left;
     onSeek(Math.min(match.duration, Math.max(0, (event.clientX - left) / scale)));
@@ -148,7 +161,7 @@ export function MatchTimeline({
             </Button>
           </Tip>
           <span className="text-sm tabular-nums">{t('review.toCheck', { count: toCheck.length })}</span>
-          <Tip label={t('review.nextToCheck')}>
+          <Tip label={t('review.withKey', { label: t('review.nextToCheck'), key: NEXT_KEY.toUpperCase() })}>
             <Button variant="outline" size="icon" className="size-8 bg-card" aria-label={t('review.nextToCheck')} disabled={!next} onClick={() => next && onSeek(next.start)}>
               <ChevronRight aria-hidden />
             </Button>
