@@ -153,6 +153,17 @@ work on at its next half point, a rating fallen 0.5 from its season best back to
 point, each with its drills. It replaced the list of every player's season (6 Dec): anyone can pick any player. The per-match
 numbers stay public on each match page.
 
+## Le quiz
+
+"Où défendriez-vous ?" (`components/Quiz`, `#quiz` on a match page; the list's "Quiz" button opens a match at random): a
+round of 10 of the match's attacks after their team's set (`attacksOf`, one per rally), on the 3D court seen from behind the
+defenders. The play runs from 2.5 s before the set to 0.35 s after it; the viewer, one of the defenders' back row (5, 6 or 1,
+"Vous" over them), taps the floor where they would defend (`floorAt`), then the attack plays at half speed with their pick and
+the system's spot (`spotsOf`'s first mode, as "Placement en défense") on the floor (`marks`). Points by the distance between
+the two: 100 within 1 m, 60 within 2, 30 within 3; the best round stays in the browser (`quiz-best`). "Un autre match" takes
+the next round on another hosted match (`hostedList`), "Rejouer" on the same where the list is out of reach (the app's preview,
+a copy on the disk). A hosted match shows it once the Site tab has updated its code (older copies ignore `#quiz`).
+
 ## Les trophées
 
 Awards for what players did well, never for faults, from a minimum so that none goes to next to nothing;

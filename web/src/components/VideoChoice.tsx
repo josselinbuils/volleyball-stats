@@ -46,7 +46,7 @@ export function leaveForVideo(): boolean {
   if (!hasVideoKey()) {
     return false;
   }
-  location.replace(page);
+  location.replace(page + location.hash);
   return true;
 }
 
@@ -113,7 +113,7 @@ export function VideoChoice() {
     }
     const found = await fetch(page, { method: 'HEAD', cache: 'no-store', redirect: 'manual' }).catch(() => null);
     if (found?.ok) {
-      location.href = page;
+      location.href = page + location.hash;
       return;
     }
     setKey(null);

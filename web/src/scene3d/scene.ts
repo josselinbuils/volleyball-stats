@@ -40,6 +40,8 @@ export interface SceneState {
   camera?: { eye: Point3; target: Point3; fov: number } | null;
   /** The player the camera looks out of, not drawn. */
   hidden?: number | null;
+  /** Spots on the floor, each a disc of its `color` in a ring (`Scene3D` takes a theme's custom property, `--primary`). */
+  marks?: { x: number; y: number; color: string }[];
   colors: { team: [string, string]; teamText: [string, string]; floor: string; foreground: string; primary: string };
 }
 
@@ -47,6 +49,8 @@ export interface Scene {
   update: (state: SceneState) => void;
   /** The key of the player at a point of the page, if any. */
   pick: (clientX: number, clientY: number) => number | null;
+  /** The floor's point at a point of the page, in court metres; null above the horizon. */
+  floorAt: (clientX: number, clientY: number) => { x: number; y: number } | null;
   /** Opens the view in the headset; resolves once it shows there. */
   enterVr: () => Promise<void>;
   /** Back from the headset to the page. */
@@ -652,6 +656,9 @@ export function mount(element: HTMLElement, sponsors: Sponsor[] = [], events: Sc
   const ringMaterial = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const landingMaterial = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const ringGeometry = new THREE.RingGeometry(0.92, 1, 40);
+  // The floor's spots: a disc and its ring, one material each.
+  const spotMarks: { disc: THREE.Mesh; ring: THREE.Mesh; material: THREE.MeshBasicMaterial }[] = [];
+  const MARK_R = 0.32;
 
   // The hovered player's name, above their number.
   let tip: { text: string; sprite: THREE.Sprite } | null = null;
@@ -1071,6 +1078,25 @@ export function mount(element: HTMLElement, sponsors: Sponsor[] = [], events: Sc
           ring.scale.setScalar(r.landing ? 0.3 + 1.4 * r.f : 0.5 + 0.5 * r.f);
         }
       });
+      const spots = state.marks ?? [];
+      while (spotMarks.length < spots.length) {
+        const material = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide });
+        const mark = { disc: new THREE.Mesh(disc, material), ring: new THREE.Mesh(ringGeometry, material), material };
+        mark.disc.rotation.x = mark.ring.rotation.x = -Math.PI / 2;
+        mark.disc.scale.setScalar(MARK_R);
+        mark.ring.scale.setScalar(MARK_R * 2);
+        scene.add(mark.disc, mark.ring);
+        spotMarks.push(mark);
+      }
+      spotMarks.forEach((mark, k) => {
+        const spot = spots[k];
+        mark.disc.visible = mark.ring.visible = spot !== undefined;
+        if (spot) {
+          mark.material.color.set(spot.color);
+          mark.disc.position.copy(at(spot.x, spot.y, 0.01 + k * 0.002));
+          mark.ring.position.copy(at(spot.x, spot.y, 0.01 + k * 0.002));
+        }
+      });
       // One opacity per material: the newest ring's.
       ringMaterial.opacity = 1 - (state.rings[0]?.f ?? 0);
       landingMaterial.opacity = 1 - (state.landings[0]?.f ?? 0);
@@ -1085,6 +1111,13 @@ export function mount(element: HTMLElement, sponsors: Sponsor[] = [], events: Sc
         hit = hit.parent;
       }
       return hit ? (hit.userData.key as number) : null;
+    },
+    floorAt(clientX, clientY) {
+      const box = renderer.domElement.getBoundingClientRect();
+      raycaster.setFromCamera(new THREE.Vector2(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2), camera);
+      const found = raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+      // `at` puts the court's y on three.js's z.
+      return found && { x: found.x, y: found.z };
     },
     async enterVr() {
       const session = await navigator.xr!.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { Gamepad2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Card } from '@/components/ui/card';
 import { Tabs } from '@/components/Tabs';
@@ -7,6 +8,7 @@ import type { FirstState } from '@/components/Setup/helpers/setup';
 import { ClubBar } from '@/components/ClubBar';
 import { Season } from '@/components/Season/Season';
 import { SeasonUnlock } from '@/components/Season/SeasonUnlock';
+import { Button } from '@/components/ui/button';
 import { seasonTeams } from '@/components/Season/helpers/season';
 import { Swatch } from '@/components/Swatch';
 import { Settings } from '@/components/Settings';
@@ -221,8 +223,35 @@ export function Matches({ matches, club }: MatchList) {
       }}
     />
   );
+  // A round of the quiz on a match taken at random.
+  const playable = matches.filter((m) => m.rallies > 0);
+  const quiz = playable.length > 0 && (
+    <Button variant="outline" size="sm" className="shrink-0 bg-card" asChild>
+      <a
+        href="#quiz"
+        onClick={(e) => {
+          e.preventDefault();
+          const m = playable[Math.floor(Math.random() * playable.length)];
+          location.href = `${location.protocol === 'file:' ? `${m.path}index.html` : m.path}#quiz`;
+        }}
+      >
+        <Gamepad2 aria-hidden data-icon="inline-start" />
+        {t('quiz.open')}
+      </a>
+    </Button>
+  );
   return (
-    <ListPage club={club} action={unlock || undefined}>
+    <ListPage
+      club={club}
+      action={
+        (quiz || unlock) && (
+          <>
+            {quiz}
+            {unlock}
+          </>
+        )
+      }
+    >
       <ListTabs tabs={tabs} value={tab} onChange={setTab} />
       <p className="px-1 text-muted-foreground">{t(tab === 'season' ? 'season.intro' : 'matches.intro')}</p>
       {tab === 'season' ? <Season matches={matches} club={club?.teams} /> : <MatchCards matches={matches} />}

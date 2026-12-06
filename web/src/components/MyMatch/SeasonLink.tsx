@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import type { MatchList } from '@/components/Matches';
 import { seasonTeams } from '@/components/Season/helpers/season';
 import { listAddress, reviewPreview } from '@/lib/appServer';
+import { hostedList } from '@/lib/hostedList';
 import { rememberSeason, seasonKey } from '@/lib/mySeason';
 import { hasVideoKey } from '@/lib/videoPassword';
 
@@ -19,9 +20,7 @@ async function seasonOf(team: string): Promise<string | null> {
   if (!list || !hasVideoKey() || location.protocol === 'file:') {
     return null;
   }
-  // The list's own script: `window.MATCHES = {...};` (matches.py).
-  const text = await fetch(`${list}matches.js`, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : null));
-  const found = text && (JSON.parse(text.replace(/^window\.MATCHES = /, '').replace(/;\s*$/, '')) as MatchList);
+  const found = await hostedList(list);
   return found && seasonTeams(found.matches, found.club?.teams).includes(team) ? list : null;
 }
 

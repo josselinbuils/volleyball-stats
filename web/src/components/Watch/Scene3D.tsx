@@ -158,19 +158,21 @@ function VrControls({ scene, act }: { scene: Scene; act: { current: (action: VrA
 
 /** The 3D scene of the court at the moment `state` describes, turned with the pointer; `onHover`
  * hears of the player under the pointer, null when none or while turning. `vr` offers it in a headset where there is one,
- * the video's controls on a panel there. */
+ * the video's controls on a panel there. `onFloor` hears a tap on the floor, in court metres. */
 export function Scene3D({
   state,
   onHover,
   badge = true,
   overlay,
   vr = false,
+  onFloor,
 }: {
   state: Omit<SceneState, 'colors'>;
   onHover: (key: number | null) => void;
   badge?: boolean;
   overlay?: ReactNode;
   vr?: boolean;
+  onFloor?: (at: { x: number; y: number }) => void;
 }) {
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
@@ -242,7 +244,11 @@ export function Scene3D({
     if (status !== 'ready' || !scene.current || (!seen && !inVr)) {
       return;
     }
-    scene.current.update({ ...state, colors: sceneColors(box.current ?? document.documentElement) });
+    const element = box.current ?? document.documentElement;
+    // The marks' colours are the theme's: named by their custom property.
+    const css = getComputedStyle(element);
+    const marks = state.marks?.map((m) => ({ ...m, color: rgb(m.color.startsWith('--') ? css.getPropertyValue(m.color).trim() : m.color) }));
+    scene.current.update({ ...state, marks, colors: sceneColors(element) });
   }, [state, status, theme, seen, inVr]);
 
   return (
@@ -252,6 +258,12 @@ export function Scene3D({
         className="absolute inset-0 touch-none [&>canvas]:block [&>canvas]:size-full"
         onPointerMove={(e) => onHover(e.buttons || !scene.current ? null : scene.current.pick(e.clientX, e.clientY))}
         onPointerLeave={() => onHover(null)}
+        onClick={(e) => {
+          const found = onFloor && scene.current?.floorAt(e.clientX, e.clientY);
+          if (found) {
+            onFloor(found);
+          }
+        }}
       />
       {inVr && scene.current && <VrControls scene={scene.current} act={act} />}
       {status !== 'ready' && <p className="absolute inset-0 m-0 grid place-items-center text-sm text-muted-foreground">{t(status === 'failed' ? 'scene3d.failed' : 'scene3d.loading')}</p>}
