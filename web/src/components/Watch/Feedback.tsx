@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Check, Flag, MessageSquarePlus } from 'lucide-react';
+import { Check, Flag, LoaderCircle, MessageSquarePlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { Button } from '@/components/ui/button';
@@ -108,8 +108,14 @@ export function Feedback({ inline = false, className }: { inline?: boolean; clas
   return (
     <div className={cn('flex items-center gap-1.5', inline ? 'relative shrink-0' : 'absolute top-2 right-2 z-10', className)}>
       <Tip label={t('feedback.open')}>
-        <button type="button" disabled={state === 'sending'} onClick={flag} className={look}>
-          {state === 'sent' ? <Check aria-hidden className={inline ? 'size-3.5' : 'size-4'} /> : <Flag aria-hidden className={inline ? 'size-3.5' : 'size-4'} />}
+        <button type="button" disabled={state === 'sending'} aria-busy={state === 'sending' || undefined} onClick={flag} className={look}>
+          {state === 'sent' ? (
+            <Check aria-hidden className={inline ? 'size-3.5' : 'size-4'} />
+          ) : state === 'sending' ? (
+            <LoaderCircle aria-hidden className={cn('animate-spin', inline ? 'size-3.5' : 'size-4')} />
+          ) : (
+            <Flag aria-hidden className={inline ? 'size-3.5' : 'size-4'} />
+          )}
           <span role="status">{t(state === 'sent' ? 'feedback.thanksShort' : state === 'sending' ? 'feedback.sending' : state === 'failed' ? 'feedback.retry' : 'feedback.button')}</span>
         </button>
       </Tip>

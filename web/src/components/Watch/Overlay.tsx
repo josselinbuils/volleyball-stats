@@ -119,6 +119,7 @@ export function Overlay({ video, ball, paint }: { video: HTMLVideoElement; ball:
     }
     let drawn = '';
     let placed = '';
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
     paint.current = (viewAt) => {
       const [wrap, surface, panel] = [box.current, canvas.current, card.current];
       const [width, height] = [video.clientWidth, video.clientHeight];
@@ -214,9 +215,16 @@ export function Overlay({ video, ball, paint }: { video: HTMLVideoElement; ball:
       if (below.current) {
         below.current.hidden = !said.below;
       }
-      const away = panel.offsetLeft + panel.offsetWidth + 24;
-      const shift = -away * (1 - outBack(age / IN_S)) - away * ease(now.until - OUT_S, now.until, time);
-      panel.style.transform = `translateX(${shift}px)`;
+      const leaving = ease(now.until - OUT_S, now.until, time);
+      if (still.matches) {
+        // Reduced motion: the card fades in and out where it stands.
+        panel.style.transform = '';
+        panel.style.opacity = `${Math.min(age / IN_S, 1) * (1 - leaving)}`;
+      } else {
+        panel.style.opacity = '';
+        const away = panel.offsetLeft + panel.offsetWidth + 24;
+        panel.style.transform = `translateX(${-away * (1 - outBack(age / IN_S)) - away * leaving}px)`;
+      }
       panel.style.visibility = 'visible';
     };
     return () => {
@@ -311,7 +319,7 @@ function Call() {
     <div className="absolute inset-x-0 bottom-[3cqw] flex justify-center @max-md:justify-end @max-md:pr-[2.5cqw]">
       <div
         key={shown.rally}
-        className="relative grid animate-in py-[0.8cqw] pr-[2cqw] pl-[2.4cqw] leading-none whitespace-nowrap text-white uppercase duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] fade-in slide-in-from-bottom-8"
+        className="relative grid animate-in py-[0.8cqw] pr-[2cqw] pl-[2.4cqw] leading-none whitespace-nowrap text-white uppercase duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] fade-in slide-in-from-bottom-8 motion-reduce:animate-none"
         style={{ background: INK, clipPath: CARD_SLANT }}
       >
         <span className="absolute inset-y-0 left-0 w-[1.6cqw]" style={{ background: colour, clipPath: STRIPE_SLANT }} />
