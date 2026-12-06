@@ -62,6 +62,36 @@ class TestBackupFlow:
         path.write_text(text, encoding="utf-8")
         os.utime(path, (at, at))
 
+    def test_a_match_pulled_with_the_other_machines_copies_reads_unchanged(self, place):
+        tmp_path, root, machine, hour = place
+        m = self.match(self.machine(tmp_path, "a"))
+        (m / "publish.json").write_text(json.dumps({"light": "/home/mac/volleyball-stats/data/matches/m/reencoded/m_1440p.mp4"}), encoding="utf-8")
+        os.utime(m / "publish.json", (1000, 1000))
+        sync.push(m)
+
+        machine["name"] = "pc"
+        pulled = sync.pull("m", self.machine(tmp_path, "b"))
+
+        assert json.loads((pulled / "publish.json").read_text(encoding="utf-8"))["light"] == "data/matches/m/reencoded/m_1440p.mp4"
+        assert not sync.changed(pulled)
+
+    def test_an_upload_brings_the_password_changed_on_the_other_machine(self, place):
+        tmp_path, root, machine, hour = place
+        a = self.machine(tmp_path, "a")
+        self.write(a / "video_password.json", '{"password": "the new one"}', 2000)
+        sync.push(self.match(a))
+        machine["name"] = "pc"
+        b = self.machine(tmp_path, "b")
+        self.write(b / "video_password.json", '{"password": "the old one"}', 1000)
+
+        sync.bring_password(b, sync.server(b))
+
+        assert (b / "video_password.json").read_text(encoding="utf-8") == '{"password": "the new one"}'
+        # One changed here since is kept.
+        self.write(b / "video_password.json", '{"password": "newer here"}', 3000)
+        sync.bring_password(b, sync.server(b))
+        assert (b / "video_password.json").read_text(encoding="utf-8") == '{"password": "newer here"}'
+
     def test_two_machines_share_and_keep_every_copy(self, place):
         tmp_path, root, machine, hour = place
         a = self.machine(tmp_path, "a")

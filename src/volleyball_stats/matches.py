@@ -571,9 +571,17 @@ def set_password(outputs: Path, new: object) -> None:
             # Never the command's words: they hold the fingerprint.
             reason = (getattr(error, "stderr", None) or b"").decode(errors="replace").strip()
             raise RuntimeError(reason.splitlines()[-1] if reason else "ssh") from None
-    # Kept as the server now has it, then checked.
+    # Kept as the server now has it, in the server's copies at once (the other machine's next upload brings it), then checked.
     files.write_secret(outputs / PASSWORD, json.dumps({"password": new}) + "\n")
     forget_former(outputs / "matches")
+    if shown:
+        from volleyball_stats import backup
+
+        try:
+            backup.backup_shared(outputs, shown[0])
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
+            # Sent with the next copy.
+            pass
     for match, _, _, config in online(outputs / "matches"):
         folder = hosted_folder(match, Path(config["site"]).expanduser())
         if config["video"] and config.get("url") and folder is not None:
@@ -921,7 +929,6 @@ def host_all(hosted: list[tuple[Path, Path, Path, dict]], theme: str, mirrored: 
 
 def upload_all(hosted: list[tuple[Path, Path, Path, dict]], theme: str, mirrored: bool, told: jobs.Stages, config: dict) -> None:
     """`host_all`'s work."""
-    key = video_key(files.root(hosted[0][0])) if hosted else None
     if any((c["site"], c["upload"]) != (config["site"], config["upload"]) for *_, c in hosted):
         raise RuntimeError("the matches are hosted in different places")
     site = Path(config["site"]).expanduser()
@@ -936,10 +943,17 @@ def upload_all(hosted: list[tuple[Path, Path, Path, dict]], theme: str, mirrored
         # again before an upload).
         if c["video"] and (gone := copies_gone(c)):
             raise RuntimeError(f"{named(match)}video copies not found: {', '.join(gone)}")
-        if c["video"] and not key:
-            raise RuntimeError(f"{named(match)}the video has no password")
         if not video.exists():
             raise RuntimeError(f"{named(match)}video not found: {video}")
+    key = None
+    if shown := [match for match, *_, c in hosted if c["video"]]:
+        from volleyball_stats import sync
+
+        # The password the other machine may have changed brought first: its key, not this machine's old one, goes up.
+        sync.bring_password(files.root(shown[0]), config)
+        key = video_key(files.root(shown[0]))
+        if not key:
+            raise RuntimeError(f"{named(shown[0])}the video has no password")
     if not mirrored:
         told.start("mirror")
         mirror(config, told.share_of_stage)
