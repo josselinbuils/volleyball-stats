@@ -158,7 +158,7 @@ export function MatchTab({
                         value={caption.type}
                         // The action clicked: its list opens.
                         ref={part === 0 ? openList : undefined}
-                        onChange={(e) => caption.setType?.(e.target.value)}
+                        onChange={(e) => (caption.setType?.(e.target.value), e.currentTarget.blur())}
                       >
                         {TYPES.map((type) => (
                           <option key={type} value={type}>
@@ -166,7 +166,13 @@ export function MatchTab({
                           </option>
                         ))}
                       </select>
-                      <select className={SELECT} aria-label={t('review.reportResult')} value={caption.result} disabled={noBall(caption)} onChange={(e) => caption.setResult?.(e.target.value)}>
+                      <select
+                        className={SELECT}
+                        aria-label={t('review.reportResult')}
+                        value={caption.result}
+                        disabled={noBall(caption)}
+                        onChange={(e) => (caption.setResult?.(e.target.value), e.currentTarget.blur())}
+                      >
                         {RESULTS.map((result) => (
                           <option key={result} value={result}>
                             {t(`results.${result}`)}

@@ -16,6 +16,7 @@ import { ErrorNote } from '@/components/ErrorNote';
 import { usePhotos } from '@/hooks/usePhotos';
 import { useRunning } from '@/hooks/useRunning';
 import { explain } from '@/lib/errors';
+import { covered, typing } from '@/lib/keys';
 import { NameField } from '@/components/Review/NameField';
 import { goneName, offeredNames, unnamedFirst } from '@/components/Review/helpers/players';
 import { TeamEditor } from '@/components/Review/TeamEditor';
@@ -84,8 +85,7 @@ export function Names({
   // The keyboard: arrows (or J/K) between cards and pictures, Space marks a picture, N names.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      if (event.ctrlKey || event.metaKey || event.altKey || target?.closest('input, textarea, select, dialog[open]')) {
+      if (event.ctrlKey || event.metaKey || event.altKey || typing(event.target) || covered()) {
         return;
       }
       const card = document.activeElement?.closest<HTMLElement>('[data-card]') ?? null;

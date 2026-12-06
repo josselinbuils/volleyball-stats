@@ -52,6 +52,7 @@ import { Tip } from '@/components/Tip';
 import { ask } from '@/components/ask';
 import { SLOW_BEFORE_S } from '@/helpers/slow';
 import { did } from '@/components/Review/helpers/did';
+import { covered, keyName, typing } from '@/lib/keys';
 
 export const TYPES = ['serve', 'pass', 'set', 'attack', 'relance', 'block', 'dig', 'fault', 'missed'] as const;
 /** Outside the fields, a key gives the touch named over the video its action, by its French name's letter. */
@@ -835,19 +836,11 @@ export function ReportEditor({
     );
   }, [caption, named?.team, named?.frame, named?.type, named?.result, named?.player, named && likelyFor(named).join(), closing, saving]);
   useKeydown((event) => {
-    const target = event.target instanceof HTMLElement ? event.target : null;
-    if (
-      event.defaultPrevented ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.altKey ||
-      event.shiftKey ||
-      target?.closest('input, textarea, select, [contenteditable="true"]') ||
-      document.querySelector('[role="dialog"]')
-    ) {
+    // A key held acts once: no touch added per repeat, no rally validated unseen.
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.repeat || typing(event.target) || covered()) {
       return;
     }
-    const key = event.key.toLowerCase();
+    const key = keyName(event);
     const type = TYPE_KEYS[key];
     if (type && named && !named.removed) {
       event.preventDefault();
@@ -1180,7 +1173,7 @@ export function ReportEditor({
                                 <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground line-through">{t(`types.${row.type}`)}</span>
                               ) : (
                                 <>
-                                  <select className={SELECT} aria-label={t('review.reportType')} value={row.type} onChange={(e) => setType(row, e.target.value)}>
+                                  <select className={SELECT} aria-label={t('review.reportType')} value={row.type} onChange={(e) => (setType(row, e.target.value), e.currentTarget.blur())}>
                                     {TYPES.map((type) => (
                                       <option key={type} value={type}>
                                         {t(`types.${type}`)}
@@ -1195,6 +1188,7 @@ export function ReportEditor({
                                     disabled={noBall(row)}
                                     onChange={(e) => {
                                       setResult(row, { result: e.target.value });
+                                      e.currentTarget.blur();
                                     }}
                                   >
                                     {RESULTS.map((result) => (
@@ -1289,7 +1283,7 @@ export function ReportEditor({
                                 className={cn(SELECT, 'w-full flex-none')}
                                 aria-label={t('review.cause')}
                                 value={causes.some((r) => r.frame === row.cause) ? row.cause : 0}
-                                onChange={(e) => setResult(row, { cause: Number(e.target.value) })}
+                                onChange={(e) => (setResult(row, { cause: Number(e.target.value) }), e.currentTarget.blur())}
                               >
                                 <option value={0}>{t('review.causeSelf')}</option>
                                 {causes.map((r) => (
