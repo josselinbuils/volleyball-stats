@@ -381,3 +381,22 @@ class TestCutPull:
 
         assert any(o.startswith("--backup-dir") for o in calls[1])
         assert "pulling" not in sync.local(match) and sync.local(match)["version"] == 3 and not sync.changed(match)
+
+
+class TestSharedMerge:
+    @staticmethod
+    def merge(tmp_path, monkeypatch, failing):
+        def rsync(config, source, target, *options, times=True):
+            if source.rstrip("/").endswith(failing[0]):
+                raise failing[1]("rsync said")
+
+        monkeypatch.setattr(sync, "newest_copy", lambda config: "2026-12-06")
+        monkeypatch.setattr(sync, "rsync", rsync)
+        sync.merge_shared(tmp_path, {"upload": "root@host:/site/"}, roster=False)
+
+    def test_a_file_not_in_the_copy_is_passed(self, tmp_path, monkeypatch):
+        self.merge(tmp_path, monkeypatch, (backup.SHARED[0], sync.Missing))
+
+    def test_a_connection_lost_is_not_taken_for_a_file_missing(self, tmp_path, monkeypatch):
+        with pytest.raises(RuntimeError, match="rsync said"):
+            self.merge(tmp_path, monkeypatch, (backup.SHARED[0], RuntimeError))
