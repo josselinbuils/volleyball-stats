@@ -67,7 +67,13 @@ export function NameField({
             if (shown && found[active]) {
               pick(found[active].key);
             } else {
-              event.currentTarget.blur();
+              // The name kept as it is: the field left for its card, where the arrows go on from.
+              const card = event.currentTarget.closest<HTMLElement>('[data-card]');
+              if (card) {
+                card.focus();
+              } else {
+                event.currentTarget.blur();
+              }
             }
           } else if (event.key === 'Escape') {
             setOpen(false);

@@ -19,9 +19,12 @@ export function useAppUpdate(updating: boolean, busy: (on: 'update' | null) => v
     setUpdateError(null);
     const check = async () => {
       const found = await call<AppState>('state');
+      // The app not answering (restarting, stopped): said, and asked again; the update may still be running.
       if (!found.ok) {
+        setUpdateError(explain(t, found.error));
         return;
       }
+      setUpdateError(null);
       const job = found.learn.job;
       if (job?.running) {
         setUpdate(job);
