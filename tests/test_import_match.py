@@ -173,3 +173,20 @@ class TestRecordings:
     def test_names_without_a_time_are_one_recording(self):
         chapters = [Chapter(import_match.Path("a.mp4"), 10.0, 0), Chapter(import_match.Path("b.mp4"), 10.0, 0)]
         assert len(recordings(chapters)) == 1
+
+
+def test_names_the_match_by_the_date_given_and_refuses_one_that_is_no_date():
+    chapters = [Chapter(import_match.Path("DJI_20261102210430_0001_D.MP4"), 10.0, 0)]
+
+    assert import_match.named(chapters, ["A", "B"], "03/12/2026")[1] == "2026-12-03"
+    assert import_match.named(chapters, ["A", "B"])[1] == "2026-11-02"
+    with pytest.raises(ValueError):
+        import_match.named(chapters, ["A", "B"], "garbage")
+
+
+def test_finds_a_phone_s_videos_in_a_folder_as_a_camera_s(tmp_path):
+    for name in ("IMG_0002.MOV", "IMG_0001.mp4", "notes.txt", ".hidden/IMG_0000.mov"):
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_bytes(b"")
+
+    assert [p.name for p in videos(tmp_path)] == ["IMG_0001.mp4", "IMG_0002.MOV"]

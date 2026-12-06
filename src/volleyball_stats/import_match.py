@@ -48,6 +48,10 @@ def probe(path: Path) -> Chapter:
     return Chapter(path, float(stream["duration"]), int(frames) if frames.isdigit() else 0)
 
 
+# A camera's (MP4) or a phone's (MOV, M4V): their streams copy into the match's MP4 alike.
+VIDEOS = (".mp4", ".mov", ".m4v")
+
+
 def videos(source: Path | list[Path]) -> list[Path]:
     """The videos of a card or folder in name order, which is the camera's; SOURCE itself if it is a file; those of
     each of several sources together."""
@@ -55,7 +59,7 @@ def videos(source: Path | list[Path]) -> list[Path]:
         return sorted({p for one in source for p in videos(one)}, key=lambda p: p.name)
     if source.is_file():
         return [source]
-    return sorted((p for p in source.rglob("*") if p.suffix.lower() == ".mp4" and not any(part.startswith(".") for part in p.relative_to(source).parts)), key=lambda p: p.name)
+    return sorted((p for p in source.rglob("*") if p.suffix.lower() in VIDEOS and not any(part.startswith(".") for part in p.relative_to(source).parts)), key=lambda p: p.name)
 
 
 def recordings(chapters: list[Chapter]) -> list[list[Chapter]]:
@@ -197,6 +201,8 @@ def named(chapters: list[Chapter], names: list[str], date: str | None = None) ->
     """The match's name, its hosted page's, and its day: `date` (any form `teams.parse_date` reads), else the camera's."""
     first = chapters[0]
     day = teams.parse_date(date) if date else first.stamp.date().isoformat() if first.stamp else teams.recording_date(first.path)
+    if not day:
+        raise ValueError(f"not a date: {date}")
     return matches.address({"date": day, "name": "", "teams": [{"name": n} for n in names]}), day
 
 
@@ -236,7 +242,10 @@ def main() -> None:
     if start and start >= (end or sum(c.duration for c in chapters)):
         parser.error("--from is past the end")
 
-    name, day = named(chapters, [n for n, _ in names], args.date)
+    try:
+        name, day = named(chapters, [n for n, _ in names], args.date)
+    except ValueError as error:
+        parser.error(str(error))
     target = args.data / name / f"{name}.mp4"
     if target.exists():
         parser.error(f"{target} already exists")
