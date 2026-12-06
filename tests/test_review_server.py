@@ -354,3 +354,26 @@ def test_the_code_s_remote_is_fetched_once_a_minute_whatever_the_pages_asking(mo
     assert [review_server.behind_now() for _ in range(3)] == [{"behind": 1}] * 3
     now[0] += review_server.BEHIND_S
     assert review_server.behind_now() == {"behind": 2}
+
+
+def test_a_page_gone_before_its_answer_still_restarts_the_server_and_a_failed_restart_frees_the_review(monkeypatch):
+    from types import SimpleNamespace
+
+    done = []
+
+    def gone(found):
+        raise BrokenPipeError
+
+    with pytest.raises(BrokenPipeError):
+        review_server.Handler.answer(SimpleNamespace(send=gone), lambda: review_server.Reply(b"", "text/plain", 200, lambda: done.append(1)))
+    assert done == [1]
+
+    lock = threading.Lock()
+    monkeypatch.setattr(app.procs, "WINDOWS", False)
+    monkeypatch.setattr(app, "restart_command", lambda args: ["/nowhere/python"])
+    monkeypatch.setattr(app.time, "sleep", lambda s: None)
+    started = []
+    monkeypatch.setattr(app.threading, "Thread", lambda target, daemon: SimpleNamespace(start=lambda: started.append(target)))
+    app.restart_after([], lock)
+    started[0]()
+    assert not lock.locked()

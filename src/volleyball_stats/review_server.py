@@ -1455,9 +1455,12 @@ class Handler(BaseHTTPRequestHandler):
         except (LookupError, TypeError, ValueError, AttributeError, StopIteration) as error:
             traceback.print_exc()
             found = reply({"error": repr(error)}, 400)
-        self.send(found)
-        if found.then:
-            found.then()
+        # Then whatever happened to the response: a page gone before it (a closed tab) still restarts or quits the server.
+        try:
+            self.send(found)
+        finally:
+            if found.then:
+                found.then()
 
     def send(self, found: Reply) -> None:
         if found.location:

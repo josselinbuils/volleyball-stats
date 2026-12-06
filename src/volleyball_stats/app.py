@@ -1367,12 +1367,18 @@ def restart_after(args: list[str], lock=None) -> None:
         if lock:
             lock.acquire()
         command = restart_command(args)
-        if procs.WINDOWS:
-            # No exec there: the new server starts apart (out of `uv run`'s job, which ends with this process), this one
-            # ends; the log keeps what it prints.
-            procs.start_apart(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            os._exit(0)
-        os.execv(command[0], command)
+        try:
+            if procs.WINDOWS:
+                # No exec there: the new server starts apart (out of `uv run`'s job, which ends with this process), this one
+                # ends; the log keeps what it prints.
+                procs.start_apart(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                os._exit(0)
+            os.execv(command[0], command)
+        except OSError as error:
+            # This server goes on, its review free to change again.
+            print(f"Could not start again: {error}", file=sys.stderr, flush=True)
+            if lock:
+                lock.release()
 
     threading.Thread(target=replace, daemon=True).start()
 
