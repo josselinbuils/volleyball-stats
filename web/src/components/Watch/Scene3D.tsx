@@ -50,9 +50,15 @@ export function canDraw3d(): boolean {
 }
 
 let pixel: CanvasRenderingContext2D | null = null;
+const converted = new Map<string, string>();
 
 /** A CSS colour as rgb(): the page's theme mixes oklch and hex, three.js reads neither oklch nor var(). */
 function rgb(color: string): string {
+  // Asked at every frame: each colour is read from the canvas once.
+  const known = converted.get(color);
+  if (known) {
+    return known;
+  }
   pixel ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   if (!pixel || !color) {
     return '#888888';
@@ -61,6 +67,7 @@ function rgb(color: string): string {
   pixel.fillStyle = color;
   pixel.fillRect(0, 0, 1, 1);
   const [r, g, b] = pixel.getImageData(0, 0, 1, 1).data;
+  converted.set(color, `rgb(${r}, ${g}, ${b})`);
   return `rgb(${r}, ${g}, ${b})`;
 }
 
@@ -220,13 +227,23 @@ export function Scene3D({
     };
   }, []);
 
+  // Whether the view is on screen: out of it, the video's frames draw nothing (the headset's always do).
+  const [seen, setSeen] = useState(true);
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setSeen(entry.isIntersecting));
+    if (box.current) {
+      observer.observe(box.current);
+    }
+    return () => observer.disconnect();
+  }, []);
+
   // The page's colours, read on every update and theme change.
   useEffect(() => {
-    if (status !== 'ready' || !scene.current) {
+    if (status !== 'ready' || !scene.current || (!seen && !inVr)) {
       return;
     }
     scene.current.update({ ...state, colors: sceneColors(box.current ?? document.documentElement) });
-  }, [state, status, theme]);
+  }, [state, status, theme, seen, inVr]);
 
   return (
     <div className="relative aspect-[16/10] w-full overflow-hidden rounded-md bg-muted/40 [:fullscreen_&]:aspect-auto [:fullscreen_&]:h-full [:fullscreen_&]:rounded-none">
