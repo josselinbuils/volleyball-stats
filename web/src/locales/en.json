@@ -1702,6 +1702,7 @@
     "why": {
       "disk": "The disk was full.",
       "disk_drive": "The {{drive}} drive was full.",
+      "gpu": "The graphics card's memory was full: close other programs, then try again.",
       "restart": "The computer stopped during this step.",
       "closed": "The program closed before the end."
     },
