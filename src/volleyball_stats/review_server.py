@@ -254,6 +254,21 @@ def pulled(body, out: Path) -> Reply:
     return reply({})
 
 
+# `git fetch` once a minute at most, one at a time, whatever the tabs open: each page asks at its load, and two fetches,
+# or one beside the app's update's pull, lock each other's refs.
+BEHIND_S = 60
+BEHIND_LOCK = threading.Lock()
+known_behind: list = [float("-inf"), None]
+
+
+def behind_now() -> dict | None:
+    """`git_check.behind`, the one asked less than BEHIND_S ago."""
+    with BEHIND_LOCK:
+        if time.monotonic() - known_behind[0] >= BEHIND_S:
+            known_behind[:] = [time.monotonic(), git_check.behind(git_check.ROOT)]
+        return known_behind[1]
+
+
 def same_site(headers, port: int, lan: bool = False) -> bool:
     """Whether a request comes from this server's own pages: named by 127.0.0.1 or localhost, else with `lan` by this
     machine's address on the local network (`network.named_here`), and from no other site."""
@@ -1493,7 +1508,7 @@ class Handler(BaseHTTPRequestHandler):
             page = list_page(url.path, s.out, s.theme)
             return Reply(*page) if page else NOT_FOUND
         if url.path == "/git":
-            return reply(git_check.behind(git_check.ROOT))
+            return reply(behind_now())
         if not review:
             return BUSY if s.opening else NOT_FOUND
         return review.get(url.path, url.query)

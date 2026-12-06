@@ -340,3 +340,17 @@ def test_an_unknown_change_or_putting_online_a_match_never_hosted_fails_and_save
     for change in (Review.post_host, Review.post_host_all, Review.post_reports):
         refused = change(me, Edit("/host", [], []), {"video": False})
         assert refused.status == 409 and json.loads(refused.body) == {"error": "this match has no hosting"}
+
+
+def test_the_code_s_remote_is_fetched_once_a_minute_whatever_the_pages_asking(monkeypatch):
+    from volleyball_stats import git_check
+
+    fetched = []
+    monkeypatch.setattr(git_check, "behind", lambda root: fetched.append(root) or {"behind": len(fetched)})
+    monkeypatch.setattr(review_server, "known_behind", [float("-inf"), None])
+    now = [1000.0]
+    monkeypatch.setattr(review_server.time, "monotonic", lambda: now[0])
+
+    assert [review_server.behind_now() for _ in range(3)] == [{"behind": 1}] * 3
+    now[0] += review_server.BEHIND_S
+    assert review_server.behind_now() == {"behind": 2}
