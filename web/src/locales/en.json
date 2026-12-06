@@ -826,7 +826,7 @@
       "kills": "The attacks that win the point outright: they land in the other court with nobody touching them. A dig or block of the other team that loses the ball counts as its fault.",
       "attackFaults": "The attacks out, into the net, landing on the player's own side or blocked for a point.",
       "defended": "The attacks the other team touches and keeps in play, with a dig or a block.",
-      "relances": "The third touches sent back with both hands, with a forearm or an overhead pass.",
+      "relances": "Balls sent over with both hands on the 2nd or 3rd touch.",
       "relanceFaults": "The free balls out, into the net or landing on the player's own side.",
       "blocks": "The balls touched at the net right after the other team's attack.",
       "blockPoints": "The blocks that land in the other court.",

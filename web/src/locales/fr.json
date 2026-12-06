@@ -826,7 +826,7 @@
       "kills": "Les attaques qui gagnent directement le point : elles tombent dans le terrain adverse sans que personne ne les touche. Une défense ou un contre adverse qui ne garde pas le ballon compte comme sa faute.",
       "attackFaults": "Les attaques dehors, dans le filet, tombées de son côté ou contrées pour un point.",
       "defended": "Les attaques que l'adversaire touche et remet en jeu, en défense ou au contre.",
-      "relances": "Les troisièmes touches renvoyées à deux mains, en manchette ou en passe.",
+      "relances": "Les ballons renvoyés à deux mains en 2e ou 3e touche.",
       "relanceFaults": "Les relances dehors, dans le filet ou tombées de son côté.",
       "blocks": "Les ballons touchés au filet juste après une attaque adverse.",
       "blockPoints": "Les contres qui tombent dans le terrain adverse.",
