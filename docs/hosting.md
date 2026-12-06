@@ -292,7 +292,8 @@ rsync -rt --delete -e "ssh -i ~/.ssh/id_ed25519_ovh" outputs/hosted/ root@<OVH I
 - A keyframe every 2 s (`-g 50`) keeps the jumps between clips from freezing: 21 frames to decode a jump instead of 131
   with `-g 250`, for +30% size in H.264, +60% in AV1.
 - The copies keep their source's date, so an upload skips an unchanged video.
-- One password for every match's video. The service's nginx serves a `/volleyball/FOLDER/video/` file only with the
+- One password for every match's video, 10 characters at least (`matches.PASSWORD_MIN`, `VIDEO_MIN`): a shared link carries
+  its unsalted SHA-256, which a short one gives away offline (one set shorter before 6 Dec still works). The service's nginx serves a `/volleyball/FOLDER/video/` file only with the
   cookie `video_key`, the SHA-256 of `volleyball:` and the password, in `volleyball-stats/video_key.conf` as one line
   `"~^[^:/]+:<sha256>$" 1;` for any folder (mounted in the container: written in place, then `nginx -s reload`, as
   `matches.install_key` does). Otherwise it redirects to the page with `?video=denied`, wrong keys limited to 10 a minute,
