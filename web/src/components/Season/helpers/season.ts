@@ -39,13 +39,6 @@ export interface SeasonStrength {
   matches: number;
 }
 
-/** A measure that went up from a player's first match measured to their last. */
-export interface Rise {
-  measure: Measure;
-  from: number;
-  to: number;
-}
-
 export interface SeasonPlayer {
   key: string;
   name: string | null;
@@ -55,8 +48,6 @@ export interface SeasonPlayer {
   matches: number;
   /** Those shown most often first, SHOWN at most. */
   strengths: SeasonStrength[];
-  /** Largest first, SHOWN at most: never a fall. */
-  rising: Rise[];
   /** What their last match's page gave them to work on. */
   work: Insight | null;
   /** Their usual speeds and jump, one entry per match as `values`, and their best single ones. */
@@ -79,10 +70,8 @@ const MIN_SAMPLE = 5;
 /** A season follows a team over at least this many matches. */
 const MIN_MATCHES = 2;
 
-// At most this many strengths and rises a player shows.
+// At most this many strengths a player shows.
 const SHOWN = 2;
-// A rise counts from this much: half a grade out of 5, a point per set.
-const RISE: Record<Measure, number> = { points: 1, serve: 0.5, reception: 0.5, attack: 0.5, dig: 0.5 };
 
 /** The named teams with a season among the listed matches, most matches first: the `club`'s only, when it has picked them. */
 export function seasonTeams(matches: ListedMatch[], club?: string[] | null): string[] {
@@ -133,16 +122,6 @@ function setScores(data: Data): [number, number][] {
 
 const emptyValues = (n: number) => Object.fromEntries(MEASURES.map((m) => [m, Array<number | null>(n).fill(null)])) as Values;
 
-function risesOf(values: Values): Rise[] {
-  return MEASURES.flatMap((measure) => {
-    const known = values[measure].filter((v) => v !== null);
-    const [from, to] = [known[0], known[known.length - 1]];
-    return known.length >= 2 && to - from >= RISE[measure] ? [{ measure, from, to }] : [];
-  })
-    .sort((a, b) => (b.to - b.from) / RISE[b.measure] - (a.to - a.from) / RISE[a.measure])
-    .slice(0, SHOWN);
-}
-
 /** What `team` did over its `played` matches, oldest first, with the stats and the strengths of the match pages. */
 export function buildSeason(team: string, played: { match: ListedMatch; data: Data }[]): SeasonData {
   const players = new Map<string, SeasonPlayer & { touches: number; found: Map<string, SeasonStrength> }>();
@@ -175,7 +154,6 @@ export function buildSeason(team: string, played: { match: ListedMatch; data: Da
           values: emptyValues(played.length),
           matches: 0,
           strengths: [],
-          rising: [],
           work: null,
           speeds: Object.fromEntries(SPEEDS.map((m) => [m, Array<number | null>(played.length).fill(null)])) as Record<Speed, (number | null)[]>,
           records: { serveSpeed: null, attackSpeed: null, jump: null },
@@ -231,7 +209,6 @@ export function buildSeason(team: string, played: { match: ListedMatch; data: Da
       .map(({ touches: _, found, ...player }) => ({
         ...player,
         strengths: [...found.values()].sort((a, b) => b.matches - a.matches || b.n - a.n).slice(0, SHOWN),
-        rising: risesOf(player.values),
       })),
   };
 }

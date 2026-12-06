@@ -9,8 +9,6 @@ import type { ListedMatch } from '@/components/Matches';
 import { MySeason } from '@/components/Season/MySeason';
 import { loadMatch } from '@/components/Season/helpers/loadMatch';
 import { buildSeason, matchesOf, seasonTeams, type SeasonData } from '@/components/Season/helpers/season';
-import { chipLook } from '@/components/Stats/helpers/insights';
-import { Tip } from '@/components/Tip';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -77,68 +75,7 @@ function Form({ season }: { season: SeasonData }) {
   );
 }
 
-/** Each player's season in words, as the match pages tell it: what they do well, what went up, what their last match
- * gave them to work on. Nothing compares them with one another. */
-function Players({ season }: { season: SeasonData }) {
-  const { t } = useTranslation();
-  const f = useFormat();
-  const shown = season.players.filter((p) => p.strengths.length + p.rising.length > 0 || p.work);
-  if (!shown.length) {
-    return null;
-  }
-  return (
-    <Card className="gap-3 px-4 py-3.5">
-      <h2 className="text-lg font-semibold">{t('season.players')}</h2>
-      <ul className="grid divide-y">
-        {shown.map((p) => (
-          <li key={p.key} className="grid gap-1.5 py-3 first:pt-0 last:pb-0">
-            <span className="flex min-w-0 items-baseline gap-2">
-              <span className="truncate font-semibold">{p.name ?? t('player', { n: p.jersey })}</span>
-              <span className="shrink-0 text-sm text-muted-foreground">{t('season.matches', { count: p.matches })}</span>
-            </span>
-            <span className="flex flex-wrap gap-1.5">
-              {p.strengths.map((s) => (
-                <Tip tap key={s.key} label={t('season.strengthIn', { count: s.matches, of: p.matches })}>
-                  <span tabIndex={0} className={chipLook(true)}>
-                    {t(`stats.insights.${s.key}`, { count: s.n, of: s.of })}
-                  </span>
-                </Tip>
-              ))}
-              {p.rising.map((r) => (
-                <Tip tap key={r.measure} label={t(r.measure === 'points' ? 'season.risingPoints' : 'season.risingGrade', { from: f.dec(r.from), to: f.dec(r.to) })}>
-                  <span tabIndex={0} className={chipLook(true)}>
-                    {t(`season.rising.${r.measure}`)}
-                  </span>
-                </Tip>
-              ))}
-              {p.work && (
-                <Tip
-                  tap
-                  label={t('season.lastMatch', {
-                    detail: t('stats.insights.detail', {
-                      n: p.work.n,
-                      of: p.work.of,
-                      p: f.pct(p.work.n / p.work.of),
-                      restN: p.work.restN,
-                      restOf: p.work.restOf,
-                      restP: f.pct(p.work.restN / p.work.restOf),
-                    }),
-                  })}
-                >
-                  <span tabIndex={0} className={chipLook(false)}>
-                    {t(`stats.insights.${p.work.key}`, { count: p.work.n, of: p.work.of })}
-                  </span>
-                </Tip>
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </Card>
-  );
-}
-
-/** A team over its matches: the viewer's own season, its results, then each player's season. */
+/** A team over its matches: the viewer's own season, then its results. */
 export function Season({ matches, club }: { matches: ListedMatch[]; club?: string[] | null }) {
   const { t } = useTranslation();
   const teams = useMemo(() => seasonTeams(matches, club), [matches, club]);
@@ -204,7 +141,6 @@ export function Season({ matches, club }: { matches: ListedMatch[]; club?: strin
         <>
           <MySeason season={season} />
           <Form season={season} />
-          <Players season={season} />
         </>
       ) : (
         <p className="px-1 text-muted-foreground">{t('season.loading')}</p>

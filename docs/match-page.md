@@ -145,11 +145,12 @@ a short how-to, its key point and a court diagram (players, the feeder, the ball
 
 The list's Saison tab shows only with the video password's key (`Matches.tsx`: a stored key, checked with a request to up to
 3 matches' `video/`, `keyOpens`; a refused key hides it). Its "Ma saison" card, for the player picked (remembered by name
-or jersey, `lib/mySeason.ts`, from "Mon match" too): a tile per rating and per measure (points per set, the four
+or jersey, `lib/mySeason.ts`, from "Mon match" too): their match pages' strengths added up over the season (2 at most), a tile per rating and per measure (points per set, the four
 ratings, serve and attack speed, jump), its last value, the change from the match before, a line through the matches
 (a dot's match and value on hover or focus), the speeds' record; then at most two goals to aim at (`goals`): the thing to
 work on at its next half point, a rating fallen 0.5 from its season best back to it, else the lowest rating's next half
-point, each with its drills. The per-match numbers stay public on each match page.
+point, each with its drills. It replaced the list of every player's season (6 Dec): anyone can pick any player. The per-match
+numbers stay public on each match page.
 
 ## Les trophées
 

@@ -5,6 +5,8 @@ import { DrillsButton } from '@/components/Drills/Drills';
 import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { goals, MEASURES, SPEEDS, type Best, type Measure, type Played, type SeasonData, type SeasonPlayer, type Speed } from '@/components/Season/helpers/season';
+import { chipLook } from '@/components/Stats/helpers/insights';
+import { Tip } from '@/components/Tip';
 import { useFormat } from '@/lib/format';
 import { rememberedSeason, rememberSeason } from '@/lib/mySeason';
 import { cn } from '@/lib/utils';
@@ -112,7 +114,8 @@ function Goals({ player }: { player: SeasonPlayer }) {
   );
 }
 
-/** One player's season, the one this browser said it is: their measures match after match, then goals for the next. */
+/** One player's season, the one this browser said it is: their usual strengths, their measures match after match, then
+ * goals for the next. */
 export function MySeason({ season }: { season: SeasonData }) {
   const { t } = useTranslation();
   const [key, setKey] = useState(rememberedSeason);
@@ -146,6 +149,17 @@ export function MySeason({ season }: { season: SeasonData }) {
       </h2>
       {player && (
         <>
+          {player.strengths.length > 0 && (
+            <span className="flex flex-wrap gap-1.5">
+              {player.strengths.map((s) => (
+                <Tip tap key={s.key} label={t('season.strengthIn', { count: s.matches, of: player.matches })}>
+                  <span tabIndex={0} className={chipLook(true)}>
+                    {t(`stats.insights.${s.key}`, { count: s.n, of: s.of })}
+                  </span>
+                </Tip>
+              ))}
+            </span>
+          )}
           {tiles.length ? (
             <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
               {tiles.map((tile) => (
