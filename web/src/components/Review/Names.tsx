@@ -308,7 +308,7 @@ function NameCard({
       )}
     </p>
   );
-  const more = <More player={p} label={nameOf(p.team, p.identity) ?? t('player', { n: p.identity })} onSaved={onSaved} onError={onError} />;
+  const more = <More player={p} label={nameOf(p.team, p.identity) ?? t('player', { n: p.identity })} onSaved={onSaved} />;
 
   return (
     <div

@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
-import { Images, X } from 'lucide-react';
+import { Images, LoaderCircle, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { ErrorNote } from '@/components/ErrorNote';
 import { useRunning } from '@/hooks/useRunning';
+import { refusal, type Explained } from '@/lib/errors';
 import { ofName } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { lookAlikes, pieceKey, post, type Found, type Named, type Saved } from '@/lib/review';
@@ -10,20 +12,22 @@ import { Tip } from '@/components/Tip';
 
 /** A button opening the pieces that look most like `player` (`label` naming them), a batch at a
  * time: those left unmarked are confirmed as them, the marked ones as someone else, then the next
- * batch comes. `onSaved` gets what the server tells after saving. */
-export function More({ player, label, onSaved, onError }: { player: Named; label: string; onSaved: (saved: Saved) => void; onError: () => void }) {
+ * batch comes. `onSaved` gets what the server tells after saving. A failure is said in the dialog, a failed search with a retry. */
+export function More({ player, label, onSaved }: { player: Named; label: string; onSaved: (saved: Saved) => void }) {
   const { t } = useTranslation();
   const dialog = useRef<HTMLDialogElement>(null);
   const [pieces, setPieces] = useState<Found[] | null>(null);
   const [odd, setOdd] = useState<Set<string>>(new Set());
+  const [failed, setFailed] = useState<(Explained & { search: boolean }) | null>(null);
 
   const load = async () => {
     setPieces(null);
     setOdd(new Set());
+    setFailed(null);
     try {
       setPieces(await lookAlikes(player.team, player.identity));
-    } catch {
-      onError();
+    } catch (error) {
+      setFailed({ ...refusal(t, error), search: true });
     }
   };
   const [sending, run] = useRunning();
@@ -32,6 +36,7 @@ export function More({ player, label, onSaved, onError }: { player: Named; label
       return;
     }
     const ref = ({ track, frame }: Found) => ({ track, frame });
+    setFailed(null);
     try {
       const saved = await post('more', {
         team: player.team,
@@ -44,8 +49,8 @@ export function More({ player, label, onSaved, onError }: { player: Named; label
       }
       onSaved(saved);
       void load();
-    } catch {
-      onError();
+    } catch (error) {
+      setFailed({ ...refusal(t, error), search: false });
     }
   };
   const toggle = (p: Found) => {
@@ -79,7 +84,12 @@ export function More({ player, label, onSaved, onError }: { player: Named; label
           <h2 className="m-0 text-lg font-semibold">{t('review.lookAlikes', { name: label, ofName: ofName(label) })}</h2>
           <p className="m-0 text-sm text-muted-foreground">{t('review.moreHint', { name: label })}</p>
           {pieces === null ? (
-            <p className="m-0 text-sm">{t('review.moreLoading')}</p>
+            !failed && (
+              <p className="m-0 flex items-center gap-2 text-sm">
+                <LoaderCircle aria-hidden className="size-4 animate-spin" />
+                {t('review.moreLoading')}
+              </p>
+            )
           ) : pieces.length === 0 ? (
             <p className="m-0 text-sm">{t('review.moreNone')}</p>
           ) : (
@@ -102,6 +112,19 @@ export function More({ player, label, onSaved, onError }: { player: Named; label
                 );
               })}
             </div>
+          )}
+          {failed && (
+            <ErrorNote
+              className="text-sm"
+              {...failed}
+              action={
+                failed.search && (
+                  <Button variant="outline" size="sm" onClick={() => void load()}>
+                    {t('error.retry')}
+                  </Button>
+                )
+              }
+            />
           )}
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" onClick={() => dialog.current?.close()}>
