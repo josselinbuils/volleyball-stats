@@ -1,5 +1,5 @@
 import type { ActionType, Contact, Placed, Result } from '@/lib/match';
-import { isTouch } from '@/helpers/contacts';
+import { isTouch, played } from '@/helpers/contacts';
 
 export const ARROWED: ActionType[] = ['serve', 'attack'];
 
@@ -33,7 +33,8 @@ const STEPS = 16;
 export function arrows(shown: Contact[], all: Contact[]): Arrow[] {
   const out: Arrow[] = [];
   for (const c of shown) {
-    const n = all[c.i + 1];
+    // A ball played on goes to the next player, past the net it brushed; one ended goes where it ended.
+    const n = all[c.result === 'play' ? played(all, c.i) : c.i + 1];
     if (!ARROWED.includes(c.type) || c.x === null || c.y === null || n?.rally !== c.rally || n.x === null || n.y === null) {
       continue;
     }

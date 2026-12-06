@@ -1,5 +1,5 @@
 import type { Contact, Group, Person } from '@/lib/match';
-import { isTouch, noBall } from '@/helpers/contacts';
+import { isTouch, noBall, played } from '@/helpers/contacts';
 import { playerKey } from '@/helpers/players';
 import type { Drop } from '@/components/Stats/helpers/between';
 
@@ -247,7 +247,8 @@ export function stats(contacts: Contact[], mine: (c: Contact) => boolean, missed
     };
     if (c.type === 'serve') {
       add('serves', 'aces', 'serveFaults');
-      const grade = graded(serveRating(c, contacts[k + 1], contacts[k + 2]));
+      const next = played(contacts, k);
+      const grade = graded(serveRating(c, contacts[next], next < 0 ? undefined : contacts[played(contacts, next)]));
       if (grade !== null) {
         out.serveRated.push(c);
         if (grade > 0 && grade < 4) {
@@ -263,7 +264,7 @@ export function stats(contacts: Contact[], mine: (c: Contact) => boolean, missed
       if (play && over(c, contacts.slice(k + 1, k + 8))) {
         out.overReceptions.push(c);
       }
-      const grade = graded(rating(c, contacts[k + 1]));
+      const grade = graded(rating(c, contacts[played(contacts, k)]));
       if (grade !== null) {
         out.rated.push(c);
         if (grade > 0) {
@@ -285,7 +286,7 @@ export function stats(contacts: Contact[], mine: (c: Contact) => boolean, missed
       add('blocks', 'blockPoints', 'blockFaults', 'blockDefended');
     } else if (c.type === 'dig') {
       add('digs', null, 'digFaults');
-      const grade = graded(rating(c, contacts[k + 1]));
+      const grade = graded(rating(c, contacts[played(contacts, k)]));
       if (grade !== null) {
         out.digRated.push(c);
         if (grade > 0) {
@@ -300,8 +301,8 @@ export function stats(contacts: Contact[], mine: (c: Contact) => boolean, missed
       }
     } else if (c.type === 'set') {
       add('sets', null, 'setFaults');
-      const next = contacts[k + 1];
-      if (next?.rally === c.rally && next.type === 'attack' && next.g === c.g) {
+      const next = contacts[played(contacts, k)];
+      if (next?.type === 'attack' && next.g === c.g) {
         out.setsAttacked.push(c);
         // A player's own attack after their set assists no one.
         if (next.result === 'point' && next.person !== c.person) {

@@ -124,6 +124,24 @@ describe('lines', () => {
     expect(meanRating(one.stats)).toBeCloseTo(10 / 3);
   });
 
+  it('rates past the ball brushing the net or the floor: a let serve, its reception, a set then attacked', () => {
+    const at = (type: string, t: number, x: number, y: number, g: number, side = 'left') => ({ type, t, x, y, side, g, rally: 0, result: 'play', person: g === 1 ? 0 : 3 }) as Contact;
+    const rally = [
+      at('serve', 0, 9, 0, 2, 'right'),
+      at('net', 1, 0, 0, 2),
+      at('pass', 2, -6, 0, 1),
+      at('floor', 2.5, -4, 0, 1),
+      at('set', 3.5, -1.5, 1, 1),
+      at('net', 4, 0, 1, 1),
+      at('attack', 5, -1, 1, 1),
+    ];
+    const [one] = lines(rally, people, 1);
+    expect(count(one.stats)).toMatchObject({ rated: 1, perfect: 1, setsAttacked: 1 });
+    const [them] = lines(rally, people, 2);
+    // A perfect reception: a serve rated, the easiest.
+    expect(count(them.stats)).toMatchObject({ serveRated: 1, serveEasy: 1 });
+  });
+
   it('grades the serves out of 5, a reception lost as high as an ace', () => {
     const [ace, lost, fair, fault] = [0, 1, 2, 3].map((t) => ({ t }) as Contact);
     const s = { serveRated: [ace, lost, fair, fault], aces: [ace], serveTough: [], serveFair: [fair], serveEasy: [], serveFaults: [fault] } as unknown as Stats;
