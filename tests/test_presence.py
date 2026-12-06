@@ -60,10 +60,21 @@ class TestPresence:
     def test_forgets_a_page_gone_silent(self):
         open_, clock = pages()
         open_.seen("a")
-        clock.at = presence.SILENT_S - 1
-        assert not open_.closed()
+        # Looked at every second, as `watch` does.
+        while clock.at < presence.SILENT_S - 1:
+            clock.at += 1
+            assert not open_.closed()
         clock.at = presence.SILENT_S
         assert open_.closed()
+
+    def test_a_page_open_through_a_sleep_has_its_time_again_to_say_so(self):
+        open_, clock = pages()
+        open_.seen("a")
+        clock.at = 1
+        open_.closed()
+        # Windows' clock counted an hour's sleep.
+        clock.at = 3600
+        assert not open_.closed()
 
     def test_tells_the_app_quit_once_its_pipe_ends(self, monkeypatch):
         read, write = os.pipe()
