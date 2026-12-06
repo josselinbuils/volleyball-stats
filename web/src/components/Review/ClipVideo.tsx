@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pause, Play, ScanSearch, Snail, Volume2, VolumeX, ZoomIn, ZoomOut } from 'lucide-react';
+import { Buffering } from '@/components/Buffering';
 import { VideoError } from '@/components/VideoError';
 import { VideoButton } from '@/components/VideoButton';
 import { Swatch } from '@/components/Swatch';
@@ -540,6 +541,7 @@ export function ClipVideo({
               )}
             </svg>
           </div>
+          <Buffering video={video} />
           <VideoError video={video} />
           {caption && (
             // The action hangs beside the caption: the caption stays where it was dragged.

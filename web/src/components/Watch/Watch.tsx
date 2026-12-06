@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { LoaderCircle, Lock, Play, ZoomOut } from 'lucide-react';
+import { Lock, Play, ZoomOut } from 'lucide-react';
+import { Buffering, waits } from '@/components/Buffering';
 import { VideoError } from '@/components/VideoError';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -49,8 +50,6 @@ const AHEAD = 3;
 const LOCAL = ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname);
 // How often the playlist's hidden copy checks whether it holds the clip it loads.
 const PRELOAD_MS = 250;
-// A wait for the video's data shorter than this shows nothing.
-const BUFFERING_MS = 300;
 // A wait this long with nothing more loaded is stuck: the video reloads where it stands, each try twice as long after the
 // last (asking again for that moment waits on the same stuck request: a request held 60 s, 15 Nov).
 const STUCK_MS = 2500;
@@ -339,7 +338,7 @@ export function Watch() {
                     />
                     {drawn && video instanceof HTMLVideoElement && typeof ball === 'object' && <Overlay video={video} ball={ball} paint={paint} />}
                     <PlayCue />
-                    {video instanceof HTMLVideoElement && <Buffering video={video} />}
+                    {video instanceof HTMLVideoElement && <Loading video={video} />}
                     {video instanceof HTMLVideoElement && <VideoError video={video} />}
                   </div>
                   {/* Dark as the video around it, in a 16/10 box: centred beside the video, or that box in its corner. */}
@@ -392,9 +391,6 @@ function PlayCue() {
     </button>
   );
 }
-
-/** Whether `video` waits for data, to play on or to show the moment it moved to. */
-const waits = (video: HTMLVideoElement) => !video.error && (video.seeking || (!video.paused && video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA));
 
 /** The seconds `video` holds from where it stands on. */
 function heldAhead(video: HTMLVideoElement): number {
@@ -453,41 +449,11 @@ function useUnstuck(video: HTMLVideoElement) {
   }, [video]);
 }
 
-/** A spinner over `video` while it waits for data, getting it going again when that wait is stuck. */
-function Buffering({ video }: { video: HTMLVideoElement }) {
-  const { t } = useTranslation();
+/** A spinner over `video` while it loads, getting it going again when that wait is stuck; under the cue to play, nothing. */
+function Loading({ video }: { video: HTMLVideoElement }) {
   const { waiting } = usePlayer();
-  const [shown, setShown] = useState(false);
   useUnstuck(video);
-  useEffect(() => {
-    let timer = 0;
-    const check = () => {
-      window.clearTimeout(timer);
-      if (waits(video)) {
-        timer = window.setTimeout(() => setShown(true), BUFFERING_MS);
-      } else {
-        setShown(false);
-      }
-    };
-    const events = ['waiting', 'playing', 'canplay', 'seeking', 'seeked', 'play', 'pause', 'emptied', 'error'];
-    events.forEach((e) => video.addEventListener(e, check));
-    return () => {
-      window.clearTimeout(timer);
-      events.forEach((e) => video.removeEventListener(e, check));
-    };
-  }, [video]);
-  // Under the cue to play, nothing more.
-  if (!shown || waiting) {
-    return null;
-  }
-  // Over the picture, in the video's own box.
-  return (
-    <div role="status" aria-label={t('videoLoading')} className="pointer-events-none absolute inset-0 grid place-items-center">
-      <span className="rounded-full bg-black/60 p-2.5 text-white backdrop-blur-sm">
-        <LoaderCircle aria-hidden className="size-8 animate-spin" />
-      </span>
-    </div>
-  );
+  return <Buffering video={video} hidden={waiting} />;
 }
 
 /** A hidden copy of the video (`src`, the copy playing) loading the starts of the AHEAD `clips` after `at` one after
