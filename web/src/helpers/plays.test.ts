@@ -31,6 +31,11 @@ describe('plays', () => {
       expect(duos(contacts, ALEX, people)).toEqual([]);
     });
 
+    it('reads past the ball brushing the net between the set and the attack', () => {
+      const contacts = [touch(0, 'set', 2), touch(0, 'net', null), touch(0, 'attack', 1)];
+      expect(duos(contacts, ALEX, people)).toEqual([{ person: 2, fromThem: [contacts[2]], fromMe: [] }]);
+    });
+
     it('leaves out setting oneself', () => {
       expect(duos([touch(0, 'set', 1), touch(0, 'attack', 3)], ALEX, people)).toEqual([]);
     });

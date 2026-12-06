@@ -1,13 +1,13 @@
 import type { Contact, Group, Person, Rally } from '@/lib/match';
-import { isTouch } from '@/helpers/contacts';
+import { isTouch, played } from '@/helpers/contacts';
 import { playerKey } from '@/helpers/players';
 import { lasted } from '@/helpers/lasted';
 
 /** Each attack right after a set of its team in the rally, with that set. */
 export function setAttacks(contacts: Contact[]): { set: Contact; attack: Contact }[] {
   return contacts.flatMap((attack, k) => {
-    const set = contacts[k - 1];
-    return attack.type === 'attack' && set?.type === 'set' && set.rally === attack.rally && set.g === attack.g && attack.person !== null && set.person !== null ? [{ set, attack }] : [];
+    const set = attack.type === 'attack' ? contacts[played(contacts, k, -1)] : undefined;
+    return attack.type === 'attack' && set?.type === 'set' && set.g === attack.g && attack.person !== null && set.person !== null ? [{ set, attack }] : [];
   });
 }
 
