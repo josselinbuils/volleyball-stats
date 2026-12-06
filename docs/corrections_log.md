@@ -634,3 +634,18 @@ edges, how it ends: 30 measures), a logistic fit on three matches scoring the fo
 150 only 10%). No threshold is "always right", and what it would skip takes seconds to watch. The errors left among
 the sure ones are those no measure sees: a winner, a pass missed after a serve, a type. So the owner's time is cut
 by fixing faster, not by watching less: the next review's `review_time.jsonl` says how the time splits.
+
+## The fifth match's review time (6 Dec) and a snap of added touches: not kept
+
+The 3 Dec match (`benchmarks/review_time/summary.py`): 5 h 17 over two days; the match tab 3 h 27, the names tab 1 h (mostly
+5 Dec afternoon, the names tab's bugs fixed that evening, before its work was logged), the questions 34 min, applies 15 min.
+Rallies with nothing to fix took 10 min of the match tab (25 rallies, median 20 s); those with three corrections or more
+2 h 11 (76 rallies, median 90 s). Added touches cost the most: 204, a median 17 s since the fix before against 5-6 s for a
+player or a type, 55% after frame steps. Frozen (`bench.py freeze`): 184 rallies, 1,608 touches; a rerun with the match's
+`play.npz` leaves 517 corrections, 178 to add (blocks 44, attacks 41, sets 31, digs 30), the ball seen around only 79 of them.
+
+A snap tried (scratch, not built): the touch added at the frame of the ball's sharpest change of flight up to 0.5 s before
+where the video stopped (`contacts.velocity_change`, the rally's touches left out). The video stopped 0-0.5 s after the
+touch, it lands within 3 frames for 58-65 of the 178 and elsewhere for 75-83 (a median 12 frames off); kept only above a
+change of 500 px/s, it snaps 46% of the stops and is right 66% of those. A wrong snap is a correction more: not kept. The
+touches the pipeline misses are those the ball's flight does not show (unseen, or a block merged with its attack).
