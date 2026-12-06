@@ -145,6 +145,13 @@ class TestFrames:
         assert len(decode.timestamps(cut)) == len(whole)
         assert all(np.array_equal(a, b) for a, b in zip(frames(cut, first=10, count=5), whole[10:15], strict=True))
 
+    def test_from_a_frame_of_a_100_fps_video_gives_that_frame(self, tmp_path):
+        fast = tmp_path / "fast.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-i", str(self.video(tmp_path, 40)), "-vf", "setpts=N/100/TB", "-r", "100", "-c:v", "libx264", "-crf", "0", str(fast)], check=True)
+        whole = list(frames(fast))
+        for first in (1, 10, 30):
+            assert np.array_equal(next(iter(frames(fast, first=first, count=1))), whole[first])
+
     def test_frame_at_past_the_end_is_none(self, tmp_path):
         assert frame_at(self.video(tmp_path), 40) is None
 

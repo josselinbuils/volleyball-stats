@@ -190,8 +190,10 @@ def piped(video: Path, width: int, height: int, fresh: bool = True, first: int =
     neither converts nor sends them. Without `fresh` in one array, valid until the next frame. On the
     GPU when it can, else on the processor: one busy with other work may refuse another decoder."""
     flags = hardware(video) if gpu else ()
-    # Half a frame early: ffmpeg drops what comes before the time asked, and no more.
-    seek = ("-ss", f"{timestamps(video)[first] - 0.01:.6f}") if first else ()
+    # Half a frame early, between the frame and the one before, at any rate: ffmpeg drops what comes before the time
+    # asked, and no more.
+    times = timestamps(video) if first else None
+    seek = ("-ss", f"{(times[first - 1] + times[first]) / 2:.6f}") if times is not None else ()
     select = f"select='{'+'.join(f'between(n,{a},{b})' for a, b in spans(kept))}'," if kept else ""
     count = len(kept) if kept else count
     command = [
