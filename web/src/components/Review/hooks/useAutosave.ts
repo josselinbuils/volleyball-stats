@@ -3,9 +3,11 @@ import type { Edit, ReportChanges, Was } from '@/lib/review';
 
 // The corrections save themselves this long after the last edit.
 const AUTOSAVE_MS = 1000;
+// A save that failed (the server busy applying, the network gone) is sent again this long after, until one goes through.
+const RETRY_MS = 5000;
 
 /** The Match tab's saves: `changes` save themselves `AUTOSAVE_MS` after the last edit, at once on another rally (`here`), on
- * leaving (`flush`, set to it) and once the editor goes. Each save unchecks the rallies checked it changes (`changedIn`, by
+ * leaving (`flush`, set to it) and once the editor goes; a failed one again every `RETRY_MS`. Each save unchecks the rallies checked it changes (`changedIn`, by
  * their key), with what they were when checked (`wasOf`) to put them back. `send` saves a body now, `autosave` what waits:
  * whether it went. */
 export function useAutosave({
@@ -34,6 +36,9 @@ export function useAutosave({
   const lastSave = useRef<Promise<boolean>>(Promise.resolve(true));
   // What a save that failed unchecked: the next one does it.
   const owed = useRef<{ unchecked: number[]; was: Record<number, Was> }>({ unchecked: [], was: {} });
+  const known = useRef({ changes: saved, checked });
+  known.current = { changes: saved, checked };
+  const retry = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (!underWay.current) {
       base.current = { changes: saved, checked };
@@ -65,18 +70,25 @@ export function useAutosave({
     base.current = { changes: body.changes, checked: new Set([...[...on].filter((k) => !unchecked.includes(k)), ...(body.checked ?? [])]) };
     underWay.current++;
     const done = onSend(full)
+      .catch(() => false)
       .then((ok) => {
+        underWay.current--;
         if (!ok) {
           owed.current = { unchecked: [...new Set([...owed.current.unchecked, ...later])], was: { ...kept, ...owed.current.was } };
+          // What the server has, not what failed to reach it: the retry sends the corrections again.
+          if (!underWay.current) {
+            base.current = known.current;
+          }
+          window.clearTimeout(retry.current);
+          retry.current = window.setTimeout(() => void latest.current(), RETRY_MS);
         }
         return ok;
-      })
-      .finally(() => underWay.current--);
+      });
     lastSave.current = done;
     return done;
   };
-  // What the last save sent is not sent again.
-  const autosave = () => (changedIn(changes, base.current.changes).size ? send({ changes }) : lastSave.current);
+  // What the last save sent is not sent again, but the rallies a failed one had to uncheck.
+  const autosave = () => (changedIn(changes, base.current.changes).size || owed.current.unchecked.length ? send({ changes }) : lastSave.current);
   const latest = useRef(autosave);
   latest.current = autosave;
   const text = JSON.stringify(changes);
@@ -89,6 +101,7 @@ export function useAutosave({
     flush.current = () => latest.current();
     return () => {
       flush.current = null;
+      window.clearTimeout(retry.current);
       void latest.current();
     };
   }, []);
