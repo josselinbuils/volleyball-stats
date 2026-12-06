@@ -16,7 +16,7 @@ Python or page change, commit + push + restart the review once a step is done.
 
 | Stage | On 25 Nov | Blocker for a non-tech person | Since |
 |---|---|---|---|
-| Install | `curl … \| sh` in a terminal; Windows needs WSL2 first (`wsl --install`, reboot, Ubuntu) | terminal, WSL, Homebrew's password prompt | steps 7-8: native Windows, `setup.exe` and the `.dmg` (the fresh accounts wait) |
+| Install | `curl … \| sh` in a terminal; Windows needs WSL2 first (`wsl --install`, reboot, Ubuntu) | terminal, WSL, Homebrew's password prompt | steps 7-8: native Windows, `setup.exe` and the `.dmg` |
 | Processing | ~2.5 s of GPU work per second of video on an RTX 5080 (a match ≈ 3.6 h), about twice that on an M4 Pro | nothing keeps the machine awake; a sleep, restart or update loses everything (tracking writes nothing until it ends); no time shown before starting | steps 1-3: kept awake, the time told, a stopped analysis resumed |
 | Recording | `recording.md`: placement, settings, fan; lens calibration is a command (`lens calibrate`) | know-how in a doc, a command outside the app | steps 4 and 6: "Calibrer la caméra", "Filmer un match" |
 | Framing | discovered at import, after the match | a bad framing costs a whole match | step 5: "Tester le cadrage" |
@@ -332,8 +332,8 @@ uv, ffmpeg and git off the PATH), the code from a local archive:
 On macOS 26, the runner's Gatekeeper refuses the ad-hoc signed app ("rejected") and shows the dialog: the `.dmg` is
 built right, its open past the warning not yet seen.
 
-Waits on the owner: the fresh Windows 11 account and the Mac (the download and the double-click to Diagnostics all
-green).
+The fresh Windows 11 account and Mac tests (the download and the double-click to Diagnostics all green) were dropped
+(the owner, 6 Dec).
 
 Checked on the PC natively on 28 Nov, in a sandboxed profile, with `setup.exe` v1.2 and then `main`:
 - The fresh install, to its end in 50 s with uv's cache warm. The app was running with Diagnostics all green; it had
@@ -352,8 +352,8 @@ Checked on the PC natively on 28 Nov, in a sandboxed profile, with `setup.exe` v
 - `install.ps1` run again with the app open: it stopped the app, wrote the new code, synced, and opened the app again.
 - The uninstaller, with the app open: it stopped the app. It removed the launcher, uv, uvx, its Pythons, both
   shortcuts and the uninstall key, and emptied uv's cache. It kept `outputs/` (the matches, unless asked).
-- Still waiting: a friend's fresh PC, which failed at the download (GitHub's certificate, fixed by `updates.tls()`).
-  Running their `setup.exe` again should go through; that is this step's first fresh-account test ("Done when").
+- A friend's fresh PC failed at the download (GitHub's certificate, fixed by `updates.tls()`); running their `setup.exe`
+  again was dropped with the fresh-account tests (the owner, 6 Dec).
 
 On a Mac, later: the app's menu "Désinstaller Volleyball Stats…" (built, not clicked: running it here would have
 started a server), with and without the matches' box.
@@ -522,3 +522,5 @@ One line per session: date, what was done, what is next.
   themselves (silent runs) and a v1.2 install updated by the new `setup.exe` (its folder kept as Inno keeps it: not run,
   the test would reach the owner's own install, both sharing the AppId). Released as `v1.3` (`91172b2`); the two pages to
   look at on the owner's move of their own install.
+- 6 Dec: the fresh-account tests of step 8 (a fresh Windows 11 account, a fresh Mac user, the friend's `setup.exe` run
+  again) dropped by the owner.
