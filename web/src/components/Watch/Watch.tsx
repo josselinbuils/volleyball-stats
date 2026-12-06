@@ -144,7 +144,16 @@ export function Watch() {
     observer.observe(video);
     return () => observer.disconnect();
   }, [video]);
-  const src = match.small && match.zoomed && !full && !wide ? match.small : BIG;
+  // An AV1 copy the browser says it plays but cannot decode: the H.264 one takes over.
+  const [noAv1, setNoAv1] = useState(false);
+  const src = match.small && match.zoomed && !full && !wide ? match.small : noAv1 ? match.video : BIG;
+  const av1Failed = (element: HTMLVideoElement) => {
+    const failed = !!match.av1 && match.av1 !== match.video && element.getAttribute('src') === match.av1 && element.error?.code !== MediaError.MEDIA_ERR_NETWORK;
+    if (failed) {
+      setNoAv1(true);
+    }
+    return failed;
+  };
   // Full screen: the video fills the screen, its controls over it hiding when still, as what else sits on it.
   const player = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -339,7 +348,7 @@ export function Watch() {
                     {drawn && video instanceof HTMLVideoElement && typeof ball === 'object' && <Overlay video={video} ball={ball} paint={paint} />}
                     <PlayCue />
                     {video instanceof HTMLVideoElement && <Loading video={video} />}
-                    {video instanceof HTMLVideoElement && <VideoError video={video} />}
+                    {video instanceof HTMLVideoElement && <VideoError video={video} onFailed={av1Failed} />}
                   </div>
                   {/* Dark as the video around it, in a 16/10 box: centred beside the video, or that box in its corner. */}
                   {courtFull && (
