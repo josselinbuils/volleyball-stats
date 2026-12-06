@@ -434,6 +434,92 @@
     },
     "changedWhich": "{{part}} : {{keys}}",
     "tabMatch": "Match",
+    "tabRules": "Règles",
+    "rulesIntro": "Comment noter chaque touche, et pourquoi.",
+    "rules": {
+      "type": {
+        "title": "Le type d'une touche",
+        "oneHand": {
+          "term": "Renvoyé à une main",
+          "text": "Attaque, à toute touche : frappe, feinte ou ballon placé, sauté ou non.",
+          "why": "Ce qu'on voit, jamais l'intention : elle ne se voit pas sur la vidéo."
+        },
+        "first": {
+          "term": "1re touche à deux mains",
+          "text": "Réception après un service, sinon Défense, même renvoyée directement.",
+          "why": "Le premier contact sauve le ballon : on ne sait pas s'il voulait le renvoyer."
+        },
+        "second": {
+          "term": "2e touche à deux mains",
+          "text": "Passe si son équipe joue ensuite, sinon Relance, même une passe partie de l'autre côté par erreur.",
+          "why": "« Passes attaquées » compte les passes que son équipe attaque : une passe perdue chez l'adversaire n'en est pas une."
+        },
+        "third": {
+          "term": "3e touche à deux mains",
+          "text": "Relance.",
+          "why": "La dernière touche de l'équipe renvoie sans attaquer."
+        },
+        "fault": {
+          "term": "Faute de jeu",
+          "text": "Une faute sans le ballon : filet, ligne centrale, rotation.",
+          "why": "L'analyse ne la voit pas : seule la revue l'ajoute, dans les fautes du joueur."
+        },
+        "missed": {
+          "term": "Balle manquée",
+          "text": "Un ballon que le joueur devait jouer et laisse tomber, au moment où il passe près de lui.",
+          "why": "Le service ou l'attaque garde son point, et le joueur a sa réception ou sa défense manquée."
+        }
+      },
+      "result": {
+        "title": "Le résultat",
+        "asPlayed": {
+          "term": "Ce qui s'est passé",
+          "text": "Une attaque mal défendue reste « En jeu », la défense est « Faute ».",
+          "why": "Les vidéos montrent l'échange tel qu'il s'est joué ; les statistiques donnent quand même le point à l'attaque."
+        },
+        "last": {
+          "term": "Point ou Faute",
+          "text": "Sur la dernière touche de l'échange seulement.",
+          "why": "Un point suivi d'une autre touche se contredit : l'échange passe en orange."
+        },
+        "blocked": {
+          "term": "Attaque contrée",
+          "text": "Attaque « En jeu », contre « Point ».",
+          "why": "Les statistiques la comptent en faute pour l'attaquant : il a perdu le point."
+        },
+        "redo": {
+          "term": "À rejouer",
+          "text": "L'échange reste, personne ne marque.",
+          "why": "Le score suit l'arbitre, qui l'a fait rejouer."
+        },
+        "referee": {
+          "term": "Erreur d'arbitrage",
+          "text": "Le gagnant reste l'équipe qui a eu le point ; la dernière touche dit ce qui s'est vraiment passé.",
+          "why": "Le score suit l'arbitre, les touches ce qui s'est joué."
+        }
+      },
+      "faults": {
+        "title": "Les fautes",
+        "cause": {
+          "term": "À cause de",
+          "text": "Sous le joueur fautif : la mauvaise passe ou réception juste avant, qui l'a causée.",
+          "why": "La faute compte pour qui l'a causée, pas pour qui l'a subie."
+        },
+        "shared": {
+          "term": "Faute partagée avec",
+          "text": "Un second joueur de l'équipe partage la faute.",
+          "why": "Un ballon tombé entre deux : une faute chacun, une seule pour l'équipe."
+        }
+      },
+      "who": {
+        "title": "Qui a touché",
+        "anyone": {
+          "term": "Le joueur",
+          "text": "Choisissez le bon, même dans l'autre équipe : la touche prend son équipe.",
+          "why": "L'équipe d'une touche est souvent fausse."
+        }
+      }
+    },
     "namesIntro": "Nommez chaque joueur : le même nom réunit deux numéros.",
     "name": "Nom",
     "jersey": "Maillot",

@@ -2,7 +2,7 @@ import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Tabs } from '@/components/Tabs';
 
-type Tab = 'questions' | 'names' | 'match';
+type Tab = 'questions' | 'names' | 'match' | 'rules';
 
 /** The review's steps, each saying only what is left to do. */
 export function ReviewTabs({
@@ -27,6 +27,7 @@ export function ReviewTabs({
     { id: 'names', label: t('review.tabNames'), left: named < players ? `${named}/${players}` : undefined, done: named === players },
     { id: 'questions', label: t('review.tabQuestions'), left: questions || undefined, done: !questions },
     { id: 'match', label: t('review.tabMatch'), left: reports || undefined, done: matchDone },
+    { id: 'rules', label: t('review.tabRules') },
   ];
   return (
     <Tabs

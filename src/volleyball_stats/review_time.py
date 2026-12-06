@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 FILE = "review_time.jsonl"
-TABS = ("names", "questions", "match")
+TABS = ("names", "questions", "match", "rules")
 # A beat covers at most this long: a page asleep (a laptop closed) sends a late one that counts no more.
 BEAT_MAX_S = 30.0
 ACTS = ("fix", "video")

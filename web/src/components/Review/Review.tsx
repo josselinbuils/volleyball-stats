@@ -56,6 +56,7 @@ import { startUpdate, UpdateProgress, type Due } from '@/components/Update';
 import { matchFinished, pageSpans, unwarnedReports } from '@/components/Review/helpers/report';
 import { ACTIONS, ReviewHeader, type Action } from '@/components/Review/ReviewHeader';
 import { ReviewTabs } from '@/components/Review/ReviewTabs';
+import { Rules } from '@/components/Review/Rules';
 import { windowTitle } from '@/lib/appServer';
 import { VideoButton } from '@/components/VideoButton';
 import { useFullscreen } from '@/hooks/useFullscreen';
@@ -77,11 +78,11 @@ const MERGE_KEYS: Record<string, string> = { '1': 'same', '2': 'different', s: '
 const TOUCH_KEYS: Record<string, string> = { '1': 'proposed', x: 'nobody', p: 'not_play', s: 'skip' };
 const RALLY_KEYS: Record<string, string> = { '1': 'rally', p: 'not_play', s: 'skip' };
 const REPORT_KEYS: Record<string, string> = { s: 'skip' };
-type Tab = 'questions' | 'names' | 'match';
+type Tab = 'questions' | 'names' | 'match' | 'rules';
 // The tab survives the reload that applies the answers.
 /** The page's rallies, by the key the review checks them by. */
 const keys = rallies.map((r) => r.key ?? Math.round(r.start * match.fps));
-const HASHES: Record<Tab, string> = { names: '', questions: '#questions', match: '#match' };
+const HASHES: Record<Tab, string> = { names: '', questions: '#questions', match: '#match', rules: '#rules' };
 
 /** The review: the players' names, then the identity step's doubts one at a time, answered on the
  * video and shown with the names given. */
@@ -747,7 +748,7 @@ export function Review({
         {updateError && <ErrorNote {...updateError} className="px-1" />}
         {players.length > 0 && <ReviewTabs tab={tab} show={show} named={named} players={toName.length} questions={open.length} reports={reports.length} matchDone={matchDone} />}
         <p className="px-1 text-muted-foreground">
-          {t({ names: 'review.namesIntro', questions: reviewed ? 'review.introReviewed' : 'review.intro', match: 'review.matchIntro' }[tab])}
+          {t({ names: 'review.namesIntro', questions: reviewed ? 'review.introReviewed' : 'review.intro', match: 'review.matchIntro', rules: 'review.rulesIntro' }[tab])}
           {tab === 'names' && (
             <Tip label={t('review.keys')}>
               <span role="img" tabIndex={0} aria-label={t('review.keys')} className="ml-1.5 inline-flex rounded-sm align-middle outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
@@ -791,7 +792,9 @@ export function Review({
             onCancel={() => setConflict(null)}
           />
         )}
-        {tab === 'names' ? (
+        {tab === 'rules' ? (
+          <Rules />
+        ) : tab === 'names' ? (
           <Names
             // The names saved since the page came: Names is made again on each visit of its tab.
             players={players.map((p) => {
