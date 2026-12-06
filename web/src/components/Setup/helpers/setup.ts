@@ -1,5 +1,6 @@
 import type { LearnState } from '@/components/Update';
 import type { Team } from '@/lib/match';
+import { diskError } from '@/lib/errors';
 
 /** A check of the machine (doctor.py): its status and the values its text shows. */
 export interface Check {
@@ -176,10 +177,9 @@ export function importError(error: string | undefined): [string, Record<string, 
   if (error?.startsWith('unreadable:')) {
     return ['app.import.unreadable', { name: error.slice('unreadable:'.length) }];
   }
-  if (error?.startsWith('disk:')) {
-    // "disk:120", or "disk:120:C:" when WSL's disk grows on a fuller Windows drive.
-    const [gb, drive] = error.slice('disk:'.length).split(/:(.*)/);
-    return ['app.import.disk', drive ? { gb, drive, context: 'drive' } : { gb }];
+  const disk = diskError(error);
+  if (disk) {
+    return disk;
   }
   const known: Record<string, string> = {
     missing: 'app.import.noFolder',

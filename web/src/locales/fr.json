@@ -1643,8 +1643,6 @@
       "toHere": "Fin ici",
       "start": "Importer",
       "exists": "Ce match est déjà importé.",
-      "disk": "Pas assez de place : {{gb}} Go libres nécessaires.",
-      "disk_drive": "Pas assez de place sur {{drive}} : {{gb}} Go libres nécessaires.",
       "badTimes": "Le début est après la fin.",
       "failed": "Import impossible.",
       "unreadable": "Vidéo illisible : {{name}}. Elle a peut-être été coupée (batterie vide).",
@@ -1966,6 +1964,8 @@
     }
   },
   "error": {
+    "disk": "Pas assez de place : {{gb}} Go libres nécessaires.",
+    "disk_drive": "Pas assez de place sur {{drive}} : {{gb}} Go libres nécessaires.",
     "failed": "Échec : réessayez.",
     "noAnswer": "Pas de réponse de l'app : vérifiez qu'elle tourne toujours.",
     "busy": "Une analyse ou une mise à jour de la page est en cours : réessayez après.",

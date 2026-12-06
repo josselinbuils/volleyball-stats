@@ -56,7 +56,8 @@
   A job that failed or whose process vanished says why on its card when it can (`jobs.why`, kept in its record once
   told): a full disk (its log's ENOSPC, or under 5 GB left), the system started again since its step began (`procs.boot_time`,
   Linux and WSL2 only), else its program closed (killed, out of memory); a failed import adds to delete it and import it
-  again. Under WSL2 the free space counted (the import's check, Diagnostics) is also the Windows drive's that WSL's disk
+  again. An import, an analysis (10 GB) and a training (20 GB) are refused at once without the room they need
+  (`app.room_for`). Under WSL2 the free space counted (those checks, Diagnostics) is also the Windows drive's that WSL's disk
   (ext4.vhdx) grows on (`doctor.room`): on 4 Dec C: filled during an import, which froze WSL with Linux still seeing 300 GB free.
   A match being prepared shows above the list until its `report.md` exists; one whose pipeline a command ran and no
   process runs any more is offered to run again. The import lists Windows' drives (natively each drive letter, the SD card one of them), under WSL2 a card plugged in after WSL
