@@ -7,6 +7,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { applyTheme } from '@/helpers/theme';
 import { match, teams, versioned } from '@/lib/match';
 import { keepPresence, reviewPreview } from '@/lib/appServer';
+import { leaveForVideo } from '@/components/VideoChoice';
 
 declare global {
   interface Window {
@@ -24,7 +25,7 @@ if (window.REVIEW) {
   script.src = versioned('review-app.js');
   script.onload = () => window.VolleyReviewBundle?.mount(root);
   document.head.append(script);
-} else {
+} else if (!leaveForVideo()) {
   createRoot(root).render(
     <StrictMode>
       <TooltipProvider delayDuration={200}>

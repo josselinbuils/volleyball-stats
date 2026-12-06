@@ -1,8 +1,9 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { Button } from '@/components/ui/button';
+import { useFocusTrap } from '@/lib/focusTrap';
 import { match } from '@/lib/match';
 import { fingerprint, hasVideoKey, linkedKey, setVideoKey } from '@/lib/videoPassword';
 
@@ -34,14 +35,29 @@ function arrive(): void {
   }
 }
 
+/** On the page without the video, before it shows: whether it goes to the copy with the video at once, this browser holding
+ * its password (a refused one excepted). */
+export function leaveForVideo(): boolean {
+  const page = match.videoPage;
+  if (!page || new URLSearchParams(location.search).get('video') === 'denied') {
+    return false;
+  }
+  arrive();
+  if (!hasVideoKey()) {
+    return false;
+  }
+  location.replace(page);
+  return true;
+}
+
 /** Opens the choice, from a link to the copy with the video. */
 export function askVideo(): void {
   window.dispatchEvent(new Event(ASK));
 }
 
 /** On the page without the video, the choice between it and the copy with the video behind a password,
- * asked on arrival unless the viewer chose to stay this visit, or skipped when this browser holds the
- * password already (it goes there at once). */
+ * asked on arrival unless the viewer chose to stay this visit or this browser holds the password already
+ * (`leaveForVideo` went there). */
 export function VideoChoice() {
   const { t } = useTranslation();
   const title = useId();
@@ -54,6 +70,8 @@ export function VideoChoice() {
     return !!page && (denied || (!hasVideoKey() && sessionStorageGet(SKIPPED) !== folder()));
   });
   const [password, setPassword] = useState('');
+  const box = useRef<HTMLFormElement>(null);
+  useFocusTrap(box, !!page && open);
   const [state, setState] = useState<'idle' | 'checking' | 'wrong' | 'changed' | 'unreached' | 'failed'>(() => (denied && hasVideoKey() ? 'changed' : 'idle'));
   useEffect(() => {
     if (!page) {
@@ -63,8 +81,6 @@ export function VideoChoice() {
       // A key the server refused: the password changed.
       setKey(null);
       history.replaceState(null, '', folder());
-    } else if (hasVideoKey()) {
-      location.replace(page);
     }
     const ask = () => setOpen(true);
     window.addEventListener(ASK, ask);
@@ -110,7 +126,7 @@ export function VideoChoice() {
 
   return (
     <div role="dialog" aria-modal="true" aria-labelledby={title} className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4">
-      <form onSubmit={(e) => void enter(e)} className="grid w-full max-w-sm gap-4 rounded-xl border bg-card p-5 text-card-foreground shadow-xl">
+      <form ref={box} onSubmit={(e) => void enter(e)} className="grid w-full max-w-sm gap-4 rounded-xl border bg-card p-5 text-card-foreground shadow-xl">
         <h2 id={title} className="m-0 text-lg font-semibold">
           {t('videoChoice.title')}
         </h2>
