@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tip } from '@/components/Tip';
 import { clock, useFormat } from '@/lib/format';
 import { isTouch } from '@/helpers/contacts';
 import { match, sets } from '@/lib/match';
@@ -57,22 +57,19 @@ export function Timeline() {
                 style={{ left: pct(r.start), width: width(r.end - r.start), height: `${Math.max(4, (100 * lasted(r)) / top)}%` }}
               />
               {/* A full-height hit area at least 12 px wide, a button for the keyboard too. */}
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label={`${label} · ${t('watchRally')}`}
-                    onClick={() => playAt(k)}
-                    onPointerEnter={() => setHover(r.i)}
-                    onPointerLeave={() => setHover(-1)}
-                    onFocus={() => setHover(r.i)}
-                    onBlur={() => setHover(-1)}
-                    className="absolute inset-y-0 -translate-x-1/2 cursor-pointer rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
-                    style={{ left: pct((r.start + r.end) / 2), width: `max(12px, ${width(r.end - r.start)})` }}
-                  />
-                </TooltipTrigger>
-                <TooltipContent>{label}</TooltipContent>
-              </Tooltip>
+              <Tip label={label}>
+                <button
+                  type="button"
+                  aria-label={`${label} · ${t('watchRally')}`}
+                  onClick={() => playAt(k)}
+                  onPointerEnter={() => setHover(r.i)}
+                  onPointerLeave={() => setHover(-1)}
+                  onFocus={() => setHover(r.i)}
+                  onBlur={() => setHover(-1)}
+                  className="absolute inset-y-0 -translate-x-1/2 cursor-pointer rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
+                  style={{ left: pct((r.start + r.end) / 2), width: `max(12px, ${width(r.end - r.start)})` }}
+                />
+              </Tip>
             </Fragment>
           );
         })}
