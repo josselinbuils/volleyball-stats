@@ -5,12 +5,27 @@ import { readFailure, type Failure } from '@/lib/review';
  * whether it takes longer than last time. */
 export type RunProgress = { fraction: number; part: number | null; step: string; stage: string | null; n: number; of: number; elapsed: number; left: number; late: boolean };
 
-/** The server's run as `progress`, followed by `watch` (its timer returned, `ended` once none goes). A run going as the page
- * opened (`running`) is followed at once: the page reloaded once it ends, else `onFailed` given why. */
+/** Whether the server runs a step now (false when it does not answer). */
+export async function runGoing(): Promise<boolean> {
+  try {
+    return !!((await (await fetch('progress')).json()) as { steps?: string[] }).steps;
+  } catch {
+    return false;
+  }
+}
+
+// How often the bar asks where the run stands: each ask once the last one answered.
+const POLL_MS = 400;
+
+/** The server's run as `progress`, followed by `watch` (it returns what stops it, `ended` once none goes). `follow` waits
+ * for the run to end: the page reloaded then, else `onFailed` given why; a run going as the page opened (`running`) is
+ * followed at once. */
 export function useRunProgress(running: string | undefined, onFailed: (failure: Failure) => void) {
   const [progress, setProgress] = useState<RunProgress | null>(null);
-  const watch = (ended?: () => void) =>
-    window.setInterval(async () => {
+  const watch = (ended?: () => void) => {
+    let stopped = false;
+    let timer: number | undefined;
+    const poll = async () => {
       try {
         const p = (await (await fetch('progress')).json()) as {
           steps?: string[];
@@ -22,6 +37,9 @@ export function useRunProgress(running: string | undefined, onFailed: (failure: 
           part?: number | null;
           fraction: number;
         };
+        if (stopped) {
+          return;
+        }
         if (p.steps) {
           setProgress({
             fraction: p.fraction,
@@ -40,18 +58,19 @@ export function useRunProgress(running: string | undefined, onFailed: (failure: 
       } catch {
         // The bar waits for the next poll.
       }
-    }, 400);
-  useEffect(() => {
-    if (!running) {
-      return;
-    }
-    let over = false;
-    const timer = watch(async () => {
-      if (over) {
-        return;
+      if (!stopped) {
+        timer = window.setTimeout(() => void poll(), POLL_MS);
       }
-      over = true;
-      window.clearInterval(timer);
+    };
+    timer = window.setTimeout(() => void poll(), POLL_MS);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  };
+  const follow = () => {
+    const stop = watch(async () => {
+      stop();
       const failed = await readFailure();
       if (!failed) {
         location.reload();
@@ -60,8 +79,13 @@ export function useRunProgress(running: string | undefined, onFailed: (failure: 
       setProgress(null);
       onFailed(failed);
     });
-    return () => window.clearInterval(timer);
+    return stop;
+  };
+  useEffect(() => {
+    if (running) {
+      return follow();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page opens
   }, [running]);
-  return { progress, setProgress, watch };
+  return { progress, setProgress, watch, follow };
 }

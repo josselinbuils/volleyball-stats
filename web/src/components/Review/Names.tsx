@@ -1,5 +1,5 @@
 import { filmKey } from '@/lib/films';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Clapperboard, Sparkles, UserX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
@@ -70,6 +70,11 @@ export function Names({
 }) {
   const { t } = useTranslation();
   const [saved, setSaved] = useState<Map<string, Given>>(() => new Map(players.map((p) => [keyOf(p), { name: p.name ?? '', jersey: p.jersey === null ? '' : String(p.jersey) }])));
+  // What is saved as the last save left it, before the page shows it: two saves close together keep each other's name.
+  const savedNow = useRef(saved);
+  savedNow.current = saved;
+  // The value each card's save under way sends: the same sent again (Enter, then the field left) waits for nothing.
+  const sending = useRef(new Map<string, string>());
   // An unnamed player's field shows the name proposed; the number read fills an empty one, saved with the player's name.
   const [given, setGiven] = useState(
     () =>
@@ -117,12 +122,14 @@ export function Names({
   const offered = (g: Group) => offeredNames(roster, named, g);
   const save = async (p: Named, value: Given) => {
     const key = keyOf(p);
-    const before = saved.get(key);
+    const before = savedNow.current.get(key);
     // A proposal cleared: that player is not in the match, never proposed in it again.
     const refused = !value.name.trim() && !before?.name.trim() && p.proposed && !absent.has(`${p.team}:${fold(p.proposed.name)}`) ? p.proposed.name : null;
-    if (before && before.name.trim() === value.name.trim() && before.jersey === value.jersey && !refused) {
+    const said = JSON.stringify(value);
+    if ((before && before.name.trim() === value.name.trim() && before.jersey === value.jersey && !refused) || sending.current.get(key) === said) {
       return;
     }
+    sending.current.set(key, said);
     try {
       const moved = offered(p.team).some((o) => o.other && fold(o.name) === fold(value.name));
       // Measured (`review_time.py`): the name proposed kept, a suggestion taken (its rank) or another typed.
@@ -138,9 +145,10 @@ export function Names({
         how,
         ...(how === 'suggested' ? { rank } : {}),
       });
-      const next = new Map(saved).set(key, value);
+      const next = new Map(savedNow.current).set(key, value);
+      savedNow.current = next;
       // A name removed or refused is offered no more on the other cards; one given is again.
-      const others = players.filter((q) => q.team === p.team && keyOf(q) !== key).map((q) => saved.get(keyOf(q))?.name ?? '');
+      const others = players.filter((q) => q.team === p.team && keyOf(q) !== key).map((q) => next.get(keyOf(q))?.name ?? '');
       const gone = refused ?? goneName(before?.name ?? '', value.name, others);
       setAbsent((a) => {
         const out = new Set(a);
@@ -153,6 +161,10 @@ export function Names({
       onSaved(result);
     } catch {
       onError();
+    } finally {
+      if (sending.current.get(key) === said) {
+        sending.current.delete(key);
+      }
     }
   };
   const edit = (p: Named, value: Given) => setGiven((g) => new Map(g).set(keyOf(p), value));

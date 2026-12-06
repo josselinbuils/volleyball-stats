@@ -65,7 +65,7 @@ import { useLeave } from '@/components/Review/hooks/useLeave';
 import { did } from '@/components/Review/helpers/did';
 import { useReviewTime } from '@/components/Review/hooks/useReviewTime';
 import { rallyAt } from '@/components/Review/helpers/beat';
-import { useRunProgress } from '@/components/Review/hooks/useRunProgress';
+import { runGoing, useRunProgress } from '@/components/Review/hooks/useRunProgress';
 import { covered, keyName, typing } from '@/lib/keys';
 import { cn } from '@/lib/utils';
 
@@ -386,6 +386,7 @@ export function Review({
     progress,
     setProgress,
     watch: watchRun,
+    follow: followRun,
   } = useRunProgress(running, (failed) => {
     setBusy(null);
     setFailure(failed);
@@ -395,7 +396,7 @@ export function Review({
     const poll = watchRun();
     try {
       const saved = await post(path, body);
-      window.clearInterval(poll);
+      poll();
       // An answer not applied yet comes back without rebuilding anything.
       const last = done[done.length - 1];
       if (path === 'undo' && !saved.rebuilt && last?.id === saved.undone) {
@@ -408,7 +409,12 @@ export function Review({
       }
       location.reload();
     } catch (thrown) {
-      window.clearInterval(poll);
+      poll();
+      // The request lost (the network, the browser) while the server runs it: its end is waited for, not called a failure.
+      if ((thrown as { refused?: string } | null)?.refused === 'network' && (await runGoing())) {
+        followRun();
+        return;
+      }
       leaving.current = false;
       setProgress(null);
       setBusy(null);
