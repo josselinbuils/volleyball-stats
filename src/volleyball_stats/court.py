@@ -30,7 +30,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from volleyball_stats import decode
+from volleyball_stats import decode, files
 
 LENGTH, WIDTH, ATTACK = 18.0, 9.0, 3.0
 # FIVB: 0.5-1 m outside the sidelines; measure the gym's.
@@ -239,7 +239,7 @@ class Calibration:
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({**vars(self), "homography": self.homography.tolist()}, indent=2), encoding="utf-8")
+        files.write_text(path, json.dumps({**vars(self), "homography": self.homography.tolist()}, indent=2))
 
     @classmethod
     def load(cls, path: Path) -> "Calibration":

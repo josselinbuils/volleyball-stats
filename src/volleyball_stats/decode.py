@@ -128,8 +128,14 @@ def probe(video: Path, *args: str, check: bool = False) -> str:
 
 
 def fps(video: Path) -> float:
-    """The frame rate the video's header gives."""
-    return cv2.VideoCapture(str(video)).get(cv2.CAP_PROP_FPS)
+    """The frame rate the video's header gives; ValueError for a file giving none (missing, cut off, not a video): every
+    time in frames would divide by it."""
+    capture = cv2.VideoCapture(str(video))
+    rate = capture.get(cv2.CAP_PROP_FPS)
+    capture.release()
+    if not rate > 0:
+        raise ValueError(f"{video.name}: not a video this machine can read (no frame rate)")
+    return rate
 
 
 @functools.cache

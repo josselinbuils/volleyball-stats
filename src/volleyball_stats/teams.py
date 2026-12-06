@@ -634,7 +634,7 @@ def settle(
     if len(known) > len(starts):
         raise ValueError(f"{len(known)} set scores for {len(starts)} sets: give the set starts too")
     data = {"teams": entries, "date": day, "title": title, "sets": starts, "scores": [*known, *[None] * (len(starts) - len(known))], **{k: old[k] for k in ("end", "net") if old.get(k)}}
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    files.write_text(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
     return data
 
 
