@@ -125,13 +125,12 @@ The app's "Site" tab (on the list, `#site`, `server.py`, `SiteTab.tsx` in `app.j
 
 - https://josselinbuils.dev/volleyball/ lists the matches, each at `/volleyball/DATE-TEAM-vs-TEAM/` (the first match at
   `/volleyball/2026-10-29-aspom-1-vs-aspom-2/`).
-- The OVH server (`ssh root@<OVH IP> -i ~/.ssh/id_ed25519_ovh`): a `volleyballstats` nginx service in `/home/ubuntu/docker`
-  (the owner's `docker` repo), the site in `volleyball-stats/site`, the `/volleyball` route in `reverse-proxy/Caddyfile`
-  (rollback `/root/rollback-proxy.sh`). Every service restarts with the server.
-- `/usr/local/bin/vbs-monitor.sh` logs the CPU every minute to `/var/log/vbs-monitor/`, with a snapshot when busy.
-- SSH is key-only, but for root with a password from the Docker networks: the build manager
-  (`josselinbuils/build-manager`, on a push to master of blog or portfolio) logs in so and rebuilds that service with
-  `docker compose`.
+- The owner's server (`ssh root@SERVER -i ~/.ssh/KEY`; its address, key and folders in the owner's own notes, not here): a
+  `volleyballstats` nginx service in the owner's `docker` repo, the site in `volleyball-stats/site`, the `/volleyball`
+  route in `reverse-proxy/Caddyfile`. Every service restarts with the server.
+- A monitor logs the CPU every minute, with a snapshot when busy.
+- The build manager (`josselinbuils/build-manager`, on a push to master of blog or portfolio) logs in and rebuilds that
+  service with `docker compose`.
 - The docker repo takes commits on master directly, the owner's choice: GitHub reports the push as bypassing its PR rule.
   A change of a mounted config from `git pull` needs `docker compose up -d --force-recreate --no-deps volleyballstats`:
   the running container keeps the old file.
@@ -147,7 +146,7 @@ The app's "Site" tab (on the list, `#site`, `server.py`, `SiteTab.tsx` in `app.j
 - `outputs/hosted/` holds the hosted site: build each match into it without footage or pictures, list them (which names
   their folders), copy it over; nothing restarts.
 - With `outputs/matches/MATCH/publish.json` (`site`, `url`, `light`, `av1`, `small`, `club`, `upload` as
-  `root@<OVH IP>:…/site/`, `key`, `video`; a match's video copies, once made, in its
+  `root@SERVER:…/site/`, `key`, `video`; a match's video copies, once made, in its
   `data/matches/MATCH/reencoded/`), the review's "Mettre en ligne" does all of it (`matches.host`, refusing to upload a
   video copy that opens without the password) and says when.
 - The review writes an imported match's `publish.json` on opening (`matches.ensure_publish`: the hosting the Site tab's,
@@ -198,7 +197,7 @@ By hand:
 ```bash
 uv run python -m volleyball_stats.web outputs/matches/2026-10-29-aspom-1-vs-aspom-2 --video data/matches/2026-10-29-aspom-1-vs-aspom-2/2026-10-29-aspom-1-vs-aspom-2.mp4 --court outputs/matches/2026-10-29-aspom-1-vs-aspom-2/court.json --footage none --club 1 --no-pictures --video-page video/ --feedback /volleyball/feedback --out outputs/hosted/MATCH
 uv run python -m volleyball_stats.matches outputs/hosted --url https://josselinbuils.dev/volleyball/
-rsync -rt --delete -e "ssh -i ~/.ssh/id_ed25519_ovh" outputs/hosted/ root@<OVH IP>:/home/ubuntu/docker/volleyball-stats/site/
+rsync -rt --delete -e "ssh -i ~/.ssh/KEY" outputs/hosted/ root@SERVER:/PATH/volleyball-stats/site/
 ```
 
 ## The video and its password
@@ -369,7 +368,7 @@ rsync -rt --delete -e "ssh -i ~/.ssh/id_ed25519_ovh" outputs/hosted/ root@<OVH I
   "Sauvegarder sur le serveur" and the Site tab's "Sauvegarder maintenant" (`sync push --all`) do it at once; `uv run python -m volleyball_stats.backup outputs/matches/MATCH` goes through
   `sync.push` too.
 - The choice is each machine's own (`outputs/backup.json`), on by default once a server is set.
-- Copies go to `/root/backups/volleyball-stats/COPY/` on the OVH server (outside the website, root only), one per hour
+- Copies go to `/root/backups/volleyball-stats/COPY/` on the server (outside the website, root only), one per hour
   something changed (`2026-11-10T15`; the daily ones before have no hour). Each starts as the one before, hard-linked
   (`backup_remote.py`), so it holds every match while only what changed goes up; files go in place together at the end
   (`--delay-updates`).
