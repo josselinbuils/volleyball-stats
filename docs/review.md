@@ -181,7 +181,8 @@ here changes there too.
   changed since (`web.review_kept`: the match's files, the other matches' looks, video, court, club, code; `review/built_from.txt`):
   a restart then serves it in about 3 s instead of 13. A file rewritten unchanged would look changed (`files.write_changed`).
 - The list's "Saison" tab reads each match's `review/data.js` (`/matches/NAME/data.js`); hosted, each match's `data.js`
-  ([history.md](history.md)).
+  ([history.md](history.md)), shown there only with the video password's key, "Ma saison" first
+  ([match-page.md](match-page.md#les-exercices-and-ma-saison)).
 - A match is named by its date and teams (`rename.target_name`): changing a team's name in the review renames its folders,
   video and backups, and opens the review again on them (`rename.py`); the old name stays an alias (`source.json`) for reports and
   viewers' choices. The hosted page follows on its next upload, with a redirect from its old address

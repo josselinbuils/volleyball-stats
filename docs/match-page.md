@@ -7,6 +7,7 @@ moments.
 - [Mon match and L'histoire du match](#mon-match-and-lhistoire-du-match)
 - [Les trophées](#les-trophées)
 - [Mode TV](#mode-tv)
+- [Les exercices and Ma saison](#les-exercices-and-ma-saison)
 - [Le coin du coach](#le-coin-du-coach)
 - [Statistics](#statistics)
 - [Display](#display)
@@ -129,6 +130,26 @@ wins it 4 of the next 6), each replaying; the timeouts (`timeouts.py`, the revie
 replaying the 6 points after it. Both follow the set filter. A set is played to 25, the fifth to 15, as one whose given score
 ends at 15 (`targetOf`, `helpers/plays.ts`): set points, late ties (from 5 short of it) and points when it counts follow it in
 the story, the commentary, the strengths and "Mon match"; a recording cut short stays a set to 25.
+
+"Mon match" also shows one thing to work on beside the strengths (`toWorkOn`), with an "Exercices" button for the skill
+it trains (`skillOf`, `components/Drills`), and a "Ma saison" link to the list's Saison tab on that player, shown only when
+the list holds a season for their team (`SeasonLink`, read from `matches.js`, or `/matches.json` in the review) and the
+browser holds the video password's key.
+
+## Les exercices and Ma saison
+
+The drills (`components/Drills/helpers/drills.ts`, texts in `drills.items`): 2-3 per skill the coach's corner names
+(serve, reception, set, attack, block, defence, free balls, faults, balls left), each with the fewest players it needs,
+a short how-to, its key point and a court diagram (players, the feeder, the balls dashed, the runs, the targets). The coach's
+"what cost the most points" rows and "Mon match" open them; written by Claude, checked by the owner (6 Dec).
+
+The list's Saison tab shows only with the video password's key (`Matches.tsx`: a stored key, checked with a request to up to
+3 matches' `video/`, `keyOpens`; a refused key hides it). Its "Ma saison" card, for the player picked (remembered by name
+or jersey, `lib/mySeason.ts`, from "Mon match" too): a tile per rating and per measure (points per set, the four
+ratings, serve and attack speed, jump), its last value, the change from the match before, a line through the matches
+(a dot's match and value on hover or focus), the speeds' record; then at most two goals to aim at (`goals`): the thing to
+work on at its next half point, a rating fallen 0.5 from its season best back to it, else the lowest rating's next half
+point, each with its drills. The per-match numbers stay public on each match page.
 
 ## Les trophées
 

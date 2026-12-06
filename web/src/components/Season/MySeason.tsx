@@ -1,0 +1,163 @@
+import { useState } from 'react';
+import { ArrowDown, ArrowUp } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { DrillsButton } from '@/components/Drills/Drills';
+import { Card } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { goals, MEASURES, SPEEDS, type Best, type Measure, type Played, type SeasonData, type SeasonPlayer, type Speed } from '@/components/Season/helpers/season';
+import { useFormat } from '@/lib/format';
+import { rememberedSeason, rememberSeason } from '@/lib/mySeason';
+import { cn } from '@/lib/utils';
+
+type Shown = Measure | Speed;
+
+// The sparkline's box and its margin, in its own units: it stretches with the tile.
+const W = 100;
+const H = 40;
+const PAD = 6;
+
+/** One measure over the matches: its last value, the change from the match before, a line through the matches measured
+ * and, under it, the match a dot points at (the last by default). */
+function Tile({ measure, values, played, best }: { measure: Shown; values: (number | null)[]; played: Played[]; best?: Best }) {
+  const { t } = useTranslation();
+  const f = useFormat();
+  const [hover, setHover] = useState<number | null>(null);
+  const known = values.flatMap((value, match) => (value === null ? [] : [{ value, match }]));
+  const shown = (v: number) => (measure === 'serveSpeed' || measure === 'attackSpeed' || measure === 'jump' ? String(v) : f.dec(v));
+  const unit = (v: number) => t(`mySeason.units.${measure}`, { v: shown(v) });
+  const last = known[known.length - 1];
+  const before = known[known.length - 2];
+  const delta = before ? last.value - before.value : 0;
+  const [low, high] = [Math.min(...known.map((k) => k.value)), Math.max(...known.map((k) => k.value))];
+  const x = (k: number) => (known.length === 1 ? W / 2 : PAD + (k * (W - 2 * PAD)) / (known.length - 1));
+  const y = (v: number) => (high === low ? H / 2 : PAD + ((high - v) * (H - 2 * PAD)) / (high - low));
+  const when = (p: { match: number }) => {
+    const { date, opponent } = played[p.match];
+    return [date && f.day(date), opponent].filter(Boolean).join(' · ');
+  };
+  const readOf = (p: { value: number; match: number }) => t('mySeason.read', { value: unit(p.value), when: when(p) });
+  return (
+    <li className="grid content-start gap-1.5 rounded-lg border px-3 py-2.5">
+      <span className="text-sm text-muted-foreground">{t(`mySeason.measures.${measure}`)}</span>
+      <span className="flex items-baseline gap-2">
+        <span className="text-2xl font-semibold tabular-nums">{unit(last.value)}</span>
+        {Math.abs(delta) >= 0.05 && (
+          <span className={cn('flex items-center text-sm font-medium tabular-nums', delta > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground')}>
+            {delta > 0 ? <ArrowUp aria-hidden className="size-3.5" /> : <ArrowDown aria-hidden className="size-3.5" />}
+            {shown(Math.abs(Math.round(delta * 10) / 10))}
+          </span>
+        )}
+      </span>
+      {/* The line stretches with the tile; the dots, HTML on top, stay round. */}
+      <div className="relative h-10" role="img" aria-label={t('mySeason.curve', { measure: t(`mySeason.measures.${measure}`) })} onMouseLeave={() => setHover(null)}>
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden>
+          {known.length > 1 && (
+            <polyline
+              points={known.map((p, k) => `${x(k)},${y(p.value)}`).join(' ')}
+              fill="none"
+              className="stroke-primary"
+              strokeWidth={2}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          )}
+        </svg>
+        {known.map((p, k) => (
+          <button
+            key={p.match}
+            type="button"
+            aria-label={readOf(p)}
+            onMouseEnter={() => setHover(k)}
+            onFocus={() => setHover(k)}
+            onBlur={() => setHover(null)}
+            className="absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            style={{ left: `${(x(k) / W) * 100}%`, top: `${(y(p.value) / H) * 100}%` }}
+          >
+            <span className={cn('rounded-full border-2 border-card bg-primary', k === known.length - 1 || k === hover ? 'size-3' : 'size-2')} />
+          </button>
+        ))}
+      </div>
+      <span className="truncate text-xs text-muted-foreground tabular-nums" aria-live="polite">
+        {hover === null ? when(last) : readOf(known[hover])}
+      </span>
+      {best && <span className="text-xs text-muted-foreground tabular-nums">{t('mySeason.best', { value: unit(best.value) })}</span>}
+    </li>
+  );
+}
+
+/** What the season suggests aiming at in the next match, each with the drills that train it. */
+function Goals({ player }: { player: SeasonPlayer }) {
+  const { t } = useTranslation();
+  const f = useFormat();
+  const found = goals(player);
+  if (!found.length) {
+    return null;
+  }
+  return (
+    <div className="grid gap-2">
+      <h3 className="font-semibold">{t('mySeason.goals')}</h3>
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {found.map((g) => (
+          <li key={g.measure} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2.5">
+            <span className="grid min-w-0">
+              <span className="font-medium">{t(`mySeason.goal.${g.measure}`, { target: f.dec(g.target) })}</span>
+              <span className="text-sm text-muted-foreground">{t(`mySeason.why.${g.why}`, { last: f.dec(g.last), best: f.dec(g.best) })}</span>
+            </span>
+            <DrillsButton skill={g.skill} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** One player's season, the one this browser said it is: their measures match after match, then goals for the next. */
+export function MySeason({ season }: { season: SeasonData }) {
+  const { t } = useTranslation();
+  const [key, setKey] = useState(rememberedSeason);
+  const player = season.players.find((p) => p.key === key);
+  const name = (p: SeasonPlayer) => p.name ?? t('player', { n: p.jersey });
+  const pick = (picked: string) => {
+    setKey(picked);
+    rememberSeason(picked);
+  };
+  const tiles: { measure: Shown; values: (number | null)[]; best?: Best }[] = player
+    ? [...MEASURES.map((measure) => ({ measure, values: player.values[measure] })), ...SPEEDS.map((measure) => ({ measure, values: player.speeds[measure], best: player.records[measure] }))].filter(
+        (tile) => tile.values.some((v) => v !== null),
+      )
+    : [];
+  return (
+    <Card className="gap-3 px-4 py-3.5">
+      <h2 className="flex flex-wrap items-center justify-between gap-2 text-lg font-semibold">
+        {t('mySeason.title')}
+        <Select value={player?.key ?? ''} onValueChange={pick}>
+          <SelectTrigger aria-label={t('myMatch.pick')} className="w-full text-base font-normal sm:w-56">
+            <SelectValue placeholder={t('myMatch.pick')} />
+          </SelectTrigger>
+          <SelectContent>
+            {season.players.map((p) => (
+              <SelectItem key={p.key} value={p.key}>
+                {name(p)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </h2>
+      {player && (
+        <>
+          {tiles.length ? (
+            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+              {tiles.map((tile) => (
+                <Tile key={tile.measure} {...tile} played={season.played} />
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground">{t('mySeason.none')}</p>
+          )}
+          <Goals player={player} />
+        </>
+      )}
+    </Card>
+  );
+}

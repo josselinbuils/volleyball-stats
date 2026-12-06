@@ -1,4 +1,5 @@
 import { match } from '@/lib/match';
+import { rememberSeason, seasonKey } from '@/lib/mySeason';
 
 const storageKey = (name: string = match.name) => `volleyball-stats-me:${name}`;
 
@@ -13,6 +14,10 @@ export function remembered(): string | null {
 }
 
 export function remember(key: string) {
+  const season = seasonKey(key);
+  if (season) {
+    rememberSeason(season);
+  }
   try {
     localStorage.setItem(storageKey(), key);
   } catch {

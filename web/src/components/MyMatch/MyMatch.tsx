@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SetBadge } from '@/components/SetBadge';
 import { clock, ofName, useFormat } from '@/lib/format';
-import { contacts as allContacts, GROUPS, groupName, hasTeams, match, playerLabel, rallies as allRallies, type Contact, type Group } from '@/lib/match';
+import { contacts as allContacts, GROUPS, groupName, hasTeams, match, playerLabel, rallies as allRallies, teams, type Contact, type Group } from '@/lib/match';
 import { remember, remembered } from '@/lib/me';
 import { playerKey } from '@/helpers/players';
 import { duos, serveRun, targets } from '@/helpers/plays';
@@ -20,7 +20,10 @@ import { lines, type Stat } from '@/components/Stats/helpers/stats';
 import { InsightChip } from '@/components/Stats/StatsTable';
 import { highlights, measures, tops } from '@/components/MyMatch/helpers/myMatch';
 import { Film } from '@/components/MyMatch/Film';
+import { SeasonLink } from '@/components/MyMatch/SeasonLink';
 import { PlayerCard, type CardRow } from '@/components/MyMatch/PlayerCard';
+import { DrillsButton } from '@/components/Drills/Drills';
+import { skillOf } from '@/components/Drills/helpers/drills';
 import { Tip } from '@/components/Tip';
 
 // What a player can lead their team in.
@@ -116,7 +119,9 @@ function Player({ player }: { player: string }) {
   const moments = highlights(rallies, player, match.people, undefined, targets(match.scores));
   const run = serveRun(rallies, player, match.people);
   const partners = duos(contacts, player, match.people);
-  const chips = [...(strengths(found, (p) => playingTime(p, set), rallies, targets(match.scores)).get(line.id) ?? []), ...toWorkOn(line.stats, team)];
+  const work = toWorkOn(line.stats, team)[0];
+  const chips = [...(strengths(found, (p) => playingTime(p, set), rallies, targets(match.scores)).get(line.id) ?? []), ...(work ? [work] : [])];
+  const drills = work ? skillOf(work) : null;
   const touches = t('myMatch.summaryTouches', { count: line.stats.touches.length });
   const points = line.stats.points.length;
   const headline = [
@@ -145,15 +150,17 @@ function Player({ player }: { player: string }) {
             <Replay picked={line.stats.touches} title={title} label={t('myMatch.replayAll', { count: line.stats.touches.length })} primary />
             {line.stats.points.length > 0 && <Replay picked={line.stats.points} title={title} label={t('myMatch.replayPoints', { count: line.stats.points.length })} />}
             <Film key={player} name={match.people[line.id]?.name ?? undefined} team={match.people[line.id]?.team} label={t('myMatch.film.watch')} />
+            <SeasonLink player={player} team={teams?.[g - 1]?.name} />
           </div>
           {(leads.length > 0 || chips.length > 0) && (
-            <div className="flex flex-wrap gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               {leads.map((stat) => (
                 <Lead key={stat} stat={stat} picked={line.stats[stat]} title={title} />
               ))}
               {chips.map((i) => (
                 <InsightChip key={i.key} insight={i} who={title} />
               ))}
+              {drills && <DrillsButton skill={drills} className="ml-1" />}
             </div>
           )}
         </div>

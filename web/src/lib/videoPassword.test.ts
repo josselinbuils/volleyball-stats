@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fingerprint, keyLink, linkedKey, newPassword } from './videoPassword';
+import { fingerprint, keyLink, keyOpens, linkedKey, newPassword } from './videoPassword';
 
 describe('videoPassword', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -7,6 +7,24 @@ describe('videoPassword', () => {
   it('makes the fingerprint the server lists (matches.fingerprint)', async () => {
     // hashlib.sha256(b"volleyball:secret").hexdigest()
     expect(await fingerprint('secret')).toBe('f9f844ef5b0973286cd6bc0eaf78bd6469ddfc26ccf294de9ae6dcf1a8873a39');
+  });
+
+  it("tells the key opens the videos from the first match's video page the server lets through", async () => {
+    const asked: string[] = [];
+    const answer = (open: string | null) =>
+      vi.stubGlobal('fetch', (url: string) => {
+        asked.push(url);
+        // A refused key or a match without video: the server redirects (status 0 with redirect: manual).
+        return Promise.resolve({ ok: url === open, status: url === open ? 200 : 0 });
+      });
+    answer('b/video/');
+    expect(await keyOpens(['a/', 'b/', 'c/'])).toBe(true);
+    expect(asked).toEqual(['a/video/', 'b/video/']);
+    answer(null);
+    expect(await keyOpens(['a/', 'b/', 'c/', 'd/'])).toBe(false);
+    expect(asked.slice(2)).toEqual(['a/video/', 'b/video/', 'c/video/']);
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+    expect(await keyOpens(['a/'])).toBe(false);
   });
 
   it('makes new passwords of twelve readable letters', () => {

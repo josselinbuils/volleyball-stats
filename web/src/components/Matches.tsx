@@ -13,6 +13,7 @@ import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { Club, Team } from '@/lib/match';
 import { windowTitle } from '@/lib/appServer';
+import { hasVideoKey, keyOpens } from '@/lib/videoPassword';
 
 /** A match as matches.js lists it: its page's folder, and from its data.js what the list shows. */
 export interface ListedMatch {
@@ -173,14 +174,35 @@ export function MatchCards({ matches, state }: { matches: ListedMatch[]; state?:
   );
 }
 
-/** The online list of the match pages, newest first, each a card linking to it, and the season's tab when there is one. */
+/** Whether this browser holds the videos' password, which the season needs (the owner's rule): at once from its key, then
+ * as the server tells (`keyOpens`). */
+function useVideoKey(matches: ListedMatch[]): boolean {
+  const [open, setOpen] = useState(hasVideoKey);
+  useEffect(() => {
+    if (!hasVideoKey()) {
+      return;
+    }
+    let current = true;
+    void keyOpens(matches.map((m) => m.path)).then((opens) => current && setOpen(opens));
+    return () => {
+      current = false;
+    };
+  }, [matches]);
+  return open;
+}
+
+/** The online list of the match pages, newest first, each a card linking to it, and the season's tab when there is one
+ * and the viewer holds the videos' password. */
 export function Matches({ matches, club }: MatchList) {
   const { t } = useTranslation();
+  const open = useVideoKey(matches);
   const tabs: ListTab<'matches' | 'season'>[] = [
     { id: 'matches', hash: '', label: t('matches.title') },
-    ...(seasonTeams(matches, club?.teams).length ? [{ id: 'season' as const, hash: '#saison', label: t('season.title') }] : []),
+    ...(open && seasonTeams(matches, club?.teams).length ? [{ id: 'season' as const, hash: '#saison', label: t('season.title') }] : []),
   ];
-  const [tab, setTab] = useListTab(tabs);
+  const [picked, setTab] = useListTab(tabs);
+  // A key the server turned down takes the season away.
+  const tab = tabs.some((t) => t.id === picked) ? picked : 'matches';
   return (
     <ListPage club={club}>
       <ListTabs tabs={tabs} value={tab} onChange={setTab} />

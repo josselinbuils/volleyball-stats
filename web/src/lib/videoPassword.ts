@@ -55,3 +55,18 @@ export function newPassword(): string {
   }
   return [0, 3, 6, 9].map((k) => picked.slice(k, k + 3).join('')).join('-');
 }
+
+// Folders tried, newest first: a wrong key gets 10 tries a minute (docs/nginx.conf), the password typed after it too.
+const TRIED = 3;
+
+/** Whether this browser's key opens the video of one of the matches in `folders` (each ending in /), newest first: the
+ * server lets only the right key through, and redirects a folder without a video too. */
+export async function keyOpens(folders: string[]): Promise<boolean> {
+  for (const folder of folders.slice(0, TRIED)) {
+    const found = await fetch(`${folder}video/`, { method: 'HEAD', cache: 'no-store', redirect: 'manual' }).catch(() => null);
+    if (found?.ok) {
+      return true;
+    }
+  }
+  return false;
+}

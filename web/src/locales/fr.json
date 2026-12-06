@@ -1096,6 +1096,45 @@
     "losses_other": "{{count}} défaites",
     "intro": "Les résultats de l'équipe et l'évolution des joueurs au fil des matchs."
   },
+  "mySeason": {
+    "title": "Ma saison",
+    "measures": {
+      "points": "Points par set",
+      "serve": "Service",
+      "reception": "Réception",
+      "attack": "Attaque",
+      "dig": "Défense",
+      "serveSpeed": "Vitesse de service",
+      "attackSpeed": "Vitesse d'attaque",
+      "jump": "Détente"
+    },
+    "units": {
+      "points": "{{v}}",
+      "serve": "{{v}}/5",
+      "reception": "{{v}}/5",
+      "attack": "{{v}}/5",
+      "dig": "{{v}}/5",
+      "serveSpeed": "{{v}} km/h",
+      "attackSpeed": "{{v}} km/h",
+      "jump": "{{v}} cm"
+    },
+    "read": "{{when}} : {{value}}",
+    "curve": "{{measure}} au fil des matchs",
+    "best": "Record : {{value}}",
+    "none": "Pas encore assez de ballons mesurés.",
+    "goals": "Objectifs possibles",
+    "goal": {
+      "serve": "Service : {{target}}/5",
+      "reception": "Réception : {{target}}/5",
+      "attack": "Attaque : {{target}}/5",
+      "dig": "Défense : {{target}}/5"
+    },
+    "why": {
+      "work": "Au dernier match : {{last}}, le point à travailler",
+      "back": "Au dernier match : {{last}}, déjà {{best}} cette saison",
+      "lowest": "Au dernier match : {{last}}"
+    }
+  },
   "export": {
     "title": "Exporter le site",
     "intro": "Les pages des matchs, sans vidéo ni photos, à déposer chez n'importe quel hébergeur.",
@@ -2108,5 +2147,137 @@
     "failed": "Échec : {{task}}",
     "ended": "Terminé",
     "see": "Voir"
+  },
+  "drills": {
+    "open": "Exercices",
+    "caption": "À faire à l'entraînement.",
+    "key": "Le point clé :",
+    "players_one": "{{count}} joueur",
+    "players_other": "{{count}} joueurs ou plus",
+    "legend": {
+      "player": "Joueur",
+      "feeder": "Lanceur",
+      "ball": "Ballon",
+      "run": "Déplacement",
+      "zone": "Cible"
+    },
+    "skills": {
+      "serve": "Le service",
+      "attack": "L'attaque",
+      "defense": "La défense",
+      "reception": "La réception",
+      "set": "La passe",
+      "relance": "La relance",
+      "block": "Le contre",
+      "fault": "Les fautes de jeu",
+      "missed": "Les ballons laissés"
+    },
+    "items": {
+      "serveTargets": {
+        "name": "Cibles au service",
+        "how": "Trois cibles au fond du terrain adverse. Chacun sert 10 ballons en annonçant sa cible et compte ceux qui y tombent.",
+        "key": "lancer toujours à la même hauteur, devant l'épaule qui frappe."
+      },
+      "serveStreak": {
+        "name": "Série de services",
+        "how": "Réussir 5 services de suite dans le terrain ; une faute remet le compte à zéro.",
+        "key": "la même routine avant chaque service : souffler, viser, lancer."
+      },
+      "serveShortLong": {
+        "name": "Court, long",
+        "how": "Alterner un service court, juste derrière la ligne des 3 m, et un service long, dans les 2 derniers mètres.",
+        "key": "le même lancer, seule la vitesse du bras change."
+      },
+      "passTarget": {
+        "name": "Réception vers la cible",
+        "how": "Un serveur, un réceptionneur et une cible au filet, à droite du milieu. 10 services, puis on tourne.",
+        "key": "les épaules face à la cible, les bras tendus sans les balancer : la force vient des jambes."
+      },
+      "passThree": {
+        "name": "Réception à trois",
+        "how": "Trois réceptionneurs à leurs places, un serveur et une cible. Chaque ballon est annoncé avant de passer le filet.",
+        "key": "décider avant le service qui prend les ballons entre deux."
+      },
+      "passFootwork": {
+        "name": "Se déplacer, puis recevoir",
+        "how": "Le lanceur envoie le ballon d'un côté puis de l'autre ; le réceptionneur s'y rend en pas chassés et joue vers la cible.",
+        "key": "arriver avant le ballon, pieds posés, puis jouer."
+      },
+      "setTarget": {
+        "name": "Passe vers la cible",
+        "how": "Un lanceur envoie le ballon au passeur, qui fait une passe haute vers l'avant gauche, où un joueur l'attrape.",
+        "key": "les mains en forme de ballon au-dessus du front, la poussée vient des jambes."
+      },
+      "setMoving": {
+        "name": "Passer en mouvement",
+        "how": "Le lanceur varie ses ballons ; le passeur se place dessous, s'arrête et passe vers l'avant gauche.",
+        "key": "les épaules face à la cible avant de toucher le ballon."
+      },
+      "attackApproach": {
+        "name": "Élan et frappe",
+        "how": "Le passeur envoie un ballon haut à l'avant gauche ; les attaquants, en file, prennent leur élan et frappent en diagonale.",
+        "key": "partir quand le ballon monte ; dernier pas long, les bras lancés vers l'arrière puis vers le haut."
+      },
+      "attackAim": {
+        "name": "Viser les zones",
+        "how": "Le même exercice, avec trois cibles : la diagonale longue, la ligne et une feinte derrière le contre.",
+        "key": "choisir sa zone avant de sauter : une balle placée vaut mieux qu'une frappe dehors."
+      },
+      "blockHeld": {
+        "name": "Contre sur ballon tenu",
+        "how": "De l'autre côté, un joueur tient le ballon au-dessus du filet ; le contreur saute et le presse vers le bas.",
+        "key": "sauter droit, mains au-dessus du filet, sans le toucher."
+      },
+      "blockMove": {
+        "name": "Se déplacer au contre",
+        "how": "Au signal, le contreur se déplace le long du filet vers la gauche ou la droite, s'arrête et saute.",
+        "key": "rester face au filet et s'arrêter avant de sauter, pour monter droit."
+      },
+      "digCoach": {
+        "name": "Défense sur frappe",
+        "how": "Depuis le filet, l'entraîneur frappe sur un défenseur placé à 6 m, qui renvoie haut vers le milieu du terrain.",
+        "key": "bas, arrêté, le poids vers l'avant au moment de la frappe."
+      },
+      "digSystem": {
+        "name": "Défense en place",
+        "how": "Un attaquant frappe depuis l'avant ; les défenseurs prennent leurs places avant la frappe et renvoient vers la cible.",
+        "key": "être à sa place et arrêté au moment de la frappe."
+      },
+      "pepper": {
+        "name": "Le pepper",
+        "how": "À deux, à 5 m l'un de l'autre : manchette, passe, frappe contrôlée, et ainsi de suite sans que le ballon tombe.",
+        "key": "chaque ballon haut avant de le renvoyer."
+      },
+      "freeDeep": {
+        "name": "Renvoyer long",
+        "how": "Le lanceur envoie un ballon difficile ; le joueur le renvoie en manchette ou en passe, haut et dans les 2 derniers mètres.",
+        "key": "viser un trou, loin du filet."
+      },
+      "freeAttack": {
+        "name": "Balle facile, attaque",
+        "how": "L'autre côté envoie une balle facile ; l'équipe la reçoit, passe et attaque.",
+        "key": "annoncer « Balle facile ! » et se replacer pour attaquer."
+      },
+      "rotations": {
+        "name": "Les rotations à blanc",
+        "how": "Sans ballon, les six se placent dans chaque rotation, vérifient qui est devant et à côté d'eux, puis rejoignent leurs places au service.",
+        "key": "connaître ses voisins de gauche, de droite et de devant ou de derrière."
+      },
+      "landing": {
+        "name": "Retomber sans toucher le filet",
+        "how": "Élans et sauts près du filet, sans ballon puis avec : retomber sur les deux pieds, de son côté de la ligne centrale.",
+        "key": "sauter vers le haut, pas vers le filet."
+      },
+      "callIt": {
+        "name": "« J'ai ! »",
+        "how": "Le lanceur envoie des ballons entre deux joueurs ; celui qui le prend crie « J'ai ! » avant de le toucher, l'autre s'écarte.",
+        "key": "annoncer tôt et fort ; l'autre couvre."
+      },
+      "noFloor": {
+        "name": "Aucun ballon au sol",
+        "how": "Un 3 contre 3 où un ballon tombé sans être touché compte deux points.",
+        "key": "aller vers chaque ballon, même perdu d'avance."
+      }
+    }
   }
 }

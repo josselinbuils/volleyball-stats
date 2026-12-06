@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ListedMatch } from '@/components/Matches';
-import { buildSeason, matchesOf, seasonTeams } from '@/components/Season/helpers/season';
+import { buildSeason, goals, matchesOf, seasonTeams, type Values } from '@/components/Season/helpers/season';
 import type { Data, Person } from '@/lib/match';
 
 describe('season', () => {
@@ -146,9 +146,48 @@ describe('season', () => {
       expect(fell.players[0].rising).toEqual([]);
     });
 
+    it("keeps each match's usual serve speed and the season's fastest serve", () => {
+      const timed = (speeds: number[]) =>
+        data(
+          ['A', 'B'],
+          { 1: person('Léa', null, 1, 1) },
+          speeds.map((speed, r) => ({ ...touch(r, 1, 'serve', 'play', 1), speed })),
+        );
+      const fast = buildSeason('A', [
+        { match: listed('one', '2026-01-01', 'A', 'B'), data: timed([50, 60, 70]) },
+        { match: listed('two', '2026-01-08', 'A', 'B'), data: timed([65, 80]) },
+      ]).players[0];
+      expect(fast.speeds.serveSpeed).toEqual([60, null]);
+      expect(fast.records.serveSpeed).toEqual({ value: 80, match: 1 });
+      expect(fast.records.jump).toBeNull();
+    });
+
     it('does not carry an unnamed player without a jersey across matches', () => {
       const unnamed = buildSeason('A', [{ match: listed('one', '2026-01-01', 'A', 'B'), data: data(['A', 'B'], { 1: person(null, null, 1, 1) }, [touch(0, 1, 'serve', 'play', 1)]) }]);
       expect(unnamed.players).toEqual([]);
+    });
+  });
+
+  describe('goals', () => {
+    const values = (given: Partial<Values>): Values => ({ points: [], serve: [], reception: [], attack: [], dig: [], ...given });
+    const work = (key: string) => ({ key }) as never;
+
+    it("aims first at the last match's thing to work on, half a point above it", () => {
+      const found = goals({ values: values({ reception: [2, 2.4], serve: [3, 3] }), work: work('poorPasses') });
+      expect(found[0]).toEqual({ measure: 'reception', skill: 'reception', target: 3, last: 2.4, best: 2.4, why: 'work' });
+    });
+
+    it('brings back a rating fallen from its best, the largest fall first, two goals at most', () => {
+      const found = goals({ values: values({ serve: [4, 3], attack: [3.5, 2], dig: [3, 2.4] }), work: null });
+      expect(found.map((g) => [g.measure, g.target, g.why])).toEqual([
+        ['attack', 3.5, 'back'],
+        ['serve', 4, 'back'],
+      ]);
+    });
+
+    it('else aims above the lowest rating, never past 5', () => {
+      expect(goals({ values: values({ serve: [4.9], dig: [null, 2.2] }), work: null })).toEqual([{ measure: 'dig', skill: 'defense', target: 2.5, last: 2.2, best: 2.2, why: 'lowest' }]);
+      expect(goals({ values: values({ serve: [4.9] }), work: null })).toEqual([]);
     });
   });
 });

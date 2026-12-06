@@ -5,10 +5,18 @@ import { strengths, toWorkOn } from '@/components/Stats/helpers/strengths';
 import { timeOnCourt } from '@/helpers/players';
 import type { Contact, Data, Group } from '@/lib/match';
 import { targets } from '@/helpers/plays';
+import { measures } from '@/components/MyMatch/helpers/myMatch';
+import { skillOf } from '@/components/Drills/helpers/drills';
+import type { Cause } from '@/components/Coach/helpers/coach';
 
 export const MEASURES = ['points', 'serve', 'reception', 'attack', 'dig'] as const;
 export type Measure = (typeof MEASURES)[number];
 export type Values = Record<Measure, (number | null)[]>;
+/** What the video measures: the usual serve and attack speeds in km/h, the usual jump in cm (`measures`). */
+export const SPEEDS = ['serveSpeed', 'attackSpeed', 'jump'] as const;
+export type Speed = (typeof SPEEDS)[number];
+/** A season's best single reading and the match it came in (an index of `played`). */
+export type Best = { value: number; match: number } | null;
 
 export interface Played {
   path: string;
@@ -51,6 +59,9 @@ export interface SeasonPlayer {
   rising: Rise[];
   /** What their last match's page gave them to work on. */
   work: Insight | null;
+  /** Their usual speeds and jump, one entry per match as `values`, and their best single ones. */
+  speeds: Record<Speed, (number | null)[]>;
+  records: Record<Speed, Best>;
 }
 
 export interface SeasonData {
@@ -166,6 +177,8 @@ export function buildSeason(team: string, played: { match: ListedMatch; data: Da
           strengths: [],
           rising: [],
           work: null,
+          speeds: Object.fromEntries(SPEEDS.map((m) => [m, Array<number | null>(played.length).fill(null)])) as Record<Speed, (number | null)[]>,
+          records: { serveSpeed: null, attackSpeed: null, jump: null },
           touches: 0,
           found: new Map(),
         };
@@ -180,6 +193,21 @@ export function buildSeason(team: string, played: { match: ListedMatch; data: Da
           player.found.set(i.key, { key: i.key, n: i.key === 'versatile' ? Math.max(had.n, i.n) : had.n + i.n, of: had.of + i.of, matches: had.matches + 1 });
         }
         player.work = toWorkOn(line.stats, teamStats)[0] ?? null;
+        const measured = measures(line.stats.serves, line.stats.attacks);
+        player.speeds.serveSpeed[k] = measured.speed;
+        player.speeds.attackSpeed[k] = measured.attackSpeed;
+        player.speeds.jump[k] = measured.jump;
+        const best: Record<Speed, number | null> = {
+          serveSpeed: measured.fastest?.speed ?? null,
+          attackSpeed: measured.fastestAttack?.attackSpeed ?? null,
+          jump: measured.jumped.length ? Math.round(Math.max(...measured.jumped.map((c) => c.jump as number)) * 100) : null,
+        };
+        for (const m of SPEEDS) {
+          const value = best[m];
+          if (value !== null && value > (player.records[m]?.value ?? -Infinity)) {
+            player.records[m] = { value, match: k };
+          }
+        }
         players.set(key, player);
       }
     }
@@ -206,4 +234,54 @@ export function buildSeason(team: string, played: { match: ListedMatch; data: Da
         rising: risesOf(player.values),
       })),
   };
+}
+
+/** The rated measures a goal is set on, and the skill training each. */
+const GOALS: Partial<Record<Measure, Cause>> = { serve: 'serve', reception: 'reception', attack: 'attack', dig: 'defense' };
+// At most this many goals, and a rating this far under its season's best is one to get back.
+const GOALS_SHOWN = 2;
+const FELL = 0.5;
+
+/** A goal for a player's next match: a rating out of 5 to reach, from `last` (their last match's), why (their last
+ * page's thing to work on, a rating back to its `best`, or their lowest) and the skill training it. */
+export interface Goal {
+  measure: Measure;
+  skill: Cause;
+  target: number;
+  last: number;
+  best: number;
+  why: 'work' | 'back' | 'lowest';
+}
+
+/** The next half point above `last`, at least a quarter above it; null past what a rating gives. */
+const nextStep = (last: number): number | null => {
+  const step = Math.ceil((last + 0.25) * 2) / 2;
+  return step <= 5 ? step : null;
+};
+
+/** Goals for `player`'s next match, GOALS_SHOWN at most: first the rating of what their last match gave them to work on,
+ * then one fallen FELL or more under their season's best, back to it; without either their lowest; each from their last value. */
+export function goals(player: Pick<SeasonPlayer, 'values' | 'work'>): Goal[] {
+  const found: Goal[] = [];
+  const known = (Object.keys(GOALS) as Measure[]).flatMap((measure) => {
+    const values = player.values[measure].filter((v): v is number => v !== null);
+    return values.length ? [{ measure, skill: GOALS[measure] as Cause, last: values[values.length - 1], best: Math.max(...values) }] : [];
+  });
+  const add = (m: (typeof known)[number], why: Goal['why'], target: number | null) => {
+    if (target !== null && found.length < GOALS_SHOWN && !found.some((g) => g.measure === m.measure)) {
+      found.push({ ...m, target, why });
+    }
+  };
+  const worked = player.work && skillOf(player.work);
+  for (const m of known.filter((m) => m.skill === worked)) {
+    add(m, 'work', nextStep(m.last));
+  }
+  for (const m of known.filter((m) => m.best - m.last >= FELL).sort((a, b) => b.best - b.last - (a.best - a.last))) {
+    add(m, 'back', Math.round(m.best * 10) / 10);
+  }
+  const lowest = [...known].sort((a, b) => a.last - b.last).find((m) => nextStep(m.last) !== null);
+  if (!found.length && lowest) {
+    add(lowest, 'lowest', nextStep(lowest.last));
+  }
+  return found;
 }

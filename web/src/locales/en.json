@@ -1096,6 +1096,45 @@
     "losses_other": "{{count}} losses",
     "intro": "The team's results and how its players progress, match after match."
   },
+  "mySeason": {
+    "title": "My season",
+    "measures": {
+      "points": "Points per set",
+      "serve": "Serve",
+      "reception": "Reception",
+      "attack": "Attack",
+      "dig": "Defence",
+      "serveSpeed": "Serve speed",
+      "attackSpeed": "Attack speed",
+      "jump": "Jump"
+    },
+    "units": {
+      "points": "{{v}}",
+      "serve": "{{v}}/5",
+      "reception": "{{v}}/5",
+      "attack": "{{v}}/5",
+      "dig": "{{v}}/5",
+      "serveSpeed": "{{v}} km/h",
+      "attackSpeed": "{{v}} km/h",
+      "jump": "{{v}} cm"
+    },
+    "read": "{{when}}: {{value}}",
+    "curve": "{{measure}} match after match",
+    "best": "Best: {{value}}",
+    "none": "Not enough balls measured yet.",
+    "goals": "Possible goals",
+    "goal": {
+      "serve": "Serve: {{target}}/5",
+      "reception": "Reception: {{target}}/5",
+      "attack": "Attack: {{target}}/5",
+      "dig": "Defence: {{target}}/5"
+    },
+    "why": {
+      "work": "Last match: {{last}}, the thing to work on",
+      "back": "Last match: {{last}}, {{best}} already this season",
+      "lowest": "Last match: {{last}}"
+    }
+  },
   "export": {
     "title": "Export the site",
     "intro": "The matches' pages, without video or pictures, to put on any web host.",
@@ -2108,5 +2147,137 @@
     "failed": "Failed: {{task}}",
     "ended": "Done",
     "see": "Open"
+  },
+  "drills": {
+    "open": "Drills",
+    "caption": "For training.",
+    "key": "Key point:",
+    "players_one": "{{count}} player",
+    "players_other": "{{count}} players or more",
+    "legend": {
+      "player": "Player",
+      "feeder": "Feeder",
+      "ball": "Ball",
+      "run": "Run",
+      "zone": "Target"
+    },
+    "skills": {
+      "serve": "Serving",
+      "attack": "Attacking",
+      "defense": "Defence",
+      "reception": "Reception",
+      "set": "Setting",
+      "relance": "Free balls",
+      "block": "Blocking",
+      "fault": "Playing faults",
+      "missed": "Balls left"
+    },
+    "items": {
+      "serveTargets": {
+        "name": "Serve targets",
+        "how": "Three targets deep in the other court. Each player serves 10 balls, calling their target, and counts those landing in it.",
+        "key": "always toss to the same height, in front of the hitting shoulder."
+      },
+      "serveStreak": {
+        "name": "Serve streak",
+        "how": "Make 5 serves in a row in the court; a fault sets the count back to zero.",
+        "key": "the same routine before every serve: breathe, aim, toss."
+      },
+      "serveShortLong": {
+        "name": "Short, long",
+        "how": "Alternate a short serve, just past the 3 m line, and a long one, in the last 2 metres.",
+        "key": "the same toss; only the arm's speed changes."
+      },
+      "passTarget": {
+        "name": "Pass to the target",
+        "how": "A server, a passer and a target at the net, right of the middle. 10 serves, then rotate.",
+        "key": "shoulders facing the target, arms straight without swinging: the legs give the power."
+      },
+      "passThree": {
+        "name": "Three passers",
+        "how": "Three passers in their spots, a server and a target. Every ball is called before it crosses the net.",
+        "key": "agree before the serve who takes the balls between two."
+      },
+      "passFootwork": {
+        "name": "Move, then pass",
+        "how": "The feeder sends the ball to one side then the other; the passer shuffles there and plays to the target.",
+        "key": "get there before the ball, feet set, then play."
+      },
+      "setTarget": {
+        "name": "Set to the target",
+        "how": "A feeder sends the ball to the setter, who sets high to the front left, where a player catches it.",
+        "key": "hands shaped like the ball above the forehead, the push from the legs."
+      },
+      "setMoving": {
+        "name": "Setting on the move",
+        "how": "The feeder varies the balls; the setter gets under each, stops and sets to the front left.",
+        "key": "shoulders facing the target before touching the ball."
+      },
+      "attackApproach": {
+        "name": "Approach and hit",
+        "how": "The setter sends a high ball to the front left; the attackers, in a line, take their approach and hit cross-court.",
+        "key": "go when the ball rises; a long last step, arms swung back then up."
+      },
+      "attackAim": {
+        "name": "Aim for the zones",
+        "how": "The same drill, with three targets: deep cross-court, the line, and a tip behind the block.",
+        "key": "choose your zone before jumping: a placed ball beats a hit out."
+      },
+      "blockHeld": {
+        "name": "Block a held ball",
+        "how": "On the other side, a player holds the ball above the net; the blocker jumps and presses it down.",
+        "key": "jump straight up, hands over the net, without touching it."
+      },
+      "blockMove": {
+        "name": "Moving to block",
+        "how": "On a signal, the blocker moves along the net to the left or right, stops and jumps.",
+        "key": "stay facing the net and stop before jumping, to go straight up."
+      },
+      "digCoach": {
+        "name": "Dig the coach's hit",
+        "how": "From the net, the coach hits at a defender 6 m away, who digs high to the middle of the court.",
+        "key": "low, still, weight forward when the ball is hit."
+      },
+      "digSystem": {
+        "name": "Defence in place",
+        "how": "An attacker hits from the front; the defenders take their spots before the hit and dig to the target.",
+        "key": "be in your spot and still when the ball is hit."
+      },
+      "pepper": {
+        "name": "Pepper",
+        "how": "In pairs, 5 m apart: dig, set, controlled hit, and so on, without the ball touching the floor.",
+        "key": "every ball high before sending it back."
+      },
+      "freeDeep": {
+        "name": "Send it deep",
+        "how": "The feeder sends a hard ball; the player sends it back with a dig or a set, high and into the last 2 metres.",
+        "key": "aim for a gap, far from the net."
+      },
+      "freeAttack": {
+        "name": "Free ball, attack",
+        "how": "The other side sends a free ball; the team passes, sets and attacks it.",
+        "key": "call “Free ball!” and get back in place to attack."
+      },
+      "rotations": {
+        "name": "Dry-run rotations",
+        "how": "Without a ball, the six stand in each rotation, check who is beside and in front of them, then move to their spots on the serve.",
+        "key": "know your neighbours on the left, right, and in front or behind."
+      },
+      "landing": {
+        "name": "Land clear of the net",
+        "how": "Approaches and jumps near the net, without a ball then with one: land on both feet, on your side of the centre line.",
+        "key": "jump up, not into the net."
+      },
+      "callIt": {
+        "name": "“Mine!”",
+        "how": "The feeder sends balls between two players; the one taking it shouts “Mine!” before touching it, the other moves away.",
+        "key": "call early and loud; the other one covers."
+      },
+      "noFloor": {
+        "name": "No ball on the floor",
+        "how": "A 3 v 3 where a ball that lands untouched counts two points.",
+        "key": "go for every ball, even a lost one."
+      }
+    }
   }
 }

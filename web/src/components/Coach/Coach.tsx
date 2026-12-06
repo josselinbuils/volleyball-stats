@@ -19,6 +19,7 @@ import { setters, things, type Thing } from '@/components/Coach/helpers/coach';
 import { attacksOn } from '@/components/Coach/helpers/defense';
 import { jumpers } from '@/components/Coach/helpers/jumps';
 import { servesOn } from '@/components/Coach/helpers/reception';
+import { DrillsButton } from '@/components/Drills/Drills';
 import { Tip } from '@/components/Tip';
 
 /** What a coach reads for one team: what cost it points, who sets whom, each attacker's advice on their jumps and each
@@ -96,12 +97,12 @@ function ThingRow({ thing, rank, g }: { thing: Thing; rank: number; g: Group }) 
   const { play } = usePlayer();
   const title = (tr: TFunction) => tr(`coach.things.names.${thing.cause}`);
   return (
-    <li>
+    <li className="grid content-between overflow-hidden rounded-lg border bg-card">
       <Tip label={t('watchN', { count: thing.n })}>
         <button
           type="button"
           onClick={() => play(title, contactClips(thing.contacts, match.duration))}
-          className="flex h-full w-full items-start gap-2.5 rounded-lg border bg-card px-2.5 py-2 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="flex w-full items-start gap-2.5 px-2.5 py-2 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
         >
           <span aria-hidden className="inline-grid size-6 shrink-0 place-items-center rounded-full bg-foreground text-sm font-semibold text-background tabular-nums">
             {rank}
@@ -114,6 +115,7 @@ function ThingRow({ thing, rank, g }: { thing: Thing; rank: number; g: Group }) 
           <Play aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
         </button>
       </Tip>
+      <DrillsButton skill={thing.cause} className="mx-2.5 mb-2 ml-11 w-fit" />
     </li>
   );
 }

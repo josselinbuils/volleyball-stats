@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Swatch } from '@/components/Swatch';
 import type { ListedMatch } from '@/components/Matches';
+import { MySeason } from '@/components/Season/MySeason';
 import { loadMatch } from '@/components/Season/helpers/loadMatch';
 import { buildSeason, matchesOf, seasonTeams, type SeasonData } from '@/components/Season/helpers/season';
 import { chipLook } from '@/components/Stats/helpers/insights';
@@ -137,11 +138,12 @@ function Players({ season }: { season: SeasonData }) {
   );
 }
 
-/** A team over its matches: its results, then each player's season. */
+/** A team over its matches: the viewer's own season, its results, then each player's season. */
 export function Season({ matches, club }: { matches: ListedMatch[]; club?: string[] | null }) {
   const { t } = useTranslation();
   const teams = useMemo(() => seasonTeams(matches, club), [matches, club]);
-  const [team, setTeam] = useState(teams[0]);
+  // A player's link from their match page names their team.
+  const [team, setTeam] = useState(() => teams.find((name) => name === new URLSearchParams(location.search).get('team')) ?? teams[0]);
   const [season, setSeason] = useState<SeasonData | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -200,6 +202,7 @@ export function Season({ matches, club }: { matches: ListedMatch[]; club?: strin
         />
       ) : season ? (
         <>
+          <MySeason season={season} />
           <Form season={season} />
           <Players season={season} />
         </>
