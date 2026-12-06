@@ -112,6 +112,9 @@ class TestJobs:
         assert jobs.why(tmp_path, job, "") == {"why": "closed"}
         # A failure that said ENOSPC is a full disk whatever the room now.
         assert jobs.why(tmp_path, {"error": "boom"}, "OSError: [Errno 28] No space left on device")["why"] == "disk"
+        # The graphics card's memory full, on CUDA or a Mac's GPU.
+        assert jobs.why(tmp_path, {"error": "boom"}, "torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 2.00 GiB") == {"why": "gpu"}
+        assert jobs.why(tmp_path, {"error": "boom"}, "RuntimeError: MPS backend out of memory (MPS allocated: 9 GB)") == {"why": "gpu"}
         assert jobs.why(tmp_path, {"error": "boom"}, "Traceback ... ValueError") == {}
 
     def test_a_job_not_yet_given_its_runner_is_left_as_it_is(self, tmp_path, monkeypatch):

@@ -1702,6 +1702,7 @@
     "why": {
       "disk": "Le disque était plein.",
       "disk_drive": "Le disque {{drive}} était plein.",
+      "gpu": "La mémoire de la carte graphique était pleine : fermez les autres programmes, puis réessayez.",
       "restart": "L'ordinateur s'est arrêté pendant cette étape.",
       "closed": "Le programme s'est fermé avant la fin."
     },

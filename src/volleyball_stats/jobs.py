@@ -363,16 +363,20 @@ def error_of(text: str) -> str | None:
 FULL_BYTES = 5e9
 # A full disk's words: POSIX's ENOSPC, Windows' own.
 FULL = re.compile(r"No space left on device|Errno 28|not enough space on the disk", re.I)
+# The graphics card's memory full: torch's words on CUDA and on a Mac's GPU (MPS).
+GPU_FULL = re.compile(r"OutOfMemoryError|CUDA out of memory|CUDA error: out of memory|MPS backend out of memory")
 
 
 def why(outputs: Path, job: dict, text: str) -> dict:
     """Why a job failed or was interrupted, when it can be told: `why` "disk" (and the Windows `drive` that filled,
-    `doctor.room`), "restart" (the system started again since its step did) or "closed" (its process ended without a
+    `doctor.room`), "gpu" (the graphics card's memory full), "restart" (the system started again since its step did) or "closed" (its process ended without a
     word: killed, or out of memory)."""
     from volleyball_stats import doctor
 
     if FULL.search(text):
         return {"why": "disk", "drive": doctor.room(outputs)[1]}
+    if GPU_FULL.search(text):
+        return {"why": "gpu"}
     if job.get("error") != "interrupted":
         return {}
     free, drive = doctor.room(outputs)

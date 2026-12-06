@@ -42,7 +42,7 @@ export interface Job {
   failed?: string;
   error?: string | null;
   /** Why it failed or was interrupted, when told (jobs.why); `drive` the Windows drive that filled. */
-  why?: 'disk' | 'restart' | 'closed';
+  why?: 'disk' | 'gpu' | 'restart' | 'closed';
   drive?: string | null;
   progress?: number | null;
   /** The share done of the stage running, when the command tells it. */
