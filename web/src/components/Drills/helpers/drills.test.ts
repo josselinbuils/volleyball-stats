@@ -21,10 +21,13 @@ describe('drills', () => {
   });
 
   it('keeps every diagram on the court and its run-off', () => {
-    for (const d of DRILLS) {
-      const points = [...d.diagram.players, ...(d.diagram.feeders ?? []), ...[...(d.diagram.balls ?? []), ...(d.diagram.runs ?? [])].flat()];
+    for (const { id, diagram } of DRILLS) {
+      if (!diagram) {
+        continue;
+      }
+      const points = [...diagram.players, ...(diagram.feeders ?? []), ...[...(diagram.balls ?? []), ...(diagram.runs ?? [])].flat()];
       for (const [x, y] of points) {
-        expect(Math.abs(x) <= 10.5 && Math.abs(y) <= 5, d.id).toBe(true);
+        expect(Math.abs(x) <= 10.5 && Math.abs(y) <= 5, id).toBe(true);
       }
     }
   });

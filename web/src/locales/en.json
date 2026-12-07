@@ -2246,8 +2246,10 @@
     "stop": "Stop",
     "count": "You are",
     "anyCount": "Any number",
+    "alone": "Alone",
     "none_one": "No drill alone.",
     "none_other": "No drill for {{count}}.",
+    "noneHome": "None of these at home.",
     "players_one": "{{count}} player",
     "players_other": "{{count}} players or more",
     "home": "Alone, at home",
@@ -2268,7 +2270,8 @@
       "defense": "Defence",
       "relance": "Free balls",
       "fault": "Playing faults",
-      "missed": "Balls left"
+      "missed": "Balls left",
+      "fitness": "Fitness"
     },
     "items": {
       "serveTargets": {
@@ -2400,6 +2403,26 @@
         "name": "Block footwork",
         "how": "Facing a wall as if it were the net, shuffle two steps to one side, jump with your hands up, come back and go the other way.",
         "key": "hands already up while stepping, ready to block."
+      },
+      "fitnessBalance": {
+        "name": "One-leg balance",
+        "how": "On one foot, knee slightly bent: 30 s per leg, three times. Harder with your eyes closed or on a cushion.",
+        "key": "a soft knee above the foot: the ankle learns to hold, against sprains."
+      },
+      "fitnessLanding": {
+        "name": "Jump and land",
+        "how": "Bend, jump as high as you can swinging your arms, land on both feet and hold for 2 s. Three sets of 8.",
+        "key": "land quietly, knees above your feet, never caving inwards."
+      },
+      "fitnessShoulder": {
+        "name": "Shoulder Y, T, W",
+        "how": "Lying face down, lift your straight arms in a Y, then a T, then elbows bent in a W: 10 of each, slowly.",
+        "key": "thumbs to the ceiling, shoulder blades squeezed: your hitting shoulder needs it."
+      },
+      "fitnessPlank": {
+        "name": "Plank",
+        "how": "On your forearms, body straight: 30 s facing down, then 30 s on each side. Three rounds.",
+        "key": "back neither arched nor rounded, and keep breathing."
       }
     },
     "title": "Drills",

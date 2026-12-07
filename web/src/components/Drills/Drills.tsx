@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronRight, Dumbbell, House, Lightbulb, Pause, Play, Users } from 'lucide-react';
+import { ChevronRight, ChevronsUp, Dumbbell, Footprints, House, Lightbulb, Pause, Play, Timer, Users, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Cause } from '@/components/Coach/helpers/coach';
 import { Glyph } from '@/components/Coach/CourtMarks';
@@ -7,8 +7,10 @@ import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/Tip';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Ball } from '@/components/Ball';
-import { Chips } from '@/components/Chips';
-import { DRILLS, SKILLS, WALL, drillsOf, type At, type Diagram, type Drill } from '@/components/Drills/helpers/drills';
+import { CHIP, Chips } from '@/components/Chips';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Toggle } from '@/components/ui/toggle';
+import { DRILLS, SKILLS, WALL, drillsOf, type At, type Diagram, type Drill, type Skill } from '@/components/Drills/helpers/drills';
 import { beats, type Beat } from '@/components/Drills/helpers/motion';
 import { cn } from '@/lib/utils';
 
@@ -187,51 +189,66 @@ function Legend({ wall }: { wall?: boolean }) {
   );
 }
 
+// A fitness drill's picture in place of a diagram, as big.
+const FITNESS: Record<string, LucideIcon> = { fitnessBalance: Footprints, fitnessLanding: ChevronsUp, fitnessShoulder: Dumbbell, fitnessPlank: Timer };
+
 const STILL = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function DrillItem({ drill }: { drill: Drill }) {
+/** A fitness drill's picture: its icon on the court's colour, as big as a diagram, level with the cards beside it (none on a
+ * phone's one column). */
+function FitnessPicture({ icon: Icon }: { icon: LucideIcon }) {
+  return (
+    <div aria-hidden className="grid aspect-[21/10] place-items-center max-sm:hidden rounded-md bg-court text-muted-foreground">
+      <Icon className="size-12" strokeWidth={1.5} />
+    </div>
+  );
+}
+
+/** A drill's card; `themed`, its chip naming its skill (in a list of drills from several, all done alone at home). */
+function DrillItem({ drill, themed }: { drill: Drill; themed?: boolean }) {
   const { t } = useTranslation();
   const text = (part: string) => t(`drills.items.${drill.id}.${part}`);
-  const moves = useMemo(() => beats(drill.diagram).length > 0, [drill.diagram]);
+  const moves = useMemo(() => !!drill.diagram && beats(drill.diagram).length > 0, [drill.diagram]);
   // Played while a mouse is over the card (unless motion is reduced), or from its button, a tap on a touch screen.
   const [over, setOver] = useState(false);
   const [on, setOn] = useState(false);
   const playing = moves && (on || over);
   return (
-    <li
-      className="grid content-start gap-2.5 rounded-xl border bg-card p-3 shadow-xs"
-      onPointerEnter={(e) => e.pointerType === 'mouse' && !STILL && setOver(true)}
-      onPointerLeave={() => setOver(false)}
-    >
+    <li className="flex flex-col gap-2.5 rounded-xl border bg-card p-3 shadow-xs" onPointerEnter={(e) => e.pointerType === 'mouse' && !STILL && setOver(true)} onPointerLeave={() => setOver(false)}>
       <span className="flex items-start justify-between gap-2">
         <b className="font-semibold">{text('name')}</b>
         <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-          {drill.home ? <House aria-hidden className="size-3" /> : <Users aria-hidden className="size-3" />}
-          {drill.home ? t('drills.home') : t('drills.players', { count: drill.players })}
+          {themed ? null : drill.home ? <House aria-hidden className="size-3" /> : <Users aria-hidden className="size-3" />}
+          {themed ? t(`drills.skills.${drill.skill}`) : drill.home ? t('drills.home') : t('drills.players', { count: drill.players })}
         </span>
       </span>
-      <div className="relative overflow-hidden rounded-md">
-        <DrillCourt diagram={drill.diagram} home={drill.home} playing={playing} />
-        {moves && (
-          <Tip label={t(playing ? 'drills.stop' : 'drills.play')}>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label={t(playing ? 'drills.stop' : 'drills.play')}
-              aria-pressed={playing}
-              onClick={() => {
-                setOn(!playing);
-                setOver(false);
-              }}
-              className="absolute right-1.5 bottom-1.5 size-8 rounded-full bg-background/85 shadow-sm backdrop-blur"
-            >
-              {playing ? <Pause aria-hidden /> : <Play aria-hidden className="translate-x-px" />}
-            </Button>
-          </Tip>
-        )}
-      </div>
+      {drill.diagram ? (
+        <div className="relative overflow-hidden rounded-md">
+          <DrillCourt diagram={drill.diagram} home={drill.home} playing={playing} />
+          {moves && (
+            <Tip label={t(playing ? 'drills.stop' : 'drills.play')}>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label={t(playing ? 'drills.stop' : 'drills.play')}
+                aria-pressed={playing}
+                onClick={() => {
+                  setOn(!playing);
+                  setOver(false);
+                }}
+                className="absolute right-1.5 bottom-1.5 size-8 rounded-full bg-background/85 shadow-sm backdrop-blur"
+              >
+                {playing ? <Pause aria-hidden /> : <Play aria-hidden className="translate-x-px" />}
+              </Button>
+            </Tip>
+          )}
+        </div>
+      ) : (
+        <FitnessPicture icon={FITNESS[drill.id] ?? Dumbbell} />
+      )}
       <p className="m-0 text-sm leading-relaxed">{text('how')}</p>
-      <p className="m-0 flex gap-2 rounded-md bg-primary/8 px-2.5 py-2 text-sm leading-relaxed">
+      {/* At the card's foot, level with the cards beside it. */}
+      <p className="m-0 mt-auto flex gap-2 rounded-md bg-primary/8 px-2.5 py-2 text-sm leading-relaxed">
         <Lightbulb aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
         <span>
           <span className="font-semibold">{t('drills.key')}</span> {text('key')}
@@ -290,56 +307,66 @@ export function DrillsButton({ skill, className, row }: { skill: Cause; classNam
   );
 }
 
-/** Every drill, picked by the skill to work on: all of them grouped by skill, one skill's, or those done at home. */
+/** Every drill, picked by the skill to work on (all of them grouped by skill, or one skill's), how many the viewer are and
+ * whether they are at home. */
 // The counts to pick: 1 to one fewer than the biggest drill needs (that many or more is any count).
 const COUNTS = ['all', ...Array.from({ length: Math.max(...DRILLS.map((d) => d.players)) - 1 }, (_, k) => String(k + 1))];
 
 export function DrillList() {
   const { t } = useTranslation();
-  const [skill, setSkill] = useState<Cause | 'all' | 'home'>('all');
+  const [skill, setSkill] = useState<Skill | 'all'>('all');
   // How many the viewer are: the drills needing no more ('all' for any).
   const [count, setCount] = useState<string>('all');
-  const fits = (d: Drill) => count === 'all' || d.players <= Number(count);
-  const of = (s: Cause) => drillsOf(s).filter(fits);
-  // The sections shown: each skill's under its name, or one list without a title.
-  const shown: [Cause | null, Drill[]][] =
-    skill === 'home'
-      ? [[null, DRILLS.filter((d) => d.home)]]
-      : (skill === 'all' ? SKILLS : [skill]).map((s): [Cause | null, Drill[]] => [skill === 'all' ? s : null, of(s)]).filter(([, list]) => list.length);
+  const [home, setHome] = useState(false);
+  const fits = (d: Drill) => (!home || !!d.home) && (count === 'all' || d.players <= Number(count));
+  const of = (s: Skill) => drillsOf(s).filter(fits);
+  // Grouped under the skills' titles, unless one is picked or home drills only are shown (one or two each): one list then.
+  const grouped = skill === 'all' && !home;
+  const shown = (
+    grouped ? SKILLS.map((s): [Skill | null, Drill[]] => [s, of(s)]) : [[null, DRILLS.filter((d) => (skill === 'all' || d.skill === skill) && fits(d))] as [Skill | null, Drill[]]]
+  ).filter(([, list]) => list.length);
   return (
     <section className="grid gap-3">
       <h2 className="text-lg font-semibold">{t('drills.title')}</h2>
       <Chips
+        small
         label={t('drills.filter')}
         value={skill}
         onChange={setSkill}
         options={[
           { value: 'all' as const, label: t('drills.all', { count: DRILLS.filter(fits).length }) },
-          {
-            value: 'home' as const,
-            label: (
-              <>
-                <House aria-hidden />
-                {t('drills.atHome')}
-              </>
-            ),
-          },
-          ...SKILLS.map((v) => ({ value: v, label: t(`drills.skills.${v}`), disabled: !of(v).length })),
+          // A skill with nothing to show leaves, unless picked.
+          ...SKILLS.filter((v) => v === skill || of(v).length).map((v) => ({ value: v, label: t(`drills.skills.${v}`) })),
         ]}
       />
-      <div className="flex items-start gap-x-3 gap-y-2 max-sm:flex-col">
-        <span className="inline-flex h-9 shrink-0 items-center gap-1.5 text-sm text-muted-foreground max-sm:h-auto">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
           <Users aria-hidden className="size-4" />
-          {t('drills.count')}
+          <span className="max-sm:sr-only">{t('drills.count')}</span>
         </span>
-        <div className="min-w-0 flex-1">
-          <Chips label={t('drills.count')} value={count} onChange={setCount} options={COUNTS.map((v) => ({ value: v, label: v === 'all' ? t('drills.anyCount') : v }))} />
+        <Select value={count} onValueChange={setCount}>
+          <SelectTrigger aria-label={t('drills.count')} className="h-8 rounded-full bg-card">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {COUNTS.map((v) => (
+              <SelectItem key={v} value={v}>
+                {v === 'all' ? t('drills.anyCount') : v === '1' ? t('drills.alone') : v}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Toggle variant="outline" pressed={home} onPressedChange={setHome} className={cn(CHIP, 'h-8 px-3 text-sm')}>
+          <House aria-hidden />
+          {t('drills.atHome')}
+        </Toggle>
+        <div className="w-full sm:ml-auto sm:w-auto">
+          <Legend wall={shown.some(([, list]) => list.some((d) => d.home && d.diagram))} />
         </div>
       </div>
-      <Legend wall={shown.some(([, list]) => list.some((d) => d.home))} />
       {shown.length ? (
         shown.map(([s, list]) => (
-          <section key={s ?? skill} className="grid gap-3 not-first-of-type:mt-3">
+          <section key={s ?? 'one'} className="grid gap-3 not-first-of-type:mt-3">
             {s && (
               <h3 className="m-0 flex items-center gap-2 text-lg font-semibold">
                 {t(`drills.skills.${s}`)}
@@ -349,13 +376,13 @@ export function DrillList() {
             )}
             <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
               {list.map((d) => (
-                <DrillItem key={d.id} drill={d} />
+                <DrillItem key={d.id} drill={d} themed={home && skill === 'all'} />
               ))}
             </ul>
           </section>
         ))
       ) : (
-        <p className="text-muted-foreground">{t('drills.none', { count: Number(count) })}</p>
+        <p className="text-muted-foreground">{home ? t('drills.noneHome') : t('drills.none', { count: Number(count) })}</p>
       )}
     </section>
   );

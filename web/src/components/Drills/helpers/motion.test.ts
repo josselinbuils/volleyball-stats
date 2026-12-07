@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { DRILLS } from '@/components/Drills/helpers/drills';
 import { beats } from '@/components/Drills/helpers/motion';
 
-const order = (id: string) => beats(DRILLS.find((d) => d.id === id)!.diagram).map((b) => [b.balls, b.runs]);
+const order = (id: string) => beats(DRILLS.find((d) => d.id === id)!.diagram!).map((b) => [b.balls, b.runs]);
 
 describe('beats', () => {
   it('plays every ball and every run once', () => {
-    for (const d of DRILLS) {
-      const all = beats(d.diagram);
-      expect(all.flatMap((b) => b.balls).sort()).toEqual((d.diagram.balls ?? []).map((_, k) => k));
-      expect(all.flatMap((b) => b.runs).sort()).toEqual((d.diagram.runs ?? []).map((_, k) => k));
+    for (const { diagram } of DRILLS.filter((d) => d.diagram)) {
+      const all = beats(diagram!);
+      expect(all.flatMap((b) => b.balls).sort()).toEqual((diagram!.balls ?? []).map((_, k) => k));
+      expect(all.flatMap((b) => b.runs).sort()).toEqual((diagram!.runs ?? []).map((_, k) => k));
       expect(all.every((b) => b.seconds > 0)).toBe(true);
     }
   });

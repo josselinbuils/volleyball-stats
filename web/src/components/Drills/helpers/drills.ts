@@ -14,14 +14,17 @@ export interface Diagram {
   zones?: [number, number, number, number][];
 }
 
+/** What a drill trains: a skill the coach names, or the body (`fitness`, without a ball). */
+export type Skill = Cause | 'fitness';
+
 /** A drill: its id names its texts (`drills.items.ID`), `players` the fewest it needs; `home`, done alone at home, its
- * diagram a room instead of the court (a few metres, the wall along x = `WALL`). */
+ * diagram a room instead of the court (a few metres, the wall along x = `WALL`); none for a fitness drill. */
 export interface Drill {
   id: string;
-  skill: Cause;
+  skill: Skill;
   players: number;
   home?: boolean;
-  diagram: Diagram;
+  diagram?: Diagram;
 }
 
 /** A home drill's wall, in metres from the room's middle. */
@@ -540,13 +543,14 @@ export const DRILLS: Drill[] = [
       ],
     },
   },
+  ...['fitnessBalance', 'fitnessLanding', 'fitnessShoulder', 'fitnessPlank'].map((id): Drill => ({ id, skill: 'fitness', players: 1, home: true })),
 ];
 
 /** The skills the drills train, in the drills' order. */
-export const SKILLS: Cause[] = [...new Set(DRILLS.map((d) => d.skill))];
+export const SKILLS: Skill[] = [...new Set(DRILLS.map((d) => d.skill))];
 
 /** The drills of `skill`. */
-export const drillsOf = (skill: Cause): Drill[] => DRILLS.filter((d) => d.skill === skill);
+export const drillsOf = (skill: Skill): Drill[] => DRILLS.filter((d) => d.skill === skill);
 
 // The skill a match page's thing to work on (`toWorkOn`) is trained by.
 const BY_INSIGHT: Record<string, Cause> = {

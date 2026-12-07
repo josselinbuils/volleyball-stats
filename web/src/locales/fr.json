@@ -2246,8 +2246,10 @@
     "stop": "Arrêter",
     "count": "Vous êtes",
     "anyCount": "Peu importe",
+    "alone": "Seul",
     "none_one": "Aucun exercice seul.",
     "none_other": "Aucun exercice à {{count}}.",
+    "noneHome": "Rien de ce thème à la maison.",
     "players_one": "{{count}} joueur",
     "players_other": "{{count}} joueurs ou plus",
     "home": "Seul, à la maison",
@@ -2268,7 +2270,8 @@
       "defense": "Défense",
       "relance": "Relance",
       "fault": "Fautes de jeu",
-      "missed": "Ballons laissés"
+      "missed": "Ballons laissés",
+      "fitness": "Physique"
     },
     "items": {
       "serveTargets": {
@@ -2400,6 +2403,26 @@
         "name": "Pas de contre",
         "how": "Face à un mur comme face au filet, deux pas chassés d'un côté, sauter mains hautes, revenir et repartir de l'autre côté.",
         "key": "les mains déjà levées pendant les pas, prêtes à contrer."
+      },
+      "fitnessBalance": {
+        "name": "Équilibre sur un pied",
+        "how": "Sur un pied, le genou un peu plié : 30 s par jambe, trois fois. Plus dur les yeux fermés ou sur un coussin.",
+        "key": "le genou souple au-dessus du pied : la cheville apprend à se tenir, contre les entorses."
+      },
+      "fitnessLanding": {
+        "name": "Sauter et retomber",
+        "how": "Fléchir, sauter le plus haut possible en lançant les bras, retomber sur les deux pieds et tenir 2 s. Trois séries de 8.",
+        "key": "retomber sans bruit, les genoux au-dessus des pieds, jamais vers l'intérieur."
+      },
+      "fitnessShoulder": {
+        "name": "Y, T, W pour l'épaule",
+        "how": "Allongé sur le ventre, lever les bras tendus en Y, puis en T, puis coudes pliés en W : 10 fois chacun, lentement.",
+        "key": "pouces vers le plafond, omoplates serrées : l'épaule qui frappe en a besoin."
+      },
+      "fitnessPlank": {
+        "name": "Gainage",
+        "how": "Sur les avant-bras, le corps droit : 30 s de face, puis 30 s sur chaque côté. Trois tours.",
+        "key": "le dos ni creusé ni arrondi, et respirer."
       }
     },
     "title": "Exercices",

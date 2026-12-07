@@ -142,7 +142,10 @@ The drills (`components/Drills/helpers/drills.ts`, texts in `drills.items`, all 
 (serve, reception, set, attack, block, defence, free balls, faults, balls left), each with the fewest players it needs,
 a short how-to, its key point (a lit box) and a court diagram (players, the feeder, the balls dashed, the runs, the targets).
 Five are done alone at home (`home`: a serve toss, digs, sets and hits against a wall, block steps along it): "Seul, à la
-maison" on their card, a room with its wall in place of the court (in metres, drawn 3 times bigger).
+maison" on their card, a room with its wall in place of the court (in metres, drawn 3 times bigger). Four more, "Physique"
+(`fitness`, at home, without a ball: one-leg balance against sprains, jump landings, the shoulder's Y-T-W, plank), have
+no diagram: an icon in its place beside other cards, nothing on a phone's one column. A card's key point sits at its foot,
+level with the cards beside it.
 The diagram plays the drill while a mouse is over its card (not with reduced motion) or from its play button, a tap on a phone:
 the ball flies each path in turn and the players run theirs, a run with the ball it meets, or just before the ball it
 starts (`helpers/motion.ts`'s `beats`), in a loop. The coach's
@@ -161,9 +164,10 @@ numbers stay public on each match page.
 ## Apprendre: le quiz and the drills
 
 The match list's "Apprendre" tab (`#apprendre`, the old `#quiz` sends there; online only: the app's list is for the work on
-the matches) holds the quiz, then every drill (`DrillList`): chips by skill ("Tous" first, then "À la maison") filter them, grouped by
-skill under "Tous" (a title per skill, the chips' name, with its count), and "Vous êtes" chips (1 to 5, "Peu importe")
-keep those needing no more players.
+the matches) holds the quiz, then every drill (`DrillList`): small chips by skill ("Tous" first; a skill with nothing to show leaves
+unless picked) filter them, grouped by skill under "Tous" (a title per skill, the chips' name, with its count); on one
+line under them a "Vous êtes" menu (Peu importe, Seul, 2 to 5) keeps those needing no more players, an "À la maison"
+toggle those done at home (then in one list, each card's chip naming its skill), and the diagrams' legend.
 
 The matches tab has chips by the club's teams (`club.json`'s, those with a match in the list), when it has two or more:
 the pick is kept in the browser (`TeamMatches`).
