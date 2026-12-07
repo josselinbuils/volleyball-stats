@@ -54,7 +54,7 @@ def listed(outputs: Path) -> list[dict]:
     for match, _, _, config in matches.online(outputs / "matches"):
         folder = matches.hosted_folder(match, Path(config["site"]).expanduser())
         page = matches.listed(match / "review") if (match / "review" / "data.js").exists() else {"date": None, "title": None, "teams": None}
-        state = hosted.read_hosted(match, code=False)
+        state = hosted.read_hosted(match)
         url = config.get("url") or ""
         found.append(
             {

@@ -108,10 +108,10 @@ def hosted_state(saved: dict | None, stamp: str, today: date) -> dict:
     return {"at": at.strftime("%H:%M"), "day": None if at.date() == today else at.date().isoformat(), "error": None, "behind": saved["stamp"] != stamp}
 
 
-def read_hosted(match: Path, code: bool = True) -> dict:
+def read_hosted(match: Path) -> dict:
     """`hosted_state`, with what changed since the last upload when the page is late and it kept what it sent (`changes`),
-    and whether the video's copies were made from other rallies than the review's now (`copiesStale`). With `code`, the site's
-    code late (`site_code`) makes it late too, as its last cause: its upload puts the code in."""
+    and whether the video's copies were made from other rallies than the review's now (`copiesStale`). Its data alone: the
+    pages' shared code late (`site_code`) is told once, on its own row, never as every match late (the owner's rule)."""
     path, sent = match / HOSTED, match / HOSTED_PAGE
     saved = files.read_json(path)
     state = hosted_state(saved, page_stamp(match, tuple(saved.get("pages", OLD_STAMPED)) if saved else STAMPED), date.today())
@@ -122,10 +122,6 @@ def read_hosted(match: Path, code: bool = True) -> dict:
     config = match / matches.PUBLISH
     given = files.read_json(config)
     state["copiesStale"] = bool(given) and matches.copies_stale(match, given)
-    late = site_code(Path(given["site"]).expanduser()) if code and saved and given and given.get("site") else None
-    if late and late["behind"]:
-        state["behind"] = True
-        state["changes"] = [*(state["changes"] or []), {**late["change"], "part": "siteCode"}]
     return state
 
 

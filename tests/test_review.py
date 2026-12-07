@@ -768,7 +768,7 @@ class TestPageChanges:
         state = hosted.read_hosted(tmp_path)
         assert state["behind"] and state["changes"] == [{"part": "contacts", "count": 1}]
 
-    def test_the_code_no_longer_makes_a_page_late_the_site_s_code_does(self, tmp_path, monkeypatch):
+    def test_the_site_s_code_late_leaves_its_matches_up_to_date(self, tmp_path, monkeypatch):
         from volleyball_stats import hosted, matches
 
         scene = tmp_path / "scene3d.js"
@@ -783,10 +783,8 @@ class TestPageChanges:
         assert not hosted.read_hosted(tmp_path)["behind"]
         scene.write_text("b", encoding="utf-8")
 
-        assert not hosted.read_hosted(tmp_path, code=False)["behind"]
-        state = hosted.read_hosted(tmp_path)
-        assert state["behind"] and state["changes"] == [{"part": "siteCode", "count": None, "keys": ["3d"]}]
-        assert hosted.site_code(site)["change"] == {"part": "code", "count": None, "keys": ["3d"]}
+        assert not hosted.read_hosted(tmp_path)["behind"]
+        assert hosted.site_code(site)["behind"] and hosted.site_code(site)["change"] == {"part": "code", "count": None, "keys": ["3d"]}
 
     def test_an_upload_recorded_with_the_code_of_each_page_is_late_only_for_its_data(self, tmp_path, monkeypatch):
         from volleyball_stats import hosted

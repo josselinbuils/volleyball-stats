@@ -174,9 +174,9 @@ def record_of(found: dict, match: Path) -> tuple[str, dict] | None:
     return next(((n, found["matches"][n]) for n in (match.name, *files.aliases(match)) if n in found["matches"]), None)
 
 
-def page_state(outputs: Path, match: Path, found: dict, url: str | None, code: dict | None) -> dict:
+def page_state(outputs: Path, match: Path, found: dict, url: str | None) -> dict:
     """Where `match`'s page stands on the site: `new` before its first deploy, else when it went (`at`, `day` when not today),
-    `behind` with what changed (`changes`), the site's code late making it late too; its address."""
+    `behind` with what changed in its data (`changes`); its address."""
     site = folder(outputs) / SITE
     record = record_of(found, match)
     if not record:
@@ -188,9 +188,6 @@ def page_state(outputs: Path, match: Path, found: dict, url: str | None, code: d
     # Its stamp changed, not what the page shows (`hosted.read_hosted`).
     if state["changes"] == []:
         state["behind"], state["changes"] = False, None
-    if code and code["behind"]:
-        state["behind"] = True
-        state["changes"] = [*(state["changes"] or []), {**code["change"], "part": "siteCode"}]
     page = matches.hosted_folder(match, site)
     return {**{k: state[k] for k in ("at", "day", "behind", "changes")}, "new": False, "url": f"{url}{page.name}/" if url and page else None}
 
@@ -211,10 +208,10 @@ def ready(outputs: Path) -> list[tuple[Path, Path, Path, dict]]:
 
 def state(outputs: Path) -> dict:
     """The Site tab's Netlify card: whether the sign-in is offered, waiting, done (the site's address), the matches and where
-    each stands, how many deploys the last DEPLOYS_DAYS made."""
+    each stands, the pages' code online (`hosted.site_code`, None before a deploy), how many deploys the last DEPLOYS_DAYS made."""
     found = check(outputs)
     if not found.get("token"):
-        return {"available": bool(CLIENT_ID), "connecting": bool(found.get("ticket")), "url": None, "matches": [], "deploys": 0, "free": FREE_DEPLOYS, "warn": WARN_FROM}
+        return {"available": bool(CLIENT_ID), "connecting": bool(found.get("ticket")), "url": None, "matches": [], "code": None, "deploys": 0, "free": FREE_DEPLOYS, "warn": WARN_FROM}
     done = published(outputs)
     site = folder(outputs) / SITE
     code = hosted.site_code(site) if done["matches"] else None
@@ -227,11 +224,11 @@ def state(outputs: Path) -> dict:
                 "date": m.get("date"),
                 "title": m.get("title"),
                 "teams": [t.get("name") for t in teams] if teams else None,
-                **page_state(outputs, match, done, found["url"], code),
+                **page_state(outputs, match, done, found["url"]),
             }
         )
     listed.sort(key=lambda m: (m["date"] or "", m["name"]), reverse=True)
-    return {"available": True, "connecting": False, "url": found["url"], "matches": listed, "deploys": recent_deploys(done), "free": FREE_DEPLOYS, "warn": WARN_FROM}
+    return {"available": True, "connecting": False, "url": found["url"], "matches": listed, "code": code, "deploys": recent_deploys(done), "free": FREE_DEPLOYS, "warn": WARN_FROM}
 
 
 def qr(text: str) -> bytes:
@@ -325,12 +322,12 @@ def build(outputs: Path, chosen: list[tuple[Path, Path, Path]], theme: str, url:
 
 def publish(outputs: Path, names: list[str], theme: str = matches.CLUB) -> None:
     """The matches `names` built again and the site deployed once, each match's deploy recorded (a change made while it ran
-    left late); its stages told as it goes."""
+    left late); its stages told as it goes. Without names, the pages' code alone, once a match is on the site."""
     found = account(outputs)
     if not found.get("token"):
         raise LookupError("netlify")
     by_name = {m.name: (m, v, c) for m, v, c, _ in ready(outputs)}
-    if not names or any(n not in by_name for n in names):
+    if any(n not in by_name for n in names) or not (names or published(outputs)["matches"]):
         raise LookupError(names)
     chosen = [by_name[n] for n in names]
     told = jobs.Stages(outputs / TIMINGS, [*(f"match:{n}" for n in names), "deploy"], TOOK)
@@ -385,7 +382,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Put matches' public pages on the Netlify site the app signed in to.")
     parser.add_argument("--outputs", type=Path, default=Path("outputs"))
     parser.add_argument("--theme", default=matches.CLUB)
-    parser.add_argument("match", nargs="+", help="A match's folder name (outputs/matches/MATCH), again for each")
+    parser.add_argument("match", nargs="*", help="A match's folder name (outputs/matches/MATCH), again for each; none: the pages' code alone")
     args = parser.parse_args()
     publish(args.outputs, args.match, args.theme)
 

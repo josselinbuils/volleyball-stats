@@ -1288,7 +1288,8 @@ def handle(
         if route == "netlify/publish":
             names = body.get("matches")
             ready = {m.name for m, *_ in netlify.ready(OUTPUTS)}
-            if not isinstance(names, list) or not names or not set(names) <= ready:
+            # None: the pages' code alone (`netlify.publish`).
+            if not isinstance(names, list) or not set(names) <= ready or not (names or netlify.published(OUTPUTS)["matches"]):
                 raise ValueError("matches")
             jobs.start(OUTPUTS, NETLIFY, NETLIFY, [(NETLIFY, ["volleyball_stats.netlify", "--outputs", str(OUTPUTS), *map(str, names)])])
             return reply(netlify_state())

@@ -42,9 +42,10 @@ and no token to paste:
   it); the card is hidden meanwhile. `VOLLEYBALL_STATS_NETLIFY_CLIENT`, `_API` and `_APP` override the id and
   Netlify's addresses (a fake Netlify for checks).
 - The matches ready (as the export's) each say "Pas en ligne", "En retard" (what changed in the tip, as with the server:
-  `hosted.page_changes` against what the last deploy sent, `outputs/netlify/pages/`; the pages' code too) or "À jour".
-  "Publier" (the newest late or new one ticked at first, "Tout publier") runs a job (`python -m volleyball_stats.netlify
-  --outputs outputs MATCH...`): each match built as the export builds it (no video, no pictures, no "Signaler", the
+  `hosted.page_changes` against what the last deploy sent, `outputs/netlify/pages/`) or "À jour"; above them "Code des
+  pages", as on the server's card (late when the site's code differs from the app's; ticked alone, the code alone).
+  "Publier" (the newest late or new one ticked at first, else the code, "Tout publier") runs a job (`python -m volleyball_stats.netlify
+  --outputs outputs [MATCH...]`): each match built as the export builds it (no video, no pictures, no "Signaler", the
   other pages given the new code) in `outputs/netlify/site/`, then the whole site deployed by its files' SHA1s, only
   those Netlify lacks sent (the bar counts their bytes), live once Netlify says ready. A video in the site stops it.
 - Then the site's link to copy or open, and its QR code (`/app/netlify/qr`, OpenCV's encoder) to show at the club.
@@ -107,8 +108,8 @@ The app's "Site" tab (on the list, `#site`, `server.py`, `SiteTab.tsx` in `app.j
   tip lists each cause on its line: "Joueurs" names only the named players whose card changed; the tracks without a name,
   kept with their team for the court's dots and renumbered by each run, count as "Positions des joueurs"). Above them
   "Code des pages", the code all the pages share ([below](#the-pages-code)): "En retard" when the app's page, list or 3D
-  view differs from the one online, its tip naming which and the commits since; the review's tip on a match adds it as
-  "Code des pages (tous les matchs)". Ticked alone it goes up alone (`matches --all outputs/matches --code`, seconds);
+  view differs from the one online, its tip naming which and the commits since; a match is late only for its own data,
+  never for the code (the owner's rule, 7 Dec). Ticked alone it goes up alone (`matches --all outputs/matches --code`, seconds);
   any match's upload takes it too, so its box is ticked and locked while a match is;
 - runs, as jobs that outlive the server, "Mettre à jour" the matches ticked in the list, late or new ones only (an up-to-date
   one's box is off), at first the newest, "Tout sélectionner" ticking every late or new one ("Mettre à jour" when all are, "Mettre en ligne" if a new one is among them; while a backup, a check or a download runs, a line under the button says what it waits for: `matches --all outputs/matches [--only MATCH ...]`, recording each upload as the review does: each page as the upload began, a change made while it runs left late),

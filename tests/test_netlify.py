@@ -212,22 +212,23 @@ class TestPages:
     def test_late_once_the_match_changed_then_up_to_date(self, match):
         match, page = match
         outputs = match.parent.parent
-        assert netlify.page_state(outputs, match, netlify.published(outputs), None, None)["new"]
+        assert netlify.page_state(outputs, match, netlify.published(outputs), None)["new"]
         netlify.record(outputs, {match: hosted.page_taken(match)})
         done = netlify.published(outputs)
-        assert len(done["deploys"]) == 1 and not netlify.page_state(outputs, match, done, None, None)["behind"]
+        assert len(done["deploys"]) == 1 and not netlify.page_state(outputs, match, done, None)["behind"]
         page["data"]["rallies"] = 4
-        late = netlify.page_state(outputs, match, done, None, None)
+        late = netlify.page_state(outputs, match, done, None)
         assert late["behind"] and late["changes"]
         netlify.record(outputs, {match: hosted.page_taken(match)})
-        assert not netlify.page_state(outputs, match, netlify.published(outputs), None, None)["behind"]
+        assert not netlify.page_state(outputs, match, netlify.published(outputs), None)["behind"]
 
-    def test_late_when_the_sites_code_is(self, match):
+    def test_the_pages_code_alone_needs_a_match_on_the_site(self, match, monkeypatch):
         match, _ = match
         outputs = match.parent.parent
-        netlify.record(outputs, {match: hosted.page_taken(match)})
-        late = netlify.page_state(outputs, match, netlify.published(outputs), None, {"behind": True, "change": {"part": "code", "keys": ["page"]}})
-        assert late["behind"] and late["changes"][-1]["part"] == "siteCode"
+        netlify.write(outputs / "netlify" / netlify.ACCOUNT, json.dumps({"token": "secret", "site": "s0", "url": "https://x.netlify.app/"}))
+        monkeypatch.setattr(netlify, "ready", lambda o: [])
+        with pytest.raises(LookupError):
+            netlify.publish(outputs, [])
 
     def test_publishes_then_records_the_matches(self, match, api, monkeypatch):
         match, _ = match
@@ -244,6 +245,10 @@ class TestPages:
             netlify.publish(outputs, ["other"])
         netlify.publish(outputs, ["m"])
         assert api.puts == ["/m/data.js"] and "m" in netlify.published(outputs)["matches"]
+        # Then the pages' code alone: the site built again with no match, deployed once more.
+        monkeypatch.setattr(netlify, "build", lambda outputs, chosen, *_: (netlify.folder(outputs) / netlify.SITE / "code.json").write_text(str(chosen)))
+        netlify.publish(outputs, [])
+        assert api.puts[-1] == "/code.json" and len(netlify.published(outputs)["deploys"]) == 2
 
     def test_records_a_match_pulled_without_its_review_s_page(self, match, api, monkeypatch):
         match, _ = match
