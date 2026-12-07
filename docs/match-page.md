@@ -306,8 +306,8 @@ The "Statistiques" table gives, team by team, each player's and the whole team's
   target (1 m off the net, between zones 2 and 3), 3.3 within 3 m, 1.7 further or sent straight over
   the net, 0 for a fault;
 - sets: attacked right after, assists (a teammate's winning attack right after), faults;
-- attacks: winning, faults, and from 5 attacks a rating out of 5: 5 winning, 4 in play with no counter-attack, 2 with one, 1 blocked,
-  0 another fault;
+- attacks: winning, faults, blocked for a point (not a fault of the attacker, nor in their faults: the block won it), and from 5
+  attacks a rating out of 5: 5 winning, 4 in play with no counter-attack, 2 with one, 1 blocked, 0 a fault;
 - free balls: faults;
 - a fault the review puts on a teammate's earlier touch (a bad set, a bad reception: [review.md](review.md), "Stats") counts in
   that touch's faults, graded 0, and not in its own touch's, left ungraded: an attack lost on a bad set is the setter's fault;

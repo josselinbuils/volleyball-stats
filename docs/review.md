@@ -116,7 +116,7 @@ here changes there too.
   `relanceFirst`, `relanceSecond`, `setOver`).
 
 - A serve, an attack or a block the other team's next touch, the rally's last, loses is a point for it, that touch staying
-  the other team's fault (both count; a serve's is an ace). An attack blocked for a point is a fault (`web.credited`).
+  the other team's fault (both count; a serve's is an ace). An attack blocked for a point is an error (`web.credited`); the page counts it as a blocked attack, not a fault of its player (the owner's call, 7 Dec: the block won it).
 - That is the statistics' reading only: the labels stay what happened, the attack in play (the owner's rule, `label` on
   the page's touch, `web.labelled`), so a label's point or fault before another touch warns.
 - A fault may be put on one of the team's two touches just before it, a bad set or reception (the Match tab, under the fault's

@@ -117,6 +117,13 @@ export function serveRating(c: Contact, next: Contact | undefined, after: Contac
   return grade === null ? null : grade === 0 ? 4 : 4 - grade;
 }
 
+/** Whether the `k`-th of `contacts` is an attack the other team blocked for a point. */
+export function blockedAttack(contacts: Contact[], k: number): boolean {
+  const c = contacts[k];
+  const next = c.type === 'attack' && c.result === 'error' ? contacts[played(contacts, k)] : undefined;
+  return next?.type === 'block' && next.result === 'point' && next.g !== c.g;
+}
+
 /** An attack's grade from what follows in its rally (`after`): 5 winning, 4 in play with no attack of the other team before
  * its own next touch, 2 with one, 1 blocked for a point, 0 another fault; null with no touch after in play. */
 export function attackRating(c: Contact, after: Contact[]): number | null {
@@ -198,7 +205,9 @@ export function stats(contacts: Contact[], mine: (c: Contact) => boolean, missed
   for (const [k, c] of contacts.entries()) {
     const excused = c.result === 'error' && c.cause != null;
     const taken = c.f != null && charged.has(c.f);
-    const fault = (c.result === 'error' && !excused) || taken;
+    // A blocked attack lost the point to the other team's play: no fault of its player (the owner's call, 7 Dec).
+    const stopped = blockedAttack(contacts, k);
+    const fault = (c.result === 'error' && !excused && !stopped) || taken;
     const play = c.result === 'play' && !taken;
     const graded = (grade: number | null) => (excused ? null : taken ? 0 : grade);
     const ace = c.type === 'serve' && c.result === 'point';

@@ -344,6 +344,13 @@ describe('a fault put on a teammate', () => {
     expect(meanRating(receiver)).toBe(0);
   });
 
+  it('counts a blocked attack apart, no fault of its player', () => {
+    const contacts = [touch(2, 'set', 1), touch(3, 'attack', 2, 'error'), touch(4, 'block', 1, 'point', { g: 2, team: 2, side: 'right', person: null })];
+    const attacker = of(contacts, 2);
+    expect([attacker.attackBlocked.length, attacker.attackFaults.length, attacker.faults.length, attacker.defended.length, attacker.attackRated.length]).toEqual([1, 0, 0, 0, 1]);
+    expect(of(contacts, 'total').faults.length).toBe(0);
+  });
+
   it('stays its own without a cause', () => {
     const attacker = of([touch(2, 'set', 1), touch(3, 'attack', 2, 'error')], 2);
     expect([attacker.attackFaults.length, attacker.faults.length, attacker.attackRated.length]).toEqual([1, 1, 1]);

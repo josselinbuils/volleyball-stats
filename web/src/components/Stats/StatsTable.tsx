@@ -33,6 +33,7 @@ export const COLUMNS: { stat: Stat; of: Stat | 'overall'; label: string }[] = [
   { stat: 'attacks', of: 'attacks', label: 'total' },
   { stat: 'kills', of: 'attacks', label: 'kills' },
   { stat: 'attackFaults', of: 'attacks', label: 'faults' },
+  { stat: 'attackBlocked', of: 'attacks', label: 'blocked' },
   { stat: 'defended', of: 'attacks', label: 'defended' },
   { stat: 'attackRated', of: 'attacks', label: 'rating' },
   { stat: 'relances', of: 'relances', label: 'total' },
@@ -118,7 +119,7 @@ export function StatsTable({
           noCounter: r.stats.attackNoCounter.length,
           countered: r.stats.attackCountered.length,
           blocked: r.stats.attackBlocked.length,
-          faults: r.stats.attackFaults.length - r.stats.attackBlocked.length,
+          faults: r.stats.attackFaults.length,
         })
       : stat === 'digRated'
         ? t('stats.ratingDetail', { perfect: r.stats.digPerfect.length, good: r.stats.digGood.length, poor: r.stats.digPoor.length, missed: r.stats.digFaults.length })

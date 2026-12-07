@@ -487,7 +487,7 @@
         "blocked": {
           "term": "Attaque contrée",
           "text": "Attaque « En jeu », contre « Point ».",
-          "why": "Les statistiques la comptent en faute pour l'attaquant : il a perdu le point."
+          "why": "Les statistiques la comptent en attaque contrée, pas en faute."
         },
         "redo": {
           "term": "À rejouer",
@@ -860,6 +860,7 @@
       "attacks": "Attaques",
       "kills": "Attaques gagnantes",
       "attackFaults": "Attaques fautées",
+      "attackBlocked": "Attaques contrées",
       "defended": "Attaques défendues",
       "blocks": "Contres",
       "blockPoints": "Contres gagnants",
@@ -899,6 +900,7 @@
       "defended": "Défendues",
       "blockPoints": "Gagnants",
       "blockDefended": "Défendus",
+      "blocked": "Contrées",
       "over": "Chez l'adversaire",
       "serveRating": "Note /5",
       "attacked": "Attaquées",
@@ -915,8 +917,9 @@
       "rated": "La note moyenne des réceptions, sur 5, selon où la touche suivante est jouée : 5 à moins de 1,5 m de la cible du passeur (à 1 m du filet, entre les zones 2 et 3), 3,3 à moins de 3 m, 1,7 plus loin ou renvoyée directement chez l'adversaire, 0 pour une faute.",
       "sets": "Les deuxièmes touches à deux mains, celles qui préparent l'attaque.",
       "attacks": "Les ballons envoyés chez l'adversaire d'une main : frappe, feinte ou balle placée.",
-      "kills": "Les attaques qui gagnent directement le point : elles tombent dans le terrain adverse sans que personne ne les touche. Une défense ou un contre adverse qui ne garde pas le ballon compte comme sa faute.",
-      "attackFaults": "Les attaques dehors, dans le filet, tombées de son côté ou contrées pour un point.",
+      "kills": "Les attaques qui gagnent le point : elles tombent chez l'adversaire, touchées ou non. Une défense ou un contre adverse qui touche le ballon sans le garder compte aussi comme sa faute.",
+      "attackFaults": "Les attaques dehors, dans le filet ou tombées de son côté.",
+      "attackBlocked": "Les attaques contrées pour un point.",
       "defended": "Les attaques que l'adversaire touche et remet en jeu, en défense ou au contre.",
       "relances": "Les ballons renvoyés à deux mains en 2e ou 3e touche.",
       "relanceFaults": "Les relances dehors, dans le filet ou tombées de son côté.",

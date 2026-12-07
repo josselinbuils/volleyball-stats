@@ -487,7 +487,7 @@
         "blocked": {
           "term": "Blocked attack",
           "text": "Attack \"In play\", block \"Point\".",
-          "why": "The statistics count it as the attacker's fault: they lost the point."
+          "why": "The statistics count it as a blocked attack, not a fault."
         },
         "redo": {
           "term": "To replay",
@@ -860,6 +860,7 @@
       "attacks": "Attacks",
       "kills": "Winning attacks",
       "attackFaults": "Attack faults",
+      "attackBlocked": "Blocked attacks",
       "defended": "Defended attacks",
       "blocks": "Blocks",
       "blockPoints": "Winning blocks",
@@ -899,6 +900,7 @@
       "defended": "Defended",
       "blockPoints": "Winning",
       "blockDefended": "Defended",
+      "blocked": "Blocked",
       "over": "To the opponents",
       "serveRating": "Rating /5",
       "attacked": "Attacked",
@@ -915,8 +917,9 @@
       "rated": "The receptions' mean rating, out of 5, from where the next touch is played: 5 within 1.5 m of the setter's target (1 m off the net, between zones 2 and 3), 3.3 within 3 m, 1.7 further or sent straight over the net, 0 for a fault.",
       "sets": "The second touches with both hands, the ones that set up the attack.",
       "attacks": "The balls sent to the other team with one hand: a hit, a tip or a placed ball.",
-      "kills": "The attacks that win the point outright: they land in the other court with nobody touching them. A dig or block of the other team that loses the ball counts as its fault.",
-      "attackFaults": "The attacks out, into the net, landing on the player's own side or blocked for a point.",
+      "kills": "The attacks that win the point: they land in the other court, touched or not. A dig or block of the other team that touches the ball without keeping it also counts as its fault.",
+      "attackFaults": "The attacks out, into the net or landing on the player's own side.",
+      "attackBlocked": "The attacks blocked for a point.",
       "defended": "The attacks the other team touches and keeps in play, with a dig or a block.",
       "relances": "Balls sent over with both hands on the 2nd or 3rd touch.",
       "relanceFaults": "The free balls out, into the net or landing on the player's own side.",
