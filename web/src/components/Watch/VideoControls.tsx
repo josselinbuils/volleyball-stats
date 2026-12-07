@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { SkipIcon } from '@/components/SkipIcon';
 import { VideoButton } from '@/components/VideoButton';
 import { clock } from '@/lib/format';
-import { contacts, match } from '@/lib/match';
+import { contacts, match, rallies as every } from '@/lib/match';
 import { isTouch } from '@/helpers/contacts';
 import { nearTouch, SLOW_RATE } from '@/helpers/slow';
 import { boxOf, seek, togglePlay, usePlayer, useVideoTime } from '@/lib/player';
@@ -68,7 +68,7 @@ export function VideoControls({
   // In full screen, where the bar under the player is out of sight: previous and next, and the list of what plays.
   const { playing, entries, at, step } = useWatchList();
   const [listed, setListed] = useState(false);
-  const span = useMemo(() => allowed(rallies, set === null, match.duration), [rallies, set]);
+  const span = useMemo(() => allowed(rallies, set === null, match.duration, every), [rallies, set]);
   // Tenths of a second: enough for the timeline, without a render per frame.
   const time = Math.min(
     span.end,

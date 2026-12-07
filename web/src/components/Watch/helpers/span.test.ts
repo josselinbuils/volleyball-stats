@@ -13,4 +13,10 @@ describe('span', () => {
     expect(span([rally(100, 110), rally(300, 320)], false, 600)).toEqual({ start: 98, end: 332.5 });
     expect(span([rally(1, 5), rally(595, 599)], false, 600)).toEqual({ start: 0, end: 600 });
   });
+
+  it('stops before the next set’s first rally when the breaks were cut, and starts after the last one before', () => {
+    const every = [rally(90, 95), rally(100, 110), rally(300, 320), rally(326, 330)];
+    expect(span(every.slice(1, 3), false, 600, every)).toEqual({ start: 98, end: 324 });
+    expect(span(every.slice(1, 3), false, 600, [rally(97, 99), ...every.slice(1)])).toEqual({ start: 99, end: 324 });
+  });
 });

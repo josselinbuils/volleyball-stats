@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { loadBall3d } from '@/lib/ball3d';
 import { clock } from '@/lib/format';
-import { match, versioned } from '@/lib/match';
+import { match, rallies as every, versioned } from '@/lib/match';
 import { loadScene, sceneColors } from '@/lib/scene3d';
 import { seek, togglePlay, usePlayer, useVideoTime } from '@/lib/player';
 import { useSet } from '@/lib/sets';
@@ -48,7 +48,7 @@ function VrControls({ scene, act }: { scene: Scene; act: { current: (action: VrA
   const { video } = usePlayer();
   const { set, rallies } = useSet();
   const { entries, at, step } = useWatchList();
-  const span = useMemo(() => allowed(rallies, set === null, match.duration), [rallies, set]);
+  const span = useMemo(() => allowed(rallies, set === null, match.duration, every), [rallies, set]);
   const time = Math.min(span.end, Math.max(span.start, useVideoTime(Math.floor)));
   const [playing, setPlaying] = useState(!!video && !video.paused);
   useEffect(() => {
