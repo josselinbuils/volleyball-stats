@@ -111,7 +111,7 @@ The app's "Site" tab (on the list, `#site`, `server.py`, `SiteTab.tsx` in `app.j
   "Code des pages (tous les matchs)". Ticked alone it goes up alone (`matches --all outputs/matches --code`, seconds);
   any match's upload takes it too, so its box is ticked and locked while a match is;
 - runs, as jobs that outlive the server, "Mettre à jour" the matches ticked in the list, late or new ones only (an up-to-date
-  one's box is off), at first the newest, "Tout sélectionner" ticking every late or new one ("Tout mettre à jour" when all are, "Tout mettre en ligne" if a new one is among them: `matches --all outputs/matches [--only MATCH ...]`, recording each upload as the review does: each page as the upload began, a change made while it runs left late),
+  one's box is off), at first the newest, "Tout sélectionner" ticking every late or new one ("Mettre à jour" when all are, "Mettre en ligne" if a new one is among them; while a backup, a check or a download runs, a line under the button says what it waits for: `matches --all outputs/matches [--only MATCH ...]`, recording each upload as the review does: each page as the upload began, a change made while it runs left late),
   "Mettre en ligne" once a new one is ticked: the review's first-upload choice asked first for those without one
   (`HostChoice`, `server.first_upload`: their `publish.json` written if missing), the video copies missing made in the job
   before the mirror (a "copies" stage per match, hours on a 4K match),

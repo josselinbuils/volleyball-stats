@@ -373,6 +373,8 @@ export function SiteTab() {
   const hosting = doing === 'host' || !!state?.hosting?.running;
   // A job on the server (a copy, its check, a pull, an upload) or an action here: another waits.
   const serverBusy = running || doing !== null;
+  // What an update ready to go waits for, said under its button.
+  const waitsFor = !saved || hosting || !(chosen.length || codeAlone) ? null : state?.backup?.running ? 'backup' : state?.verify?.running ? 'verify' : pulling ? 'pull' : null;
   const pick = (name: string, on: boolean) =>
     setPicked((p) => {
       const next = new Set(p);
@@ -668,6 +670,7 @@ export function SiteTab() {
               </Button>
             )}
           </div>
+          {waitsFor && <p className="text-muted-foreground">{t(`server.waits.${waitsFor}`)}</p>}
           {hostError && <ErrorNote {...hostError} />}
           <JobLine job={state.hosting} running={t('server.hosting')} />
         </Card>
