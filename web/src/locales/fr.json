@@ -2235,6 +2235,8 @@
     "open": "Exercices",
     "caption": "À faire à l'entraînement.",
     "key": "Le point clé :",
+    "play": "Voir l'exercice",
+    "stop": "Arrêter",
     "players_one": "{{count}} joueur",
     "players_other": "{{count}} joueurs ou plus",
     "legend": {

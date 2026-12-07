@@ -1,12 +1,14 @@
-import { useState } from 'react';
-import { ChevronRight, Dumbbell } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ChevronRight, Dumbbell, Lightbulb, Pause, Play, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Cause } from '@/components/Coach/helpers/coach';
 import { Glyph } from '@/components/Coach/CourtMarks';
 import { Button } from '@/components/ui/button';
+import { Tip } from '@/components/Tip';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { DRILLS, SKILLS, drillsOf, type At, type Diagram, type Drill } from '@/components/Drills/helpers/drills';
+import { beats, type Beat } from '@/components/Drills/helpers/motion';
 import { cn } from '@/lib/utils';
 
 // A player's dot and the feeder's square, half their size, an arrowhead's length and half width, in metres.
@@ -33,9 +35,67 @@ function Arrow({ from, to, at, ball }: { from: At; to: At; at: At[]; ball?: bool
   );
 }
 
-/** The whole court seen from the side, the trained side on the left, one unit a metre. */
-export function DrillCourt({ diagram: d }: { diagram: Diagram }) {
+// The pause between two beats and after the last, in seconds.
+const BREATH = 0.25;
+const HOLD = 1.2;
+
+const lerp = (a: At, b: At, p: number): At => [a[0] + (b[0] - a[0]) * p, a[1] + (b[1] - a[1]) * p];
+const ease = (p: number) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
+
+/** Seconds since `on` turned true, a frame at a time; 0 while off. */
+function useClock(on: boolean) {
+  const [time, setTime] = useState(0);
+  useEffect(() => {
+    if (!on) {
+      setTime(0);
+      return;
+    }
+    const start = performance.now();
+    let frame = requestAnimationFrame(function tick(now) {
+      setTime((now - start) / 1000);
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [on]);
+  return time;
+}
+
+/** Where the drill stands at `time` (looping): the beat playing, how far through it (eased), or the hold after the last. */
+function moment(all: Beat[], time: number) {
+  const loop = all.reduce((sum, b) => sum + b.seconds + BREATH, 0) + HOLD;
+  let left = time % loop;
+  for (let k = 0; k < all.length; k++) {
+    if (left < all[k].seconds) {
+      return { beat: k, p: ease(left / all[k].seconds) };
+    }
+    left -= all[k].seconds;
+    if (left < BREATH) {
+      return { beat: k, p: 1 };
+    }
+    left -= BREATH;
+  }
+  return { beat: all.length, p: 1 };
+}
+
+/** The whole court seen from the side, the trained side on the left, one unit a metre; `playing`, the drill played: the
+ * balls flying their paths and the players running theirs, a beat after another (`beats`). */
+export function DrillCourt({ diagram: d, playing = false }: { diagram: Diagram; playing?: boolean }) {
   const at = [...d.players, ...(d.feeders ?? [])];
+  const all = useMemo(() => beats(d), [d]);
+  const time = useClock(playing && all.length > 0);
+  const now = playing && all.length ? moment(all, time) : null;
+  const runs = d.runs ?? [];
+  const beatOf = (kind: 'balls' | 'runs', k: number) => all.findIndex((b) => b[kind].includes(k));
+  // Each run's runner once it has started, unless a later run of the same player has.
+  const runners = now
+    ? runs.flatMap(([from, to], r) => {
+        const beat = beatOf('runs', r);
+        const later = runs.some(([other], o) => o !== r && other[0] === from[0] && other[1] === from[1] && beatOf('runs', o) > beat && beatOf('runs', o) <= now.beat);
+        return beat > now.beat || later ? [] : [{ from, at: beat === now.beat ? lerp(from, to, now.p) : to }];
+      })
+    : [];
+  const flying = now && now.beat < all.length && now.p < 1 ? all[now.beat].balls.map((b) => lerp(d.balls![b][0], d.balls![b][1], now.p)) : [];
+  const left = (p: At) => runners.some(({ from }) => from[0] === p[0] && from[1] === p[1]);
   return (
     <svg aria-hidden viewBox="-10.5 -5 21 10" className="block h-auto w-full">
       <rect x={-9} y={-4.5} width={18} height={9} className="fill-court" />
@@ -47,17 +107,26 @@ export function DrillCourt({ diagram: d }: { diagram: Diagram }) {
         <rect key={k} x={x} y={y} width={w} height={h} rx={0.3} fill="var(--primary)" opacity={0.22} />
       ))}
       <line x1={0} x2={0} y1={-5} y2={5} stroke="var(--muted-foreground)" strokeWidth={3} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-      {d.runs?.map(([from, to], k) => (
-        <Arrow key={k} from={from} to={to} at={at} />
-      ))}
-      {d.balls?.map(([from, to], k) => (
-        <Arrow key={k} from={from} to={to} at={at} ball />
-      ))}
+      <g opacity={now ? 0.45 : 1} className="transition-opacity">
+        {d.runs?.map(([from, to], k) => (
+          <Arrow key={k} from={from} to={to} at={at} />
+        ))}
+        {d.balls?.map(([from, to], k) => (
+          <Arrow key={k} from={from} to={to} at={at} ball />
+        ))}
+      </g>
       {d.players.map(([x, y], k) => (
-        <circle key={k} cx={x} cy={y} r={DOT} fill="var(--primary)" stroke="var(--background)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+        <circle key={k} cx={x} cy={y} r={DOT} fill="var(--primary)" stroke="var(--background)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" opacity={left([x, y]) ? 0.3 : 1} />
       ))}
       {d.feeders?.map(([x, y], k) => (
         <rect key={k} x={x - DOT} y={y - DOT} width={2 * DOT} height={2 * DOT} rx={0.1} fill="var(--foreground)" stroke="var(--background)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+      ))}
+      {runners.map(({ at: [x, y] }, k) => (
+        <circle key={k} cx={x} cy={y} r={DOT} fill="var(--primary)" stroke="var(--background)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+      ))}
+      {/* The ball grows at the top of its flight. */}
+      {flying.map(([x, y], k) => (
+        <circle key={k} cx={x} cy={y} r={0.3 + 0.18 * Math.sin(Math.PI * (now?.p ?? 0))} fill="#fbbf24" stroke="#78350f" strokeWidth={1.2} vectorEffect="non-scaling-stroke" />
       ))}
     </svg>
   );
@@ -87,19 +156,55 @@ function Legend() {
   );
 }
 
+const STILL = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 function DrillItem({ drill }: { drill: Drill }) {
   const { t } = useTranslation();
   const text = (part: string) => t(`drills.items.${drill.id}.${part}`);
+  const moves = useMemo(() => beats(drill.diagram).length > 0, [drill.diagram]);
+  // Played while a mouse is over the card (unless motion is reduced), or from its button, a tap on a touch screen.
+  const [over, setOver] = useState(false);
+  const [on, setOn] = useState(false);
+  const playing = moves && (on || over);
   return (
-    <li className="grid content-start gap-2 rounded-lg border bg-card px-3 py-2.5">
-      <span className="flex items-baseline justify-between gap-2">
+    <li
+      className="grid content-start gap-2.5 rounded-xl border bg-card p-3 shadow-xs"
+      onPointerEnter={(e) => e.pointerType === 'mouse' && !STILL && setOver(true)}
+      onPointerLeave={() => setOver(false)}
+    >
+      <span className="flex items-start justify-between gap-2">
         <b className="font-semibold">{text('name')}</b>
-        <span className="shrink-0 text-xs text-muted-foreground">{t('drills.players', { count: drill.players })}</span>
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+          <Users aria-hidden className="size-3" />
+          {t('drills.players', { count: drill.players })}
+        </span>
       </span>
-      <DrillCourt diagram={drill.diagram} />
-      <p className="m-0">{text('how')}</p>
-      <p className="m-0 text-muted-foreground">
-        <span className="font-medium text-foreground">{t('drills.key')}</span> {text('key')}
+      <div className="relative overflow-hidden rounded-md">
+        <DrillCourt diagram={drill.diagram} playing={playing} />
+        {moves && (
+          <Tip label={t(playing ? 'drills.stop' : 'drills.play')}>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label={t(playing ? 'drills.stop' : 'drills.play')}
+              aria-pressed={playing}
+              onClick={() => {
+                setOn(!playing);
+                setOver(false);
+              }}
+              className="absolute right-1.5 bottom-1.5 size-8 rounded-full bg-background/85 shadow-sm backdrop-blur"
+            >
+              {playing ? <Pause aria-hidden /> : <Play aria-hidden className="translate-x-px" />}
+            </Button>
+          </Tip>
+        )}
+      </div>
+      <p className="m-0 text-sm leading-relaxed">{text('how')}</p>
+      <p className="m-0 flex gap-2 rounded-md bg-primary/8 px-2.5 py-2 text-sm leading-relaxed">
+        <Lightbulb aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+        <span>
+          <span className="font-semibold">{t('drills.key')}</span> {text('key')}
+        </span>
       </p>
     </li>
   );

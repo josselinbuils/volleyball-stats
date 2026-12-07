@@ -218,7 +218,9 @@ function Play({ level, best, onDone, onAgain, onBack }: { level: Level; best: nu
   usePhoneScreen();
   // The whole game in sight, its answers under the court included.
   const screen = useRef<HTMLDivElement>(null);
-  useEffect(() => screen.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), []);
+  useEffect(() => {
+    screen.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, []);
 
   const start = (r: Round) => {
     clock.current = { t: 0, last: 0, asked: 0 };

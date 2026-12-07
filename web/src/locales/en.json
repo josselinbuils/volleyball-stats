@@ -2235,6 +2235,8 @@
     "open": "Drills",
     "caption": "For training.",
     "key": "Key point:",
+    "play": "Play the drill",
+    "stop": "Stop",
     "players_one": "{{count}} player",
     "players_other": "{{count}} players or more",
     "legend": {

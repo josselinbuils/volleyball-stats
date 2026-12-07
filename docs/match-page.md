@@ -140,7 +140,10 @@ browser holds the video password's key.
 
 The drills (`components/Drills/helpers/drills.ts`, texts in `drills.items`, all listed on the list's Apprendre tab): 2-3 per skill the coach's corner names
 (serve, reception, set, attack, block, defence, free balls, faults, balls left), each with the fewest players it needs,
-a short how-to, its key point and a court diagram (players, the feeder, the balls dashed, the runs, the targets). The coach's
+a short how-to, its key point (a lit box) and a court diagram (players, the feeder, the balls dashed, the runs, the targets).
+The diagram plays the drill while a mouse is over its card (not with reduced motion) or from its play button, a tap on a phone:
+the ball flies each path in turn and the players run theirs, a run with the ball it meets, or just before the ball it
+starts (`helpers/motion.ts`'s `beats`), in a loop. The coach's
 "what cost the most points" cards open them from their last row (`DrillsButton`'s `row`), "Mon match" from a button; written by Claude, checked by the owner (6 Dec).
 
 The list's Saison tab shows only with the video password's key (`Matches.tsx`: a stored key, checked with a request to up to
