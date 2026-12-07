@@ -691,6 +691,15 @@ def reports(match: Path) -> list[dict]:
     return sorted(found.values(), key=lambda r: r.get("time") or 0)
 
 
+def reports_left(match: Path) -> list[str]:
+    """The keys of the viewers' reports about `match` (`reports`) that no answer of its review handled yet."""
+    found = reports(match)
+    if not found:
+        return []
+    done = {k for e in log_of(match) if str(e.get("id", "")).startswith("report:") for k in str(e["id"]).removeprefix("report:").split("+")}
+    return [r["key"] for r in found if r["key"] not in done]
+
+
 # Over this long between two touches, in seconds, one is often missing (first match, before the review: 10 of 14 hid one).
 GAP_S = 2.5
 # A team's six players serve in turn: under this many turns apart, it is not the same player's turn.

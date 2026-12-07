@@ -15,9 +15,9 @@ const EXTENSIONS = ['', '.ts', '.tsx', '/index.ts', '/index.tsx'];
 // The app's own modules, by their path under src/: only review-app.js and app.js load them.
 const LOCAL = [
   /^components\/(Review|Setup|Progress)\//,
-  /^components\/(AppMatches|SiteTab|Tasks|Behind|NewReports|Update|ExportSite|VideoPassword|NetlifyCard)\.tsx$/,
+  /^components\/(AppMatches|SiteTab|Tasks|Behind|ReportsNotice|Update|ExportSite|VideoPassword|NetlifyCard)\.tsx$/,
   /^(reviewApp|appPanel)\.tsx$/,
-  /^lib\/(review|tasks|openMatch|remoteMatches|sheet|pageErrors|keys)\.ts$/,
+  /^lib\/(review|reports|tasks|openMatch|remoteMatches|sheet|pageErrors|keys)\.ts$/,
 ];
 // An import or a re-export, and its source: type-only ones load nothing.
 const IMPORT = /^\s*(?:import|export)\s+(type\s+)?(?:([^'";]*?)\s+from\s+)?['"]([^'"]+)['"]/gm;

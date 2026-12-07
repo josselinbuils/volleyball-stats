@@ -345,9 +345,10 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
 - The app fetches it every 10 minutes while it runs (`feedback.watch`, in the list's and a match's server: a restart on
   another match waits out the 10 minutes), the review's "Charger les signalements" at once (`feedback.fetch_all`, every
   hosting the matches' publish.json name): each copied to `outputs/feedback/feedback-DATE.log` (the review reads every
-  `outputs/feedback/*.log`), then emptied online. The reports new to a match wait in `outputs/feedback/new.json` until its
-  review loads: the page shows a notice with each match's count ("Ouvrir", "Afficher" on the open match, its questions
-  loaded again by the timer) and, once allowed at the first click on it, a system notification when more come; `uv run python -m volleyball_stats.feedback LOG` lists a
+  `outputs/feedback/*.log`, the last fetch's time in `fetched.json`), then emptied online. A match's reports no answer
+  handled yet (`review_questions.reports_left`, app.py's `/app/reports`, read every minute) show on its card in the list
+  and in a notice of the review (the other matches' with "Ouvrir", the open one's come since it loaded with "Afficher"),
+  and those come while a page is open in a system notification (allowed at the first click on the page); `uv run python -m volleyball_stats.feedback LOG` lists a
   log's reports.
 - Test the report endpoint without writing to that log (it holds viewers' reports): a GET writes an empty line too, which
   `feedback.read` skips.

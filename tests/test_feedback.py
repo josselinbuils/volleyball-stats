@@ -130,8 +130,7 @@ class TestFetchAll:
         # One hosting, fetched once; the same reports again are not new.
         assert fetched == [("root@h:/srv/site/", "k")]
         assert feedback.fetch_all(tmp_path) == {}
-        feedback.seen(tmp_path, "other")
-        assert feedback.news(tmp_path)["matches"] == {"new_name": ["a"]}
+        assert feedback.last_fetch(tmp_path) > 0
 
     def test_fetches_nothing_without_a_hosting(self, tmp_path, monkeypatch):
         from volleyball_stats import feedback
@@ -169,11 +168,11 @@ def test_a_report_sent_while_a_fetch_copies_the_log_stays_online(tmp_path, monke
     assert got.read_text(encoding="utf-8") == "copied\n" and online.read_text(encoding="utf-8") == "later\n"
 
 
-def test_a_bad_time_in_the_news_never_stops_the_watch(tmp_path, monkeypatch):
+def test_a_bad_time_of_the_last_fetch_never_stops_the_watch(tmp_path, monkeypatch):
     from volleyball_stats import feedback
 
     (tmp_path / "feedback").mkdir()
-    (tmp_path / "feedback" / feedback.NEW).write_text(json.dumps({"at": "yesterday"}), encoding="utf-8")
+    (tmp_path / "feedback" / feedback.FETCHED).write_text(json.dumps({"at": "yesterday"}), encoding="utf-8")
     waits = []
 
     def sleep(seconds):
@@ -184,3 +183,18 @@ def test_a_bad_time_in_the_news_never_stops_the_watch(tmp_path, monkeypatch):
     with pytest.raises(KeyboardInterrupt):
         feedback.watch(tmp_path)
     assert waits == [0.0]
+
+
+def test_the_reports_left_are_those_no_answer_handled(tmp_path):
+    from volleyball_stats import files, review_questions
+
+    match = tmp_path / "matches" / "m"
+    match.mkdir(parents=True)
+    (tmp_path / "feedback").mkdir()
+    reports = [{"id": "a", "match": "m", "time": 1.0}, {"id": "b", "match": "m", "time": 2.0}, {"id": "c", "match": "other", "time": 3.0}]
+    (tmp_path / "feedback" / "feedback-1.log").write_text("".join(json.dumps({"received": "t", "report": json.dumps(r)}) + "\n" for r in reports), encoding="utf-8")
+    keys = review_questions.reports_left(match)
+
+    assert len(keys) == 2
+    (match / files.ANSWERS).write_text(json.dumps({"log": [{"id": f"report:{keys[0]}", "choice": "report"}]}), encoding="utf-8")
+    assert review_questions.reports_left(match) == keys[1:]

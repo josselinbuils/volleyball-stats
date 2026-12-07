@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, CircleOff, CirclePause, HelpCircle, Keyboard, ListChecks, LoaderCircle, Maximize, Minimize, PenLine, Scissors, Undo2, UserX, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
@@ -6,7 +6,7 @@ import { explain, type Explained } from '@/lib/errors';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Behind } from '@/components/Behind';
-import { NewReports } from '@/components/NewReports';
+import { ReportsNotice } from '@/components/ReportsNotice';
 import { ClubBar } from '@/components/ClubBar';
 import { matchTitle } from '@/components/Header/helpers/title';
 import { Swatch } from '@/components/Swatch';
@@ -227,6 +227,8 @@ export function Review({
   const open = questions.filter((q) => q.kind !== 'report' && !(q.kind === 'merge' && (q.choices.some(allMarked) || sameName(at(q, 0), at(q, 1), nameOf))));
   const question = open[0];
   const reports = unwarnedReports(questions.filter((q) => q.kind === 'report'));
+  // The viewers' reports this page loaded, by key: those come since are offered to show.
+  const shownReports = useMemo(() => new Set(initial.filter((q) => q.kind === 'report').flatMap((q) => q.id.replace(/^report:/, '').split('+'))), [initial]);
   // Rallies whose corrections are not saved yet: leaving saves them first.
   const [unsaved, setUnsaved] = useState(0);
   const flush = useRef<(() => Promise<boolean>) | null>(null);
@@ -778,7 +780,7 @@ export function Review({
         <Conflicts conflicts={conflicts} width={width} height={height} players={current} nameOf={nameOf} onSplit={split} />
         {!full && failed}
         <Behind />
-        <NewReports mayLeave={mayLeave} />
+        <ReportsNotice shown={shownReports} mayLeave={mayLeave} />
         {elsewhere && <Elsewhere claim={elsewhere} onKept={() => setElsewhere(null)} />}
         {failure && (
           <RunFailure

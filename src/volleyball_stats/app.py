@@ -1085,9 +1085,11 @@ def handle(
             if route == "first":
                 return reply(first_steps.state(OUTPUTS, listed()))
             if route == "reports":
-                # The viewers' reports fetched (`feedback.watch`) and not yet seen in their match's review.
-                found = feedback.news(OUTPUTS).get("matches") or {}
-                return reply([{"name": name, "count": len(ids), "teams": teams_of(name)} for name, ids in sorted(found.items())])
+                from volleyball_stats.review_questions import reports_left
+
+                # The viewers' reports (`feedback.watch` fetches them) no review handled yet, by match.
+                found = {match.name: keys for match in sorted(MATCHES.glob("*/")) if (keys := reports_left(match))}
+                return reply([{"name": name, "keys": keys, "teams": teams_of(name)} for name, keys in found.items()])
             if route == "tasks":
                 return reply(tasks(review(), open_match))
             if route == "doctor":

@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
-import { LoaderCircle } from 'lucide-react';
+import { Flag, LoaderCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { JobProgress } from '@/components/JobProgress';
 import { ListPage, ListTabs, MatchCards, useListTab, type ListTab, type ListedMatch, type MatchList } from '@/components/Matches';
 import { Tasks, taskLabel } from '@/components/Tasks';
 import { Behind } from '@/components/Behind';
-import { NewReports } from '@/components/NewReports';
 import { ProgressTab } from '@/components/Progress/Progress';
 import { Season } from '@/components/Season/Season';
 import { seasonTeams } from '@/components/Season/helpers/season';
@@ -14,6 +13,7 @@ import { Setup } from '@/components/Setup/Setup';
 import { SiteTab } from '@/components/SiteTab';
 import { openMatch, pullMatch } from '@/lib/openMatch';
 import { withRemote } from '@/lib/remoteMatches';
+import { useReports } from '@/lib/reports';
 import { useTasks } from '@/lib/tasks';
 
 type View = 'matches' | 'season' | 'progress' | 'site';
@@ -35,6 +35,8 @@ export function AppMatches({ matches: here, club, first }: MatchList) {
   const listed = matches.filter((m) => m.ready || m.remote || m.missing);
   // The app's tasks: a match's own shows on its card.
   const tasks = useTasks();
+  // The viewers' reports left to handle show on their match's card.
+  const reports = useReports();
   const [opening, setOpening] = useState<string | null>(null);
   const [failed, setFailed] = useState<'open' | 'pull' | 'busy' | null>(null);
   const tabs: ListTab<View>[] = [
@@ -61,7 +63,6 @@ export function AppMatches({ matches: here, club, first }: MatchList) {
         note={failed && <ErrorNote text={t({ pull: 'matches.pullFailed', busy: 'error.busy', open: 'matches.openFailed' }[failed])} log={failed !== 'busy'} className="mt-1 text-sm" />}
       >
         <Behind />
-        <NewReports />
         {/* The first-run's review step opens the newest match analysed. */}
         <Setup first={first} onReview={ready && (() => open(ready.path))} reviewing={!!ready && opening === ready.path} />
         <ListTabs tabs={tabs} value={view} onChange={setView} />
@@ -83,6 +84,7 @@ export function AppMatches({ matches: here, club, first }: MatchList) {
               const busy = opening === m.path;
               const task = tasks.find((x) => x.running && x.match === m.path);
               const clickable = (m.ready || m.remote) && opening === null;
+              const reported = reports?.find((r) => r.name === m.path)?.keys.length ?? 0;
               return {
                 clickable,
                 busy,
@@ -101,6 +103,12 @@ export function AppMatches({ matches: here, club, first }: MatchList) {
                       <JobProgress label={taskLabel(t, task)} fraction={task.fraction ?? null} left={task.left} battery={task.battery} task={task.id} className="mt-1">
                         {taskLabel(t, task)}
                       </JobProgress>
+                    )}
+                    {reported > 0 && (
+                      <span className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-destructive">
+                        <Flag aria-hidden className="size-3.5 shrink-0" />
+                        {t('reports.count', { count: reported })}
+                      </span>
                     )}
                     {m.due && !m.remote && (
                       <span className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground">

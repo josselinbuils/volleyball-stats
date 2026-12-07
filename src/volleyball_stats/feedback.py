@@ -21,12 +21,10 @@ from volleyball_stats.matches import PUBLISH, ssh_options
 EVERY_S = 10 * 60
 # A hosting's copy or emptying of its log stops after this many seconds: a stalled connection never holds the fetch.
 FETCH_S = 120
-# In outputs/feedback: the reports fetched and not yet seen in their match's review, by match ("matches", ids), and the last
-# fetch's time ("at").
-NEW = "new.json"
-# One fetch at a time (the timer's and the user's), and one change of NEW: marking a match seen waits for no fetch.
+# In outputs/feedback: the last fetch's time ("at"), for a server started again to wait out the rest of EVERY_S.
+FETCHED = "fetched.json"
+# One fetch at a time (the timer's and the user's).
 fetching = threading.Lock()
-writing = threading.Lock()
 
 
 def merge(report: dict, later: dict) -> dict:
@@ -107,28 +105,24 @@ def fetch(folder: Path, upload: str, key: str) -> Path | None:
     return target
 
 
-def news(outputs: Path) -> dict:
-    """NEW's content: {"at": time of the last fetch, "matches": {match: [report ids]}}."""
+def said(report: dict) -> str:
+    """What tells a report from another: its `id`, or when and where it was sent for one without (an older page's)."""
+    return str(report.get("id") or f"{report.get('received')}:{report.get('time')}")
+
+
+def last_fetch(outputs: Path) -> float:
+    """When the hostings' reports were last fetched (`fetch_all`), 0 if never."""
     try:
-        found = json.loads((outputs / "feedback" / NEW).read_text(encoding="utf-8"))
-        return found if isinstance(found, dict) else {}
-    except (OSError, ValueError):
-        return {}
-
-
-def seen(outputs: Path, name: str) -> None:
-    """The new reports of the match `name` seen: its review shows them."""
-    with writing:
-        found = news(outputs)
-        if name in found.get("matches", {}):
-            del found["matches"][name]
-            files.write_text(outputs / "feedback" / NEW, json.dumps(found) + "\n")
+        at = json.loads((outputs / "feedback" / FETCHED).read_text(encoding="utf-8")).get("at")
+    except (OSError, ValueError, AttributeError):
+        return 0.0
+    return float(at) if isinstance(at, (int, float)) and math.isfinite(at) else 0.0
 
 
 def fetch_all(outputs: Path) -> dict[str, int]:
-    """Every hosting's reports (the publish.json of the matches in `outputs`) fetched (`fetch`), those of a match there added
-    to its new ones (NEW, by the name it has now: a report may carry a former one); how many each match got. Those fetched
-    before a hosting fails are counted: `fetch` empties the log online."""
+    """Every hosting's reports (the publish.json of the matches in `outputs`) fetched (`fetch`); how many new ones each match
+    there got, by the name it has now (a report may carry a former one): a report's details sent after its flag is not
+    new. Those fetched before a hosting fails are counted: `fetch` empties the log online."""
     with fetching:
         hostings, names = set(), {}
         for match in sorted((outputs / "matches").glob("*/")):
@@ -142,33 +136,30 @@ def fetch_all(outputs: Path) -> dict[str, int]:
                 hostings.add((config["upload"], config["key"]))
         if not hostings:
             return {}
+        folder = outputs / "feedback"
+        known = {said(r) for log in folder.glob("*.log") for r in read(log)}
         logs: list[Path] = []
         got: dict[str, int] = {}
         try:
             for upload, key in sorted(hostings):
-                log = fetch(outputs / "feedback", upload, key)
+                log = fetch(folder, upload, key)
                 if log:
                     logs.append(log)
         finally:
-            with writing:
-                found = news(outputs)
-                known = found.get("matches") if isinstance(found.get("matches"), dict) else {}
-                for report in (r for log in logs for r in read(log)):
-                    name = names.get(str(report.get("match")))
-                    said = str(report.get("id") or f"{report.get('received')}:{report.get('time')}")
-                    if name and said not in known.setdefault(name, []):
-                        known[name].append(said)
-                        got[name] = got.get(name, 0) + 1
-                (outputs / "feedback").mkdir(parents=True, exist_ok=True)
-                files.write_text(outputs / "feedback" / NEW, json.dumps({"at": time.time(), "matches": {k: v for k, v in known.items() if v}}) + "\n")
+            for report in (r for log in logs for r in read(log)):
+                name = names.get(str(report.get("match")))
+                if name and said(report) not in known:
+                    known.add(said(report))
+                    got[name] = got.get(name, 0) + 1
+            folder.mkdir(parents=True, exist_ok=True)
+            files.write_text(folder / FETCHED, json.dumps({"at": time.time()}) + "\n")
         return got
 
 
 def watch(outputs: Path, got=lambda found: None) -> None:
     """Fetches every EVERY_S (`fetch_all`), the first once EVERY_S passed since the last (a server started again fetches
     none at once), telling `got` what came; a failure (offline) waits for the next."""
-    at = news(outputs).get("at")
-    time.sleep(max(0.0, (at if isinstance(at, (int, float)) else 0) + EVERY_S - time.time()))
+    time.sleep(max(0.0, last_fetch(outputs) + EVERY_S - time.time()))
     while True:
         try:
             found = fetch_all(outputs)

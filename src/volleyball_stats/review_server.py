@@ -880,8 +880,6 @@ class Review:
         self.follow()
         if self.taken():
             try:
-                # The page shows this match's new reports.
-                feedback.seen(self.outputs, self.match.name)
                 data = self.review_data()
             finally:
                 self.lock.release()

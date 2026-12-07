@@ -228,9 +228,11 @@
     "haikyu": "Haikyu!!"
   },
   "matchTitle": "Match {{one}} vs {{two}}",
-  "newReports": {
-    "count_one": "{{count}} new report",
-    "count_other": "{{count}} new reports",
+  "reports": {
+    "count_one": "{{count}} report",
+    "count_other": "{{count}} reports",
+    "new_one": "{{count}} new report",
+    "new_other": "{{count}} new reports",
     "show": "Show",
     "open": "Open"
   },
