@@ -5,10 +5,9 @@ import { ErrorNote } from '@/components/ErrorNote';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { clock, useFormat } from '@/lib/format';
-import { groupName, match } from '@/lib/match';
+import { groupName, match, rallies } from '@/lib/match';
 import { usePlayer } from '@/lib/player';
 import { clipLabel, matchTime, rallyReported } from '@/lib/playlist';
-import { useSet } from '@/lib/sets';
 import { cn } from '@/lib/utils';
 import { Tip } from '@/components/Tip';
 
@@ -42,7 +41,6 @@ export function Feedback({ inline = false, className }: { inline?: boolean; clas
   const { t } = useTranslation();
   const f = useFormat();
   const { playlist, video } = usePlayer();
-  const { rallies } = useSet();
   const clip = playlist?.clips[playlist.at];
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<(typeof KINDS)[number]>('player');
@@ -73,7 +71,8 @@ export function Feedback({ inline = false, className }: { inline?: boolean; clas
   };
   const flag = () => {
     const time = Math.round((video?.currentTime ?? 0) * 100) / 100;
-    // The rally the review files it under (review_questions.report_question), with the moment itself.
+    // The rally the review files it under (review_questions.report_question), with the moment itself: among the whole
+    // match's, the video playing on past the set picked.
     const rally = rallyReported(rallies, time);
     const shown = playlist && clip ? `${playlist.title(t)} · ${clipLabel(clip, t, f, (g) => groupName(t, g))}` : rally ? `${t('rally', { n: rally.i + 1 })} · ${clock(time)}` : clock(time);
     const report: Report = {
