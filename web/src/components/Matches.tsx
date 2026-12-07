@@ -4,6 +4,7 @@ import { Card } from '@/components/ui/card';
 import { Tabs } from '@/components/Tabs';
 import type { Due } from '@/components/Update';
 import type { FirstState } from '@/components/Setup/helpers/setup';
+import { Chips } from '@/components/Chips';
 import { ClubBar } from '@/components/ClubBar';
 import { DrillList } from '@/components/Drills/Drills';
 import { Game } from '@/components/Game/Game';
@@ -182,6 +183,44 @@ export function MatchCards({ matches, state }: { matches: ListedMatch[]; state?:
   );
 }
 
+const TEAM = 'volleyball-stats-team';
+
+/** The cards, with a chip per club team ("ASPOM 1", "ASPOM 2") to keep its matches when the list has two or more of
+ * them; the pick remembered on this browser. */
+function TeamMatches({ matches, club }: { matches: ListedMatch[]; club?: string[] | null }) {
+  const { t } = useTranslation();
+  const teams = (club ?? []).filter((name) => matches.some((m) => m.teams?.some((team) => team.name === name))).sort((a, b) => a.localeCompare(b));
+  const [picked, setPicked] = useState(() => {
+    try {
+      return localStorage.getItem(TEAM) ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const team = teams.length > 1 && teams.includes(picked) ? picked : '';
+  const pick = (name: string) => {
+    setPicked(name);
+    try {
+      localStorage.setItem(TEAM, name);
+    } catch {
+      // Storage blocked: the pick lasts until the page closes.
+    }
+  };
+  return (
+    <>
+      {teams.length > 1 && (
+        <Chips
+          label={t('matches.team')}
+          value={team || 'all'}
+          onChange={(v) => pick(v === 'all' ? '' : v)}
+          options={[{ value: 'all', label: t('matches.allTeams') }, ...teams.map((name) => ({ value: name, label: name }))]}
+        />
+      )}
+      <MatchCards matches={team ? matches.filter((m) => m.teams?.some((x) => x.name === team)) : matches} />
+    </>
+  );
+}
+
 /** Whether this browser holds the videos' password, which the season needs (the owner's rule): at once from its key, then
  * as the server tells (`keyOpens`). */
 function useVideoKey(matches: ListedMatch[]): [boolean, (open: boolean) => void] {
@@ -239,7 +278,7 @@ export function Matches({ matches, club }: MatchList) {
           <DrillList />
         </Game>
       ) : (
-        <MatchCards matches={matches} />
+        <TeamMatches matches={matches} club={club?.teams} />
       )}
     </ListPage>
   );

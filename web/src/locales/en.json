@@ -1043,6 +1043,8 @@
     "vrNote": "Left stick: push to aim, release to go there. Right stick: turn. Trigger: play, pause, or aim at the buttons on the left hand."
   },
   "matches": {
+    "team": "The team",
+    "allTeams": "All",
     "heading": "Stats",
     "loading": "Loading the matches…",
     "sections": "List sections",
@@ -1296,7 +1298,11 @@
     "late": "Late",
     "notOnline": "Not online",
     "putAllOnline": "Put online",
-    "waits": {"backup": "Waits for the backup to end.", "verify": "Waits for the check to end.", "pull": "Waits for the download to end."},
+    "waits": {
+      "backup": "Waits for the backup to end.",
+      "verify": "Waits for the check to end.",
+      "pull": "Waits for the download to end."
+    },
     "putOnline_one": "Put {{count}} match online",
     "putOnline_other": "Put {{count}} matches online",
     "pickAll": "Select all",
@@ -2234,26 +2240,33 @@
   "drills": {
     "open": "Drills",
     "caption": "For training.",
+    "captionHome": "For training or at home.",
     "key": "Key point:",
     "play": "Play the drill",
     "stop": "Stop",
+    "count": "You are",
+    "anyCount": "Any number",
+    "none_one": "No drill alone.",
+    "none_other": "No drill for {{count}}.",
     "players_one": "{{count}} player",
     "players_other": "{{count}} players or more",
+    "home": "Alone, at home",
     "legend": {
       "player": "Player",
       "feeder": "Feeder",
       "ball": "Ball",
       "run": "Run",
-      "zone": "Target"
+      "zone": "Target",
+      "wall": "Wall"
     },
     "skills": {
-      "serve": "Serving",
-      "attack": "Attacking",
-      "defense": "Defence",
+      "serve": "Serve",
       "reception": "Reception",
       "set": "Setting",
+      "attack": "Attack",
+      "block": "Block",
+      "defense": "Defence",
       "relance": "Free balls",
-      "block": "Blocking",
       "fault": "Playing faults",
       "missed": "Balls left"
     },
@@ -2362,21 +2375,36 @@
         "name": "No ball on the floor",
         "how": "A 3 v 3 where a ball that lands untouched counts two points.",
         "key": "go for every ball, even a lost one."
+      },
+      "homeToss": {
+        "name": "Serve toss",
+        "how": "Toss the ball as for a serve, without hitting it, and let it drop: it should land on a mark on the floor, in front of your front foot.",
+        "key": "a low toss, always to the same spot."
+      },
+      "homeWallDigs": {
+        "name": "Wall digs",
+        "how": "Three metres from a wall, bump the ball against it, above 2 m, for as long as you can.",
+        "key": "arms straight and still: the legs give the power."
+      },
+      "homeWallSets": {
+        "name": "Wall sets",
+        "how": "Two metres from a wall, keep setting the ball high against it, above your head.",
+        "key": "take the ball above your forehead, hands shaped as a triangle."
+      },
+      "homeWallHits": {
+        "name": "Wall hits",
+        "how": "Outside or in a garage: hit the ball down to the floor in front of the wall; it bounces off the wall and back to you: hit it again.",
+        "key": "hit the top of the ball with an open hand, snapping the wrist."
+      },
+      "homeBlockSteps": {
+        "name": "Block footwork",
+        "how": "Facing a wall as if it were the net, shuffle two steps to one side, jump with your hands up, come back and go the other way.",
+        "key": "hands already up while stepping, ready to block."
       }
     },
     "title": "Drills",
     "filter": "What you want to work on",
     "all": "All ({{count}})",
-    "short": {
-      "serve": "Serve",
-      "reception": "Reception",
-      "set": "Setting",
-      "attack": "Attack",
-      "block": "Block",
-      "defense": "Defence",
-      "relance": "Free balls",
-      "fault": "Playing faults",
-      "missed": "Balls left"
-    }
+    "atHome": "At home"
   }
 }

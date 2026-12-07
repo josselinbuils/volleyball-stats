@@ -14,13 +14,18 @@ export interface Diagram {
   zones?: [number, number, number, number][];
 }
 
-/** A drill: its id names its texts (`drills.items.ID`), `players` the fewest it needs. */
+/** A drill: its id names its texts (`drills.items.ID`), `players` the fewest it needs; `home`, done alone at home, its
+ * diagram a room instead of the court (a few metres, the wall along x = `WALL`). */
 export interface Drill {
   id: string;
   skill: Cause;
   players: number;
+  home?: boolean;
   diagram: Diagram;
 }
+
+/** A home drill's wall, in metres from the room's middle. */
+export const WALL = -3;
 
 // The setter's target, between zones 2 and 3 a metre off the net, and the front left where attacks start.
 const TARGET: At = [-1, 1];
@@ -433,6 +438,104 @@ export const DRILLS: Drill[] = [
         [
           [2, 0],
           [-4.5, 0],
+        ],
+      ],
+    },
+  },
+  // At home, alone: a wall and a ball.
+  {
+    id: 'homeToss',
+    skill: 'serve',
+    players: 1,
+    home: true,
+    diagram: {
+      players: [[-0.6, 0.3]],
+      balls: [
+        [
+          [-0.6, 0.3],
+          [0.4, -0.3],
+        ],
+      ],
+      zones: [[0.15, -0.55, 0.5, 0.5]],
+    },
+  },
+  {
+    id: 'homeWallDigs',
+    skill: 'reception',
+    players: 1,
+    home: true,
+    diagram: {
+      players: [[0, 0]],
+      balls: [
+        [
+          [0, 0],
+          [-2.95, -0.2],
+        ],
+        [
+          [-2.95, 0.2],
+          [0, 0],
+        ],
+      ],
+    },
+  },
+  {
+    id: 'homeWallSets',
+    skill: 'set',
+    players: 1,
+    home: true,
+    diagram: {
+      players: [[-1, 0]],
+      balls: [
+        [
+          [-1, 0],
+          [-2.95, -0.2],
+        ],
+        [
+          [-2.95, 0.2],
+          [-1, 0],
+        ],
+      ],
+    },
+  },
+  {
+    id: 'homeWallHits',
+    skill: 'attack',
+    players: 1,
+    home: true,
+    diagram: {
+      players: [[0, 0]],
+      balls: [
+        [
+          [0, 0],
+          [-1.7, -0.3],
+        ],
+        [
+          [-1.7, -0.3],
+          [-2.95, 0],
+        ],
+        [
+          [-2.95, 0.3],
+          [0, 0],
+        ],
+      ],
+      zones: [[-2, -0.6, 0.6, 0.6]],
+    },
+  },
+  {
+    id: 'homeBlockSteps',
+    skill: 'block',
+    players: 1,
+    home: true,
+    diagram: {
+      players: [[-2.4, 0]],
+      runs: [
+        [
+          [-2.4, 0],
+          [-2.4, -1.2],
+        ],
+        [
+          [-2.4, 0],
+          [-2.4, 1.2],
         ],
       ],
     },

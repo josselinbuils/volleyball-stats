@@ -355,13 +355,9 @@
     stroke: var(--foreground);
     stroke-linecap: round;
   }
-  /* A ring, unlike the filled player dots whatever the teams' colours. */
+  /* The ball (`Ball`), a unit circle scaled to its size. */
   .ball-mark {
-    r: 0.3px;
-    fill: var(--court);
-    stroke: var(--foreground);
-    stroke-width: 3px;
-    vector-effect: non-scaling-stroke;
+    scale: 0.3;
   }
   @media (max-width: 639px) {
     /* Bigger marks on a small court. */
@@ -378,7 +374,7 @@
       font-size: 0.92px;
     }
     .ball-mark {
-      r: 0.38px;
+      scale: 0.38;
     }
   }
 }

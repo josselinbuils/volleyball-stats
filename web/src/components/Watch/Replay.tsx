@@ -16,6 +16,7 @@ import { ballAt, landingsAt, lastTouch, sidesAt, touchesAt, trailAt } from '@/co
 import { sceneAt } from '@/components/Watch/helpers/sceneAt';
 import { bodyOf, posesAt, SPEED_S } from '@/components/Watch/helpers/pose';
 import { Scene3D } from '@/components/Watch/Scene3D';
+import { Ball } from '@/components/Ball';
 import { canDraw3d } from '@/lib/scene3d';
 import { BroadcastControls, BroadcastOverlay } from '@/components/Watch/Broadcast';
 import { Commentary } from '@/components/Watch/Commentary';
@@ -225,7 +226,7 @@ export function Replay({ captioned = true }: { captioned?: boolean }) {
             {trail.slice(1).map((p, k) => (
               <line key={k} x1={trail[k].x} y1={trail[k].y} x2={p.x} y2={p.y} className="ball-trail" strokeWidth={0.12 + (0.5 * (k + 1)) / trail.length} opacity={(0.65 * (k + 1)) / trail.length} />
             ))}
-            {ball && <circle cx={ball.x} cy={ball.y} r={0.28} className="ball-mark" />}
+            {ball && <Ball x={ball.x} y={ball.y} />}
             {hovered && tip && <CourtTip x={hovered.x} y={hovered.y} text={tip} />}
           </Court>
           {positionsPending(time) && (

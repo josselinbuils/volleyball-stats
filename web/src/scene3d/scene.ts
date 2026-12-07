@@ -3,7 +3,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { Sponsor } from '@/lib/match';
 import { HAIRS as HAIR_COLOURS, SKINS, lookKey, type Look } from '@/lib/looks';
-import { FLOOR, addHall, at, painted } from '@/scene3d/hall';
+import { moltenAt } from '@/lib/molten';
+import { FLOOR, addHall, at, painted, underRoof } from '@/scene3d/hall';
 import { turnedTo } from '@/scene3d/turn';
 import { vrPanel, type VrAction, type VrPanelState } from '@/scene3d/vrPanel';
 
@@ -210,31 +211,17 @@ const stripes = () => {
 };
 
 /** A jersey number painted on a transparent square, for the front and back of a shirt. */
-/** A volleyball's skin, wrapped as a sphere's: on each face of a cube around it, three panels running across the next face's,
- * yellow round a blue one, a seam between each. */
+/** The ball's skin, a Molten match ball's (`moltenAt`): the panels twisting around the sphere's poles. */
 function ballSkin(): THREE.CanvasTexture {
   const [w, h] = [512, 256];
   return painted(w, h, (g) => {
     const image = g.createImageData(w, h);
-    const yellow = [245, 197, 24];
-    const blue = [28, 78, 170];
     for (let j = 0; j < h; j++) {
       for (let i = 0; i < w; i++) {
         // The point of the sphere this pixel wraps (three.js's sphere uv).
         const [phi, theta] = [((i + 0.5) / w) * 2 * Math.PI, ((j + 0.5) / h) * Math.PI];
-        const n = [-Math.cos(phi) * Math.sin(theta), Math.cos(theta), Math.sin(phi) * Math.sin(theta)];
-        const a = n.map(Math.abs);
-        const face = a[0] >= a[1] && a[0] >= a[2] ? 0 : a[1] >= a[2] ? 1 : 2;
-        // Across the panels: the axis after the face's, so neighbouring faces cross.
-        const across = n[(face + 1) % 3] / a[face];
-        const panel = Math.min(2, Math.floor(((across + 1) / 2) * 3));
-        const edge = Math.min(Math.abs(((across + 1) / 2) * 3 - Math.round(((across + 1) / 2) * 3)) / 3, (a[face] - Math.max(...a.filter((_, k) => k !== face))) * 0.6);
-        const shade = edge < 0.012 ? 0.55 : 1;
-        const colour = panel === 1 ? blue : yellow;
         const k = 4 * (j * w + i);
-        image.data[k] = colour[0] * shade;
-        image.data[k + 1] = colour[1] * shade;
-        image.data[k + 2] = colour[2] * shade;
+        moltenAt(-Math.cos(phi) * Math.sin(theta), Math.sin(phi) * Math.sin(theta), Math.cos(theta), 0.02).forEach((v, c) => (image.data[k + c] = v));
         image.data[k + 3] = 255;
       }
     }
@@ -641,7 +628,7 @@ export function mount(element: HTMLElement, sponsors: Sponsor[] = [], events: Sc
   };
 
   // A match ball's yellow: it stands out from the floor and both teams.
-  const ballMaterial = new THREE.MeshStandardMaterial({ map: ballSkin(), roughness: 0.45, emissive: 0x3a2a00, envMap: room, envMapIntensity: ROOM });
+  const ballMaterial = new THREE.MeshStandardMaterial({ map: ballSkin(), roughness: 0.45, emissive: 0x161616, envMap: room, envMapIntensity: ROOM });
   const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 32, 20), ballMaterial);
   // Where the ball was last drawn: it rolls over the way it went.
   const rolled = new THREE.Vector3();
@@ -943,7 +930,6 @@ export function mount(element: HTMLElement, sponsors: Sponsor[] = [], events: Sc
       const now = performance.now();
       const elapsed = (now - updated) / 1000;
       updated = now;
-      hall.frame.visible = !!state.camera;
       if (state.camera) {
         directed ??= { position: camera.position.clone(), target: controls.target.clone() };
         controls.enabled = false;
@@ -962,6 +948,8 @@ export function mount(element: HTMLElement, sponsors: Sponsor[] = [], events: Sc
         camera.updateProjectionMatrix();
         controls.update();
       }
+      // The roof's beams from under it only: above the roof (a game's high camera) they would cross the court.
+      hall.frame.visible = !!state.camera && underRoof(camera.position);
       teamMaterials.forEach((m, k) => m.color.set(colors.team[k]));
       shortsMaterials.forEach((m, k) => m.color.set(colors.team[k]).multiplyScalar(0.78));
       ringMaterial.color.set(colors.foreground);

@@ -33,6 +33,9 @@ const FAR_BANNER = { x: -7.5, h: 2, width: 4 };
 export const FLOOR = { x: WALL_X, far: FAR_Y, near: NEAR_Y };
 export const at = (x: number, y: number, h = 0) => new THREE.Vector3(x, h, y);
 
+/** Whether a point of the scene (`at`'s axes) is under the roof's slopes, carried on past the walls. */
+export const underRoof = (p: THREE.Vector3) => p.y < EAVES + (1 - Math.abs(p.x) / WALL_X) * (RIDGE - EAVES);
+
 /** A canvas of `width` × `height` pixels drawn by `paint`, as a texture. */
 export function painted(width: number, height: number, paint: (g: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -229,7 +232,7 @@ export function addHall(scene: THREE.Scene, sponsors: Sponsor[], board: THREE.Te
   const post = new THREE.BoxGeometry(0.22, RIDGE - EAVES, 0.22);
   const led = new THREE.CircleGeometry(0.22, 12);
   const lit = new THREE.MeshBasicMaterial({ color: 0xfff6dc });
-  // Inside the hall only: from a camera above the roof they would cross the picture.
+  // Shown from under the roof only (`underRoof`): from above it they would cross the picture.
   const frame = new THREE.Group();
   hall.add(frame);
   for (let y = FAR_Y + 2.5; y < NEAR_Y; y += 6) {

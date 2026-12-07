@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronRight, Dumbbell, Lightbulb, Pause, Play, Users } from 'lucide-react';
+import { ChevronRight, Dumbbell, House, Lightbulb, Pause, Play, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Cause } from '@/components/Coach/helpers/coach';
 import { Glyph } from '@/components/Coach/CourtMarks';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/Tip';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { DRILLS, SKILLS, drillsOf, type At, type Diagram, type Drill } from '@/components/Drills/helpers/drills';
+import { Ball } from '@/components/Ball';
+import { Chips } from '@/components/Chips';
+import { DRILLS, SKILLS, WALL, drillsOf, type At, type Diagram, type Drill } from '@/components/Drills/helpers/drills';
 import { beats, type Beat } from '@/components/Drills/helpers/motion';
 import { cn } from '@/lib/utils';
 
@@ -77,9 +78,25 @@ function moment(all: Beat[], time: number) {
   return { beat: all.length, p: 1 };
 }
 
-/** The whole court seen from the side, the trained side on the left, one unit a metre; `playing`, the drill played: the
- * balls flying their paths and the players running theirs, a beat after another (`beats`). */
-export function DrillCourt({ diagram: d, playing = false }: { diagram: Diagram; playing?: boolean }) {
+// A home drill's room drawn this many times bigger than the court: its few metres fill the same card.
+const ROOM = 3;
+const scaled = (d: Diagram): Diagram => {
+  const by = ([x, y]: At): At => [x * ROOM, y * ROOM];
+  const path = ([a, b]: [At, At]): [At, At] => [by(a), by(b)];
+  return {
+    players: d.players.map(by),
+    feeders: d.feeders?.map(by),
+    balls: d.balls?.map(path),
+    runs: d.runs?.map(path),
+    zones: d.zones?.map(([x, y, w, h]) => [x * ROOM, y * ROOM, w * ROOM, h * ROOM]),
+  };
+};
+
+/** The whole court seen from the side, the trained side on the left, one unit a metre, or for a `home` drill a room, its
+ * wall on the left; `playing`, the drill played: the balls flying their paths and the players running theirs, a beat after
+ * another (`beats`). */
+export function DrillCourt({ diagram, home = false, playing = false }: { diagram: Diagram; home?: boolean; playing?: boolean }) {
+  const d = useMemo(() => (home ? scaled(diagram) : diagram), [diagram, home]);
   const at = [...d.players, ...(d.feeders ?? [])];
   const all = useMemo(() => beats(d), [d]);
   const time = useClock(playing && all.length > 0);
@@ -98,15 +115,24 @@ export function DrillCourt({ diagram: d, playing = false }: { diagram: Diagram; 
   const left = (p: At) => runners.some(({ from }) => from[0] === p[0] && from[1] === p[1]);
   return (
     <svg aria-hidden viewBox="-10.5 -5 21 10" className="block h-auto w-full">
-      <rect x={-9} y={-4.5} width={18} height={9} className="fill-court" />
-      <rect x={-9} y={-4.5} width={18} height={9} className="court-line" />
-      {[-3, 3].map((x) => (
-        <line key={x} x1={x} x2={x} y1={-4.5} y2={4.5} className="court-line" />
-      ))}
+      {home ? (
+        <>
+          <rect x={WALL * ROOM} y={-5} width={21} height={10} className="fill-court" />
+          <rect x={-10.5} y={-5} width={10.5 + WALL * ROOM} height={10} fill="var(--muted-foreground)" opacity={0.45} />
+        </>
+      ) : (
+        <>
+          <rect x={-9} y={-4.5} width={18} height={9} className="fill-court" />
+          <rect x={-9} y={-4.5} width={18} height={9} className="court-line" />
+          {[-3, 3].map((x) => (
+            <line key={x} x1={x} x2={x} y1={-4.5} y2={4.5} className="court-line" />
+          ))}
+        </>
+      )}
       {d.zones?.map(([x, y, w, h], k) => (
         <rect key={k} x={x} y={y} width={w} height={h} rx={0.3} fill="var(--primary)" opacity={0.22} />
       ))}
-      <line x1={0} x2={0} y1={-5} y2={5} stroke="var(--muted-foreground)" strokeWidth={3} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      {!home && <line x1={0} x2={0} y1={-5} y2={5} stroke="var(--muted-foreground)" strokeWidth={3} strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
       <g opacity={now ? 0.45 : 1} className="transition-opacity">
         {d.runs?.map(([from, to], k) => (
           <Arrow key={k} from={from} to={to} at={at} />
@@ -126,14 +152,14 @@ export function DrillCourt({ diagram: d, playing = false }: { diagram: Diagram; 
       ))}
       {/* The ball grows at the top of its flight. */}
       {flying.map(([x, y], k) => (
-        <circle key={k} cx={x} cy={y} r={0.3 + 0.18 * Math.sin(Math.PI * (now?.p ?? 0))} fill="#fbbf24" stroke="#78350f" strokeWidth={1.2} vectorEffect="non-scaling-stroke" />
+        <Ball key={k} x={x} y={y} r={0.34 + 0.2 * Math.sin(Math.PI * (now?.p ?? 0))} />
       ))}
     </svg>
   );
 }
 
-/** What the diagrams draw. */
-function Legend() {
+/** What the diagrams draw; `wall`, a home drill's too. */
+function Legend({ wall }: { wall?: boolean }) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -152,6 +178,11 @@ function Legend() {
       <Glyph label={t('drills.legend.zone')}>
         <rect x={-0.9} y={-0.9} width={1.8} height={1.8} rx={0.3} fill="var(--primary)" opacity={0.35} />
       </Glyph>
+      {wall && (
+        <Glyph label={t('drills.legend.wall')}>
+          <rect x={-0.9} y={-0.9} width={1.8} height={1.8} fill="var(--muted-foreground)" opacity={0.45} />
+        </Glyph>
+      )}
     </div>
   );
 }
@@ -175,12 +206,12 @@ function DrillItem({ drill }: { drill: Drill }) {
       <span className="flex items-start justify-between gap-2">
         <b className="font-semibold">{text('name')}</b>
         <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-          <Users aria-hidden className="size-3" />
-          {t('drills.players', { count: drill.players })}
+          {drill.home ? <House aria-hidden className="size-3" /> : <Users aria-hidden className="size-3" />}
+          {drill.home ? t('drills.home') : t('drills.players', { count: drill.players })}
         </span>
       </span>
       <div className="relative overflow-hidden rounded-md">
-        <DrillCourt diagram={drill.diagram} playing={playing} />
+        <DrillCourt diagram={drill.diagram} home={drill.home} playing={playing} />
         {moves && (
           <Tip label={t(playing ? 'drills.stop' : 'drills.play')}>
             <Button
@@ -245,9 +276,9 @@ export function DrillsButton({ skill, className, row }: { skill: Cause; classNam
         <DialogContent container={document.fullscreenElement} className="max-h-[90dvh] grid-rows-[auto_auto_minmax(0,1fr)] sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>{t(`drills.skills.${skill}`)}</DialogTitle>
-            <DialogDescription>{t('drills.caption')}</DialogDescription>
+            <DialogDescription>{t(drills.some((d) => d.home) ? 'drills.captionHome' : 'drills.caption')}</DialogDescription>
           </DialogHeader>
-          <Legend />
+          <Legend wall={drills.some((d) => d.home)} />
           <ul className="-mx-1 grid gap-3 overflow-y-auto px-1 pb-1">
             {drills.map((d) => (
               <DrillItem key={d.id} drill={d} />
@@ -259,36 +290,73 @@ export function DrillsButton({ skill, className, row }: { skill: Cause; classNam
   );
 }
 
-/** Every drill, picked by the skill to work on: all of them grouped by skill, or one skill's. */
+/** Every drill, picked by the skill to work on: all of them grouped by skill, one skill's, or those done at home. */
+// The counts to pick: 1 to one fewer than the biggest drill needs (that many or more is any count).
+const COUNTS = ['all', ...Array.from({ length: Math.max(...DRILLS.map((d) => d.players)) - 1 }, (_, k) => String(k + 1))];
+
 export function DrillList() {
   const { t } = useTranslation();
-  const [skill, setSkill] = useState<Cause | 'all'>('all');
-  const shown = skill === 'all' ? SKILLS : [skill];
+  const [skill, setSkill] = useState<Cause | 'all' | 'home'>('all');
+  // How many the viewer are: the drills needing no more ('all' for any).
+  const [count, setCount] = useState<string>('all');
+  const fits = (d: Drill) => count === 'all' || d.players <= Number(count);
+  const of = (s: Cause) => drillsOf(s).filter(fits);
+  // The sections shown: each skill's under its name, or one list without a title.
+  const shown: [Cause | null, Drill[]][] =
+    skill === 'home'
+      ? [[null, DRILLS.filter((d) => d.home)]]
+      : (skill === 'all' ? SKILLS : [skill]).map((s): [Cause | null, Drill[]] => [skill === 'all' ? s : null, of(s)]).filter(([, list]) => list.length);
   return (
     <section className="grid gap-3">
       <h2 className="text-lg font-semibold">{t('drills.title')}</h2>
-      <ToggleGroup type="single" variant="outline" value={skill} onValueChange={(v) => v && setSkill(v as Cause | 'all')} aria-label={t('drills.filter')} className="w-full flex-wrap">
-        {(['all', ...SKILLS] as const).map((v) => (
-          <ToggleGroupItem
-            key={v}
-            value={v}
-            className="h-9 rounded-full bg-card px-4 text-[15px] max-sm:h-8 max-sm:px-3 max-sm:text-sm data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-          >
-            {v === 'all' ? t('drills.all', { count: DRILLS.length }) : t(`drills.short.${v}`)}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-      <Legend />
-      {shown.map((s) => (
-        <section key={s} className="grid gap-2">
-          {skill === 'all' && <h3 className="font-semibold">{t(`drills.skills.${s}`)}</h3>}
-          <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
-            {drillsOf(s).map((d) => (
-              <DrillItem key={d.id} drill={d} />
-            ))}
-          </ul>
-        </section>
-      ))}
+      <Chips
+        label={t('drills.filter')}
+        value={skill}
+        onChange={setSkill}
+        options={[
+          { value: 'all' as const, label: t('drills.all', { count: DRILLS.filter(fits).length }) },
+          {
+            value: 'home' as const,
+            label: (
+              <>
+                <House aria-hidden />
+                {t('drills.atHome')}
+              </>
+            ),
+          },
+          ...SKILLS.map((v) => ({ value: v, label: t(`drills.skills.${v}`), disabled: !of(v).length })),
+        ]}
+      />
+      <div className="flex items-start gap-x-3 gap-y-2 max-sm:flex-col">
+        <span className="inline-flex h-9 shrink-0 items-center gap-1.5 text-sm text-muted-foreground max-sm:h-auto">
+          <Users aria-hidden className="size-4" />
+          {t('drills.count')}
+        </span>
+        <div className="min-w-0 flex-1">
+          <Chips label={t('drills.count')} value={count} onChange={setCount} options={COUNTS.map((v) => ({ value: v, label: v === 'all' ? t('drills.anyCount') : v }))} />
+        </div>
+      </div>
+      <Legend wall={shown.some(([, list]) => list.some((d) => d.home))} />
+      {shown.length ? (
+        shown.map(([s, list]) => (
+          <section key={s ?? skill} className="grid gap-3 not-first-of-type:mt-3">
+            {s && (
+              <h3 className="m-0 flex items-center gap-2 text-lg font-semibold">
+                {t(`drills.skills.${s}`)}
+                <span className="rounded-full bg-muted px-2 text-xs leading-5 font-medium text-muted-foreground tabular-nums">{list.length}</span>
+                <span aria-hidden className="h-px flex-1 bg-border" />
+              </h3>
+            )}
+            <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
+              {list.map((d) => (
+                <DrillItem key={d.id} drill={d} />
+              ))}
+            </ul>
+          </section>
+        ))
+      ) : (
+        <p className="text-muted-foreground">{t('drills.none', { count: Number(count) })}</p>
+      )}
     </section>
   );
 }

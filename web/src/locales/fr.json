@@ -1043,6 +1043,8 @@
     "vrNote": "Stick gauche : pousser pour viser, relâcher pour y aller. Stick droit : tourner. Gâchette : lecture, pause, ou viser les boutons sur la main gauche."
   },
   "matches": {
+    "team": "L'équipe",
+    "allTeams": "Toutes",
     "heading": "Statistiques",
     "loading": "Chargement des matchs…",
     "sections": "Sections de la liste",
@@ -1296,7 +1298,11 @@
     "late": "En retard",
     "notOnline": "Pas en ligne",
     "putAllOnline": "Mettre en ligne",
-    "waits": {"backup": "Attend la fin de la sauvegarde.", "verify": "Attend la fin de la vérification.", "pull": "Attend la fin de la récupération."},
+    "waits": {
+      "backup": "Attend la fin de la sauvegarde.",
+      "verify": "Attend la fin de la vérification.",
+      "pull": "Attend la fin de la récupération."
+    },
     "putOnline_one": "Mettre en ligne {{count}} match",
     "putOnline_other": "Mettre en ligne {{count}} matchs",
     "pickAll": "Tout sélectionner",
@@ -2234,28 +2240,35 @@
   "drills": {
     "open": "Exercices",
     "caption": "À faire à l'entraînement.",
+    "captionHome": "À l'entraînement ou à la maison.",
     "key": "Le point clé :",
     "play": "Voir l'exercice",
     "stop": "Arrêter",
+    "count": "Vous êtes",
+    "anyCount": "Peu importe",
+    "none_one": "Aucun exercice seul.",
+    "none_other": "Aucun exercice à {{count}}.",
     "players_one": "{{count}} joueur",
     "players_other": "{{count}} joueurs ou plus",
+    "home": "Seul, à la maison",
     "legend": {
       "player": "Joueur",
       "feeder": "Lanceur",
       "ball": "Ballon",
       "run": "Déplacement",
-      "zone": "Cible"
+      "zone": "Cible",
+      "wall": "Mur"
     },
     "skills": {
-      "serve": "Le service",
-      "attack": "L'attaque",
-      "defense": "La défense",
-      "reception": "La réception",
-      "set": "La passe",
-      "relance": "La relance",
-      "block": "Le contre",
-      "fault": "Les fautes de jeu",
-      "missed": "Les ballons laissés"
+      "serve": "Service",
+      "reception": "Réception",
+      "set": "Passe",
+      "attack": "Attaque",
+      "block": "Contre",
+      "defense": "Défense",
+      "relance": "Relance",
+      "fault": "Fautes de jeu",
+      "missed": "Ballons laissés"
     },
     "items": {
       "serveTargets": {
@@ -2362,21 +2375,36 @@
         "name": "Aucun ballon au sol",
         "how": "Un 3 contre 3 où un ballon tombé sans être touché compte deux points.",
         "key": "aller vers chaque ballon, même perdu d'avance."
+      },
+      "homeToss": {
+        "name": "Lancer de service",
+        "how": "Lancer le ballon comme pour servir, sans frapper, et le laisser tomber : il doit retomber sur une marque au sol, devant le pied avant.",
+        "key": "un lancer bas, toujours au même endroit."
+      },
+      "homeWallDigs": {
+        "name": "Manchettes au mur",
+        "how": "À 3 m d'un mur, renvoyer le ballon en manchette contre le mur, au-dessus de 2 m, le plus longtemps possible.",
+        "key": "les bras tendus et immobiles : ce sont les jambes qui donnent la force."
+      },
+      "homeWallSets": {
+        "name": "Passes au mur",
+        "how": "À 2 m d'un mur, enchaîner les passes hautes contre le mur, au-dessus de la tête.",
+        "key": "le ballon pris au-dessus du front, les mains en triangle."
+      },
+      "homeWallHits": {
+        "name": "Frappes au mur",
+        "how": "Dehors ou au garage : frapper le ballon vers le sol devant le mur ; il rebondit sur le mur et revient, le refrapper.",
+        "key": "frapper le haut du ballon, main ouverte, le poignet qui fouette."
+      },
+      "homeBlockSteps": {
+        "name": "Pas de contre",
+        "how": "Face à un mur comme face au filet, deux pas chassés d'un côté, sauter mains hautes, revenir et repartir de l'autre côté.",
+        "key": "les mains déjà levées pendant les pas, prêtes à contrer."
       }
     },
     "title": "Exercices",
     "filter": "Ce que vous voulez travailler",
     "all": "Tous ({{count}})",
-    "short": {
-      "serve": "Service",
-      "reception": "Réception",
-      "set": "Passe",
-      "attack": "Attaque",
-      "block": "Contre",
-      "defense": "Défense",
-      "relance": "Relance",
-      "fault": "Fautes de jeu",
-      "missed": "Ballons laissés"
-    }
+    "atHome": "À la maison"
   }
 }

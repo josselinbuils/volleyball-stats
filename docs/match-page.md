@@ -141,6 +141,8 @@ browser holds the video password's key.
 The drills (`components/Drills/helpers/drills.ts`, texts in `drills.items`, all listed on the list's Apprendre tab): 2-3 per skill the coach's corner names
 (serve, reception, set, attack, block, defence, free balls, faults, balls left), each with the fewest players it needs,
 a short how-to, its key point (a lit box) and a court diagram (players, the feeder, the balls dashed, the runs, the targets).
+Five are done alone at home (`home`: a serve toss, digs, sets and hits against a wall, block steps along it): "Seul, à la
+maison" on their card, a room with its wall in place of the court (in metres, drawn 3 times bigger).
 The diagram plays the drill while a mouse is over its card (not with reduced motion) or from its play button, a tap on a phone:
 the ball flies each path in turn and the players run theirs, a run with the ball it meets, or just before the ball it
 starts (`helpers/motion.ts`'s `beats`), in a loop. The coach's
@@ -159,8 +161,17 @@ numbers stay public on each match page.
 ## Apprendre: le quiz and the drills
 
 The match list's "Apprendre" tab (`#apprendre`, the old `#quiz` sends there; online only: the app's list is for the work on
-the matches) holds the quiz, then every drill (`DrillList`): chips by skill ("Tous" first) filter them, grouped by skill
-under "Tous".
+the matches) holds the quiz, then every drill (`DrillList`): chips by skill ("Tous" first, then "À la maison") filter them, grouped by
+skill under "Tous" (a title per skill, the chips' name, with its count), and "Vous êtes" chips (1 to 5, "Peu importe")
+keep those needing no more players.
+
+The matches tab has chips by the club's teams (`club.json`'s, those with a match in the list), when it has two or more:
+the pick is kept in the browser (`TeamMatches`).
+
+The ball, wherever it is drawn (the 3D court, the replay from above, the court charts' landings, the drills), looks like a
+Molten match ball: its panels twist around it, white, red and green (`lib/molten.ts`'s `moltenAt`, the 3D ball's skin; the
+2D views draw it once, seen as the brand's pictures show it, `moltenPicture`). The 3D court's roof beams show only to a
+camera under the roof (`underRoof`): the quiz's high camera stands above it, where the beams crossed the court.
 
 The quiz, a game to learn the game on no match's data (`components/Game`): four themes, eight questions each (`helpers/scenes.ts`, each round scripted then drawn on the 3D court,
 `helpers/play.ts`), for a leisure team's textbook system. Each theme has its colour (its touch's on the match page) on its

@@ -1,3 +1,4 @@
+import { Ball } from '@/components/Ball';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { color, playerMark, teamColor, teamEdge, type Contact, type Placed } from '@/lib/match';
@@ -46,7 +47,7 @@ export function Arrows({ arrows, describe, onPlay }: { arrows: Arrow[]; describe
       <g aria-hidden pointerEvents="none">
         {order.map((a) => (
           <g key={a.from.i} opacity={opacity(a)} className="transition-opacity duration-150">
-            {a.landing ? <circle cx={a.to.x} cy={a.to.y} className="ball-mark" /> : <Dot c={a.to} />}
+            {a.landing ? <Ball x={a.to.x} y={a.to.y} /> : <Dot c={a.to} />}
             <Dot c={a.from} />
           </g>
         ))}
