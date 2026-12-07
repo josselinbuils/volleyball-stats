@@ -439,6 +439,9 @@ export const DRILLS: Drill[] = [
   },
 ];
 
+/** The skills the drills train, in the drills' order. */
+export const SKILLS: Cause[] = [...new Set(DRILLS.map((d) => d.skill))];
+
 /** The drills of `skill`. */
 export const drillsOf = (skill: Cause): Drill[] => DRILLS.filter((d) => d.skill === skill);
 

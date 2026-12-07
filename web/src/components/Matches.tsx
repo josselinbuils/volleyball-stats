@@ -5,6 +5,7 @@ import { Tabs } from '@/components/Tabs';
 import type { Due } from '@/components/Update';
 import type { FirstState } from '@/components/Setup/helpers/setup';
 import { ClubBar } from '@/components/ClubBar';
+import { DrillList } from '@/components/Drills/Drills';
 import { Game } from '@/components/Game/Game';
 import { Season } from '@/components/Season/Season';
 import { SeasonUnlock } from '@/components/Season/SeasonUnlock';
@@ -204,11 +205,15 @@ export function Matches({ matches, club }: MatchList) {
   const { t } = useTranslation();
   const [open, setOpen] = useVideoKey(matches);
   const season = seasonTeams(matches, club?.teams).length > 0;
-  const tabs: ListTab<'matches' | 'season' | 'quiz'>[] = [
+  const tabs: ListTab<'matches' | 'season' | 'learn'>[] = [
     { id: 'matches', hash: '', label: t('matches.title') },
     ...(open && season ? [{ id: 'season' as const, hash: '#saison', label: t('season.title') }] : []),
-    { id: 'quiz', hash: '#quiz', label: t('game.tab') },
+    { id: 'learn', hash: '#apprendre', label: t('learn.tab') },
   ];
+  // The tab's old address, from links shared before.
+  if (location.hash === '#quiz') {
+    history.replaceState(null, '', '#apprendre');
+  }
   const [picked, setTab] = useListTab(tabs);
   // A key the server turned down takes the season away.
   const tab = tabs.some((t) => t.id === picked) ? picked : 'matches';
@@ -226,8 +231,16 @@ export function Matches({ matches, club }: MatchList) {
   return (
     <ListPage club={club} action={unlock}>
       <ListTabs tabs={tabs} value={tab} onChange={setTab} />
-      <p className="px-1 text-muted-foreground">{t({ season: 'season.intro', quiz: 'game.intro', matches: 'matches.intro' }[tab])}</p>
-      {tab === 'season' ? <Season matches={matches} club={club?.teams} /> : tab === 'quiz' ? <Game /> : <MatchCards matches={matches} />}
+      <p className="px-1 text-muted-foreground">{t({ season: 'season.intro', learn: 'learn.intro', matches: 'matches.intro' }[tab])}</p>
+      {tab === 'season' ? (
+        <Season matches={matches} club={club?.teams} />
+      ) : tab === 'learn' ? (
+        <Game>
+          <DrillList />
+        </Game>
+      ) : (
+        <MatchCards matches={matches} />
+      )}
     </ListPage>
   );
 }

@@ -1068,9 +1068,11 @@
     "theirs": "Celle de {{machine}}",
     "mine": "Celle d'ici"
   },
+  "learn": {
+    "tab": "Apprendre",
+    "intro": "Quiz et exercices pour progresser."
+  },
   "game": {
-    "tab": "Quiz",
-    "intro": "Apprenez les règles et les placements au volley.",
     "level": {
       "defence": "Défense",
       "reception": "Réception",
@@ -1153,7 +1155,11 @@
       "block_touched": "Touché par le contre puis dehors : point pour l'attaque.",
       "block_missed": "Dehors sans toucher le contre : point pour la défense."
     },
-    "no3d": "Le quiz a besoin de la 3D, que ce navigateur n'affiche pas."
+    "no3d": "Le quiz a besoin de la 3D, que ce navigateur n'affiche pas.",
+    "title": "Quiz",
+    "play": "Jouer",
+    "won_one": "{{count}} étoile gagnée sur {{of}}",
+    "won_other": "{{count}} étoiles gagnées sur {{of}}"
   },
   "season": {
     "title": "Saison",
@@ -2354,6 +2360,20 @@
         "how": "Un 3 contre 3 où un ballon tombé sans être touché compte deux points.",
         "key": "aller vers chaque ballon, même perdu d'avance."
       }
+    },
+    "title": "Exercices",
+    "filter": "Ce que vous voulez travailler",
+    "all": "Tous ({{count}})",
+    "short": {
+      "serve": "Service",
+      "reception": "Réception",
+      "set": "Passe",
+      "attack": "Attaque",
+      "block": "Contre",
+      "defense": "Défense",
+      "relance": "Relance",
+      "fault": "Fautes de jeu",
+      "missed": "Ballons laissés"
     }
   }
 }

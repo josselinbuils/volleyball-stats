@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ArrowLeft, BookOpen, CircleCheck, CircleX, Flame, Hand, Shield, Star, Trophy, Umbrella, type LucideIcon } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { ArrowLeft, BookOpen, CircleCheck, CircleX, Eye, Flame, Hand, Play as PlayIcon, Pointer, Shield, Star, Trophy, Umbrella, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Tip } from '@/components/Tip';
 import { useFormat } from '@/lib/format';
 import { canDraw3d } from '@/lib/scene3d';
 import { cn } from '@/lib/utils';
@@ -18,11 +19,19 @@ const ICONS: Record<Level, LucideIcon> = { defence: Shield, reception: Hand, cov
 const COLORS: Record<Level, string> = { defence: 'var(--dig)', reception: 'var(--pass)', cover: 'var(--block)', rules: 'var(--serve)' };
 const themed = (level: Level) => ({ '--theme': COLORS[level] }) as CSSProperties;
 
-/** A theme's icon on its colour's tint. */
+// A game's button, raised on its darker edge, pressed in when tapped.
+const CHUNKY =
+  'h-12 rounded-xl text-base font-semibold whitespace-normal shadow-[0_4px_0_var(--edge)] transition-[transform,box-shadow,background-color] active:not-disabled:translate-y-[3px] active:not-disabled:shadow-[0_1px_0_var(--edge)]';
+// In the theme's colour.
+const THEMED = 'border-transparent bg-[var(--theme)] text-white [--edge:color-mix(in_srgb,var(--theme)_55%,black)] hover:bg-[color-mix(in_srgb,var(--theme)_88%,black)]';
+// A glass chip over the court.
+const GLASS = 'bg-background/85 shadow-sm backdrop-blur';
+
+/** A theme's icon, white on its colour. */
 function ThemeIcon({ level, className }: { level: Level; className?: string }) {
   const Icon = ICONS[level];
   return (
-    <span className={cn('grid size-12 shrink-0 place-items-center rounded-xl bg-[color-mix(in_srgb,var(--theme)_14%,transparent)] text-[var(--theme)]', className)}>
+    <span className={cn('grid size-12 shrink-0 place-items-center rounded-xl bg-[var(--theme)] text-white shadow-[0_3px_0_color-mix(in_srgb,var(--theme)_55%,black)]', className)}>
       <Icon aria-hidden className="size-1/2" />
     </span>
   );
@@ -41,14 +50,19 @@ function Best({ score, label, className }: { score: number | string; label: stri
 // How fast the player's figure runs to their tap while the play waits, in metres a second.
 const RUN = 6;
 
-/** The quiz: a theme to pick, its questions on a 3D court, the score. */
-export function Game() {
+/** The quiz: a theme to pick, its questions on a 3D court, the score; `children` below the themes, hidden while a game runs. */
+export function Game({ children }: { children?: ReactNode }) {
   const { t } = useTranslation();
   const [level, setLevel] = useState<Level | null>(null);
   const [games, setGames] = useState(0);
   const [best, setBest] = useState<Best>(loadBest);
   if (!canDraw3d()) {
-    return <p className="px-1 text-muted-foreground">{t('game.no3d')}</p>;
+    return (
+      <>
+        <p className="px-1 text-muted-foreground">{t('game.no3d')}</p>
+        {children}
+      </>
+    );
   }
   return level ? (
     <Play
@@ -60,7 +74,10 @@ export function Game() {
       onBack={() => setLevel(null)}
     />
   ) : (
-    <Levels best={best} onPick={setLevel} />
+    <>
+      <Levels best={best} onPick={setLevel} />
+      {children}
+    </>
   );
 }
 
@@ -72,7 +89,11 @@ function Stars({ count, className, pop }: { count: number; className?: string; p
         <Star
           key={k}
           aria-hidden
-          className={cn('size-4', k < count ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground/30', pop && k < count && 'animate-in zoom-in-0 fill-mode-both duration-500')}
+          className={cn(
+            'size-4',
+            k < count ? 'fill-amber-400 text-amber-400 drop-shadow-[0_1px_0_rgb(180_83_9/0.5)]' : 'text-muted-foreground/30',
+            pop && k < count && 'animate-in spin-in-45 zoom-in-0 fill-mode-both duration-500',
+          )}
           style={pop ? { animationDelay: `${300 + k * 250}ms` } : undefined}
         />
       ))}
@@ -80,33 +101,91 @@ function Stars({ count, className, pop }: { count: number; className?: string; p
   );
 }
 
-/** The themes, each with its stars and best. */
+/** The themes, each a tile with its stars and best, under the stars won of all. */
 function Levels({ best, onPick }: { best: Best; onPick: (level: Level) => void }) {
   const { t } = useTranslation();
+  const won = LEVELS.reduce((n, level) => n + (best[level]?.stars ?? 0), 0);
   return (
-    <ol className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
-      {LEVELS.map((level) => {
-        const mine = best[level];
-        return (
-          <li key={level} style={themed(level)}>
-            <button type="button" onClick={() => onPick(level)} className="group block h-full w-full rounded-xl text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-              <Card className="h-full flex-row items-center gap-4 px-4 transition-colors group-hover:bg-muted">
-                <ThemeIcon level={level} />
-                <span className="grid min-w-0 flex-1 gap-0.5">
-                  <span className="text-base leading-snug font-semibold">{t(`game.level.${level}`)}</span>
-                  <span className="text-sm text-muted-foreground">{t(`game.about.${level}`)}</span>
+    <section className="grid gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">{t('game.title')}</h2>
+        <span
+          role="img"
+          aria-label={t('game.won', { count: won, of: LEVELS.length * 3 })}
+          className="inline-flex items-center gap-1 rounded-full bg-amber-400/15 px-3 py-1 text-sm font-semibold text-amber-700 tabular-nums dark:text-amber-300"
+        >
+          <Star aria-hidden className="size-4 fill-amber-400 text-amber-400" />
+          {won}/{LEVELS.length * 3}
+        </span>
+      </div>
+      <ol className="m-0 grid list-none grid-cols-2 gap-3 p-0 lg:grid-cols-4">
+        {LEVELS.map((level) => {
+          const mine = best[level];
+          return (
+            <li key={level} style={themed(level)}>
+              <button
+                type="button"
+                onClick={() => onPick(level)}
+                className="group grid h-full w-full content-start gap-2 rounded-2xl border max-sm:p-3 bg-[linear-gradient(155deg,color-mix(in_srgb,var(--theme)_18%,var(--card)),var(--card)_65%)] p-4 text-left shadow-[0_4px_0_color-mix(in_srgb,var(--theme)_30%,var(--border))] transition-[transform,box-shadow] outline-none hover:-translate-y-0.5 focus-visible:ring-3 focus-visible:ring-ring/50 active:translate-y-[3px] active:shadow-[0_1px_0_color-mix(in_srgb,var(--theme)_30%,var(--border))]"
+              >
+                <span className="flex items-start justify-between gap-2">
+                  <ThemeIcon level={level} className="max-sm:size-10" />
+                  <Stars count={mine?.stars ?? 0} className="sm:[&_svg]:size-5" />
                 </span>
-                <span className="grid shrink-0 justify-items-end gap-1.5">
-                  <Stars count={mine?.stars ?? 0} />
-                  {mine && <Best score={mine.score} label={t('game.best', { best: mine.score })} />}
+                <span className="text-base leading-snug font-bold sm:text-lg">{t(`game.level.${level}`)}</span>
+                <span className="text-sm text-muted-foreground">{t(`game.about.${level}`)}</span>
+                <span className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
+                  {mine ? <Best score={mine.score} label={t('game.best', { best: mine.score })} /> : <span />}
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--theme)] px-3 py-1 text-sm font-semibold text-white transition-transform group-hover:scale-105">
+                    <PlayIcon aria-hidden className="size-3.5 fill-current" />
+                    {t('game.play')}
+                  </span>
                 </span>
-              </Card>
-            </button>
-          </li>
-        );
-      })}
-    </ol>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
+}
+
+/** `to`, counted up from 0 in `ms` (at once when motion is reduced). */
+function useCountUp(to: number, ms = 900): number {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setShown(to);
+      return;
+    }
+    let id = 0;
+    const from = performance.now();
+    const step = (now: number) => {
+      const k = Math.min(1, (now - from) / ms);
+      setShown(Math.round(to * (1 - (1 - k) ** 3)));
+      if (k < 1) {
+        id = requestAnimationFrame(step);
+      }
+    };
+    id = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(id);
+  }, [to, ms]);
+  return shown;
+}
+
+/** On a phone, the page under the game's full screen (`game-screen`) kept from scrolling. */
+function usePhoneScreen() {
+  useEffect(() => {
+    if (!matchMedia('(max-width: 639px), (max-height: 500px)').matches) {
+      return;
+    }
+    const root = document.documentElement;
+    const was = root.style.overflow;
+    root.style.overflow = 'hidden';
+    return () => {
+      root.style.overflow = was;
+    };
+  }, []);
 }
 
 type Phase = 'watch' | 'ask' | 'play';
@@ -136,6 +215,10 @@ function Play({ level, best, onDone, onAgain, onBack }: { level: Level; best: nu
   const clip = useRef<Clip | null>(null);
   const me = useRef<{ at: Point; speed: number } | null>(null);
   const pending = useRef<Outcome | null>(null);
+  usePhoneScreen();
+  // The whole game in sight, its answers under the court included.
+  const screen = useRef<HTMLDivElement>(null);
+  useEffect(() => screen.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), []);
 
   const start = (r: Round) => {
     clock.current = { t: 0, last: 0, asked: 0 };
@@ -275,77 +358,87 @@ function Play({ level, best, onDone, onAgain, onBack }: { level: Level; best: nu
   };
 
   if (done) {
-    const earned = stars(right);
-    return (
-      <Card style={themed(level)} className="mx-auto grid w-full max-w-md justify-items-center gap-3 px-6 py-8 text-center">
-        <ThemeIcon level={level} />
-        <h2 className="m-0 text-lg font-semibold">{t(`game.level.${level}`)}</h2>
-        <Stars count={earned} pop className="gap-2 [&_svg]:size-10" />
-        <p className="m-0 text-4xl font-bold tabular-nums">{t('game.points', { count: score })}</p>
-        {record ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 px-3 py-1 font-semibold text-amber-700 animate-in zoom-in-50 dark:text-amber-300">
-            <Trophy aria-hidden className="size-4" />
-            {t('game.record')}
-          </span>
-        ) : (
-          best > 0 && <Best score={best} label={t('game.best', { best })} className="px-3 py-1 text-sm" />
-        )}
-        <p className="m-0 text-muted-foreground">{t('game.right', { count: right, of: QUESTIONS })}</p>
-        <div className="mt-2 flex flex-wrap justify-center gap-2">
-          <Button onClick={onAgain}>{t('game.again')}</Button>
-          <Button variant="outline" onClick={onBack}>
-            {t('game.levels')}
-          </Button>
-        </div>
-      </Card>
-    );
+    return <Results level={level} score={score} right={right} best={best} record={record} onAgain={onAgain} onBack={onBack} />;
   }
   if (!round) {
     return null;
   }
 
   const limit = round.kind === 'spot' ? LIMITS.spot : LIMITS.choice;
+  const hint = phase === 'watch' || (phase === 'play' && !outcome) ? { icon: Eye, text: t('game.watch') } : phase === 'ask' && round.kind === 'spot' ? { icon: Pointer, text: t('game.tap') } : null;
   return (
-    <div style={themed(level)} className="mx-auto grid w-full max-w-4xl gap-3">
-      <div className="flex items-center gap-2">
-        <Button variant="ghost" size="sm" onClick={onBack}>
-          <ArrowLeft aria-hidden data-icon="inline-start" />
-          {t('game.levels')}
-        </Button>
-        {multiplier(streak) > 1 && (
-          <span
-            key={multiplier(streak)}
-            className="ml-auto inline-flex items-center gap-1 rounded-full bg-orange-500/15 px-2 py-0.5 text-sm font-semibold text-orange-600 animate-in zoom-in-50 dark:text-orange-400"
-          >
-            <Flame aria-hidden className="size-4" />×{multiplier(streak)}
-          </span>
+    <div ref={screen} style={themed(level)} className="game-screen mx-auto grid w-full max-w-4xl gap-3">
+      <GameScene frame={frame} onFloor={round.kind === 'spot' && phase === 'ask' ? (at) => setPick(clamp(at)) : undefined} className="game-court aspect-[16/10] rounded-2xl border">
+        <div className="pointer-events-none absolute inset-x-0 top-0 grid gap-2 p-2 sm:p-3">
+          <div className="flex items-center gap-2">
+            <Tip label={t('game.levels')}>
+              <Button variant="outline" size="icon" aria-label={t('game.levels')} onClick={onBack} className={cn('pointer-events-auto size-9 rounded-full', GLASS)}>
+                <ArrowLeft aria-hidden />
+              </Button>
+            </Tip>
+            <ol
+              aria-label={t('game.question', { n: index + 1, count: list.length })}
+              className={cn('m-0 flex min-w-0 flex-1 list-none items-center gap-1 rounded-full px-2.5 py-2 sm:flex-none', GLASS)}
+            >
+              {list.map((_, k) => (
+                <li
+                  key={k}
+                  className={cn(
+                    'size-2.5 rounded-full transition-all sm:size-3',
+                    k < results.length ? (results[k] ? 'bg-[var(--point)]' : 'bg-destructive') : k === index ? 'scale-125 bg-[var(--theme)]' : 'bg-muted-foreground/25',
+                  )}
+                />
+              ))}
+            </ol>
+            <span className="ml-auto flex items-center gap-1.5">
+              {multiplier(streak) > 1 && (
+                <span key={multiplier(streak)} className="inline-flex items-center gap-0.5 rounded-full bg-orange-500 px-2 py-1 text-sm font-bold text-white shadow-sm animate-in zoom-in-50">
+                  <Flame aria-hidden className="size-4 fill-current" />×{multiplier(streak)}
+                </span>
+              )}
+              <span key={score} className={cn('rounded-full px-3 py-1 font-bold tabular-nums', GLASS, score > 0 && 'animate-in zoom-in-90')}>
+                {t('game.points', { count: score })}
+              </span>
+            </span>
+          </div>
+          {outcome ? (
+            <div
+              role="status"
+              className={cn(
+                'mx-auto flex max-w-full items-center gap-2 rounded-xl border-2 px-4 py-2 shadow-md backdrop-blur animate-in zoom-in-75 fade-in duration-300',
+                outcome.good
+                  ? 'border-[var(--point)] bg-[color-mix(in_srgb,var(--background)_85%,var(--point))]'
+                  : 'border-destructive bg-[color-mix(in_srgb,var(--background)_85%,var(--destructive))]',
+              )}
+            >
+              {outcome.good ? <CircleCheck aria-hidden className="size-6 shrink-0 text-[var(--point)]" /> : <CircleX aria-hidden className="size-6 shrink-0 text-destructive" />}
+              <span className={cn('text-lg font-bold', outcome.good ? 'text-[var(--point)]' : 'text-destructive')}>
+                {outcome.good ? t(`game.good.${level}`) : t(outcome.late ? 'game.late' : 'game.bad')}
+              </span>
+              {outcome.points > 0 && <span className="text-xl font-black tabular-nums">+{outcome.points}</span>}
+            </div>
+          ) : (
+            <h2 className={cn('m-0 mx-auto max-w-full rounded-xl px-4 py-2 text-center text-base leading-snug font-semibold sm:text-lg', GLASS)}>{tt(round.question)}</h2>
+          )}
+        </div>
+        {hint && (
+          <p className={cn('pointer-events-none absolute inset-x-0 bottom-4 m-0 flex justify-center px-2')}>
+            <span key={hint.text} className={cn('inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium animate-in fade-in', GLASS)}>
+              <hint.icon aria-hidden className="size-4" />
+              {hint.text}
+            </span>
+          </p>
         )}
-        <span className={cn('rounded-full bg-muted px-3 py-0.5 font-semibold tabular-nums', multiplier(streak) <= 1 && 'ml-auto')}>{t('game.points', { count: score })}</span>
-      </div>
-      <ol aria-label={t('game.question', { n: index + 1, count: list.length })} className="m-0 grid list-none grid-flow-col gap-1 p-0">
-        {list.map((_, k) => (
-          <li
-            key={k}
-            className={cn('h-1.5 rounded-full transition-colors', k < results.length ? (results[k] ? 'bg-[var(--point)]' : 'bg-destructive') : k === index ? 'bg-[var(--theme)]' : 'bg-muted')}
-          />
-        ))}
-      </ol>
-      <h2 className="m-0 text-lg leading-snug font-semibold">{tt(round.question)}</h2>
-      <GameScene frame={frame} onFloor={round.kind === 'spot' && phase === 'ask' ? (at) => setPick(clamp(at)) : undefined}>
         {phase === 'ask' && <TimeBar key={index} seconds={limit} />}
       </GameScene>
-      <div className="grid min-h-24 content-start gap-2">
-        {phase === 'watch' && <p className="m-0 text-muted-foreground">{t('game.watch')}</p>}
+      <div className="game-panel @container grid min-h-28 content-start gap-2">
         {phase === 'ask' && round.kind === 'spot' && (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="m-0 text-muted-foreground">{t('game.tap')}</p>
-            <Button disabled={!pick} onClick={() => answer(null)}>
-              {t('game.confirm')}
-            </Button>
-          </div>
+          <Button disabled={!pick} onClick={() => answer(null)} className={cn(CHUNKY, THEMED, 'w-full @lg:ml-auto @lg:w-56')}>
+            {t('game.confirm')}
+          </Button>
         )}
         {round.kind === 'choice' && phase !== 'watch' && (
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-3">
             {round.choices.map((choice, k) => {
               const shown = phase === 'play';
               const isRight = shown && k === round.right;
@@ -353,12 +446,13 @@ function Play({ level, best, onDone, onAgain, onBack }: { level: Level; best: nu
               return (
                 <Button
                   key={k}
-                  size="lg"
                   variant="outline"
                   className={cn(
+                    CHUNKY,
+                    'h-auto min-h-14 border-2 bg-card px-3 py-2 [--edge:var(--border)] hover:border-[var(--theme)]',
                     shown && 'disabled:opacity-100',
-                    isRight && 'border-[var(--point)] bg-[color-mix(in_srgb,var(--point)_12%,transparent)] text-[var(--point)]',
-                    isWrong && 'border-destructive bg-destructive/10 text-destructive',
+                    isRight && 'border-[var(--point)] bg-[color-mix(in_srgb,var(--point)_12%,var(--card))] text-[var(--point)] [--edge:var(--point)]',
+                    isWrong && 'border-destructive bg-[color-mix(in_srgb,var(--destructive)_10%,var(--card))] text-destructive [--edge:var(--destructive)] shake',
                     shown && !isRight && !isWrong && 'disabled:opacity-50',
                   )}
                   disabled={phase !== 'ask'}
@@ -372,31 +466,54 @@ function Play({ level, best, onDone, onAgain, onBack }: { level: Level; best: nu
             })}
           </div>
         )}
-        {phase === 'play' && !outcome && <p className="m-0 text-muted-foreground">{t('game.watch')}</p>}
         {outcome && (
-          <div className="grid gap-2 animate-in fade-in slide-in-from-bottom-1">
-            <div
-              className={cn(
-                'grid gap-1 rounded-lg border px-4 py-3',
-                outcome.good ? 'border-[color-mix(in_srgb,var(--point)_35%,transparent)] bg-[color-mix(in_srgb,var(--point)_8%,transparent)]' : 'border-destructive/35 bg-destructive/8',
-              )}
-            >
-              <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1">
-                {outcome.good ? <CircleCheck aria-hidden className="size-5 text-[var(--point)]" /> : <CircleX aria-hidden className="size-5 text-destructive" />}
-                <span className={cn('text-lg font-semibold', outcome.good ? 'text-[var(--point)]' : 'text-destructive')}>
-                  {outcome.good ? t(`game.good.${level}`) : t(outcome.late ? 'game.late' : 'game.bad')}
-                </span>
-                {outcome.metres !== undefined && <span className="text-sm text-muted-foreground">{t('game.metres', { metres: f.dec(outcome.metres) })}</span>}
-                {outcome.points > 0 && <span className="ml-auto text-lg font-bold tabular-nums animate-in zoom-in-50 duration-300">+{outcome.points}</span>}
-              </p>
-              <p className="m-0">{tt(round.why)}</p>
-            </div>
-            <div className="flex justify-end">
-              <Button onClick={next}>{index + 1 >= list.length ? t('game.results') : t('game.next')}</Button>
-            </div>
+          <div className="grid gap-3 animate-in fade-in slide-in-from-bottom-1 @lg:grid-cols-[1fr_auto] @lg:items-center">
+            <p className="m-0">
+              {tt(round.why)}
+              {outcome.metres !== undefined && <span className="text-muted-foreground"> · {t('game.metres', { metres: f.dec(outcome.metres) })}</span>}
+            </p>
+            <Button onClick={next} className={cn(CHUNKY, THEMED, 'w-full @lg:w-44')}>
+              {index + 1 >= list.length ? t('game.results') : t('game.next')}
+            </Button>
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** A game's end: its stars, its points counted up, a record, then to play again or back to the themes. */
+function Results({ level, score, right, best, record, onAgain, onBack }: { level: Level; score: number; right: number; best: number; record: boolean; onAgain: () => void; onBack: () => void }) {
+  const { t } = useTranslation();
+  const shown = useCountUp(score);
+  return (
+    <div style={themed(level)} className="game-screen grid place-items-center overflow-y-auto p-4">
+      <Card className="grid w-full max-w-md justify-items-center gap-3 overflow-hidden rounded-2xl border bg-[linear-gradient(180deg,color-mix(in_srgb,var(--theme)_22%,var(--card)),var(--card)_55%)] px-6 py-8 text-center shadow-[0_5px_0_color-mix(in_srgb,var(--theme)_30%,var(--border))]">
+        <ThemeIcon level={level} className="size-16 animate-in zoom-in-50 duration-300" />
+        <h2 className="m-0 text-xl font-bold">{t(`game.level.${level}`)}</h2>
+        <Stars count={stars(right)} pop className="gap-2 [&_svg]:size-12" />
+        <p className="m-0 text-5xl font-black tabular-nums">
+          <span aria-hidden>{t('game.points', { count: shown })}</span>
+          <span className="sr-only">{t('game.points', { count: score })}</span>
+        </p>
+        {record ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-3 py-1 font-bold text-amber-950 shadow-[0_3px_0_rgb(180_83_9)] animate-in zoom-in-50 fill-mode-both delay-1000 duration-300">
+            <Trophy aria-hidden className="size-4" />
+            {t('game.record')}
+          </span>
+        ) : (
+          best > 0 && <Best score={best} label={t('game.best', { best })} className="px-3 py-1 text-sm" />
+        )}
+        <p className="m-0 text-muted-foreground">{t('game.right', { count: right, of: QUESTIONS })}</p>
+        <div className="mt-2 grid w-full gap-3 sm:grid-cols-2">
+          <Button onClick={onAgain} className={cn(CHUNKY, THEMED)}>
+            {t('game.again')}
+          </Button>
+          <Button variant="outline" onClick={onBack} className={cn(CHUNKY, 'border-2 bg-card [--edge:var(--border)]')}>
+            {t('game.levels')}
+          </Button>
+        </div>
+      </Card>
     </div>
   );
 }
@@ -412,7 +529,7 @@ function TimeBar({ seconds }: { seconds: number }) {
     return () => cancelAnimationFrame(id);
   }, []);
   return (
-    <div className="absolute inset-x-0 bottom-0 h-1.5 bg-muted/60">
+    <div className="absolute inset-x-0 bottom-0 h-2 bg-muted/60">
       <div className="h-full origin-left bg-[var(--theme)]" style={{ transform: `scaleX(${running ? 0 : 1})`, transition: running ? `transform ${seconds}s linear` : 'none' }} />
     </div>
   );

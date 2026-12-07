@@ -287,6 +287,25 @@
       opacity: 0.6;
     }
   }
+  /* A wrong answer shaking. */
+  .shake {
+    animation: shake 0.4s ease-in-out;
+  }
+  @keyframes shake {
+    20%,
+    60% {
+      transform: translateX(-4px);
+    }
+    40%,
+    80% {
+      transform: translateX(4px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .shake {
+      animation: none;
+    }
+  }
   /* A star twinkling on a card's hovered picture. */
   .sparkle {
     fill: white;
@@ -361,5 +380,42 @@
     .ball-mark {
       r: 0.38px;
     }
+  }
+}
+
+/* Outside the layers: over the court's and the panel's utilities. */
+/* The quiz on a phone, upright or turned: the whole screen, the court as big as it fits, the answers under it or beside it. */
+@media (max-width: 639px), (max-height: 500px) {
+  .game-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    max-width: none;
+    gap: 0;
+    background: var(--background);
+    grid-template-rows: minmax(0, 1fr) auto;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+  .game-screen > .game-court {
+    aspect-ratio: auto;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+  .game-screen > .game-panel {
+    min-height: 9rem;
+    border-top: 1px solid var(--border);
+    padding: 0.75rem 0.75rem max(0.75rem, env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 500px) and (min-width: 640px) {
+  .game-screen:has(> .game-panel) {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 16rem;
+  }
+  .game-screen > .game-panel {
+    align-content: center;
+    border-top: 0;
+    border-left: 1px solid var(--border);
   }
 }

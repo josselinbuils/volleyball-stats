@@ -3,13 +3,38 @@ import { useTranslation } from 'react-i18next';
 import { loadScene, rgb, sceneColors } from '@/lib/scene3d';
 import type { Scene, SceneState } from '@/scene3d/scene';
 import type { Point } from '@/components/Game/helpers/spots';
+import { cn } from '@/lib/utils';
 
 // A press moving less than this is a tap, not a drag.
 const TAP_PX = 8;
+// The shape the cameras are framed for, and how much of its width a narrower court (a phone held upright) may crop: the
+// court bigger, its sidelines still in. (Raised for such a court, the camera behind the team sees the hall's beams.)
+const FRAMED = 16 / 10;
+const CROP = 0.88;
+
+/** `camera`'s field widened on a court narrower than it was framed for, so that it still shows what matters across. */
+export function fit(camera: SceneState['camera'], aspect: number): SceneState['camera'] {
+  const kept = FRAMED * CROP;
+  if (!camera || aspect >= kept) {
+    return camera;
+  }
+  const half = Math.tan((camera.fov * Math.PI) / 360);
+  return { ...camera, fov: (Math.atan((half * kept) / aspect) * 360) / Math.PI };
+}
 
 /** The game's court in 3D: `frame` gives what it shows at each animation frame (its marks' colours a theme's custom
  * properties, `--point`); `onFloor` hears a tap on the floor, in court metres. */
-export function GameScene({ frame, onFloor, children }: { frame: { current: (now: number) => Omit<SceneState, 'colors'> }; onFloor?: (at: Point) => void; children?: ReactNode }) {
+export function GameScene({
+  frame,
+  onFloor,
+  className,
+  children,
+}: {
+  frame: { current: (now: number) => Omit<SceneState, 'colors'> };
+  onFloor?: (at: Point) => void;
+  className?: string;
+  children?: ReactNode;
+}) {
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
   const scene = useRef<Scene | null>(null);
@@ -49,6 +74,7 @@ export function GameScene({ frame, onFloor, children }: { frame: { current: (now
       const css = getComputedStyle(element);
       scene.current?.update({
         ...state,
+        camera: fit(state.camera, element.clientWidth / Math.max(1, element.clientHeight)),
         marks: state.marks?.map((m) => ({ ...m, color: m.color.startsWith('--') ? rgb(css.getPropertyValue(m.color).trim()) : m.color })),
         colors,
       });
@@ -62,7 +88,7 @@ export function GameScene({ frame, onFloor, children }: { frame: { current: (now
   }, [status, frame]);
 
   return (
-    <div className="relative aspect-[16/10] w-full overflow-hidden rounded-md bg-muted/40">
+    <div className={cn('relative w-full overflow-hidden bg-muted/40', className)}>
       <div
         ref={box}
         className={`absolute inset-0 touch-none [&>canvas]:block [&>canvas]:size-full ${onFloor ? 'cursor-crosshair' : ''}`}

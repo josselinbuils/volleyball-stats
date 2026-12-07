@@ -5,7 +5,8 @@ import type { Cause } from '@/components/Coach/helpers/coach';
 import { Glyph } from '@/components/Coach/CourtMarks';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { drillsOf, type At, type Diagram, type Drill } from '@/components/Drills/helpers/drills';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { DRILLS, SKILLS, drillsOf, type At, type Diagram, type Drill } from '@/components/Drills/helpers/drills';
 import { cn } from '@/lib/utils';
 
 // A player's dot and the feeder's square, half their size, an arrowhead's length and half width, in metres.
@@ -90,7 +91,7 @@ function DrillItem({ drill }: { drill: Drill }) {
   const { t } = useTranslation();
   const text = (part: string) => t(`drills.items.${drill.id}.${part}`);
   return (
-    <li className="grid gap-2 rounded-lg border px-3 py-2.5">
+    <li className="grid content-start gap-2 rounded-lg border bg-card px-3 py-2.5">
       <span className="flex items-baseline justify-between gap-2">
         <b className="font-semibold">{text('name')}</b>
         <span className="shrink-0 text-xs text-muted-foreground">{t('drills.players', { count: drill.players })}</span>
@@ -104,7 +105,6 @@ function DrillItem({ drill }: { drill: Drill }) {
   );
 }
 
-/** The drills of `skill`, in a dialog its button opens. */
 /** A button opening `skill`'s drills; `row`, a card's last row, full width under a line. */
 export function DrillsButton({ skill, className, row }: { skill: Cause; className?: string; row?: boolean }) {
   const { t } = useTranslation();
@@ -151,5 +151,39 @@ export function DrillsButton({ skill, className, row }: { skill: Cause; classNam
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+/** Every drill, picked by the skill to work on: all of them grouped by skill, or one skill's. */
+export function DrillList() {
+  const { t } = useTranslation();
+  const [skill, setSkill] = useState<Cause | 'all'>('all');
+  const shown = skill === 'all' ? SKILLS : [skill];
+  return (
+    <section className="grid gap-3">
+      <h2 className="text-lg font-semibold">{t('drills.title')}</h2>
+      <ToggleGroup type="single" variant="outline" value={skill} onValueChange={(v) => v && setSkill(v as Cause | 'all')} aria-label={t('drills.filter')} className="w-full flex-wrap">
+        {(['all', ...SKILLS] as const).map((v) => (
+          <ToggleGroupItem
+            key={v}
+            value={v}
+            className="h-9 rounded-full bg-card px-4 text-[15px] max-sm:h-8 max-sm:px-3 max-sm:text-sm data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+          >
+            {v === 'all' ? t('drills.all', { count: DRILLS.length }) : t(`drills.short.${v}`)}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      <Legend />
+      {shown.map((s) => (
+        <section key={s} className="grid gap-2">
+          {skill === 'all' && <h3 className="font-semibold">{t(`drills.skills.${s}`)}</h3>}
+          <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
+            {drillsOf(s).map((d) => (
+              <DrillItem key={d.id} drill={d} />
+            ))}
+          </ul>
+        </section>
+      ))}
+    </section>
   );
 }

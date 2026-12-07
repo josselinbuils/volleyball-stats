@@ -1068,9 +1068,11 @@
     "theirs": "{{machine}}'s",
     "mine": "This one"
   },
+  "learn": {
+    "tab": "Learn",
+    "intro": "Quizzes and drills to get better."
+  },
   "game": {
-    "tab": "Quiz",
-    "intro": "Learn volleyball's rules and positioning.",
     "level": {
       "defence": "Defence",
       "reception": "Reception",
@@ -1153,7 +1155,11 @@
       "block_touched": "Off the block, then out: point for the attack.",
       "block_missed": "Out without touching the block: point for the defence."
     },
-    "no3d": "The quiz needs 3D, which this browser can't show."
+    "no3d": "The quiz needs 3D, which this browser can't show.",
+    "title": "Quiz",
+    "play": "Play",
+    "won_one": "{{count}} star won of {{of}}",
+    "won_other": "{{count}} stars won of {{of}}"
   },
   "season": {
     "title": "Season",
@@ -2354,6 +2360,20 @@
         "how": "A 3 v 3 where a ball that lands untouched counts two points.",
         "key": "go for every ball, even a lost one."
       }
+    },
+    "title": "Drills",
+    "filter": "What you want to work on",
+    "all": "All ({{count}})",
+    "short": {
+      "serve": "Serve",
+      "reception": "Reception",
+      "set": "Setting",
+      "attack": "Attack",
+      "block": "Block",
+      "defense": "Defence",
+      "relance": "Free balls",
+      "fault": "Playing faults",
+      "missed": "Balls left"
     }
   }
 }

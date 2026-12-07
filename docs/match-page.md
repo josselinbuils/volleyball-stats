@@ -138,7 +138,7 @@ browser holds the video password's key.
 
 ## Les exercices and Ma saison
 
-The drills (`components/Drills/helpers/drills.ts`, texts in `drills.items`): 2-3 per skill the coach's corner names
+The drills (`components/Drills/helpers/drills.ts`, texts in `drills.items`, all listed on the list's Apprendre tab): 2-3 per skill the coach's corner names
 (serve, reception, set, attack, block, defence, free balls, faults, balls left), each with the fewest players it needs,
 a short how-to, its key point and a court diagram (players, the feeder, the balls dashed, the runs, the targets). The coach's
 "what cost the most points" cards open them from their last row (`DrillsButton`'s `row`), "Mon match" from a button; written by Claude, checked by the owner (6 Dec).
@@ -153,13 +153,21 @@ work on at its next half point, a rating fallen 0.5 from its season best back to
 point, each with its drills. It replaced the list of every player's season (6 Dec): anyone can pick any player. The per-match
 numbers stay public on each match page.
 
-## Le quiz
+## Apprendre: le quiz and the drills
 
-A game to learn the game, on no match's data (`components/Game`): the "Quiz" tab of the match list (`#quiz`, online only: the app's
-list is for the work on the matches). Four themes, eight questions each (`helpers/scenes.ts`, each round scripted then drawn on the 3D court,
+The match list's "Apprendre" tab (`#apprendre`, the old `#quiz` sends there; online only: the app's list is for the work on
+the matches) holds the quiz, then every drill (`DrillList`): chips by skill ("Tous" first) filter them, grouped by skill
+under "Tous".
+
+The quiz, a game to learn the game on no match's data (`components/Game`): four themes, eight questions each (`helpers/scenes.ts`, each round scripted then drawn on the 3D court,
 `helpers/play.ts`), for a leisure team's textbook system. Each theme has its colour (its touch's on the match page) on its
-card, its play's progress bar and its results; a card shows its stars and its best (a trophy). The question stands above
-the court; a dot per question turns green or red as it is answered.
+card (a tile with a "Jouer" button), its play's progress bar and its results; a card shows its stars and its best (a
+trophy), the stars won over all themes beside the title. In play, the court carries the game's head-up display: back, a dot per
+question (green or red as answered), the streak and the score, the question, then the outcome (Bien joué / Raté, the points)
+in its place; the answers sit in thick buttons under it. The results count the score up, pop the stars and name a new record.
+On a phone (narrower than 640 px, or under 500 px high) the game takes the whole screen (`.game-screen` in `index.css`): the court
+fills it above the answers, or beside them with the phone turned. An upright court keeps its sidelines in at the full width
+(`fit` in `GameScene.tsx` widens the camera's field, no higher camera: it would show the hall's beams); turned, it is biggest.
 
 - Défense, Réception, Couverture: the play stops (seen from behind our team), "Vous" over one of our players; a tap on
   the floor sends them there (`floorAt`), "Valider" or the 10 s timer answers. Within 1.5 m of the textbook's spot it is
