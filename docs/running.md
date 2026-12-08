@@ -67,7 +67,9 @@
   started mounted when picked (`wsl.exe -u root mount -t drvfs`, no password), and the Windows downloads. "Vidéos…" and "Dossier…" open
   the system's own file window in front of the page to pick several videos or a folder (`app.pick`: Finder, Windows' (natively or under WSL2)
   owned by a window kept on top, zenity or kdialog on a Linux desktop; no button without one); Windows' drives show by their
-  name ("SD_Card (E:)"). The import plays the recording (the camera's own files, `/app/video` by byte ranges, chapter after
+  name ("SD_Card (E:)"). A card or disk read (`app.drive_of`: not the system's own) shows on the import's card, kept in
+  while the copy runs, then free to take out (under WSL2 unmounted, copied or failed: `app.release`), told by a system
+  notification too. The import plays the recording (the camera's own files, `/app/video` by byte ranges, chapter after
   chapter; HEVC needs a browser that decodes it, else the pictures of a slider), zoomed and full screen, above the two teams
   side by side as on the picture. The pictures to check before the analysis zoom too (`Zoomable`). A second start
   only opens the page.

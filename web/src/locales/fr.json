@@ -1807,6 +1807,10 @@
     "deleteTitle": "Supprimer ce match ?",
     "deleteText": "Sa vidéo copiée et tout ce qui a été calculé sont effacés. La carte de la caméra n'est pas touchée.",
     "cancel": "Annuler",
+    "card": {
+      "busy": "Ne retirez pas « {{card}} » pendant la copie.",
+      "free": "Vous pouvez retirer « {{card}} »."
+    },
     "state": {
       "importing": "Copie de la vidéo…",
       "importing_encode": "Compression de la vidéo…",

@@ -256,11 +256,13 @@ def main() -> None:
 
     # Read on the card's own file: the joined one only names ffmpeg.
     filmed = lens.camera(chapters[0].path)
-    join(chapters, target, start, end, args.out.parent / TIMINGS if args.out.name == "matches" else None)
     from volleyball_stats.app import release
 
-    # The card is no longer needed: Windows can eject it.
-    release(list(args.source))
+    try:
+        join(chapters, target, start, end, args.out.parent / TIMINGS if args.out.name == "matches" else None)
+    finally:
+        # The card is no longer needed, copied or not: Windows can eject it.
+        release(list(args.source))
     out = args.out / name
     out.mkdir(parents=True, exist_ok=True)
     files.write_text(out / lens.CAMERA, json.dumps(filmed, indent=2) + "\n")

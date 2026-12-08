@@ -81,6 +81,8 @@ export interface Preparing {
   seconds?: number | null;
   slow?: boolean;
   laptop?: boolean;
+  /** The card or disk the video was imported from, `busy` while the copy still reads it. */
+  card?: { name: string; busy: boolean };
   /** A stopped analysis: the share of its tracking kept, from which it starts again (0 for none); `seconds` then for the rest. */
   resume?: number;
 }

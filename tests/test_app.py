@@ -64,6 +64,25 @@ class TestApp:
         # A stopped analysis starts again where it was: the share kept (none here), its time for the rest.
         assert found["f"]["resume"] == 0.0 and "seconds" in found["f"] and found["c"]["resume"] == 0.0 and "resume" not in found["b"]
 
+    def test_tells_when_the_card_imported_from_may_be_taken_out(self, place):
+        self.match(place, "m")
+        self.job(place, "m", card="OSMO (E:)")
+        assert app.preparing([])[0]["card"] == {"name": "OSMO (E:)", "busy": False}
+        # Still copied: its runner just starting, then the copy, then the court looked for.
+        for step, busy in ((None, True), ("import", True), ("court", False)):
+            record = {"id": "m", "kind": "import", "steps": [{"name": "import", "args": []}], "started": time.time(), "card": "OSMO (E:)", **({"step": step} if step else {})}
+            (jobs.folder(place / "outputs") / "m.json").write_text(json.dumps(record), encoding="utf-8")
+            assert app.preparing([])[0]["card"]["busy"] is busy
+
+    def test_names_the_card_or_disk_an_import_reads(self, monkeypatch):
+        monkeypatch.setattr(app.doctor, "system", lambda: "wsl")
+        monkeypatch.setattr(app, "windows_drives", lambda: [("D", ""), ("E", "OSMO ACTION")])
+        assert [app.drive_of(Path(p)) for p in ("/mnt/e/DCIM/a.MP4", "/mnt/d/m.mp4", "/mnt/c/Users/x/Downloads/m.mp4", "/home/x/m.mp4")] == ["OSMO ACTION (E:)", "D:", None, None]
+        monkeypatch.setattr(app.doctor, "system", lambda: "windows")
+        assert [app.drive_of(Path(p)) for p in ("E:\\DCIM\\a.MP4", "C:\\Users\\x\\m.mp4")] == ["OSMO ACTION (E:)", None]
+        monkeypatch.setattr(app.doctor, "system", lambda: "mac")
+        assert [app.drive_of(Path(p)) for p in ("/Volumes/SD_Card/DCIM/a.MP4", "/Volumes/Macintosh HD/Users/x/m.mp4", "/Users/x/m.mp4")] == ["SD_Card", None, None]
+
     def test_a_stopped_analysis_tells_the_share_of_its_tracking_kept(self, place, monkeypatch):
         from volleyball_stats import resume
 

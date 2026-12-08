@@ -27,7 +27,7 @@ import urllib.error
 import urllib.request
 import webbrowser
 from collections.abc import Callable
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from urllib.parse import parse_qs
 
 from volleyball_stats import awake, backup, club_settings, doctor, estimate, feedback, files, first_steps, git_check, jobs, netlify, presence, procs, resume, server, shortcut, sync, updates
@@ -239,6 +239,25 @@ def release(paths: list[Path]) -> None:
                 )
             except (OSError, subprocess.SubprocessError):
                 pass
+
+
+def drive_of(source: Path) -> str | None:
+    """The card or disk `source` is on, as the system names it ("LABEL (E:)" on Windows), None on the system's own: the
+    import tells when it may be taken out."""
+    kind, path = doctor.system(), source.expanduser().absolute()
+    letter = None
+    if kind == "windows":
+        drive = PureWindowsPath(str(source)).drive
+        letter = drive[0].upper() if re.fullmatch(r"[A-Za-z]:", drive) else None
+    elif kind == "wsl" and len(path.parts) > 2 and path.parts[1] == "mnt" and re.fullmatch(r"[a-z]", path.parts[2]):
+        letter = path.parts[2].upper()
+    if letter:
+        return None if letter == "C" else next((f"{label} ({d}:)" for d, label in windows_drives() if d == letter and label), f"{letter}:")
+    for mount_point in MOUNTS.get(kind, []):
+        base = Path(mount_point.format(user=os.environ.get("USER", "")))
+        if path.is_relative_to(base) and len(path.parts) > len(base.parts) and path.parts[len(base.parts)] != "Macintosh HD":
+            return path.parts[len(base.parts)]
+    return None
 
 
 def sources() -> list[dict]:
@@ -559,7 +578,7 @@ def preparing(listed: list[dict]) -> list[dict]:
     `court` (to map by hand, `fitFailed` when the clicks did not fit, `missed` the gym named when not found there), `check` (to look at, then start: the analysis'
     `seconds` here, `slow`, `laptop` when its lid would still sleep it), `running`, `failed`, `elsewhere` (run by a command on
     this machine) or `stalled` (a run by a command that stopped, or one on the other machine); a stopped analysis with the
-    share it tracked (`resume`) and the time for the rest."""
+    share it tracked (`resume`) and the time for the rest; an import's `card` (its name, `busy` while still read)."""
     ready = {m["path"] for m in listed if m.get("ready") or m.get("missing")}
     by_match = {j["id"]: j for j in jobs.state(OUTPUTS) if j["kind"] in ("import", "court", "pipeline")}
     names = {p.parent.name for p in MATCHES.glob("*/teams.json") if not (p.parent / "report.md").exists()} | set(by_match)
@@ -568,6 +587,9 @@ def preparing(listed: list[dict]) -> list[dict]:
         job, folder = by_match.get(name), MATCHES / name
         saved = files.read_json(folder / "teams.json", job or {})
         item = {"name": name, "date": saved.get("date"), "teams": saved.get("teams"), "job": job, "start": (folder / "start.jpg").exists(), "court": (folder / "court.jpg").exists()}
+        if job and job.get("card"):
+            # The card or disk the video came from: to keep in until the copy ends, then free to take out.
+            item["card"] = {"name": job["card"], "busy": bool(job["running"] and job.get("step") in (None, "import"))}
         if job and job["running"]:
             item["state"] = {"import": "importing", "speed": "measuring", "pipeline": "running"}.get(job.get("step"), "court")
             item["searching"] = job.get("step") == "court" and not job.get("manual")
@@ -1227,7 +1249,9 @@ def handle(
             return reply(scan(body["source"]))
         if route == "import":
             name, day, steps, total = import_steps(body)
-            jobs.start(OUTPUTS, name, "import", steps, total=total, teams=[{"name": t["name"].strip(), "colour": t.get("colour")} for t in body["teams"]], date=day)
+            source = paths_of(body["source"])
+            card = drive_of(source[0] if isinstance(source, list) else source)
+            jobs.start(OUTPUTS, name, "import", steps, total=total, **({"card": card} if card else {}), teams=[{"name": t["name"].strip(), "colour": t.get("colour")} for t in body["teams"]], date=day)
             return reply({"match": name})
         if route == "court/auto":
             gym = gym_given(str(body["gym"])) if body.get("gym") else None

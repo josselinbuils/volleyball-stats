@@ -1807,6 +1807,10 @@
     "deleteTitle": "Delete this match?",
     "deleteText": "Its copied video and everything computed are erased. The camera's card is not touched.",
     "cancel": "Cancel",
+    "card": {
+      "busy": "Don't remove “{{card}}” during the copy.",
+      "free": "You can remove “{{card}}”."
+    },
     "state": {
       "importing": "Copying the video…",
       "importing_encode": "Compressing the video…",
