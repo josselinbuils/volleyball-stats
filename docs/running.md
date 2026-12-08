@@ -36,7 +36,10 @@
   matches). Each placement by hand is a view of its gym (`outputs/courts/GYM/`, the name field offering the gyms
   stored), and so is a court found with the camera elsewhere once its analysis starts: every view is tried. A court
   not found: the dialog lists the gyms with their picture, "Chercher ici" looking only there (`court/auto` with its
-  `gym`), before the clicks; "Gymnases" on the list renames, merges or deletes them (`courts/rename`, `courts/delete`). The answer is the court drawn (`court.check_image`: a line out of the picture goes on in red on a grey border)
+  `gym`), before the clicks. The clicks start from the match's court (found, or placed before), else the search's nearest
+  miss (`court_guess.json`) or the clicks that did not fit, the newest (`/app/court/start`): only the wrong points are
+  dragged (or tapped, then clicked in place), "Corriger le terrain" on the card. The result is the match's own court and
+  its own view (`GYM/MATCH.json`): the other matches keep theirs. "Gymnases" on the list renames, merges or deletes them (`courts/rename`, `courts/delete`). The answer is the court drawn (`court.check_image`: a line out of the picture goes on in red on a grey border)
   and what is out (an end line, a sideline, the far players' heads at 2.4 m) with what to change: back, turn, tilt, on the
   net's line, higher (the camera's place and heads only with its lens known: a guessed one puts it metres off). An
   import's card says the same before the analysis when its court could be framed better (`/app/state`'s `framing`).

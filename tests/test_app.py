@@ -202,6 +202,35 @@ class TestApp:
         app.keep_view("m")
         assert json.loads(app.handle("POST", "/app/courts/delete", "", {"gym": "dorat"}, list)[0])["gyms"] == []
 
+    def test_starts_a_placement_from_the_newest_of_the_court_the_search_s_miss_and_the_clicks(self, place, monkeypatch):
+        import os
+
+        from volleyball_stats.court import Calibration
+
+        courts = place / "outputs" / "courts"
+        monkeypatch.setattr(app, "COURTS", courts)
+        folder = self.match(place, "m")
+        get = lambda: json.loads(app.handle("GET", "/app/court/start", "match=m", None, list)[0])
+        assert get() == {}
+        (folder / app.GUESS).write_text(json.dumps({"gym": "dorat", "clicks": {"corner_left_far": [1, 2]}}), encoding="utf-8")
+        assert get() == {"gym": "dorat", "clicks": {"corner_left_far": [1, 2]}}
+        # Placed by hand since: its own court, its gym the view it made.
+        calibration = Calibration(np.diag([10.0, 10.0, 1.0]), clicks={"post_far": [5, -50]}, size=[1280, 720])
+        calibration.save(folder / app.COURT)
+        calibration.save(courts / "dorat" / "m.json")
+        Calibration(np.eye(3), size=[1280, 720]).save(courts / "dorat" / "other.json")
+        os.utime(folder / app.GUESS, (1, 1))
+        answer = get()
+        assert answer["gym"] == "dorat" and answer["clicks"]["corner_left_near"] is None and answer["clicks"]["corner_right_near"] == [90.0, 45.0]
+        assert answer["clicks"]["post_far"] is None and answer["clicks"]["post_near"] is None
+        # Clicks that did not fit, newer: they, with the gym given.
+        (folder / app.CLICKS).write_text(json.dumps({"corner_left_far": [3, 4]}), encoding="utf-8")
+        jobs_folder = app.jobs.folder(place / "outputs")
+        jobs_folder.mkdir(parents=True, exist_ok=True)
+        (jobs_folder / "m.json").write_text(json.dumps({"id": "m", "kind": "court", "steps": [{"name": "court", "args": ["fit", "--court", "dorat", "--out", "x"]}]}), encoding="utf-8")
+        assert get() == {"gym": "dorat", "clicks": {"corner_left_far": [3, 4]}}
+        assert app.handle("GET", "/app/court/start", "match=../x", None, list)[2] == 404
+
     def test_fits_a_clicked_court_with_its_cameras_lens(self, place, monkeypatch):
         started = []
         monkeypatch.setattr(app.jobs, "start", lambda outputs, job_id, kind, steps, manual: started.append(steps[0][1]))

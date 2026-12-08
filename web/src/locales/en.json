@@ -1843,7 +1843,7 @@
       "sides": "{{left}} on the left at the first rally, {{right}} on the right?",
       "swap": "Swap",
       "court": "Do the yellow lines follow the court's?",
-      "replace": "Place the court again"
+      "replace": "Fix the court"
     },
     "import": {
       "open": "Import a match",
@@ -2007,6 +2007,8 @@
       "allDone": "Every point is placed.",
       "hidden": "Hidden point",
       "undo": "Undo the last",
+      "restart": "Start over",
+      "fix": "Drag the misplaced points into place.",
       "loading": "Preparing the picture…",
       "picture": "The filmed court",
       "name": "Gym name (found on its own next time)",

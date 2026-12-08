@@ -37,6 +37,10 @@ OUTPUTS = Path("outputs")
 MATCHES = OUTPUTS / "matches"
 COURTS = OUTPUTS / "courts"
 COURT, BACKGROUND = "court.json", "background.png"
+# The search's nearest miss (`court auto`): its gym and its points, for a placement by hand to start from.
+GUESS = "court_guess.json"
+# The clicks of the last placement by hand.
+CLICKS = "court_clicks.json"
 # The camera's calibration (lens.py): its job, its board's picture.
 LENS = "lens"
 BOARD: list[bytes] = []
@@ -816,6 +820,32 @@ def delete(name: str) -> None:
         (OUTPUTS / play_training.CACHE / f"{name}{suffix}").unlink(missing_ok=True)
 
 
+def court_start(name: str) -> dict:
+    """The points `name`'s placement by hand starts from, for the owner to move only the wrong ones, and its gym: the newest
+    of its court's (found by the search or placed before), the search's nearest miss and the clicks that did not fit; {}
+    when it has none. Its court is its own (`court.json`): a change made here leaves the other matches' alone."""
+    from volleyball_stats import court
+
+    folder = MATCHES / name
+    newest = max((p for p in (folder / COURT, folder / GUESS, folder / CLICKS) if p.is_file()), key=lambda p: p.stat().st_mtime, default=None)
+    if newest is None:
+        return {}
+    if newest.name == GUESS:
+        return files.read_json(newest, {})
+    if newest.name == CLICKS:
+        # The gym they were given, from the fit's command.
+        job = files.read_json(jobs.folder(OUTPUTS) / f"{name}.json", {})
+        args = job["steps"][0]["args"] if job.get("kind") == "court" and job.get("steps") else []
+        gym = args[args.index("--court") + 1] if "--court" in args[:-1] else None
+        return {"gym": gym, "clicks": files.read_json(newest, {})}
+    calibration = court.Calibration.load(newest)
+    told = files.read_json(folder / "court_gym.json", None)
+    gym = told.get("gym") if isinstance(told, dict) else None
+    if not gym and COURTS.is_dir():
+        gym = next((court.gym_of(COURTS, view) for view in court.views(COURTS) if view.stem == name), None)
+    return {"gym": gym, "clicks": court.placed(calibration, calibration.size)}
+
+
 def fit_court(name: str, clicks: dict, court_name: str) -> None:
     from volleyball_stats import court
 
@@ -823,9 +853,9 @@ def fit_court(name: str, clicks: dict, court_name: str) -> None:
     if len(points) < 4 or not NAME.fullmatch(court_name.strip()) or "/" in court_name:
         raise ValueError("clicks")
     folder = MATCHES / name
-    files.write_text(folder / "court_clicks.json", json.dumps(points, indent=2))
+    files.write_text(folder / CLICKS, json.dumps(points, indent=2))
     slug = court.gym_name(court_name) or name
-    command = ["volleyball_stats.court", "fit", str(folder / "court_clicks.json"), str(video_of(name)), "--court", slug, "--courts", str(COURTS), "--out", str(folder / COURT)]
+    command = ["volleyball_stats.court", "fit", str(folder / CLICKS), str(video_of(name)), "--court", slug, "--courts", str(COURTS), "--out", str(folder / COURT)]
     if (folder / BACKGROUND).exists():
         command += ["--background", str(folder / BACKGROUND)]
     found = lens_of(name)
@@ -836,6 +866,7 @@ def fit_court(name: str, clicks: dict, court_name: str) -> None:
     (folder / COURT).unlink(missing_ok=True)
     # Placed by hand, stored as its gym's view by the fit: no view to keep from a search before.
     (folder / "court_gym.json").unlink(missing_ok=True)
+    (folder / GUESS).unlink(missing_ok=True)
     jobs.start(OUTPUTS, name, "court", [("court", command)], manual=True)
 
 
@@ -1156,6 +1187,11 @@ def handle(
                 if not found:
                     return reply({"error": "missing"}, 404)
                 return found.read_bytes(), {".png": "image/png", ".webp": "image/webp"}.get(found.suffix.lower(), "image/jpeg"), 200
+            if route == "court/start":
+                name = parse_qs(query)["match"][0]
+                if "/" in name or ".." in name:
+                    return reply({"error": "missing"}, 404)
+                return reply(court_start(name))
             if route == "image":
                 q = parse_qs(query)
                 file, kind = IMAGES[q["kind"][0]]

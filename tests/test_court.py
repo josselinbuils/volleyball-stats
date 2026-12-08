@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from volleyball_stats import court
-from volleyball_stats.court import LANDMARKS, LINES, UNSNAPPED, Calibration, Clicks, calibrate, distort, draw_grid, find, fit, gyms, magnifier, match, overlay, pinhole, refine, undistort
+from volleyball_stats.court import LANDMARKS, LINES, UNSNAPPED, Calibration, Clicks, calibrate, distort, draw_grid, find, fit, gyms, magnifier, match, overlay, pinhole, placed, refine, undistort
 
 
 class TestFit:
@@ -187,6 +187,21 @@ class TestSnapping:
         assert find(image, tmp_path, said.append)[0] == "gym"
         assert [s.split(":")[0] for s in said] == ["gym/match", "gym/other_camera", "hall"]
         assert gyms(tmp_path) == ["gym", "hall"]
+
+    def test_keeps_the_nearest_miss_to_place_from_and_puts_each_landmark_where_the_court_does(self, tmp_path):
+        image, truth = self.image()
+        court = calibrate(image, self.clicks(truth))
+        court.save(tmp_path / "gym" / "match.json")
+        missed = []
+
+        assert find(np.full_like(image, 128), tmp_path, gym="gym", missed=missed) is None
+        assert [gym for _, gym, _ in missed] == ["gym"]
+        points = placed(court, (1280, 720))
+        assert set(points) == set(LANDMARKS)
+        assert max(np.hypot(*np.subtract(points[n], truth[n])) for n in truth if n not in UNSNAPPED) < 1.0
+        # A post where it was clicked, else left out (its distance from the sideline differs by gym), as a point off the frame.
+        assert points["post_near"] is None and placed(replace(court, clicks={"post_near": [640.04, 700]}))["post_near"] == [640.0, 700.0]
+        assert placed(court, (100, 100))["corner_right_near"] is None
 
     def test_finds_a_stored_court_filmed_from_elsewhere_in_the_gym(self):
         image, truth = self.image()
@@ -390,7 +405,7 @@ class TestGyms:
         self.view(tmp_path, "dorat", "a")
         self.view(tmp_path, "other", "b")
         seen = []
-        monkeypatch.setattr(court, "identify", lambda image, library, say, sure: seen.append((sorted(library), sure)))
+        monkeypatch.setattr(court, "identify", lambda image, library, say, sure, missed: seen.append((sorted(library), sure)))
 
         court.find(np.zeros((720, 1280, 3), np.uint8), tmp_path, gym="dorat")
 

@@ -145,9 +145,20 @@ export const LANDMARKS: [string, number, number][] = [
 /** The clicks the court's fit needs at least. */
 export const MIN_CLICKS = 4;
 
-/** The next landmark to click after `done` of them, clicked or skipped; null when all are. */
-export function nextLandmark(done: number): string | null {
-  return LANDMARKS[done]?.[0] ?? null;
+/** The painted lines as the landmarks along them, in order (court.LINES). */
+export const COURT_LINES: string[][] = [
+  ['corner_left_far', 'attack_left_far', 'center_far', 'attack_right_far', 'corner_right_far'],
+  ['corner_left_near', 'attack_left_near', 'center_near', 'attack_right_near', 'corner_right_near'],
+  ['corner_left_far', 'corner_left_near'],
+  ['attack_left_far', 'attack_left_near'],
+  ['center_far', 'center_near'],
+  ['attack_right_far', 'attack_right_near'],
+  ['corner_right_far', 'corner_right_near'],
+];
+
+/** The first landmark not in `placed` (clicked, or null when skipped); null when all are. */
+export function nextLandmark(placed: Record<string, unknown>): string | null {
+  return LANDMARKS.find(([id]) => !(id in placed))?.[0] ?? null;
 }
 
 /** The match's teams' names, the first the one on the left at the first rally. */

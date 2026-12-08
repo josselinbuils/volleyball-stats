@@ -1843,7 +1843,7 @@
       "sides": "{{left}} à gauche au premier échange, {{right}} à droite ?",
       "swap": "Inverser",
       "court": "Les lignes jaunes suivent-elles celles du terrain ?",
-      "replace": "Replacer le terrain"
+      "replace": "Corriger le terrain"
     },
     "import": {
       "open": "Importer un match",
@@ -2007,6 +2007,8 @@
       "allDone": "Tous les points sont placés.",
       "hidden": "Point caché",
       "undo": "Annuler le dernier",
+      "restart": "Tout replacer",
+      "fix": "Faites glisser les points mal placés.",
       "loading": "Préparation de l'image…",
       "picture": "Le terrain filmé",
       "name": "Nom du gymnase (reconnu seul aux prochains matchs)",

@@ -18,9 +18,10 @@ describe('setup', () => {
   });
 
   it('goes through the landmarks in order', () => {
-    expect(nextLandmark(0)).toBe('corner_left_far');
-    expect(nextLandmark(LANDMARKS.length - 1)).toBe('post_near');
-    expect(nextLandmark(LANDMARKS.length)).toBeNull();
+    expect(nextLandmark({})).toBe('corner_left_far');
+    expect(nextLandmark(Object.fromEntries(LANDMARKS.slice(0, -1).map(([id]) => [id, null])))).toBe('post_near');
+    expect(nextLandmark(Object.fromEntries(LANDMARKS.map(([id]) => [id, [1, 2]])))).toBeNull();
+    expect(nextLandmark({ attack_left_far: [1, 2] })).toBe('corner_left_far');
   });
 
   it('says why an import was refused', () => {

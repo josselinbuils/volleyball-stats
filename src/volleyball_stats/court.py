@@ -721,19 +721,23 @@ def forget(courts: Path, gym: str) -> None:
         view.with_suffix(".jpg").unlink(missing_ok=True)
 
 
-def find(image: np.ndarray, courts: Path, say=lambda _: None, gym: str | None = None) -> tuple[str, Calibration, bool] | None:
+def find(image: np.ndarray, courts: Path, say=lambda _: None, gym: str | None = None, missed: list | None = None) -> tuple[str, Calibration, bool] | None:
     """The stored court in `courts` that `image` matches best (`identify`): its gym, its calibration on `image`, and
     whether the camera stood elsewhere; None when none does. `gym`: only its views, looked for more loosely (the owner
-    said it was filmed there)."""
+    said it was filmed there). `missed` gets the views that did not match (`identify`), their name a gym's."""
     library = {p.relative_to(courts).with_suffix("").as_posix(): Calibration.load(p) for p in views(courts) if gym is None or gym_of(courts, p) == gym}
-    found = identify(image, library, say, sure=gym is not None)
+    near: list = []
+    found = identify(image, library, say, sure=gym is not None, missed=near)
+    if missed is not None:
+        missed.extend((share, gym_of(courts, courts / f"{name}.json"), calibration) for share, name, calibration in near)
     return (gym_of(courts, courts / f"{found[0]}.json"), found[1], found[2]) if found else None
 
 
-def identify(image: np.ndarray, library: dict[str, Calibration], say=lambda _: None, sure: bool = False) -> tuple[str, Calibration, bool] | None:
+def identify(image: np.ndarray, library: dict[str, Calibration], say=lambda _: None, sure: bool = False, missed: list | None = None) -> tuple[str, Calibration, bool] | None:
     """The court of `library` that `image` matches best (`match`), its calibration on `image` and whether the camera stood
     elsewhere, None when none does: each one's score told to `say`. The camera nudged first, on every court; filmed from
-    elsewhere only when none matches so (the slower search). `sure`: the library is the image's gym's views (`match`)."""
+    elsewhere only when none matches so (the slower search). `sure`: the library is the image's gym's views (`match`).
+    `missed` gets each court not matched with the camera nudged: (its share of line samples found, its name, its calibration)."""
     for far in (False, True):
         best, best_found = None, 0.0
         for name, court in library.items():
@@ -748,9 +752,22 @@ def identify(image: np.ndarray, library: dict[str, Calibration], say=lambda _: N
             )
             if accepted and found > best_found:
                 best, best_found = (name, calibration, far), found
+            elif not accepted and not far and missed is not None:
+                missed.append((found, name, calibration))
         if best:
             return best
     return None
+
+
+def placed(calibration: Calibration, size: tuple[int, int] | None = None) -> dict[str, list[float] | None]:
+    """Where `calibration` puts each landmark, None outside the frame of `size` (width, height): the points a placement by
+    hand starts from, for the owner to move only the wrong ones. The posts where they were clicked, else None: their
+    distance from the sidelines differs by gym (POST)."""
+    names = [n for n in LANDMARKS if not n.startswith("post_")]
+    found = dict(zip(names, calibration.to_image(calibration.landmarks(names)).tolist()))
+    found.update({n: calibration.clicks.get(n) for n in LANDMARKS if n.startswith("post_")})
+    inside = lambda p: p is not None and np.all(np.isfinite(p)) and (size is None or (0 <= p[0] < size[0] and 0 <= p[1] < size[1]))
+    return {n: [round(float(p[0]), 1), round(float(p[1]), 1)] if inside(p) else None for n, p in found.items()}
 
 
 def overlay(image: np.ndarray, calibration: Calibration) -> np.ndarray:
@@ -1003,11 +1020,19 @@ def main() -> None:
         if args.background:
             args.background.parent.mkdir(parents=True, exist_ok=True)
             cv2.imwrite(str(args.background), image)
-        found = find(image, args.courts, print, args.gym)
-        if found is None:
-            raise SystemExit(f"No stored court {'of ' + args.gym + ' ' if args.gym else ''}matches {args.video}: run `click` then `fit`.")
-        gym, best, far = found
         out = args.out or Path("outputs/court") / f"{args.video.stem}.json"
+        missed: list = []
+        found = find(image, args.courts, print, args.gym, missed)
+        # The nearest miss, for a placement by hand to start from (`placed`): its gym and its points.
+        guess = out.with_name(f"{out.stem}_guess.json")
+        if found is None:
+            if missed:
+                _, gym, near = max(missed, key=lambda m: m[0])
+                guess.parent.mkdir(parents=True, exist_ok=True)
+                guess.write_text(json.dumps({"gym": gym, "clicks": placed(near, (image.shape[1], image.shape[0]))}), encoding="utf-8")
+            raise SystemExit(f"No stored court {'of ' + args.gym + ' ' if args.gym else ''}matches {args.video}: run `click` then `fit`.")
+        guess.unlink(missing_ok=True)
+        gym, best, far = found
         best.save(out)
         # Its gym, and whether the camera stood elsewhere: such a view joins the gym's once the owner runs the analysis on it.
         out.with_name(f"{out.stem}_gym.json").write_text(json.dumps({"gym": gym, "new": far}), encoding="utf-8")
