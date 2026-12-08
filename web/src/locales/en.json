@@ -533,6 +533,8 @@
     "sameName": "Same name as {{players}}: they will become one player. For two different people, add the initial of the surname.",
     "namedCount_one": "{{count}} of {{total}} named",
     "namedCount_other": "{{count}} of {{total}} named",
+    "acceptProposed_one": "Validate the proposed name",
+    "acceptProposed_other": "Validate the {{count}} proposed names",
     "applyNames": "Apply the names",
     "applyBoth": "Apply the answers and the names",
     "goNames": "Name the players",
