@@ -533,8 +533,6 @@
     "sameName": "Même nom que le {{players}} : ils seront réunis en un seul joueur. Pour deux personnes différentes, ajoutez l'initiale du nom.",
     "namedCount_one": "{{count}} nommé sur {{total}}",
     "namedCount_other": "{{count}} nommés sur {{total}}",
-    "acceptProposed_one": "Valider le nom proposé",
-    "acceptProposed_other": "Valider les {{count}} noms proposés",
     "applyNames": "Appliquer les noms",
     "applyBoth": "Appliquer les réponses et les noms",
     "goNames": "Nommer les joueurs",

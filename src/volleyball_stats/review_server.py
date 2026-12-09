@@ -1060,15 +1060,26 @@ class Review:
         self.later.set()
         return reply(self.waiting(e.log))
 
-    def post_name(self, e: Edit, body: dict) -> Reply:
+    def give_name(self, given: dict) -> None:
+        """A card's name and jersey number (team, identity, name, jersey) saved; `refused`: the proposal it cleared."""
         match, questions = self.match, self.questions
-        # One name, or a team's proposed ones at once (`names`).
-        for given in body.get("names") or [body]:
-            jersey, team, number = given.get("jersey"), int(given["team"]), int(given["identity"])
-            # A name removed, or a proposal cleared (`refused`): that player is not in the match.
-            removed = (identity.named(questions.table, identity.read_names(match)).get((team, number)) or {}).get("name") or given.get("refused")
-            set_name(match, questions, team, number, given.get("name"), None if jersey in (None, "") else int(jersey))
-            name_absent(match, questions.table, team, given.get("name"), removed)
+        jersey, team, number = given.get("jersey"), int(given["team"]), int(given["identity"])
+        # A name removed, or a proposal cleared (`refused`): that player is not in the match.
+        removed = (identity.named(questions.table, identity.read_names(match)).get((team, number)) or {}).get("name") or given.get("refused")
+        set_name(match, questions, team, number, given.get("name"), None if jersey in (None, "") else int(jersey))
+        name_absent(match, questions.table, team, given.get("name"), removed)
+
+    def give_proposed(self, names: list[dict]) -> None:
+        """The names proposed an apply brings (those its page still showed), but on a card named since."""
+        for given in names:
+            team, number = int(given["team"]), int(given["identity"])
+            if not str(given.get("name") or "").strip() or (identity.named(self.questions.table, identity.read_names(self.match)).get((team, number)) or {}).get("name"):
+                continue
+            self.give_name(given)
+            review_time.note(self.match, {"save": "name", "card": f"{team}:{number}", "how": "proposed"})
+
+    def post_name(self, e: Edit, body: dict) -> Reply:
+        self.give_name(body)
         # Undo leaves the names as typed since.
         for change in self.history:
             change["names"] = None
@@ -1300,6 +1311,8 @@ class Review:
         """The answers' log `e` saved, the change kept for undo; with "/apply" (or an undo past one) applied: the identities
         computed again, the pages rebuilt."""
         match, questions = self.match, self.questions
+        if path == "/apply":
+            self.give_proposed(body.get("names") or [])
         # An answer joining two players of different names waits for the user's go.
         if path in ("/answer", "/odd", "/more", "/repin") and not body.get("force"):
             names = identity.read_names(match)

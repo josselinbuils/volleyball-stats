@@ -209,11 +209,18 @@ export function Review({
   const [given, setGiven] = useState(() => new Map(players.map((p) => [`${p.team}:${p.identity}`, { name: p.name ?? '', jersey: p.jersey === null ? '' : String(p.jersey) }])));
   // A player whose pictures are all someone else's needs no name.
   const toName = players.filter((p) => !allMarked(p));
-  const named = toName.filter((p) => {
-    const g = given.get(`${p.team}:${p.identity}`);
-    return g && (g.name.trim() || g.jersey);
-  }).length;
-  const nameOf = (team: Group, n: number) => given.get(`${team}:${n}`)?.name.trim() || null;
+  // The cards whose name was edited or saved since the page came: the others keep the name proposed, given by the next apply.
+  const [decided, setDecided] = useState<Set<string>>(() => new Set());
+  const proposals = toName.flatMap((p) => {
+    const key = `${p.team}:${p.identity}`;
+    return p.proposed && !decided.has(key) && !given.get(key)?.name.trim() ? [{ team: p.team, identity: p.identity, name: p.proposed.name, jersey: p.proposed.jersey ?? p.read }] : [];
+  });
+  const named =
+    toName.filter((p) => {
+      const g = given.get(`${p.team}:${p.identity}`);
+      return g && (g.name.trim() || g.jersey);
+    }).length + proposals.length;
+  const nameOf = (team: Group, n: number) => given.get(`${team}:${n}`)?.name.trim() || proposals.find((p) => p.team === team && p.identity === n)?.name || null;
   // The players with the jersey numbers saved since the page loaded.
   const current = players.map((p) => ({ ...p, jersey: Number(given.get(`${p.team}:${p.identity}`)?.jersey) || null }));
   const clipTime = useRef(0);
@@ -408,7 +415,8 @@ export function Review({
     setBusy(path);
     const poll = watchRun();
     try {
-      const saved = await post(path, body);
+      // An apply gives the names proposed still shown.
+      const saved = await post(path, path === 'apply' && proposals.length > 0 ? { ...body, names: proposals } : body);
       poll();
       // An answer not applied yet comes back without rebuilding anything.
       const last = done[done.length - 1];
@@ -715,7 +723,7 @@ export function Review({
           fetched={fetched}
           filmsError={filmsError}
           films={films}
-          pending={pending}
+          pending={proposals.length > 0 && !pending.names ? { ...pending, names: true, items: [...pending.items, ['names', null]] } : pending}
           busy={busy}
           run={(action, body) =>
             void mayLeave().then((yes) => {
@@ -823,6 +831,8 @@ export function Review({
             roster={roster}
             staleFilms={films.players.stale}
             busy={busy !== null}
+            decided={decided}
+            onDecided={(key) => setDecided((d) => (d.has(key) ? d : new Set(d).add(key)))}
             onFilm={(name) => void reload('film', { name })}
             onNamed={setGiven}
             onSaved={onSaved}

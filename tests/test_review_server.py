@@ -388,3 +388,22 @@ def test_a_page_gone_before_its_answer_still_restarts_the_server_and_a_failed_re
     app.restart_after([], lock)
     started[0]()
     assert not lock.locked()
+
+
+def test_an_apply_gives_the_names_proposed_its_page_showed_but_on_a_card_named_since(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from volleyball_stats import review_server
+    from volleyball_stats.review_server import Review
+
+    monkeypatch.setattr(review_server.identity, "read_names", lambda match: [])
+    monkeypatch.setattr(review_server.identity, "named", lambda table, entries: {(2, 8): {"name": "Alexandre"}})
+    given = []
+    me = SimpleNamespace(match=tmp_path, questions=SimpleNamespace(table=[]), give_name=given.append)
+    Review.give_proposed(me, [
+        {"team": 2, "identity": 1, "name": "Sylvain", "jersey": 30},
+        {"team": 2, "identity": 8, "name": "Maeva", "jersey": 10},
+        {"team": 2, "identity": 5, "name": " ", "jersey": None},
+    ])
+    assert given == [{"team": 2, "identity": 1, "name": "Sylvain", "jersey": 30}]
+    assert [json.loads(line)["card"] for line in (tmp_path / "review_time.jsonl").read_text().splitlines()] == ["2:1"]

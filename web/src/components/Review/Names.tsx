@@ -14,7 +14,6 @@ import { PhotoPicker } from '@/components/Review/PhotoPicker';
 import { LookChoice } from '@/components/Review/LookChoice';
 import { ErrorNote } from '@/components/ErrorNote';
 import { usePhotos } from '@/hooks/usePhotos';
-import { useRunning } from '@/hooks/useRunning';
 import { explain } from '@/lib/errors';
 import { covered, typing } from '@/lib/keys';
 import { NameField } from '@/components/Review/NameField';
@@ -47,7 +46,8 @@ function focusCard(from: Element | null, step: number) {
 }
 
 /** The players of both teams to name, those without a name when the page loaded first, then longest
- * on court first, each unnamed one showing the name proposed, saved by its own button; each name is saved as it is typed,
+ * on court first, each unnamed one showing the name proposed, given by the next apply unless changed (`decided`: the
+ * cards whose name was edited or saved since the page came, `onDecided` told of each); each name is saved as it is typed,
  * `onNamed` given the names and numbers saved by `team:identity`, `onSaved` what the server tells
  * after each name or picture saved. A player whose film is out of date (`staleFilms`, by key: `filmKey`) can
  * have it made alone (`onFilm`). */
@@ -56,6 +56,8 @@ export function Names({
   roster,
   staleFilms,
   busy,
+  decided,
+  onDecided,
   onFilm,
   onNamed,
   onSaved,
@@ -65,6 +67,8 @@ export function Names({
   roster: [Suggestion[], Suggestion[]];
   staleFilms: string[];
   busy: boolean;
+  decided: Set<string>;
+  onDecided: (key: string) => void;
   onFilm: (name: string) => void;
   onNamed: (saved: Map<string, Given>) => void;
   onSaved: (saved: Saved) => void;
@@ -83,7 +87,9 @@ export function Names({
       new Map(
         players.map((p) => [
           keyOf(p),
-          p.name || !p.proposed ? { name: p.name ?? '', jersey: String(p.jersey ?? p.read ?? '') } : { name: p.proposed.name, jersey: String(p.proposed.jersey ?? p.read ?? '') },
+          p.name || !p.proposed || decided.has(keyOf(p))
+            ? { name: p.name ?? '', jersey: String(p.jersey ?? p.read ?? '') }
+            : { name: p.proposed.name, jersey: String(p.proposed.jersey ?? p.read ?? '') },
         ]),
       ),
   );
@@ -132,6 +138,7 @@ export function Names({
       return;
     }
     sending.current.set(key, said);
+    onDecided(key);
     try {
       const moved = offered(p.team).some((o) => o.other && fold(o.name) === fold(value.name));
       // Measured (`review_time.py`): the name proposed kept, a suggestion taken (its rank) or another typed.
@@ -169,11 +176,11 @@ export function Names({
       }
     }
   };
-  const edit = (p: Named, value: Given) => setGiven((g) => new Map(g).set(keyOf(p), value));
+  const edit = (p: Named, value: Given) => {
+    onDecided(keyOf(p));
+    setGiven((g) => new Map(g).set(keyOf(p), value));
+  };
   const photos = usePhotos();
-  // The names proposed and shown, not saved: one button saves those of a team, one after the other.
-  const [accepting, accept] = useRunning<`${Group}`>();
-  const proposals = (mine: Named[]) => mine.filter((p) => !allMarked(p) && proposed(p, saved.get(keyOf(p))!, given.get(keyOf(p))!));
 
   return (
     <div className="grid gap-6">
@@ -183,40 +190,17 @@ export function Names({
         if (!mine.length) {
           return null;
         }
-        const count = mine.filter((p) => saved.get(keyOf(p))?.name.trim()).length;
+        // A name proposed counts: the next apply gives it.
+        const count = mine.filter((p) => saved.get(keyOf(p))?.name.trim() || proposed(p, saved.get(keyOf(p))!, given.get(keyOf(p))!)).length;
         // A card whose pictures are all someone else's needs no name.
         const total = mine.filter((p) => !allMarked(p)).length;
-        const waiting = proposals(mine);
-        const counted = (
-          <>
-            <span className="text-sm text-muted-foreground">{t('review.namedCount', { count, total })}</span>
-            {waiting.length > 0 && (
-              <Button
-                variant="outline"
-                size="sm"
-                busy={accepting === `${g}`}
-                disabled={accepting !== null}
-                onClick={() =>
-                  void accept(`${g}`, async () => {
-                    for (const p of waiting) {
-                      await save(p, given.get(keyOf(p))!);
-                    }
-                  })
-                }
-              >
-                <Check aria-hidden />
-                {t('review.acceptProposed', { count: waiting.length })}
-              </Button>
-            )}
-          </>
-        );
         return (
           <section key={g} className="grid gap-3">
             {hasTeams ? (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
                 <h2 className="sr-only">{groupName(t, g)}</h2>
                 <TeamEditor g={g} onError={onError} />
-                {counted}
+                <span className="text-sm text-muted-foreground">{t('review.namedCount', { count, total })}</span>
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1">
@@ -224,7 +208,7 @@ export function Names({
                   <Swatch color={teamColor(g)} ring={teamRing(g)} />
                   {groupName(t, g)}
                 </h2>
-                {counted}
+                <span className="text-sm text-muted-foreground">{t('review.namedCount', { count, total })}</span>
               </div>
             )}
             <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
@@ -239,7 +223,6 @@ export function Names({
                   saved={saved.get(keyOf(p))!}
                   film={((key) => (key ? () => onFilm(key) : undefined))(filmKey(staleFilms, saved.get(keyOf(p))!.name.trim(), p.team))}
                   busy={busy}
-                  accepting={accepting === `${g}`}
                   others={mine.filter((o) => o !== p).map((o) => ({ identity: o.identity, name: fold(given.get(keyOf(o))!.name) }))}
                   absent={[...absent].flatMap((a) => (a.startsWith(`${g}:`) ? [a.slice(2)] : []))}
                   onEdit={(value) => edit(p, value)}
@@ -268,7 +251,6 @@ function NameCard({
   saved,
   film,
   busy,
-  accepting,
   others,
   absent,
   onEdit,
@@ -288,8 +270,6 @@ function NameCard({
   /** Makes the player's film, out of date. */
   film?: () => void;
   busy: boolean;
-  /** Its team's names proposed are being saved. */
-  accepting: boolean;
   others: { identity: number; name: string }[];
   /** The names removed from this team's cards, folded. */
   absent: string[];
@@ -307,7 +287,6 @@ function NameCard({
   const twins = others.filter((o) => o.name && o.name === fold(value.name));
   // The name proposed, shown and not saved: the others suggested stay offered.
   const proposal = proposed(p, saved, value);
-  const [running, run] = useRunning();
   const suggestions = value.name.trim() && !proposal ? [] : p.suggestions.filter((s) => !taken.has(fold(s.name)) && fold(s.name) !== fold(value.name));
   const isSaved = (value.name.trim() || value.jersey) && saved.name.trim() === value.name.trim() && saved.jersey === value.jersey;
   // A suggestion brings its jersey number when none is typed.
@@ -455,12 +434,6 @@ function NameCard({
                 onBlur={() => void onSave(value)}
               />
             </label>
-            {proposal && (
-              <Button type="button" size="lg" className="self-end" busy={running === 'accept'} disabled={running !== null || accepting} onClick={() => void run('accept', () => onSave(value))}>
-                <Check aria-hidden />
-                {t('review.validate')}
-              </Button>
-            )}
           </form>
           <LookChoice key={picked} player={p} onError={onError} />
           {suggestions.length > 0 && (

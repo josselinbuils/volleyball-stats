@@ -177,8 +177,9 @@ l'image" for the whole frame), and pictures of the players they could be, with t
   it; a card without one takes what its pictures read (`jersey_pictures.json`).
 - **Names proposed**: each unnamed card shows one ("Proposé", `review_answers.propose`), each roster player on one card: the
   one wearing the number read, then the most alike left (not one who last wore another number than the one read, often
-  a jersey changed hands), else "Joueur N" from the number read. "Valider" on a card saves its proposal, one card at a time
-  (the owner's call, 17 Nov: no button for a whole team). A name removed from a card (cleared, given or only proposed, or every picture of the card
+  a jersey changed hands), else "Joueur N" from the number read. A proposal counts as a name: the next apply gives
+  those the page still shows unchanged (none written by opening the tab; the owner's call, 9 Dec: "Valider" on each card
+  was forgotten), two cards showing one name joined as if typed. A name removed from a card (cleared, given or only proposed, or every picture of the card
   marked as someone else) is absent from the match (`absent_names.json`, `review_answers.name_absent`): never proposed nor
   suggested in it again, until typed on a card (a card of others' pieces otherwise took the same absent player again
   and again, 17 Nov). Each match left out of the roster (`benchmarks/identity/names.py`): 40 of 53 cards right
