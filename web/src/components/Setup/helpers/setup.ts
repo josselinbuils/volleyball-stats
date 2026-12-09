@@ -6,7 +6,7 @@ import { diskError } from '@/lib/errors';
 export interface Check {
   id: 'tools' | 'gpu' | 'memory' | 'disk' | 'models' | 'speed' | 'code' | 'busy';
   status: 'ok' | 'warn' | 'error';
-  // A warning closed on the list: only Diagnostics shows it.
+  // A warning seen in Diagnostics: its button on the list counts it no more.
   closed?: boolean;
   missing?: string[] | number;
   command?: string | null;

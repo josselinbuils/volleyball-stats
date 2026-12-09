@@ -190,18 +190,18 @@ def speed(outputs: Path = Path("outputs")) -> dict:
     return {"id": "speed", "status": "warn" if hour and hour > 3600 * estimate.SLOW else "ok", "hour": hour}
 
 
-# The warnings closed on the list, each check's id with its status then: a worse one shows again.
+# The warnings seen in Diagnostics, each check's id with its status then: its button counts them no more, a worse one shows again.
 CLOSED = "closed_checks.json"
 
 
 def close(outputs: Path, check: str, status: str) -> None:
-    """The list's warning of `check` (at `status`) closed: only Diagnostics shows it now."""
+    """The warning of `check` (at `status`) seen in Diagnostics: its button on the list counts it no more."""
     path = outputs / CLOSED
     files.write_text(path, json.dumps({**files.read_json(path, {}), check: status}, indent=2) + "\n")
 
 
 def closed(outputs: Path, found: list[dict]) -> list[dict]:
-    """`found` with `closed` on the warnings closed at their status."""
+    """`found` with `closed` on the warnings seen at their status."""
     shut = files.read_json(outputs / CLOSED, {})
     return [{**c, "closed": c["status"] == "warn" and shut.get(c["id"]) == "warn"} for c in found]
 

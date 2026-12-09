@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Download, FolderInput, Frame, ListChecks, MapPin, Shield, Stethoscope, TriangleAlert, Video, Wifi, X } from 'lucide-react';
+import { Download, FolderInput, Frame, ListChecks, MapPin, Shield, Stethoscope, TriangleAlert, Video, Wifi } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { ErrorNote } from '@/components/ErrorNote';
-import { Tip } from '@/components/Tip';
 import { Button } from '@/components/ui/button';
 import { useRunning } from '@/hooks/useRunning';
 import { ClubDialog } from '@/components/ClubDialog';
@@ -104,10 +103,22 @@ export function Setup({ first: given, onReview, reviewing }: { first?: FirstStat
       setMarkError(r.ok || seen === 'guide' ? null : explain(t, r.error));
       await refresh();
     });
+  // The code's version has its own notice (Behind), the machine's load only matters when a pipeline starts.
+  const found = (Array.isArray(checks) ? checks : []).filter((c) => c.status !== 'ok' && c.id !== 'code' && c.id !== 'busy');
+  // An error stays on the list; a warning shows in Diagnostics, counted on its button until it is opened.
+  const problems = found.filter((c) => c.status === 'error');
+  const unseen = found.filter((c) => c.status === 'warn' && !c.closed);
+  const seen = async () => {
+    const told = await Promise.all(unseen.map(async (c) => ((await call('doctor', { id: c.id, status: c.status })).ok ? c.id : null)));
+    setChecks((all) => (Array.isArray(all) ? all.map((c) => (told.includes(c.id) ? { ...c, closed: true } : c)) : all));
+  };
   const openDialog = (which: NonNullable<typeof dialog>) => {
     setDialog(which);
     if (which === 'guide' && first && !first.done.includes('guide')) {
       void mark('guide');
+    }
+    if (which === 'doctor') {
+      void seen();
     }
   };
   const step = (s: FirstStep) => {
@@ -122,26 +133,37 @@ export function Setup({ first: given, onReview, reviewing }: { first?: FirstStat
     }
   };
 
-  // The code's version has its own notice (Behind), the machine's load only matters when a pipeline starts.
-  const problems = (Array.isArray(checks) ? checks : []).filter((c) => c.status !== 'ok' && !c.closed && c.id !== 'code' && c.id !== 'busy');
-  // A warning closed stays in Diagnostics only; an error stays here.
-  const [closing, runClose] = useRunning<Check['id']>();
-  const [closeError, setCloseError] = useState<{ id: Check['id']; error: Explained } | null>(null);
-  const close = (check: Check) =>
-    runClose(check.id, async () => {
-      const r = await call('doctor', { id: check.id, status: check.status });
-      setCloseError(r.ok ? null : { id: check.id, error: explain(t, r.error) });
-      if (r.ok) {
-        setChecks((all) => (Array.isArray(all) ? all.map((c) => (c.id === check.id ? { ...c, closed: true } : c)) : all));
-      }
-    });
+  /** What repairs `check` from here: the download of what it lacks, and how it went. */
+  const fix = (check: Check) =>
+    downloads(check) && (
+      <>
+        <Button
+          size="sm"
+          variant="outline"
+          className="w-fit bg-card"
+          busy={modelsRunning || !!starting}
+          onClick={() =>
+            void run('models', async () => {
+              const r = await call('models', {});
+              setModelsError(r.ok ? null : explain(t, r.error));
+              await refresh();
+            })
+          }
+        >
+          <Download aria-hidden />
+          {modelsRunning ? t('app.doctor.downloading') : t('app.doctor.download')}
+        </Button>
+        {modelsError && <ErrorNote {...modelsError} />}
+        {state?.models?.failed && !modelsRunning && <ErrorNote text={t('app.doctor.downloadFailed')} />}
+      </>
+    );
 
   return (
     <section className="grid gap-3" aria-label={t('app.setup')}>
       {state?.backup && (
-        <Alert variant={state.backup.kind === 'off' || state.backup.kind === 'old' ? 'warning' : 'destructive'}>
+        <Alert variant={state.backup.kind === 'off' || state.backup.kind === 'old' ? 'warning' : 'destructive'} className="sm:items-center sm:*:[svg]:translate-y-0">
           <TriangleAlert aria-hidden />
-          <AlertDescription className="grid gap-2">
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             {state.backup.error ? (
               <ErrorNote {...failedAs(t, t(`app.backup.${state.backup.kind}`), state.backup.error)} />
             ) : (
@@ -156,42 +178,13 @@ export function Setup({ first: given, onReview, reviewing }: { first?: FirstStat
         </Alert>
       )}
       {problems.map((check) => (
-        <Alert key={check.id} variant={check.status === 'error' ? 'destructive' : 'warning'} className="has-data-[slot=alert-action]:pr-11">
+        <Alert key={check.id} variant="destructive">
           <TriangleAlert aria-hidden />
           <AlertTitle>{t(`app.doctor.name.${check.id}`)}</AlertTitle>
-          {check.status === 'warn' && (
-            <AlertAction>
-              <Tip label={t('app.doctor.close')}>
-                <Button variant="ghost" size="icon-sm" aria-label={t('app.doctor.close')} busy={closing === check.id} disabled={!!closing} onClick={() => void close(check)}>
-                  <X aria-hidden />
-                </Button>
-              </Tip>
-            </AlertAction>
-          )}
           <AlertDescription className="grid gap-2">
             <span>{checkText(t, check)}</span>
             {check.command && <code className="w-fit rounded-md bg-muted px-2 py-1 font-mono text-xs select-all">{check.command}</code>}
-            {downloads(check) && (
-              <Button
-                size="sm"
-                variant="outline"
-                className="w-fit bg-card"
-                busy={modelsRunning || !!starting}
-                onClick={() =>
-                  void run('models', async () => {
-                    const r = await call('models', {});
-                    setModelsError(r.ok ? null : explain(t, r.error));
-                    await refresh();
-                  })
-                }
-              >
-                <Download aria-hidden />
-                {modelsRunning ? t('app.doctor.downloading') : t('app.doctor.download')}
-              </Button>
-            )}
-            {modelsError && downloads(check) && <ErrorNote {...modelsError} />}
-            {state?.models?.failed && !modelsRunning && downloads(check) && <ErrorNote text={t('app.doctor.downloadFailed')} />}
-            {closeError?.id === check.id && <ErrorNote {...closeError.error} />}
+            {fix(check)}
           </AlertDescription>
         </Alert>
       ))}
@@ -217,9 +210,17 @@ export function Setup({ first: given, onReview, reviewing }: { first?: FirstStat
           <MapPin aria-hidden />
           {t('app.gyms.open')}
         </Button>
-        <Button variant="outline" className="bg-card" onClick={() => openDialog('doctor')}>
+        <Button variant="outline" className="relative bg-card" onClick={() => openDialog('doctor')}>
           <Stethoscope aria-hidden />
           {t('app.doctor.open')}
+          {unseen.length > 0 && (
+            <span
+              aria-label={t('app.doctor.warnings', { count: unseen.length })}
+              className="absolute -top-2 -right-2.5 min-w-5 rounded-full bg-warning px-1.5 text-xs leading-5 font-semibold text-black tabular-nums"
+            >
+              {unseen.length}
+            </span>
+          )}
         </Button>
         <Button variant="outline" className="bg-card" onClick={() => openDialog('network')}>
           <Wifi aria-hidden />
@@ -261,7 +262,7 @@ export function Setup({ first: given, onReview, reviewing }: { first?: FirstStat
       {dialog === 'club' && <ClubDialog onClose={() => setDialog(null)} />}
       {dialog === 'network' && <NetworkDialog onClose={() => setDialog(null)} />}
       {dialog === 'gyms' && <GymsDialog onClose={() => setDialog(null)} />}
-      {dialog === 'doctor' && <Doctor checks={checks} onRecheck={recheck} onClose={() => setDialog(null)} />}
+      {dialog === 'doctor' && <Doctor checks={checks} fix={fix} onRecheck={recheck} onClose={() => setDialog(null)} />}
     </section>
   );
 }

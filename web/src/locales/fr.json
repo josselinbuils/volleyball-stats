@@ -2042,7 +2042,8 @@
       "title": "Diagnostic",
       "checking": "Vérification…",
       "again": "Vérifier à nouveau",
-      "close": "Masquer (reste dans Diagnostic)",
+      "warnings_one": "{{count}} avertissement",
+      "warnings_other": "{{count}} avertissements",
       "failed": "Vérification impossible : {{detail}}",
       "download": "Télécharger",
       "downloading": "Téléchargement…",
@@ -2188,7 +2189,6 @@
     "first": {
       "title": "Premiers pas",
       "hide": "Masquer",
-      "done": "Fait",
       "open": "Ouvrir",
       "openMatch": "Ouvrir le match",
       "club": "Le club et ses équipes",

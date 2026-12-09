@@ -2042,7 +2042,8 @@
       "title": "Diagnostics",
       "checking": "Checking…",
       "again": "Check again",
-      "close": "Hide (still in Diagnostics)",
+      "warnings_one": "{{count}} warning",
+      "warnings_other": "{{count}} warnings",
       "failed": "Check failed: {{detail}}",
       "download": "Download",
       "downloading": "Downloading…",
@@ -2188,7 +2189,6 @@
     "first": {
       "title": "First steps",
       "hide": "Hide",
-      "done": "Done",
       "open": "Open",
       "openMatch": "Open the match",
       "club": "The club and its teams",

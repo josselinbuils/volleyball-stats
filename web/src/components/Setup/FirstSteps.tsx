@@ -1,13 +1,12 @@
-import { ArrowRight, Check, X } from 'lucide-react';
+import { ArrowRight, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Tip } from '@/components/Tip';
-import { cn } from '@/lib/utils';
 import { STEPS, type FirstState, type FirstStep } from './helpers/setup';
 
-/** The guided first run on the list: the steps from the club to a shared match, those done ticked, only the next one
- * with its words and its button (`onStep`). */
+/** The guided first run on the list, from the club to a shared match: the next step alone, its number among them, its
+ * words and its button (`onStep`). */
 export function FirstSteps({
   first,
   onStep,
@@ -26,49 +25,32 @@ export function FirstSteps({
   reviewable: boolean;
 }) {
   const { t } = useTranslation();
-  const next = STEPS.find((s) => !first.done.includes(s));
+  const k = STEPS.findIndex((s) => !first.done.includes(s));
+  const step = STEPS[k];
   return (
-    <Card className="gap-3 px-4 py-3.5">
+    <Card className="gap-1 px-4 py-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg leading-snug font-semibold">{t('app.first.title')}</h2>
+        <span className="text-sm font-medium text-muted-foreground tabular-nums">
+          {t('app.first.title')} · {k + 1}/{STEPS.length}
+        </span>
         <Tip label={t('app.first.hide')}>
-          <Button variant="ghost" size="icon-sm" aria-label={t('app.first.hide')} busy={hiding} onClick={onHide}>
+          <Button variant="ghost" size="icon-sm" className="-my-1 -mr-1.5" aria-label={t('app.first.hide')} busy={hiding} onClick={onHide}>
             <X aria-hidden />
           </Button>
         </Tip>
       </div>
-      <ol className="grid gap-2.5">
-        {STEPS.map((step, k) => {
-          const done = first.done.includes(step);
-          const current = step === next;
-          return (
-            <li key={step} className="flex items-start gap-3" aria-current={current ? 'step' : undefined}>
-              <span
-                className={cn(
-                  'flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold',
-                  done ? 'border-primary bg-primary text-primary-foreground' : current ? 'border-primary text-primary' : 'text-muted-foreground',
-                )}
-              >
-                {done ? <Check aria-label={t('app.first.done')} className="size-3.5" /> : k + 1}
-              </span>
-              <div className="grid min-w-0 gap-1.5 pt-0.5">
-                <span className={cn('leading-snug', current ? 'font-medium' : 'text-muted-foreground')}>{t(`app.first.${step}`)}</span>
-                {current && (
-                  <>
-                    <p className="text-sm text-muted-foreground">{t(`app.first.${step}Text`)}</p>
-                    {step !== 'analysis' && (step !== 'review' || reviewable) && (
-                      <Button size="sm" className="w-fit" busy={step === 'review' && opening} onClick={() => onStep(step)}>
-                        {t(step === 'review' ? 'app.first.openMatch' : 'app.first.open')}
-                        <ArrowRight aria-hidden />
-                      </Button>
-                    )}
-                  </>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <div className="grid min-w-0 gap-0.5">
+          <h2 className="text-base leading-snug font-semibold">{t(`app.first.${step}`)}</h2>
+          <p className="text-sm text-muted-foreground">{t(`app.first.${step}Text`)}</p>
+        </div>
+        {step !== 'analysis' && (step !== 'review' || reviewable) && (
+          <Button size="sm" busy={step === 'review' && opening} onClick={() => onStep(step)}>
+            {t(step === 'review' ? 'app.first.openMatch' : 'app.first.open')}
+            <ArrowRight aria-hidden />
+          </Button>
+        )}
+      </div>
     </Card>
   );
 }

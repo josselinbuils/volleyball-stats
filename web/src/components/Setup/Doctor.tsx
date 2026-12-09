@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Camera, CircleCheck, CircleX, LoaderCircle, RefreshCw, ScrollText, TriangleAlert } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -46,8 +46,8 @@ export function checkText(t: TFunction, check: Check): string {
 const ICONS = { ok: CircleCheck, warn: TriangleAlert, error: CircleX };
 const COLOURS = { ok: 'text-(--point)', warn: 'text-warning', error: 'text-destructive' };
 
-/** Every check of the machine, passed or not. */
-export function Doctor({ checks, onRecheck, onClose }: { checks: Check[] | 'failed' | null; onRecheck: () => Promise<void>; onClose: () => void }) {
+/** Every check of the machine, passed or not, one not right with what repairs it (`fix`). */
+export function Doctor({ checks, fix, onRecheck, onClose }: { checks: Check[] | 'failed' | null; fix: (check: Check) => ReactNode; onRecheck: () => Promise<void>; onClose: () => void }) {
   const [checking, run] = useRunning();
   const { t } = useTranslation();
   const [reading, setReading] = useState(false);
@@ -72,6 +72,7 @@ export function Doctor({ checks, onRecheck, onClose }: { checks: Check[] | 'fail
                     <span className="font-medium">{t(`app.doctor.name.${check.id}`)}</span>
                     <span className="text-muted-foreground">{checkText(t, check)}</span>
                     {check.command && <code className="w-fit rounded-md bg-muted px-2 py-1 font-mono text-xs select-all">{check.command}</code>}
+                    {check.status !== 'ok' && fix(check)}
                   </span>
                 </li>
               );

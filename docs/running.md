@@ -3,7 +3,8 @@
 ## A match
 
 - `uv run stats` (`app.py`) is the review server on the list of the matches, its `/app/` routes doing what
-  used to need a command: `doctor.py`'s checks, the import, the court (`court auto --background`, else clicks and
+  used to need a command: `doctor.py`'s checks (an error stays on the list; a warning shows in Diagnostic, counted on its
+  button until it is opened), the import, the court (`court auto --background`, else clicks and
   `court fit --out`), the pipeline (`match --players --anyway`, after the app's own busy check) and the update (`git pull --ff-only --autostash`, `uv sync --inexact`, a restart; refused
   while a job or an apply runs). It opens the page in a window of its own (on a Mac, the Mac app once the shortcut made it), `stats browser` in a browser tab, `stats server` nowhere (a restart); it refuses to start at a lowered priority (`app.lowered`: zsh's `bg_nice` on a background job, which its jobs would inherit and nothing without root undoes); `stats` alone stops once its last window closes (`--with-window`, `presence.py`: each page says it is open every 30 s and that it goes as it unloads; the first page given 2 min once the server listens (a review loads for 20-35 s, and from Windows a page polling a port not listening yet waits some 20 s per try: 60 s from the start stopped it, 18 Nov); 30 s for a reload or another match's review to come back, an apply's reload coming while the server still works; a page silent for 30 min is gone; never while a job, an apply or the pictures it leaves for later run), the restarts keeping it; on a Mac the native app starts it with `--with-app` instead and it stops once that app quits (its stdin's pipe ends; closing the window only hides the app, setup.md); else Ctrl+C or `uv run stats stop` stops it (`/app/quit`, refused while an apply runs); jobs go on. The long ones are jobs (`jobs.py`): a process of their own in a new session (on Windows a process group of its own, out of the console's Ctrl+C and of the app's job: `procs.apart`), their
   record and log in `outputs/jobs/`, so they outlive the server's restarts; a job, and the review's apply, keep the
@@ -27,8 +28,8 @@
   no footage) with "Tester le cadrage", the settings every camera needs with "Calibrer la caméra", what to bring as boxes
   to tick; then what to do once.
   "Premiers pas" on the list (`FirstSteps.tsx`, `first_steps.py`, `/app/first`) walks a new install from the club to a
-  shared match: each step ticked from the files and kept in `outputs/first_steps.json`, only the next one with its button,
-  hidden by its cross (a "Premiers pas" button brings it back), gone once all are done. The review's first open shows
+  shared match: each step ticked from the files and kept in `outputs/first_steps.json`, the next one alone shown, with
+  its number among them and its button, hidden by its cross (a "Premiers pas" button brings it back), gone once all are done. The review's first open shows
   "La relecture" once (`ReviewIntro.tsx`).
   The framing (`placement.py`): "Tester le cadrage" on the list takes a few seconds filmed from the camera's planned
   spot, picked like an import, as a job (`placement test`: the picture without the players, its counted bar, then
