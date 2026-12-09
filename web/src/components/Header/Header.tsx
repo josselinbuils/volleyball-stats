@@ -40,7 +40,7 @@ export function Header() {
   const guessed = shown.filter((s) => !s.final);
   const estimated = guessed.length ? t('scoreEstimated') + (guessed.length < shown.length ? ` (${guessed.map((s) => t('set', { n: s.set })).join(', ')})` : '') : undefined;
   const team = (g: Group) => (
-    <span className="flex min-w-0 items-center gap-2">
+    <span className="flex min-w-0 items-center gap-2 sm:max-w-56">
       <Swatch color={teamColor(g)} ring={teamRing(g)} />
       <span className="truncate">{groupName(t, g)}</span>
     </span>
@@ -95,24 +95,23 @@ export function Header() {
         </div>
       </header>
       <StickyBar />
-      {/* A scoreboard, a row per team; the match's other figures beside it, under it when narrower. */}
+      {/* A scoreboard, a row per team, as wide as it needs; the match's other figures take the rest beside it, or stand under it when narrower. */}
       <div className="px-1">
         <Card className="gap-3 px-4 py-3.5 shadow-xs lg:flex-row lg:items-center lg:gap-6">
           {hasTeams && score && (
-            <div className="grid min-w-0 gap-3 lg:flex-1">
-              <table className="w-full tabular-nums">
-                <caption className="pb-1 text-left text-sm text-muted-foreground">
-                  {t(set === null ? 'matchScore' : 'setScore')}
-                  {estimated && (
-                    <>
-                      {` · ${estimated}`}
-                      <Hint label={t('scoreHint')} className="ml-1.5 align-[-2px]" />
-                    </>
-                  )}
-                </caption>
+            <div className="grid min-w-0 gap-3 lg:shrink-0">
+              <table className="w-full tabular-nums lg:w-auto">
                 <thead>
-                  <tr className="text-xs text-muted-foreground *:px-1.5 *:font-normal *:whitespace-nowrap">
-                    <td />
+                  <tr className="text-xs text-muted-foreground *:px-1.5 *:pb-1 *:font-normal *:whitespace-nowrap">
+                    <th scope="col" className="pr-6! pl-0! text-left text-sm">
+                      {t(set === null ? 'matchScore' : 'setScore')}
+                      {estimated && (
+                        <>
+                          {` · ${estimated}`}
+                          <Hint label={t('scoreHint')} className="ml-1.5 align-[-2px]" />
+                        </>
+                      )}
+                    </th>
                     <th scope="col">{set === null && t('setsHead')}</th>
                     {set === null &&
                       shown.map((s) => (
@@ -132,7 +131,7 @@ export function Header() {
                 <tbody>
                   {GROUPS.map((g, k) => (
                     <tr key={g} className="*:px-1.5 *:py-0.5 *:text-center">
-                      <th scope="row" className={cn('w-full max-w-0 pl-0! text-left! text-base', score[k] > score[1 - k] ? 'font-semibold' : 'font-normal')}>
+                      <th scope="row" className={cn('pr-6! pl-0! text-left! text-base max-sm:w-full max-sm:max-w-0', score[k] > score[1 - k] ? 'font-semibold' : 'font-normal')}>
                         {team(g)}
                       </th>
                       <td className={cn('text-2xl font-semibold sm:text-3xl', score[k] < score[1 - k] && 'text-muted-foreground')}>{f.num(score[k])}</td>
@@ -165,15 +164,18 @@ export function Header() {
               </div>
             </div>
           )}
-          <dl className={cn('grid grid-cols-2 gap-x-6 gap-y-2', hasTeams && score ? 'border-t pt-3 sm:max-lg:grid-cols-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6' : 'sm:grid-cols-4')}>
-            {stats.map(({ label, value, more }) => (
-              <div key={label} className="min-w-0">
-                <dt className="text-xs text-muted-foreground">{label}</dt>
-                <dd className="text-lg font-semibold tabular-nums">{value}</dd>
-                {more && <dd className="text-xs text-muted-foreground">{more}</dd>}
-              </div>
-            ))}
-          </dl>
+          {/* In one row where they have the room. */}
+          <div className={cn('@container min-w-0 lg:flex-1', hasTeams && score && 'border-t pt-3 lg:flex lg:items-center lg:self-stretch lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6')}>
+            <dl className="grid w-full grid-cols-2 gap-x-6 gap-y-2 @md:grid-cols-4">
+              {stats.map(({ label, value, more }) => (
+                <div key={label} className="min-w-0">
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className="text-lg font-semibold tabular-nums">{value}</dd>
+                  {more && <dd className="text-xs text-muted-foreground">{more}</dd>}
+                </div>
+              ))}
+            </dl>
+          </div>
         </Card>
       </div>
     </>
