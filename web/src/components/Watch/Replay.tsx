@@ -115,14 +115,16 @@ export function Replay({ captioned = true }: { captioned?: boolean }) {
 
   return (
     <figure className="m-0 min-w-0 [:fullscreen_&]:relative [:fullscreen_&]:flex [:fullscreen_&]:h-full [:fullscreen_&]:flex-col">
-      {/* As high as the score bar beside it. The page tells the rally and its last touch in the bar by the player: here in
+      {/* A bar as high as the score bar beside it: the teams and the view's choice (without video, where the page shows the
+          legend itself, the choice alone). The bar by the player tells the rally and its last touch: here they show in
           full screen alone, over the view; a timeout in the page too, where no video shows it. */}
       <div
         className={cn(
-          match.video && !canDraw3d() ? 'hidden [:fullscreen_&]:flex' : 'flex',
-          'mb-3 h-11 items-center justify-end gap-2 text-sm leading-5 font-semibold [:fullscreen_&]:absolute [:fullscreen_&]:inset-x-2 [:fullscreen_&]:top-2 [:fullscreen_&]:z-10 [:fullscreen_&]:mb-0 [:fullscreen_&]:px-3 [:fullscreen_&]:[text-shadow:0_0_4px_var(--background),0_0_10px_var(--background)]',
+          'mb-3 flex h-11 items-center justify-end gap-2 text-sm leading-5 font-semibold [:fullscreen_&]:absolute [:fullscreen_&]:inset-x-2 [:fullscreen_&]:top-2 [:fullscreen_&]:z-10 [:fullscreen_&]:mb-0 [:fullscreen_&]:px-3 [:fullscreen_&]:[text-shadow:0_0_4px_var(--background),0_0_10px_var(--background)]',
+          captioned && 'rounded-lg bg-muted px-3 [:fullscreen_&]:bg-transparent',
         )}
       >
+        {captioned && <Teams className="min-w-0 flex-1 flex-nowrap text-sm text-foreground [:fullscreen_&]:hidden" />}
         {!match.video && pause && <p className="m-0 min-w-0 flex-1 truncate [:fullscreen_&]:hidden">{timeoutLabel(t, pause)}</p>}
         {/* In full screen on TV the broadcast's score bar holds its place: the view's buttons alone stay. */}
         <div className={cn('hidden min-w-0 flex-1 [:fullscreen_&]:block', tv && '[:fullscreen_&]:invisible')}>
@@ -245,7 +247,7 @@ export function Replay({ captioned = true }: { captioned?: boolean }) {
           )}
         </div>
       </div>
-      {captioned && <ReplayCaption />}
+      {captioned && <ReplayCaption teams={false} />}
       {tv && <BroadcastControls />}
       <Commentary time={time} rally={playing?.i ?? null} replay={replay} />
     </figure>
@@ -267,21 +269,29 @@ function CourtTip({ x, y, text }: { x: number; y: number; text: string }) {
   );
 }
 
-/** The court replay's legend: the teams, and how to read the players. */
-export function ReplayCaption({ className }: { className?: string }) {
+/** The teams in their colours. */
+function Teams({ className }: { className?: string }) {
+  const { t } = useTranslation();
+  return (
+    <Legend className={className}>
+      {GROUPS.map((g) => (
+        <span key={g} className="inline-flex min-w-0 items-center gap-2">
+          <Swatch color={teamColor(g)} ring={teamRing(g)} />
+          <span className="truncate">{hasTeams ? groupName(t, g) : t(g === 1 ? 'leftTeam' : 'rightTeam')}</span>
+        </span>
+      ))}
+    </Legend>
+  );
+}
+
+/** The court replay's legend: the teams, unless the court's own bar names them (`teams` false), and how to read the players. */
+export function ReplayCaption({ className, teams = true }: { className?: string; teams?: boolean }) {
   const { t } = useTranslation();
   const players = usePlayers();
   return (
     // Beside the video in full screen, the court's ends name the teams.
     <div className={cn('mt-3 grid gap-2 [[data-player]:fullscreen_&]:hidden', className)}>
-      <Legend>
-        {GROUPS.map((g) => (
-          <span key={g} className="inline-flex min-w-0 items-center gap-2">
-            <Swatch color={teamColor(g)} ring={teamRing(g)} />
-            <span className="truncate">{hasTeams ? groupName(t, g) : t(g === 1 ? 'leftTeam' : 'rightTeam')}</span>
-          </span>
-        ))}
-      </Legend>
+      {teams && <Teams />}
       <p className="text-[13px] text-muted-foreground">{players === 'none' ? t('noPlayers') : t(hasNames ? 'numbersNoteNamed' : 'numbersNote')}</p>
     </div>
   );

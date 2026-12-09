@@ -95,9 +95,9 @@ moments.
   2D/3D/TV choice and 3D view kept, dark as the video around it; only full screen has a layout (the `multi-view-layout`
   branch's resizable four views were too complex).
 - Beside it, the court seen from above follows the play: the players, the ball with a trail as long
-  as it is fast, and a ring around the player touching it. Above it the 2D/3D/TV choice alone: the bar under the
-  player tells the rally and its last touch, which the court shows over its view in full screen only (and a timeout
-  where there is no video to show it).
+  as it is fast, and a ring around the player touching it. Above it a bar with the teams' colours and the 2D/3D/TV
+  choice: the bar under the player tells the rally and its last touch, which the court shows over its view in full
+  screen only (and a timeout where there is no video to show it).
 - Each player keeps one mark for the whole match: their number, then once named their jersey number, or without one
   their initials (two letters when two teammates without a jersey share one).
 - **3D view:** a switch turns the court into a 3D scene to turn around with the pointer (three.js, in
