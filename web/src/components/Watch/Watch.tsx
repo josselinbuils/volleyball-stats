@@ -54,11 +54,13 @@ const PRELOAD_MS = 250;
 // last (asking again for that moment waits on the same stuck request: a request held 60 s, 15 Nov).
 const STUCK_MS = 2500;
 const STUCK_MOST_MS = 20000;
+// Left out of the small player in the corner (`PlayerSheet`'s `mini`): the picture and its controls alone go there.
+const NOT_MINI = 'group-data-mini/player:hidden';
 
 export function Watch() {
   const { t } = useTranslation();
   const f = useFormat();
-  const { video, setVideo, playlist } = usePlayer();
+  const { video, setVideo, playlist, mini } = usePlayer();
   const pause = useVideoTime(timeoutAt);
   const court = useRef<HTMLDivElement>(null);
   // The automatic zoom (framing.camera, in video.js), close calls' bounces included: the hosted copies come cut by it
@@ -261,16 +263,16 @@ export function Watch() {
                 <PlayCue />
               </div>
               <div className="border-t bg-muted">
-                <VideoControls light />
+                <VideoControls light mini={mini} />
               </div>
             </div>
-            <div className="grid content-start gap-3 lg:col-start-2 lg:row-start-2">
+            <div className={cn('grid content-start gap-3 lg:col-start-2 lg:row-start-2', NOT_MINI)}>
               {/* Narrower, under the court: the playlist's controls first, in sight with it. */}
               <ReplayCaption className="max-lg:order-last lg:mt-0" />
               <PlaylistBar />
             </div>
             {/* In the sheet too: what plays, to pick from. */}
-            <div className="mt-5 min-w-0 lg:col-span-2">
+            <div className={cn('mt-5 min-w-0 lg:col-span-2', NOT_MINI)}>
               <RallyCards />
             </div>
           </PlayerSheet>
@@ -331,8 +333,8 @@ export function Watch() {
                       </button>
                     )}
                     {!LOCAL && playlist && reached === playlist.clips && playlist.at + 1 < playlist.clips.length && <Preload src={src} clips={playlist.clips} at={playlist.at} />}
-                    {/* What plays, over the video where the bar below is out of sight, as in full screen; else a timeout. */}
-                    {(playlist ? full || !named : pause) && (
+                    {/* What plays, over the video where the bar below is out of sight, as in full screen (the small player's title says it); else a timeout. */}
+                    {(playlist ? full || (!named && !mini) : pause) && (
                       <span
                         aria-hidden
                         className={cn(
@@ -380,19 +382,19 @@ export function Watch() {
                 {/* Full screen: over the picture's bottom, on a shade for the white to read. */}
                 <div ref={bar} className={cn(full && 'absolute inset-x-0 bottom-0 z-10', full && fade)}>
                   {full && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[calc(100%+3rem)] bg-linear-to-t from-black/75 to-transparent" />}
-                  <VideoControls over={full} drawn={drawn} onDrawn={ball === 'none' ? undefined : toggleDrawn} layout={layout} onLayout={setLayout} />
+                  <VideoControls over={full} mini={mini} drawn={drawn} onDrawn={ball === 'none' ? undefined : toggleDrawn} layout={layout} onLayout={setLayout} />
                 </div>
               </div>
             </div>
-            <div ref={naming}>
+            <div ref={naming} className={NOT_MINI}>
               <PlaylistBar />
             </div>
           </div>
           {/* In the sheet too, under the player on a phone: what plays, to pick from. */}
-          <div className="min-w-0 lg:order-last lg:col-span-2 lg:mt-2">
+          <div className={cn('min-w-0 lg:order-last lg:col-span-2 lg:mt-2', NOT_MINI)}>
             <RallyCards />
           </div>
-          <div ref={slot} className="min-w-0" />
+          <div ref={slot} className={cn('min-w-0', NOT_MINI)} />
           {createPortal(<Replay />, host)}
         </PlayerSheet>
       </CardContent>
