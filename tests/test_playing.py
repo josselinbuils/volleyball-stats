@@ -80,6 +80,13 @@ class TestAdded:
 
         assert len(added) == 3 and abs(added[1][0] - (20.0 + playing.actions.LEAD_S)) <= 1 / FPS and added[1][1] == 26.0
 
+    def test_a_rally_added_has_play_all_along(self):
+        p = play((20, 21.5))
+
+        added = playing.added([(250, 500), (1750, 2000)], FPS, TIMES, p)
+
+        assert len(added) == 3 and playing.confirmed(added, FPS, TIMES, p) == {1}
+
     def test_short_play_or_play_inside_a_window_adds_nothing(self):
         windows = [(250, 500), (1750, 2000)]
 

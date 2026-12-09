@@ -1,7 +1,7 @@
 """The uses of P(play) on the pipeline's windows, each alone and together, scored as `checked.py` does (and on the labelled spans of the
 first match), the model always held out.
 
-    uv run python benchmarks/rallies/play_uses.py MATCH P_NPZ [--uses ends starts keep alive ends,starts,keep,alive]
+    uv run python benchmarks/rallies/play_uses.py MATCH P_NPZ [--uses ends starts add keep alive ends,starts,add,keep,alive]
 
 P_NPZ is the held-out model's output on MATCH (`play.py` / `play_candidates.py`).
 """
@@ -44,6 +44,8 @@ def run(name: str, npz: Path, combos: list[tuple[str, ...]]) -> None:
     touches = [c["f"] for c in page["contacts"] if c["rally"] in ch]
     for uses in [(), *combos]:
         wins = playing.moved(base, fps, times, p, uses) if uses else base
+        if "add" in uses:
+            wins = playing.added(wins, fps, times, p)
         alive = playing.goes_on(times, p, fps) if "alive" in uses else None
         wins, typed = match.typed_windows(wins, found, crossings, fps, net_x, cal, rows, track, whistle_times, alive)
         rally = [match.rally_of(t[0], wins, lead) for t in typed]

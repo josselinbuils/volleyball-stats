@@ -670,4 +670,126 @@ N, 71% of the players are picked by key; types, results, removals and "Valider" 
   reload (380-835 s to seek, a touch added twice). It opens where its video stood when last left (`keptPlace`).
 
 Not pursued: the player guessed for an added touch (right first for 26 of 58 here, 133 of 195 on the 3 Dec match; blocks
-1 of 14, the blocker's track lost and the referee's on the ball), about 2 min of the match tab.
+1 of 14, the blocker's track lost and the referee's on the ball), about 2 min of the match tab; the referee hid the net
+the whole match, so it says little of the next ones (the owner). The frame steps before each N (a median 13 taps, 4 min of
+the match tab here, 14 min on the 3 Dec match) stay: a touch sits on the contact's frame (the owner; the action model
+reads 16 frames, every third from 21 before it to 24 after, `gesture.OFFSETS`). "Valider", the actions and the removals are
+clicked by habit, their keys work (the owner).
+
+## To do on the PC (hand-over, 9 Dec): the added rallies measured, the dropped windows, the review in a browser
+
+Written on the Mac, which has neither the two last matches' videos nor a browser to drive. Three parts, in order; the
+first decides a push. The owner's calls (9 Dec): the added rallies' commit goes to `main` only if the corrections go down;
+the second pass is tried here; ask the owner before any push (they said "do not push yet" for the whole of this work).
+
+The matches: `2026-12-03-aspom-1-vs-blanquefort-2` and `2026-12-07-gradignan-2-vs-aspom-2`, the only two whose `play.npz`
+comes from a model that never saw them (made before their review). The others only with a held-out `play.npz`
+(`--play PATH`, as `runs/play-main/MATCH/play.npz`), else left out and said so.
+
+Rules that bind here: `outputs/matches/` is only read; a rerun at a time (`flock /tmp/vb-rerun.lock`), two heavy jobs at
+most; the review server on 8765 stays as it is; once done, delete each run's copy of the match
+(`outputs/benchmarks/corrections/MATCH/runs/NAME/MATCH/`), keeping its `summary.json`, `corrections.json`, `run.json`
+and `run.log`, and every test server and copy made for part 3.
+
+### 0. The code: the branch `review-time-9dec`, `main` without it
+
+Three commits over `main`: `feat(review): N between two rallies...`, `feat(rallies): ... added from 1.5 s of play...`
+and this hand-over. In the PC's checkout (its `outputs/` and `data/` are what the benchmarks read: no worktree, which
+would have neither): `git fetch`, a clean `git status`, then `git switch review-time-9dec`. While on it the review on 8765
+serves the branch's page at its next reload (the two review changes: tell the owner) and a match analysed takes the new
+limits: no match is analysed meanwhile, and `git switch main` whenever the work pauses. Commit what the three parts
+change on the branch, with the personal identity. At the end, with the owner's yes: `main` fast-forwarded to the branch
+(the limits' commit reverted on it first if they are not kept), pushed, the review restarted as CLAUDE.md says, the branch
+deleted here and on the remote.
+
+### 1. The added rallies' limits (`playing.ADD_MIN_S`, `ADD_NEAR_S`: 3 s and 30 s -> 1.5 s and 60 s)
+
+What is known: scored on the windows left at the pipeline's end, 19 of the 27 rallies the owner started between two
+windows are added against 8, 1 window on no rally in both (four matches). Not known: what the pipeline itself adds
+(it adds before the idle windows go) and what the corrections gain.
+
+1. The Mac's table again, on every match with a `play.npz`: `uv run python benchmarks/rallies/play_added.py
+   outputs/matches/2026-1*`. The line "(today)" should read near 19 and 1 (more matches here: say the numbers).
+2. The old limits back in the working tree, for the control (the file as it was before the commit):
+
+       OLD="$(git log --format=%H -1 --grep='added from 1.5 s of play')~1"
+       git restore --source="$OLD" -- src/volleyball_stats/playing.py    # ADD_MIN_S, ADD_NEAR_S = 3.0, 30.0
+       grep -n "^ADD_MIN_S" src/volleyball_stats/playing.py
+
+3. The windows as the pipeline makes them, old limits, for both matches (`--group bench` if an import is missing):
+
+       uv run python benchmarks/rallies/play_uses.py MATCH outputs/matches/MATCH/play.npz --uses ends,starts,add,keep,alive
+
+   Keep the line `ends+starts+add+keep+alive`: `windows`, `touches`, `false windows`, `rallies missed` (scored on the
+   checked rallies; `add` is scored there since 9 Dec, not run on the Mac: check it against `match.py`'s stage "rallies").
+4. The control run, both matches (3 min each; `freeze` first: the 3 Dec match says "already frozen", the 7 Dec one takes
+   its rallies checked so far):
+
+       uv run python benchmarks/corrections/bench.py freeze 2026-12-0
+       flock /tmp/vb-rerun.lock uv run python benchmarks/corrections/bench.py run ctl-9dec 2026-12-03
+       flock /tmp/vb-rerun.lock uv run python benchmarks/corrections/bench.py run ctl-9dec 2026-12-07
+       uv run python benchmarks/corrections/bench.py score ctl-9dec 2026-12-0
+
+5. The new limits back (`git restore -- src/volleyball_stats/playing.py`, then `git status --short` empty and `grep`
+   says 1.5, 60.0), step 3 again, then:
+
+       flock /tmp/vb-rerun.lock uv run python benchmarks/corrections/bench.py run add-9dec 2026-12-03
+       flock /tmp/vb-rerun.lock uv run python benchmarks/corrections/bench.py run add-9dec 2026-12-07
+       uv run python benchmarks/corrections/bench.py score add-9dec 2026-12-0 --compare ctl-9dec
+
+   Both sides run without the action model (the copy finds no weights) and with the match's own `play.npz`: the same on
+   both, so the difference is the limits'.
+6. The harness counts inside the checked rallies only: a window on no rally costs the owner a rally to delete and shows
+   nowhere in its total. So the verdict takes both: step 5's totals, and step 3's `false windows` and `rallies missed`,
+   old against new.
+   - **Kept** if, over the two matches, `rallies missed` goes down, the corrections' total goes down on one at least and
+     up on none, and `false windows` rises by at most a quarter of the rallies gained.
+   - Else the same with 2 s and 60 s (14 and 1 on the Mac's table), runs `add2-9dec`; else back to 3 s and 30 s (the
+     commit reverted, `play_added.py` and its notes kept).
+7. Write the numbers: a row in "Kept" (or "Tried and dropped") above, the comment over `ADD_MIN_S`, [state.md](state.md)'s
+   item 2b; take this part out of the hand-over. Tell the owner the table and ask before the push.
+
+### 2. The rallies whose window was dropped (the second pass)
+
+On the 3 Dec match the play model sees 4.9 s of play from frame 94292 and 21.4 s from 243854 (50 fps); the owner started
+rallies at 94290 and 243850; the final `rallies.csv` has no window there, and `playing.added` with the old limits adds
+both when run on it. So a window stood there when the rallies were added, and went since.
+
+1. Say which step drops them: in `play_uses.py`'s chain (`match.rally_windows`, `playing.moved`, `playing.added`,
+   `match.typed_windows`, `actions.mark_dead`, `actions.no_play` with `playing.confirmed`), print for each of the two
+   frames the window over it after each step, its share of live play (`confirmed` asks 85%), the types of its contacts,
+   and whether `no_play` drops it and by which rule (no player touch; `IDLE_FLOORS` floors; no crossing over
+   `NO_CROSSING_S`).
+2. If `no_play` drops them (expected): a window dropped as idle that holds play gives its place to that play. First try,
+   the smallest: in `match.py`, after the idle windows go, `playing.added` once more on the windows left; the windows it
+   adds are empty rallies where the play is (the owner fills them, no serve to look for). Then, if the touches matter,
+   the contacts found there typed again (`typed_windows` on the new windows). If another step drops them, say which and
+   stop: nothing is designed for it.
+3. Measure as part 1 (steps 3 to 6, runs `ctl-9dec` against `pass2-9dec`, `play_uses.py` taught the same second pass):
+   kept by the same rule, on both matches. A unit test in `tests/test_playing.py` or `tests/test_match.py` for what is kept.
+
+### 3. The review's two changes, in a browser (`feat(review): N between two rallies...`, unit-tested only)
+
+On a copy, never the real folder: copy `outputs/matches/2026-12-07-gradignan-2-vs-aspom-2/` (without `films`, `voice`,
+`backup-*`) to a scratch `OUT/matches/` and `outputs/roster.json` to `OUT/`, then from the repository's root (the video
+is found from there):
+
+    uv run python -m volleyball_stats.review_server OUT/matches/2026-12-07-gradignan-2-vs-aspom-2 --outputs OUT/matches --roster OUT/roster.json --port 8766 --no-browser
+
+and open `http://127.0.0.1:8766/#match`. Another port is another `localStorage`: the real review's place is not touched.
+Videos muted, a phone width too.
+
+- **N between two rallies.** Take two rallies 25 s or more apart (`rallies.csv`). The video stopped in the middle of the
+  gap, over 5 s after the last touch before it, press N: a rally is listed there ("nouveau" beside its number), with
+  a serve by the last rally's winner, its player field focused; the next rally keeps its start and its tick. Stopped 1 s
+  before a rally's start, N adds a serve to that rally, its start pulled back (as before). Stopped under 5 s after a
+  rally's last touch, N adds that rally's next touch (as before). "Supprimer l'échange" on the new rally takes it out.
+- **Where the tab opens.** Stop the video somewhere far from the first rally to check, then each of: the Names tab and
+  back; F5; the window closed and the review opened again. The video stands where it was each time
+  (`localStorage['review.at.VIDEO']` holds `{at, checked}`). Change `checked` in that entry by hand and open the review in
+  a new window (no reload): it opens 2 s before the first rally not checked.
+- After the owner's next review: `uv run python benchmarks/review_time/summary.py MATCH`; a `start` fix `by: key` in
+  `review_time.jsonl` is an N that started a rally; the seeks of hundreds of seconds at a tab's opening should be gone.
+
+A fault found: fix it, its test beside (`helpers/report.test.ts`), the build committed. Then stop the test server and
+delete `OUT`.
