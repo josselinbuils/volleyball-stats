@@ -2,7 +2,7 @@ import { Ball } from '@/components/Ball';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { color, playerMark, teamColor, teamEdge, type Contact, type Placed } from '@/lib/match';
-import type { Arrow } from '@/components/CourtChart/helpers/arrows';
+import { marked, type Arrow } from '@/components/CourtChart/helpers/arrows';
 import { SvgButton } from '@/components/CourtChart/SvgButton';
 import { Tip } from '@/components/Tip';
 import { useRoving } from '@/lib/roving';
@@ -11,7 +11,7 @@ const DIM = 0.12;
 
 /** Serves and attacks as the ball's flights, coloured by outcome, from the player who played them
  * to the next player or where the ball lands, on the floor or the net. Points and faults lie over the balls still in play;
- * pointing at one flight dims the others and runs dots along it. */
+ * pointing at one flight dims the others and runs dots along it. Many, they leave the players' marks to the one pointed at. */
 export function Arrows({ arrows, describe, onPlay }: { arrows: Arrow[]; describe: (c: Contact) => string; onPlay: (c: Contact) => void }) {
   const { t } = useTranslation();
   const [active, setActive] = useState<number | null>(null);
@@ -43,9 +43,9 @@ export function Arrows({ arrows, describe, onPlay }: { arrows: Arrow[]; describe
           </SvgButton>
         ))}
       </g>
-      {/* The players and balls above every flight; a click goes through to the flight. */}
+      {/* The players and balls above the flights; a click goes through to the flight. */}
       <g aria-hidden pointerEvents="none">
-        {order.map((a) => (
+        {marked(order, active).map((a) => (
           <g key={a.from.i} opacity={opacity(a)} className="transition-opacity duration-150">
             {a.landing ? <Ball x={a.to.x} y={a.to.y} /> : <Dot c={a.to} />}
             <Dot c={a.from} />

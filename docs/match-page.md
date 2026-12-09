@@ -334,7 +334,8 @@ video (`site/players/`: the clearest moment of their longest stretch on court, 3
 
 "Sur le terrain" puts the touches on the court from above, each touch a dot in "Toutes les touches", counted by
 zone in "Par zone", serves and attacks as arrows in "Services et attaques", the view it opens on (`CourtChart/`): the
-attacks alone until an action is picked, both together hiding each other over a match.
+attacks alone until an action is picked, both together hiding each other over a match; past 40 flights, the players'
+marks show on the one pointed at only.
 
 Without player tracks, everything counts each side of the net instead of each team.
 

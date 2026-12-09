@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Contact } from '@/lib/match';
-import { arrows, shownType } from '@/components/CourtChart/helpers/arrows';
+import { arrows, marked, shownType, type Arrow } from '@/components/CourtChart/helpers/arrows';
 
 describe('arrows', () => {
   const contact = (i: number, rally: number, type: string, x: number | null, y: number | null, result = 'play') =>
@@ -61,5 +61,17 @@ describe('shownType', () => {
   it('leaves aside a picked action the view does not have', () => {
     expect(shownType('dig', ['serve', 'attack'], true)).toBe('attack');
     expect(shownType('dig', ['serve', 'pass'], false)).toBe('all');
+  });
+});
+
+describe('marked', () => {
+  const flight = (i: number) => ({ from: { i } }) as Arrow;
+
+  it('marks every flight while they are few, else the pointed one alone', () => {
+    const few = [flight(0), flight(1)];
+    expect(marked(few, null)).toBe(few);
+    const many = Array.from({ length: 41 }, (_, i) => flight(i));
+    expect(marked(many, null)).toEqual([]);
+    expect(marked(many, 7)).toEqual([many[7]]);
   });
 });
