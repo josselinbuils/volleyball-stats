@@ -11,6 +11,7 @@ import { Game } from '@/components/Game/Game';
 import { Season } from '@/components/Season/Season';
 import { SeasonUnlock } from '@/components/Season/SeasonUnlock';
 import { seasonTeams } from '@/components/Season/helpers/season';
+import { folderTeams, setScores } from '@/components/helpers/listed';
 import { Swatch } from '@/components/Swatch';
 import { Settings } from '@/components/Settings';
 import { useFormat } from '@/lib/format';
@@ -40,6 +41,8 @@ export interface ListedMatch {
   missing?: 'video' | 'court';
   /** In the review: why it waits for the update, null when up to date. */
   due?: Due | null;
+  /** In the review: how many of its rallies are checked there. */
+  checked?: number;
 }
 
 export interface MatchList {
@@ -110,12 +113,19 @@ export function ListTabs<T extends string>({ tabs, value, onChange }: { tabs: Li
 /** What a card of the list shows beside its match, in the review: whether it opens, its state, its notes and below them `children`. */
 export type CardState = { clickable?: boolean; dim?: boolean; busy?: boolean; status?: ReactNode; notes?: (string | false | undefined)[]; onOpen?: () => void; children?: ReactNode };
 
-/** A match's card, a link to its page. */
-export function MatchCard({ m, clickable = true, dim = false, busy = false, status, notes = [], onOpen, children }: { m: ListedMatch } & CardState) {
+/** A match's card, a link to its page: its teams as a scoreboard, the sets each won and each set's points once every set has
+ * its score; without teams its title, else its folder's words (`known`: teams as the list writes them). */
+export function MatchCard({ m, known, clickable = true, dim = false, busy = false, status, notes = [], onOpen, children }: { m: ListedMatch; known?: string[] } & CardState) {
   const { t } = useTranslation();
   const f = useFormat();
-  const names = m.teams?.map((team, k) => team.name ?? t('team', { n: k + 1 }));
-  const scores = (m.scores ?? []).filter(Boolean);
+  const [one, two] = m.teams?.map((team, k) => team.name ?? t('team', { n: k + 1 })) ?? folderTeams(m.name, known);
+  const board = setScores(m.scores, m.sets);
+  const facts = [
+    !board && m.sets > 0 && t('matches.setsN', { count: m.sets }),
+    m.rallies > 0 && t('ralliesN', { count: m.rallies }),
+    !board && (m.scores ?? []).filter(Boolean).join(' · '),
+    ...notes,
+  ].filter(Boolean);
   // From the disk, a folder opens as a file listing: its page is named.
   return (
     <a
@@ -145,22 +155,42 @@ export function MatchCard({ m, clickable = true, dim = false, busy = false, stat
             {status}
           </div>
         )}
-        <h2 className={cn('text-lg leading-snug font-semibold [overflow-wrap:anywhere]', clickable && 'group-hover:underline')}>
-          {m.title ?? (names ? t('matchTitle', { one: names[0], two: names[1] }) : m.name)}
+        {/* The teams' rows stand for a title made of their names. */}
+        <h2 className={cn('text-lg leading-snug font-semibold [overflow-wrap:anywhere]', clickable && 'group-hover:underline', m.teams && !m.title && 'sr-only')}>
+          {m.title ?? (two ? t('matchTitle', { one, two }) : one)}
         </h2>
-        {m.teams && names && (
-          <span className="flex flex-wrap gap-x-4 gap-y-1">
-            {m.teams.map((team, k) => (
-              <span key={k} className="inline-flex min-w-0 items-center gap-2">
-                <Swatch color={team.colour} ring="var(--border)" />
-                <span className="truncate">{names[k]}</span>
-              </span>
-            ))}
-          </span>
+        {m.teams && (
+          <table className="w-full tabular-nums">
+            <tbody>
+              {m.teams.map((team, k) => {
+                const lost = !!board && board.won[k] < board.won[1 - k];
+                return (
+                  <tr key={k}>
+                    <th scope="row" className={cn('w-full max-w-0 py-0.5 pr-2 text-left text-base', lost ? 'font-normal' : 'font-semibold')}>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <Swatch color={team.colour} ring="var(--border)" />
+                        <span className="truncate">{[one, two][k]}</span>
+                      </span>
+                    </th>
+                    {board && (
+                      <>
+                        <td aria-label={t('matches.setsN', { count: board.won[k] })} className={cn('px-2 text-center text-lg font-semibold', lost && 'text-muted-foreground')}>
+                          {board.won[k]}
+                        </td>
+                        {board.points.map((points, set) => (
+                          <td key={set} className={cn('min-w-7 text-right text-sm', points[k] > points[1 - k] ? 'font-semibold' : 'text-muted-foreground')}>
+                            {points[k]}
+                          </td>
+                        ))}
+                      </>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         )}
-        <span className="text-sm text-muted-foreground tabular-nums">
-          {[m.sets > 0 && t('matches.setsN', { count: m.sets }), m.rallies > 0 && t('ralliesN', { count: m.rallies }), scores.length > 0 && scores.join(' · '), ...notes].filter(Boolean).join(' · ')}
-        </span>
+        {facts.length > 0 && <span className="text-sm text-muted-foreground tabular-nums">{facts.join(' · ')}</span>}
         {children}
       </Card>
     </a>
@@ -170,11 +200,13 @@ export function MatchCard({ m, clickable = true, dim = false, busy = false, stat
 /** The cards of `matches`, `state` telling each one's in the review; "no match" without any. */
 export function MatchCards({ matches, state }: { matches: ListedMatch[]; state?: (m: ListedMatch) => CardState }) {
   const { t } = useTranslation();
+  // A match named by its folder alone writes its teams as the others do.
+  const known = matches.flatMap((m) => m.teams?.flatMap((team) => team.name ?? []) ?? []);
   return matches.length ? (
     <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {matches.map((m) => (
         <li key={m.path}>
-          <MatchCard m={m} {...state?.(m)} />
+          <MatchCard m={m} known={known} {...state?.(m)} />
         </li>
       ))}
     </ol>

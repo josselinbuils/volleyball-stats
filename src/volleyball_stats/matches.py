@@ -109,9 +109,9 @@ def page_of(folder: Path) -> dict:
     return json.loads(text[text.index("=") + 1 :].strip().rstrip(";"))
 
 
-def listed(folder: Path) -> dict:
-    """What the list shows of the match page in `folder`, from its data.js."""
-    data = page_of(folder)
+def listed(folder: Path, data: dict | None = None) -> dict:
+    """What the list shows of the match page in `folder`, from its data.js (`data`, when already read)."""
+    data = data or page_of(folder)
     return {
         "path": f"{folder.name}/",
         "name": data["name"],

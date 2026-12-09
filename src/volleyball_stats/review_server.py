@@ -169,12 +169,15 @@ def range_of(header: str | None, size: int) -> tuple[int, int] | None:
 
 def match_list(out: Path) -> list[dict]:
     """The matches of `out` that have a SOURCE, newest first, as the hosted list shows them, by their folder's name; `ready` once
-    their pipeline has ended and their files are there."""
+    their pipeline has ended and their files are there, `checked` their rallies checked in the review."""
     found = []
     for source in out.glob(f"*/{files.SOURCE}"):
         folder, given = source.parent, json.loads(source.read_text(encoding="utf-8"))
         if (folder / "review" / "data.js").exists():
-            item = matches.listed(folder / "review")
+            page = matches.page_of(folder / "review")
+            item = matches.listed(folder / "review", page)
+            # How far its review is: its rallies checked.
+            item["checked"] = len({r.get("key") for r in page["rallies"]} & set(checked(load_log(folder / files.ANSWERS))))
         else:
             saved = files.read_json(folder / "teams.json", {})
             scores = saved.get("scores") or []

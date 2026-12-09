@@ -1063,6 +1063,8 @@
     "openFailed": "Ouverture impossible : réessayez.",
     "processing": "En cours de traitement",
     "toPull": "À télécharger",
+    "checkedN_one": "{{count, number}} vérifié",
+    "checkedN_other": "{{count, number}} vérifiés",
     "pulling": "Téléchargement…",
     "pullFailed": "Téléchargement impossible : réessayez.",
     "noVideo": "Vidéo absente",

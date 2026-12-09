@@ -76,6 +76,10 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   the code shared by all the pages late only on the Site tab's "Code des pages" (the owner's rule, 7 Dec). "Mettre à jour tous les matchs en ligne" (the "..." menu) rebuilds
   every match online and uploads them at once. "Exporter le site" (the same menu, a server set or not) zips the pages for
   any host ([hosting.md](hosting.md#without-a-server-the-export)).
+- A card of the list (`MatchCard`, online too) shows its teams as a scoreboard: the sets each won and each set's points
+  once every set has its score, the winner in bold. A match known by its folder alone (one to download) gets its teams'
+  names from it, written as the list's other matches write them (`helpers/listed.ts`). In the app it adds how many
+  rallies are checked (`match_list`'s `checked`).
 - "Réanalyser" (the list of the matches, above its tabs) brings every match waiting up to date in one job of the
   app (`learn.update`, `app.LEARN`, it outlives the review switching matches). In a review, beside the reason it waits,
   it asks "Réanalyser ce match ?" and updates that match only (`/app/learn` with `here`: `learn --update MATCHES

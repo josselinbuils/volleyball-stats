@@ -195,6 +195,17 @@ class TestMatchList:
         assert [(m["path"], m["ready"]) for m in listed] == [("new", False), ("old", True)]
         assert listed[0]["sets"] == 1 and listed[0]["rallies"] == 0
 
+    def test_counts_the_rallies_checked_in_the_review(self, tmp_path):
+        self.folder(tmp_path, "m", "2026-10-29")
+        (tmp_path / "m" / "review").mkdir()
+        page = {"name": "m", "rallies": [{"set": 1, "key": key} for key in (10, 20, 30)]}
+        (tmp_path / "m" / "review" / "data.js").write_text(f"window.MATCH = {json.dumps(page)};", encoding="utf-8")
+        # A rally unchecked since, and one the page has no more.
+        log = [{"checked": [10, 20, 99]}, {"unchecked": [20]}]
+        (tmp_path / "m" / files.ANSWERS).write_text(json.dumps({"log": log}), encoding="utf-8")
+
+        assert match_list(tmp_path)[0]["checked"] == 1
+
     def test_a_match_whose_video_is_gone_is_not_ready(self, tmp_path):
         self.folder(tmp_path, "m", "2026-10-29")
         (tmp_path / "m.mp4").unlink()
