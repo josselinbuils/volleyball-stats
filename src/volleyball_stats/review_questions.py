@@ -16,7 +16,7 @@ import numpy as np
 from volleyball_stats import attribution, contacts, feedback, files, identity, jerseys, pictures, rallies, scoreboard, tables, web
 from volleyball_stats.court import Calibration
 from volleyball_stats.players import Row
-from volleyball_stats.review_answers import TOUCH_TYPES, Ref, card_numbers, checked, log_of, meeting, path, piece_vectors, propose, prototypes, read_absent, reviewed, suggest
+from volleyball_stats.review_answers import TOUCH_TYPES, Ref, card_numbers, checked, log_of, meeting, not_proposed, path, piece_vectors, propose, prototypes, read_absent, read_present, reviewed, suggest
 
 
 # Frames between two boxes of a question's outline, pictures shown per piece and per identity, and
@@ -528,6 +528,7 @@ class Questions:
         unnamed = [k for k in seconds if k not in left and not names.get(k, {}).get("name")]
         absent = read_absent(self.match)
         taken = {(t, given["name"].casefold()) for (t, _), given in names.items() if given.get("name")} | {(t, n.casefold()) for t, n in absent}
+        taken |= not_proposed(roster, teams, read_present(self.match))
         proposed = propose({k: self.vectors.get(k) for k in unnamed}, self.read, roster, teams, taken, {k: self.together(*k, names) for k in unnamed})
         for (team, number), played in sorted(seconds.items(), key=lambda kv: -kv[1]):
             if (team, number) in left:

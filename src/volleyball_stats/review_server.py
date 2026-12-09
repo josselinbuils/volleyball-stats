@@ -41,6 +41,7 @@ from volleyball_stats.review_answers import (
     mark_odd,
     name_absent,
     name_merges,
+    note_present,
     piece_conflict,
     piece_key,
     rally_answer,
@@ -1342,6 +1343,8 @@ class Review:
             seconds = time.monotonic() - began
             print(f"{datetime.now():%Y-%m-%d %H:%M:%S} {path.strip('/')}: {answers} answers, {seconds:.0f} s", flush=True)
             names = identity.named(questions.table, identity.read_names(match))
+            if path == "/apply":
+                note_present(match, names)
             cards = {(t, n) for *_, t, n in questions.table if n}
             scattered = sum(len(g) for x in e.log for g in x.get("scattered", []))
             review_time.note(match, {"applied": path.strip("/"), "answers": answers, "s": round(seconds, 1), "cards": len(cards), "unnamed": len(cards - {k for k, v in names.items() if v.get("name")}), "scattered": scattered})

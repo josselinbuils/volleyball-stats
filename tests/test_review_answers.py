@@ -171,7 +171,25 @@ class TestRoster:
         assert review_answers.propose({(1, 1): self.a}, {(1, 1): 16}, [julie], ["ASPOM", None]) == {(1, 1): {"name": "Joueur 16", "jersey": 16}}
         assert review_answers.propose({(1, 1): self.a}, {}, [julie], ["ASPOM", None], taken={(1, "julie")}) == {}
         assert review_answers.propose({(1, 1): self.a}, {}, [julie], ["ASPOM", None], unless={(1, 1): {"Julie"}}) == {}
-        assert review_answers.propose({(2, 1): self.a}, {}, [julie], ["ASPOM", "Other"]) == {}
+
+    def test_a_team_the_roster_knows_by_no_name_gets_its_cards_numbers(self):
+        julie = {"name": "Julie", "team": "ASPOM", "jersey": 7, "vectors": {"m1": [1.0, 0.0]}}
+        # A "Joueur N" of another match is someone else: never proposed by looks, nor does it name the team.
+        old = {"name": "Joueur 9", "team": "Other", "jersey": None, "vectors": {"m1": [1.0, 0.0]}}
+        got = review_answers.propose({(2, 1): self.a, (2, 4): self.b}, {(2, 4): 12}, [julie, old], ["ASPOM", "Other"])
+        assert got == {(2, 4): {"name": "Joueur 12", "jersey": 12}, (2, 1): {"name": "Joueur 1", "jersey": None}}
+        assert review_answers.propose({(2, 1): self.a}, {}, [julie], ["ASPOM", "Other"], taken={(2, "joueur 1")}) == {}
+
+    def test_after_an_apply_a_team_s_players_left_off_its_cards_are_not_proposed(self, tmp_path):
+        roster = [{"name": n, "team": "ASPOM", "jersey": None, "vectors": {}} for n in ("Julie", "Léa", "Joueur 3")]
+        teams = ["ASPOM", "Other"]
+        assert review_answers.not_proposed(roster, teams, review_answers.read_present(tmp_path)) == set()
+        # The other team's names don't count for this one; a name only proposed but kept counts like one typed.
+        review_answers.note_present(tmp_path, {(1, 4): {"name": "Julie"}, (1, 5): {"name": None}, (2, 1): {"name": "Léa"}})
+        assert review_answers.not_proposed(roster, teams, review_answers.read_present(tmp_path)) == {(1, "léa")}
+        # Later applies add to those before: a name cleared since stays proposable.
+        review_answers.note_present(tmp_path, {(1, 4): {"name": None}, (1, 6): {"name": "léa "}})
+        assert review_answers.read_present(tmp_path) == {1: {"julie", "léa"}, 2: {"léa"}}
 
     def test_a_number_read_goes_to_the_player_with_most_of_its_readings(self):
         table = [(1, 0, 100, 1, 4), (2, 0, 100, 2, 6), (3, 0, 100, 1, 9), (4, 0, 100, 2, 0)]

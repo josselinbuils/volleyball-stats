@@ -1616,9 +1616,9 @@ BUILT_FROM = "built_from.txt"
 SHOWN = "shown.json"
 # The match's files no page reads: the pages and pictures made from it, and what the review server writes beside them
 # (review.STALE_PHOTOS, review.TIMINGS, backup.STATE, hosted.HOSTED and HOSTED_PAGE, review_server.FEEDBACK, review_time.FILE,
-# review.COMMENTS and APPLIED, review_answers.ABSENT): a review session's own files would rebuild its page at every open.
+# review.COMMENTS and APPLIED, review_answers.ABSENT and PRESENT): a review session's own files would rebuild its page at every open.
 NOT_READ = {"review", "site", "crops", "before-rerun", "photo_moments", "photos_stale", "review_timings.json", ".sync.json", "hosted.json", "hosted_page.json", "feedback.log"}
-NOT_READ |= {"review_time.jsonl", "rally_comments.json", "identity_applied.json", "absent_names.json"}
+NOT_READ |= {"review_time.jsonl", "rally_comments.json", "identity_applied.json", "absent_names.json", "present_names.json"}
 
 
 def review_inputs(match: Path, video: Path, court: Path, theme: str) -> str:

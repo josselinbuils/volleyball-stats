@@ -1202,7 +1202,7 @@ def test_a_review_session_s_own_files_do_not_rebuild_its_page(tmp_path):
     court.write_text("{}")
     (match / "ball.csv").write_text("t\n")
     before = web.review_inputs(match, video, court, "club")
-    for name in ("review_time.jsonl", "rally_comments.json", "identity_applied.json", "absent_names.json", "feedback.log"):
+    for name in ("review_time.jsonl", "rally_comments.json", "identity_applied.json", "absent_names.json", "present_names.json", "feedback.log"):
         (match / name).write_text("{}")
     assert web.review_inputs(match, video, court, "club") == before
     (match / "ball.csv").write_text("t\n1\n")

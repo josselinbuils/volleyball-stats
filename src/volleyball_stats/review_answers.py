@@ -27,6 +27,9 @@ KINDS = ("same", "different", "not_player", "cut", "team", "touch", "rally", "re
 ROSTER = Path("outputs/roster.json")
 # The names removed in the review, by team: players absent from the match, never proposed nor suggested again in it.
 ABSENT = "absent_names.json"
+# The names on a card at an apply, by team: once a team has some, a player of its roster missing from them was not there
+# and is never proposed again (still suggested and listed, a card found later named in a click; the owner's rule, 9 Dec).
+PRESENT = "present_names.json"
 # Matches of a player the roster keeps (the latest), and names suggested per identity.
 ROSTER_MATCHES, SUGGESTIONS = 5, 3
 # Readings of a number from which it is a player's: on the second match, 102-616 for the players' own,
@@ -486,8 +489,9 @@ def suggest(vector: np.ndarray | None, roster: list[dict], team: str | None, unl
 def propose(cards: dict[tuple[int, int], np.ndarray | None], read: dict[tuple[int, int], int], roster: list[dict], teams: list[str | None], taken: set[tuple[int, str]] = frozenset(), unless: dict[tuple[int, int], set[str]] | None = None) -> dict[tuple[int, int], dict]:
     """A name and jersey number for each card of `cards` (team, identity: its vector), each roster player on one card at
     most: the one of its team wearing the number `read` on it first, then the most alike pairs left, but a player who
-    last wore another number than the one read; a card left with a number read is "Joueur N". Not the names `taken` in
-    its team, nor those in its `unless`. No floor on the likeness: the wrong ones (0.81-0.89) sit among the right ones
+    last wore another number than the one read, nor a roster's "Joueur N"; a card left with a number read is "Joueur N", one left of a team the roster
+    knows only by such names (none, or opponents never named) is "Joueur" and its card's number, as it shows (the owner typed
+    it on every opponent's card, 9 Dec). Not the names `taken` in its team, nor those in its `unless`. No floor on the likeness: the wrong ones (0.81-0.89) sit among the right ones
     (0.74-0.997, benchmarks/identity/names.py)."""
     unless = unless or {}
     mean = [np.mean(list(p["vectors"].values()), axis=0) if p["vectors"] else None for p in roster]
@@ -496,7 +500,8 @@ def propose(cards: dict[tuple[int, int], np.ndarray | None], read: dict[tuple[in
     for card, vector in cards.items():
         team = teams[card[0] - 1]
         for k, player in enumerate(roster):
-            if vector is None or mean[k] is None or team and player.get("team") and player["team"] != team:
+            # A "Joueur N" is another player in each match (likeness.NUMBERED): never proposed by looks.
+            if vector is None or mean[k] is None or team and player.get("team") and player["team"] != team or likeness.NUMBERED.fullmatch(player["name"]):
                 continue
             if (card[0], player["name"].casefold()) in taken or player["name"] in unless.get(card, ()):
                 continue
@@ -518,6 +523,12 @@ def propose(cards: dict[tuple[int, int], np.ndarray | None], read: dict[tuple[in
         name = f"Joueur {read[card]}" if card in read else None
         if card not in out and name and (card[0], name.casefold()) not in given:
             out[card] = {"name": name, "jersey": read[card]}
+            given.add((card[0], name.casefold()))
+    named = {p.get("team") for p in roster if not likeness.NUMBERED.fullmatch(p["name"])}
+    for card in sorted(cards):
+        name = f"Joueur {card[1]}"
+        if card not in out and teams[card[0] - 1] and teams[card[0] - 1] not in named and (card[0], name.casefold()) not in given:
+            out[card] = {"name": name, "jersey": None}
             given.add((card[0], name.casefold()))
     return out
 
@@ -603,6 +614,39 @@ def set_name(match: Path, questions: "Questions", team: int, number: int, given:
 def read_absent(match: Path) -> list[tuple[int, str]]:
     path = match / ABSENT
     return [(int(t), n) for t, n in json.loads(path.read_text(encoding="utf-8"))["absent"]] if path.exists() else []
+
+
+def read_present(match: Path) -> dict[int, set[str]]:
+    """PRESENT's names (casefolded) by team."""
+    out: dict[int, set[str]] = {}
+    for t, n in files.read_json(match / PRESENT, {}).get("present", []):
+        out.setdefault(int(t), set()).add(n.casefold())
+    return out
+
+
+def note_present(match: Path, names: dict[tuple[int, int], dict]) -> None:
+    """PRESENT with the names `names` (by card) gives, each team's added to those of the applies before."""
+    known = {(int(t), n) for t, n in files.read_json(match / PRESENT, {}).get("present", [])}
+    seen = {(t, n.casefold()) for t, n in known}
+    for (team, _), given in names.items():
+        name = (given.get("name") or "").strip()
+        if name and (team, name.casefold()) not in seen:
+            known.add((team, name))
+            seen.add((team, name.casefold()))
+    if known:
+        files.write_changed(match / PRESENT, json.dumps({"present": sorted([list(k) for k in known])}, ensure_ascii=False) + "\n")
+
+
+def not_proposed(roster: list[dict], teams: list[str | None], present: dict[int, set[str]]) -> set[tuple[int, str]]:
+    """The roster's players (team, name casefolded) a team's applied names leave out (`PRESENT`): not there, never proposed.
+    A "Joueur N" is another player in each match: its number stays free for a card's."""
+    return {
+        (g, p["name"].casefold())
+        for g, team in enumerate(teams, 1)
+        if present.get(g)
+        for p in roster
+        if (not team or not p.get("team") or p["team"] == team) and p["name"].casefold() not in present[g] and not likeness.NUMBERED.fullmatch(p["name"])
+    }
 
 
 def typed_names(known: list[dict], teams: list, absent: list[tuple[int, str]]) -> list[list[dict]]:

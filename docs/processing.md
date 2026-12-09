@@ -177,7 +177,11 @@ l'image" for the whole frame), and pictures of the players they could be, with t
   it; a card without one takes what its pictures read (`jersey_pictures.json`).
 - **Names proposed**: each unnamed card shows one ("Proposé", `review_answers.propose`), each roster player on one card: the
   one wearing the number read, then the most alike left (not one who last wore another number than the one read, often
-  a jersey changed hands), else "Joueur N" from the number read. A proposal counts as a name: the next apply gives
+  a jersey changed hands, nor a roster's "Joueur N"), else "Joueur N" from the number read; a team the roster knows by no
+  name (opponents never named) gets "Joueur" and its card's number (the owner typed them on every card, 9 Dec). After an
+  apply, a team's roster players on none of its cards then (`present_names.json`, `review_answers.note_present`, each
+  apply's names added to those before) did not come: never proposed again, still suggested and listed (the owner's rule,
+  9 Dec: 8 absent players' proposals were cleared by hand on Gradignan, 2 of them after an apply). A proposal counts as a name: the next apply gives
   those the page still shows unchanged (none written by opening the tab; the owner's call, 9 Dec: "Valider" on each card
   was forgotten), two cards showing one name joined as if typed. A name removed from a card (cleared, given or only proposed, or every picture of the card
   marked as someone else) is absent from the match (`absent_names.json`, `review_answers.name_absent`): never proposed nor
