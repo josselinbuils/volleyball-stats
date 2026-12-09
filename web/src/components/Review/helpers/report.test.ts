@@ -8,6 +8,8 @@ import {
   changedSince,
   comingFirstTouch,
   freeFrame,
+  goneFrom,
+  goneWith,
   joinEnd,
   joinStart,
   keptPlace,
@@ -214,6 +216,51 @@ describe('startsRally', () => {
     expect(startsRally(rallies, 38)).toBe(false);
     expect(startsRally(rallies, 15)).toBe(false);
     expect(startsRally(rallies, 39.8)).toBe(false);
+  });
+});
+
+describe('goneFrom', () => {
+  const then = [
+    { start: 10, end: 20, key: 500 },
+    { start: 30, end: 31, key: 1500 },
+    { start: 40, end: 50, key: 2000 },
+  ];
+
+  it('names the rally a touch gone was in, a serve before its rally that one', () => {
+    expect(goneFrom(then, 'pass', 15, [500, 2000])).toBe(500);
+    expect(goneFrom(then, 'serve', 39.5, [500, 2000])).toBe(2000);
+  });
+
+  it('names none for a touch gone with its rally, not the one before', () => {
+    expect(goneFrom(then, 'serve', 30, [500, 2000])).toBeUndefined();
+  });
+});
+
+describe('goneWith', () => {
+  it('takes away all the touches of a rally added whole', () => {
+    expect(
+      goneWith(
+        [
+          { frame: 500, added: true },
+          { frame: 560, added: true },
+        ],
+        500,
+      ),
+    ).toEqual([500, 560]);
+  });
+
+  it('takes away only the serve of a rally split off the page', () => {
+    expect(
+      goneWith(
+        [
+          { frame: 500, added: true },
+          { frame: 560, added: false },
+          { frame: 600, added: true },
+        ],
+        500,
+      ),
+    ).toEqual([500]);
+    expect(goneWith([{ frame: 560, added: false }], 500)).toEqual([]);
   });
 });
 

@@ -343,6 +343,19 @@ export function startsRally(rallies: Pick<Rally, 'start' | 'end'>[], time: numbe
   return !rallies.some((r) => r.start - LEAD_S <= time && time <= r.end) && (!next || next.start - time > OWN_RALLY_S);
 }
 
+/** The rally (its key) a touch gone since `then` was in there (a serve before its rally, in that one), if it is still
+ * among `keys`: none when it went with its rally (one the review started, deleted with its serve). */
+export function goneFrom(then: { start: number; end: number; key: number }[], type: string | undefined, time: number, keys: number[]): number | undefined {
+  const key = then[type ? rallyOf(then, time, type) : rallyAt(then, time)]?.key;
+  return key !== undefined && keys.includes(key) ? key : undefined;
+}
+
+/** The touches added (their frames) that go with a rally the review started (at `key`), deleted: all of its touches when
+ * none was the page's, else the serve it came with. */
+export function goneWith(touches: { frame: number; added: boolean }[], key: number): number[] {
+  return touches.every((row) => row.added) ? touches.map((row) => row.frame) : touches.filter((row) => row.added && row.frame === key).map((row) => row.frame);
+}
+
 /** Where the Match tab's video stood when last left, as `stored` keeps it with the number of rallies checked then: null
  * once that number differs from `checked` (rallies checked on another machine), but on a page `reloaded` (an undo, an apply). */
 export function keptPlace(stored: string | null, checked: number, reloaded: boolean): number | null {

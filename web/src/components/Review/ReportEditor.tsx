@@ -29,6 +29,8 @@ import {
   cutChanges,
   comingFirstTouch,
   freeFrame,
+  goneFrom,
+  goneWith,
   LEAD_S,
   NEXT_TOUCH_S,
   nextServer,
@@ -482,7 +484,14 @@ export function ReportEditor({
       const key = shown[k]?.key;
       return cutChanges(f, c.rallies?.find((r) => r.start === key)?.end, frames, Math.round(LEAD_S * match.fps)) ? key : undefined;
     };
-    const keys = [...since.starts, ...cut.map(beforeCut), ...since.frames.map((frame) => shown[allRows.find((row) => row.frame === frame)?.rally ?? rallyAt(shown, frame / match.fps)]?.key)];
+    // A touch gone: the rally it was in, unless it went with it.
+    const then = withAdded(withSplits(rallies, from.splits ?? [], match.fps), addedOf(from));
+    const still = shown.map((r) => r.key);
+    const at = (frame: number) => {
+      const row = allRows.find((r) => r.frame === frame);
+      return row ? shown[row.rally]?.key : goneFrom(then, from.added?.find((a) => a.frame === frame)?.type, frame / match.fps, still);
+    };
+    const keys = [...since.starts, ...cut.map(beforeCut), ...since.frames.map(at)];
     return new Set(keys.filter((k): k is number => k !== undefined));
   };
   // The rallies with corrections not saved yet: one checked is unchecked by its save.
@@ -796,7 +805,10 @@ export function ReportEditor({
     fixed('noPlay', k);
     const key = keyOf(k);
     if (splits.includes(key)) {
-      return apply({ ...changes, splits: splits.filter((f) => f !== key), rallies: otherRallies(key) }, { unchecked: [key] });
+      // The serve it came with (all its touches, when it was made of them) goes with it.
+      const gone = new Set(goneWith(kept.get(k) ?? [], key));
+      const left = changes.added?.filter((a) => !gone.has(a.frame)) ?? [];
+      return apply({ ...changes, added: left, splits: splits.filter((f) => f !== key), rallies: otherRallies(key) }, { unchecked: [key] });
     }
     if ((await apply({ ...changes, rallies: [...otherRallies(key), { ...changes.rallies?.find((r) => r.start === key), start: key, play: false }] }, { checked: [key] })) && k === here) {
       onOnward(key);
