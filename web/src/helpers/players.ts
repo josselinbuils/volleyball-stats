@@ -52,25 +52,8 @@ export function playersAt(players: Players, fps: number, time: number): { person
   return [...seen.values()];
 }
 
-const capital = (letters: string[]) => letters.map((l, k) => (k ? l : l.toLocaleUpperCase())).join('');
-
-/** The ways to give `extra` more letters to words of these `sizes`, the first words served first. */
-function* spreads(sizes: number[], extra: number): Generator<number[]> {
-  if (!sizes.length) {
-    if (!extra) {
-      yield [];
-    }
-    return;
-  }
-  for (let more = Math.min(extra, sizes[0] - 1); more >= 0; more -= 1) {
-    for (const rest of spreads(sizes.slice(1), extra - more)) {
-      yield [more + 1, ...rest];
-    }
-  }
-}
-
-/** Each name's initials, one letter a word; names that would share them take more letters, as few as part them and of
- * their first words first ("Mathis", "Mila": "Mat", "Mi"; "Jean Dupont", "Jean Durand": "JDup", "JDur"). */
+/** Each name's initials, two letters at most: the first letters of its first and last words, a one-word name its first
+ * letter, its two first ones when another name has the same. Look-alike names share theirs. */
 export function initials(names: string[]): Map<string, string> {
   const words = (name: string) =>
     name
@@ -78,27 +61,13 @@ export function initials(names: string[]): Map<string, string> {
       .split(/[\s-]+/)
       .filter(Boolean)
       .map((w) => [...w]);
-  // A name's words cut to these lengths, a letter each past them.
-  const mark = (name: string, lengths: number[] = []) =>
-    words(name)
-      .map((w, k) => capital(w.slice(0, lengths[k] ?? 1)))
-      .join('');
+  // A one-word name's first `letters`, else its first and last words' first one.
+  const mark = (name: string, letters = 1) => {
+    const [first, ...rest] = words(name);
+    return rest.length ? (first[0] + rest[rest.length - 1][0]).toLocaleUpperCase() : first[0].toLocaleUpperCase() + first.slice(1, letters).join('');
+  };
   const different = [...new Set(names)].filter((name) => words(name).length);
-  return new Map(
-    different.map((name) => {
-      const sizes = words(name).map((w) => w.length);
-      const others = different.filter((o) => o !== name);
-      for (let extra = 0; extra <= sizes.reduce((sum, size) => sum + size - 1, 0); extra += 1) {
-        for (const lengths of spreads(sizes, extra)) {
-          if (others.every((o) => mark(o, lengths) !== mark(name, lengths))) {
-            return [name, mark(name, lengths)];
-          }
-        }
-      }
-      // Another name starts with its words: the longer one takes the letters.
-      return [name, mark(name)];
-    }),
-  );
+  return new Map(different.map((name) => [name, mark(name, different.some((o) => o !== name && mark(o) === mark(name)) ? 2 : 1)]));
 }
 
 // The name a card gets from its number alone (`likeness.NUMBERED`).

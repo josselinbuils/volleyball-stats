@@ -134,7 +134,7 @@ function Who({ person, g }: { person: number; g: Group }) {
     <span className="flex min-h-8 items-center gap-2">
       <span
         aria-hidden
-        className="inline-grid h-6 min-w-6 shrink-0 place-items-center rounded-full px-1 text-xs font-semibold"
+        className="inline-grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold"
         style={{ background: teamColor(g), color: `var(--team${g}-text)`, boxShadow: `inset 0 0 0 1.5px ${teamRing(g)}` }}
       >
         {playerMark(person)}

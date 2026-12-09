@@ -99,8 +99,8 @@ moments.
   choice: the bar under the player tells the rally and its last touch, which the court shows over its view in full
   screen only (and a timeout where there is no video to show it).
 - Each player keeps one mark for the whole match: their number, then once named their jersey number, or without one
-  their initials (more letters when two teammates without a jersey share them, of the word that parts them: "Mat" and
-  "Mi", "JDup" and "JDur"); a "Joueur 10", the name a card gets from its number alone, shows 10.
+  their initials, two letters at most (the second when two teammates without a jersey share the first; look-alike
+  names share theirs: the owner's call, 10 Dec); a "Joueur 10", the name a card gets from its number alone, shows 10.
 - **3D view:** a switch turns the court into a 3D scene to turn around with the pointer (three.js, in
   its own `scene3d.js` loaded only then):
   - the players as figures jumping to attack and block, each with their hair (colour, and short, mid-length, a ponytail

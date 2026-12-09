@@ -72,45 +72,37 @@ describe('playerKey', () => {
 });
 
 describe('initials', () => {
-  it('takes a letter a word', () => {
+  it('takes the first letters of the first and last words', () => {
     expect(initials(['Simon', 'jean-luc', 'Anne Marie Dupont'])).toEqual(
       new Map([
         ['Simon', 'S'],
         ['jean-luc', 'JL'],
-        ['Anne Marie Dupont', 'AMD'],
+        ['Anne Marie Dupont', 'AD'],
       ]),
     );
   });
 
-  it('parts names sharing them with more letters, only as many as they need', () => {
-    expect(initials(['Mathis', 'Mila', 'Marie', 'Paul'])).toEqual(
+  it('gives one-word names sharing a letter their two first ones', () => {
+    expect(initials(['Mathis', 'Mila', 'Paul', 'Jules', 'Jean Dupont'])).toEqual(
       new Map([
-        ['Mathis', 'Mat'],
+        ['Mathis', 'Ma'],
         ['Mila', 'Mi'],
-        ['Marie', 'Mar'],
         ['Paul', 'P'],
+        ['Jules', 'J'],
+        ['Jean Dupont', 'JD'],
       ]),
     );
   });
 
-  it('takes them from the word that parts the names, never a whole first word they share', () => {
-    expect(initials(['Jean Dupont', 'Jean Durand', 'Paul Martin', 'Pierre Martin'])).toEqual(
+  it('keeps to two letters, look-alike names sharing theirs', () => {
+    expect(initials(['Mathis', 'Mathieu', 'Jean Dupont', 'Jean Durand', 'Jo', 'Joe'])).toEqual(
       new Map([
-        ['Jean Dupont', 'JDup'],
-        ['Jean Durand', 'JDur'],
-        ['Paul Martin', 'PaM'],
-        ['Pierre Martin', 'PiM'],
-      ]),
-    );
-  });
-
-  it('leaves its plain initials to a name another one starts with', () => {
-    expect(initials(['Marie L', 'Marie Lou', 'Jo', 'Joe'])).toEqual(
-      new Map([
-        ['Marie L', 'ML'],
-        ['Marie Lou', 'MLo'],
-        ['Jo', 'J'],
-        ['Joe', 'Joe'],
+        ['Mathis', 'Ma'],
+        ['Mathieu', 'Ma'],
+        ['Jean Dupont', 'JD'],
+        ['Jean Durand', 'JD'],
+        ['Jo', 'Jo'],
+        ['Joe', 'Jo'],
       ]),
     );
   });
