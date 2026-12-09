@@ -51,7 +51,8 @@ def run(name: str, npz: Path, combos: list[tuple[str, ...]]) -> None:
         rally = [match.rally_of(t[0], wins, lead) for t in typed]
         typed, _ = actions.mark_dead(typed, [c[0][2] if c else None for c in attribution.ranked(typed, rows, fps)], rally, alive)
         idle = actions.no_play(typed, rally, wins, crossings, fps, playing.confirmed(wins, fps, times, p) if "keep" in uses else None)
-        wins = [w for k, w in enumerate(wins) if k not in idle]
+        wins, keep = playing.without_idle(wins, idle, [t[0] for t in typed], lead, fps, *((times, p) if "add" in uses else ()))
+        typed = [typed[k] for k in keep]
         result = checked.score([w for w in wins if first <= w[0] <= last], [t[0] for t in typed], spans, touches, lead, within)
         line = {"uses": "+".join(uses) or "none", "windows": len(wins), **result}
         if name.startswith("2026-10-29"):

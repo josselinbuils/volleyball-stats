@@ -101,6 +101,20 @@ class TestAdded:
         assert playing.added([(250, 500)], FPS, TIMES, play((15, 25))) == [(250, 500)]
 
 
+class TestWithoutIdle:
+    # An idle window over 20-30 s between two others; contacts at 6 s, 22 s (in play), 29 s (after it) and 36 s.
+    WINDOWS, FRAMES, LEAD = [(250, 500), (1000, 1500), (1750, 2000)], [300, 1100, 1450, 1800], 50
+
+    def test_the_play_an_idle_window_held_is_a_rally_with_its_contacts(self):
+        windows, keep = playing.without_idle(self.WINDOWS, {1}, self.FRAMES, self.LEAD, FPS, TIMES, play((20, 26)))
+
+        assert len(windows) == 3 and seconds(windows)[1][1] == 26.0 and keep == [0, 1, 3]
+
+    def test_without_play_the_idle_window_and_its_contacts_go(self):
+        assert playing.without_idle(self.WINDOWS, {1}, self.FRAMES, self.LEAD, FPS) == ([(250, 500), (1750, 2000)], [0, 3])
+        assert playing.without_idle(self.WINDOWS, {1}, self.FRAMES, self.LEAD, FPS, TIMES, play()) == ([(250, 500), (1750, 2000)], [0, 3])
+
+
 class TestConfirmed:
     def test_keeps_the_windows_with_play_all_along(self):
         windows = [(500, 1000), (1500, 2000)]

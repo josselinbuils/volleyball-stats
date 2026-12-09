@@ -105,6 +105,22 @@ def added(windows: list[rallies.Rally], fps: float, times: np.ndarray, p: np.nda
     return sorted(out)
 
 
+def without_idle(
+    windows: list[rallies.Rally], idle: set[int], frames: list[int], lead: int, fps: float, times: np.ndarray | None = None, p: np.ndarray | None = None
+) -> tuple[list[rallies.Rally], list[int]]:
+    """The windows but the `idle` ones, and the indexes of the contacts (`frames`) kept. With P(play), the play an idle
+    window held gives its place to a rally (`added`), the contacts found in it kept: 3 Dec match, two rallies in one window,
+    the second's touches all typed floor, so many the window went as idle (`actions.no_play`)."""
+    left = [w for k, w in enumerate(windows) if k not in idle]
+    again = added(left, fps, times, p) if times is not None and p is not None and idle else left
+    new = set(again) - set(left)
+
+    def first(frame: int, among: list[rallies.Rally]) -> int | None:
+        return next((k for k, (s, e) in enumerate(among) if s - lead <= frame <= e), None)
+
+    return again, [k for k, f in enumerate(frames) if first(f, windows) not in idle or first(f, list(new)) is not None]
+
+
 def confirmed(windows: list[rallies.Rally], fps: float, times: np.ndarray, p: np.ndarray) -> set[int]:
     """Indexes of the windows play goes on in all along."""
     on = live(p, float(times[1] - times[0])) if len(times) > 1 else np.zeros(0, bool)

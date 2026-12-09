@@ -589,9 +589,11 @@ def main() -> None:
     kept = playing.confirmed(windows, fps, *play[:2]) if play and "keep" in play[2] else None
     idle = actions.no_play(typed, [rally_of(t[0], windows, lead) for t in typed], windows, crossings, fps, kept)
     if idle:
-        keep = [k for k, t in enumerate(typed) if rally_of(t[0], windows, lead) not in idle]
+        # The play an idle window held gives its place to a rally. ponytail: its touches stay typed floor; typed again there
+        # they read right (3 Dec match: types 146 -> 137) but each then asks a player, mostly wrong (135 -> 149): retype them
+        # once their players are picked better.
+        windows, keep = playing.without_idle(windows, idle, [t[0] for t in typed], lead, fps, *(play[:2] if play and "add" in play[2] else ()))
         typed, touchers, gaps = [typed[k] for k in keep], [touchers[k] for k in keep], [gaps[k] for k in keep]
-        windows = [w for k, w in enumerate(windows) if k not in idle]
     if by_gesture:
         stage("gesture")
         start = time.perf_counter()
