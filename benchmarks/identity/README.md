@@ -176,6 +176,21 @@ one, their pieces scored by the final, hand-named identities):
 A loose unit neither builds a prototype nor starts an identity; it joins the nearest player under `LOOSE_FAR`, stricter
 than `FAR`: at `FAR` 3 touches went to the wrong player.
 
+## A track said no player
+
+A picture said "Pas un joueur" once took out only its piece: a referee's track came back as a card after each apply,
+marked again (Gradignan 2, 9 Dec: 25 of 41 such pictures on 3 tracks). Now its whole track goes (`identity.not_players`)
+but the pieces answers tie to a player and those on a named card last run. Rerun on each match's final answers, its touch
+answers naming a player scored by the identity alone:
+
+| | Gradignan right | wrong | none | Blanquefort right | wrong | none |
+|---|---|---|---|---|---|---|
+| the piece only | 264 | 33 | 58 | 1136 | 125 | 220 |
+| the whole track | 261 | 32 | 62 | 1107 | 121 | 255 |
+| the whole track, named cards kept (kept) | 264 | 33 | 58 | 1136 | 126 | 220 |
+
+A track often switches people: without the guard 10 and 22 min of named players' time went with it.
+
 ## Failures
 
 - **Splits** make most of the loss: a player seen from the back, then from the front, or far then

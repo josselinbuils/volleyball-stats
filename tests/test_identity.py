@@ -468,3 +468,17 @@ class TestEmbedCache:
         monkeypatch.setattr(files, "replacing", closed_first)
         vectors, counts = identity.embed(tmp_path / "v.mp4", rows, segments, {}, cache)
         assert opened and vectors.shape == (2, identity.DIM)
+
+
+def test_a_piece_said_no_player_takes_its_track_but_what_answers_or_a_name_tie_to_a_player():
+    from volleyball_stats.identity import Refs, not_players
+
+    seg = lambda track, a, b: Segment(track, list(range(a, b)), [(0.0, 0.0)] * (b - a), team=1)  # noqa: E731
+    # Track 8: a referee's, but a piece left unmarked on a card (20-30), one on a named card last run (30-40) and one
+    # past the owner's cut (50-60); track 9 untouched.
+    segments = [seg(8, 0, 10), seg(8, 10, 20), seg(8, 20, 30), seg(8, 30, 40), seg(8, 40, 50), seg(8, 50, 60), seg(9, 0, 10)]
+    before = [None, (1, 3), (1, 3), (1, 4), (1, 3), (1, 3), (1, 4)]
+    answers = {"not_player": [{"track": 8, "frame": 5}], "cut": [{"track": 8, "frame": 50}], "log": [{"rest": [{"track": 8, "frame": 25}]}]}
+    names = [({"track": 9, "frame": 5}, "Léa")]
+    assert not_players(segments, Refs(segments, before), answers, names) == {0, 1, 4}
+    assert not_players(segments, Refs(segments, before), {}, names) == set()

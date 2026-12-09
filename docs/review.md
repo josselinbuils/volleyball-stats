@@ -159,6 +159,12 @@ here changes there too.
   the apply. Replayed on 2026-12-03 (the first round's 5 cards of no one): the cards left unnamed after the apply 5 -> 1,
   their touches given to the right player 62 -> 81 of 110, wrong 0 -> 0, asked 2 -> 27
   (`benchmarks/identity/README.md`, "Cards of no one").
+- A picture (or a piece) said "Pas un joueur" takes its whole track out (`identity.not_players`, between the owner's cuts),
+  but the pieces an answer ties to a player (a "same", a team, a name, a picture left unmarked on a card) and those a named
+  card held: before (9 Dec), only its piece left, and a referee's track came back as a card after each apply (Gradignan:
+  25 of 41 pictures said no player were on 3 tracks). Replayed on the final answers: touches right 264 -> 264 and
+  1136 -> 1136 (Blanquefort: one gained, one lost as the clusters moved); without the named cards' guard, 264 -> 261 and
+  1136 -> 1107, 10 and 22 min of named players gone.
 - Nobody comes in or goes out during a rally, nor in a short break between two with the same six: once all six named
   players of a team are seen in one, a piece no named player holds takes the one off court while it is on
   (`identity.fill_in`, each apply), and is no longer asked. A card made of other players' pieces empties by itself (17 Nov).

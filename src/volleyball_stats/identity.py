@@ -98,6 +98,8 @@ ON_COURT, BREAK_S = 6, 30.0
 NAMES = "player_names.json"
 # A named player keeps the card they were named on and takes the pieces reading their jersey number (`kept_cards`).
 KEEP_CARDS = True
+# A piece said to be no player takes its whole track with it (`not_players`), but the pieces an answer ties to a player.
+WHOLE_TRACK = True
 
 Key = tuple[int, int]
 
@@ -506,7 +508,7 @@ class Refs:
     """`resolve` for many answers: the segments indexed once by track and by previous number."""
 
     def __init__(self, segments: list[Segment], before: list[tuple[int, int] | None]):
-        self.segments, self.by_track, self.by_label = segments, {}, {}
+        self.segments, self.before, self.by_track, self.by_label = segments, before, {}, {}
         for k, s in enumerate(segments):
             self.by_track.setdefault(s.track, []).append(k)
         for k, b in enumerate(before):
@@ -521,6 +523,27 @@ class Refs:
             return list(mine)
         frame, segments = ref["frame"], self.segments
         return [min(mine, key=lambda k: max(segments[k].start - frame, frame - segments[k].end, 0))]
+
+
+def not_players(segments: list[Segment], refs: Refs, answers: dict, names: list[tuple[dict, str]]) -> set[int]:
+    """The segments the "not_player" answers drop: each one's, and (`WHOLE_TRACK`) the rest of its track between the
+    owner's cuts, but those an answer ties to a player (a group of "same", a "team", a name, a picture left unmarked on a
+    card). A referee's track came back as a card after each apply, its pictures marked one by one (Gradignan, 9 Dec: 25 of
+    41 pictures said no player on 3 tracks)."""
+    said = {k for ref in answers.get("not_player", []) for k in refs(ref)}
+    if not WHOLE_TRACK:
+        return said
+    # A piece a named player's card held last run stays theirs: a track often switches from one person to another.
+    named = {refs.before[k] for ks in name_pins(segments, names, refs.before).values() for k in ks if refs.before[k] is not None}
+    tied = [ref for group_ in answers.get("same", []) for ref in group_] + list(answers.get("team", [])) + [ref for ref, _ in names]
+    tied += [ref for entry in answers.get("log", []) for ref in entry.get("rest") or []]
+    kept = {k for ref in tied if isinstance(ref, dict) and "track" in ref for k in refs(ref)}
+    cuts: dict[int, list[int]] = {}
+    for c in answers.get("cut", []):
+        cuts.setdefault(c["track"], []).append(c["frame"])
+    span = lambda s: sum(f <= s.start for f in cuts.get(s.track, ()))  # noqa: E731
+    gone = {(segments[k].track, span(segments[k])) for k in said}
+    return said | {k for k, s in enumerate(segments) if (s.track, span(s)) in gone and k not in kept and refs.before[k] not in named}
 
 
 class Previous:
@@ -921,7 +944,7 @@ def identify(
     segments = split(rows, cover, cuts, part("split"))
     before = previous_labels(segments, previous)
     refs = Refs(segments, before)
-    dropped = {k for ref in answers.get("not_player", []) for k in refs(ref)}
+    dropped = not_players(segments, refs, answers, names or [])
     if until is not None:
         dropped |= {k for k, s in enumerate(segments) if s.start >= until}
     removed = [s for k, s in enumerate(segments) if k in dropped]
