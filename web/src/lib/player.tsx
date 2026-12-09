@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next';
 import type { Clock } from '@/lib/clock';
 import { rallies, type Rally } from '@/lib/match';
 import { nextFrame } from '@/lib/frames';
-import { usePhone } from '@/lib/phone';
+import { isPhone } from '@/lib/phone';
 import { PAD, rallyAt, type Clip } from '@/lib/playlist';
 
 /** What plays the moments: the video, or the clock replaying the court when the page has none. */
@@ -30,10 +30,8 @@ interface Player {
   setLoop: (loop: boolean) => void;
   video: Media | null;
   setVideo: (video: Media | null) => void;
-  /** The player is out of sight where something was played: it comes up over the page, in a sheet on a phone. */
+  /** On a phone, the player is out of sight where something was played: it comes up in a sheet over the page. */
   sheet: boolean;
-  /** That sheet on a wider screen: a small player in a corner, the page still in use; scrolled back to, it returns to its place. */
-  mini: boolean;
   /** Stops and closes the sheet, the page where it was. */
   closeSheet: () => void;
 }
@@ -68,17 +66,12 @@ export function seek(media: Media, time: number): void {
   media.currentTime = time;
 }
 
-/** The share in sight of what stands `height` tall, `top` from the window's. */
-function seen(top: number, height: number): number {
-  return (Math.min(top + height, innerHeight) - Math.max(top, 0)) / height;
-}
-
+/** Plays the video if paused, else pauses it. */
 /** The box holding `media` and its controls, the one going full screen: the video's `[data-player]` ancestor. */
 export function boxOf(media: Media | null): HTMLElement | null {
   return (media instanceof HTMLVideoElement && media.closest<HTMLElement>('[data-player]')) || (media?.parentElement ?? null);
 }
 
-/** Plays the video if paused, else pauses it. */
 export function togglePlay(video: Media | null): void {
   if (video?.paused) {
     video.play().catch(() => {});
@@ -106,10 +99,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [playlist, setPlaylist] = useState<Playlist | null>(null);
   const [loop, setLoop] = useState(false);
   const [sheet, setSheet] = useState(false);
-  const phone = usePhone();
-  const mini = sheet && !phone;
-  // Where the player stood in the page when it left for the sheet.
-  const place = useRef({ top: 0, height: 0 });
   const [waiting, setWaiting] = useState(false);
   // The next seek of a clip's start leaves the video paused (`waiting`).
   const hold = useRef(false);
@@ -147,8 +136,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (!box) {
         return;
       }
-      if (seen(box.top, box.height) < 0.5) {
-        place.current = { top: scrollY + box.top, height: box.height };
+      const seen = (Math.min(box.bottom, innerHeight) - Math.max(box.top, 0)) / box.height;
+      if (isPhone() && seen < 0.5) {
         setSheet(true);
       } else if (box.top < 0 || box.bottom > innerHeight) {
         // Only the page scrolls: scrollIntoView would also scroll that box's hidden overflow, moving the controls inside it.
@@ -175,20 +164,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     stop();
     setSheet(false);
   }, [stop]);
-
-  // The page scrolled back to the player's place: the small player returns there, playing on.
-  useEffect(() => {
-    if (!mini) {
-      return;
-    }
-    const onScroll = () => {
-      if (seen(place.current.top - scrollY, place.current.height) >= 0.5) {
-        setSheet(false);
-      }
-    };
-    addEventListener('scroll', onScroll, { passive: true });
-    return () => removeEventListener('scroll', onScroll);
-  }, [mini]);
 
   useEffect(() => {
     looping.current = loop;
@@ -285,9 +260,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     };
   }, [video, update]);
 
-  const value = useMemo(
-    () => ({ playlist, play, waiting, go, stop, loop, setLoop, video, setVideo, sheet, mini, closeSheet }),
-    [playlist, play, waiting, go, stop, loop, video, sheet, mini, closeSheet],
-  );
+  const value = useMemo(() => ({ playlist, play, waiting, go, stop, loop, setLoop, video, setVideo, sheet, closeSheet }), [playlist, play, waiting, go, stop, loop, video, sheet, closeSheet]);
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
 }

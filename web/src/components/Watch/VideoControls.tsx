@@ -42,12 +42,11 @@ const HELD_MS = 500;
 const CHROMIUM = (navigator as Navigator & { userAgentData?: { brands: { brand: string }[] } }).userAgentData?.brands.some((b) => b.brand === 'Chromium') ?? false;
 
 /** The video's controls, its timeline limited to the set the page shows; `light` on a light background, `over` over the
- * picture (full screen), `mini` in the small player in the corner. With `onDrawn`, the switch of what is drawn on the video; with `onLayout`, full screen offers its
+ * picture (full screen). With `onDrawn`, the switch of what is drawn on the video; with `onLayout`, full screen offers its
  * layouts. */
 export function VideoControls({
   light = false,
   over = false,
-  mini = false,
   drawn,
   onDrawn,
   layout,
@@ -55,7 +54,6 @@ export function VideoControls({
 }: {
   light?: boolean;
   over?: boolean;
-  mini?: boolean;
   drawn?: boolean;
   onDrawn?: () => void;
   layout?: Layout;
@@ -67,7 +65,7 @@ export function VideoControls({
   const clips = useRef<[number, number][] | null>(null);
   clips.current = playlist ? playlist.clips.slice(playlist.at).map((c): [number, number] => [c.start, c.end]) : null;
   const { set, rallies } = useSet();
-  // Where the bar under the player is out of sight: previous and next (full screen, the small player), and in full screen the list of what plays.
+  // In full screen, where the bar under the player is out of sight: previous and next, and the list of what plays.
   const { playing, entries, at, step } = useWatchList();
   const [listed, setListed] = useState(false);
   const span = useMemo(() => allowed(rallies, set === null, match.duration, every), [rallies, set]);
@@ -251,7 +249,7 @@ export function VideoControls({
   };
   const skip = (by: number) => video && seek(video, Math.min(span.end, Math.max(span.start, video.currentTime + by)));
   // Full screen on a phone held upright: two rows of buttons under the timeline, moving through the list on the first.
-  const stepped = (state.full || mini) && entries.length > 0;
+  const stepped = state.full && entries.length > 0;
   const second = stepped && 'max-sm:order-2';
   const skipButton = (by: number) => (
     <VideoButton light={light} className={cn('relative', second)} label={t(by < 0 ? 'backVideo' : 'forwardVideo', { s: SKIP })} onClick={() => skip(by)}>
@@ -300,8 +298,8 @@ export function VideoControls({
       )}
       <span className="shrink-0 px-1 text-sm tabular-nums" aria-hidden>
         {clock(time)}
-        {/* A phone's row has no room for it, nor the small player's: the timeline shows where the video is. */}
-        <span className={cn('max-sm:hidden', mini && 'hidden', light ? 'text-muted-foreground' : 'text-white/75')}> / {clock(span.end)}</span>
+        {/* A phone's row has no room for it: the timeline shows where the video is. */}
+        <span className={cn('max-sm:hidden', light ? 'text-muted-foreground' : 'text-white/75')}> / {clock(span.end)}</span>
       </span>
       {skipButton(-SKIP)}
       {skipButton(SKIP)}
@@ -332,7 +330,7 @@ export function VideoControls({
       </ViewMenu>
       {state.full && layout && onLayout && <LayoutMenu layout={layout} onLayout={onLayout} className={cn(second)} />}
       {stepped && <span aria-hidden className="hidden max-sm:order-1 max-sm:block max-sm:basis-full" />}
-      {stepped && state.full && (
+      {stepped && (
         <VideoButton light={light} label={t('watchList')} pressed={listed} onClick={() => setListed(!listed)}>
           <ListVideo aria-hidden />
         </VideoButton>

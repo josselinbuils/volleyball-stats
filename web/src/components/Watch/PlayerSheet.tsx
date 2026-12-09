@@ -3,18 +3,15 @@ import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { useFocusTrap } from '@/lib/focusTrap';
-import { useFormat } from '@/lib/format';
 import { usePlayer } from '@/lib/player';
-import { playingLabel } from '@/components/Watch/useWatchList';
 import { cn } from '@/lib/utils';
 
-/** The player in the page; once something plays out of its sight (`usePlayer().sheet`), over the page: on a phone in a
- * sheet from the bottom, else in a corner (`mini`), the picture and its controls alone, the page still in use. The same
- * elements move there, the video playing on, and their place keeps its height: the page stays where the viewer was. */
+/** The player in the page; on a phone, once something plays out of its sight (`usePlayer().sheet`), in a sheet from the
+ * bottom over the page. The same elements move there, the video playing on, and their place keeps its height: the page
+ * stays where the viewer was. */
 export function PlayerSheet({ title, className, children }: { title: string; className?: string; children: ReactNode }) {
   const { t } = useTranslation();
-  const f = useFormat();
-  const { sheet, mini, closeSheet, playlist } = usePlayer();
+  const { sheet, closeSheet } = usePlayer();
   const place = useRef<HTMLDivElement>(null);
   const height = useRef(0);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -31,8 +28,8 @@ export function PlayerSheet({ title, className, children }: { title: string; cla
     observer.observe(box);
     return () => observer.disconnect();
   }, []);
-  useFocusTrap(panel, sheet && !mini);
-  // Focus goes to "Fermer", stays in the sheet, then back to what played it; Escape closes, from inside it in the corner.
+  useFocusTrap(panel, sheet);
+  // Focus goes to "Fermer", stays in the sheet, then back to what played it; Escape closes.
   useEffect(() => {
     if (!sheet) {
       return;
@@ -40,7 +37,7 @@ export function PlayerSheet({ title, className, children }: { title: string; cla
     const before = document.activeElement as HTMLElement | null;
     closeButton.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && (!mini || panel.current?.contains(document.activeElement))) {
+      if (e.key === 'Escape') {
         closeSheet();
       }
     };
@@ -49,39 +46,33 @@ export function PlayerSheet({ title, className, children }: { title: string; cla
       document.removeEventListener('keydown', onKey);
       before?.focus({ preventScroll: true });
     };
-  }, [sheet, mini, closeSheet]);
+  }, [sheet, closeSheet]);
 
   return (
     <div ref={place} style={sheet ? { height: height.current } : undefined}>
-      {sheet && !mini && <div aria-hidden className="fixed inset-0 z-40 touch-none bg-black/50 animate-in fade-in-0" onClick={closeSheet} />}
+      {sheet && <div aria-hidden className="fixed inset-0 z-40 touch-none bg-black/50 animate-in fade-in-0" onClick={closeSheet} />}
       <div
         ref={panel}
         role={sheet ? 'dialog' : undefined}
-        aria-modal={(sheet && !mini) || undefined}
+        aria-modal={sheet || undefined}
         aria-labelledby={sheet ? id : undefined}
-        data-mini={mini || undefined}
         className={cn(
-          'group/player',
-          sheet && 'fixed z-50 overflow-y-auto overscroll-contain bg-card shadow-lg animate-in slide-in-from-bottom duration-200 motion-reduce:animate-none',
           sheet &&
-            (mini
-              ? 'right-4 bottom-4 max-h-[calc(100dvh-2rem)] w-120 max-w-[calc(100vw-2rem)] rounded-xl px-3 pb-3 ring-1 ring-foreground/10'
-              : 'inset-x-0 bottom-0 max-h-[calc(100dvh-1.5rem)] rounded-t-xl px-4 pb-4'),
+            'fixed inset-x-0 bottom-0 z-50 max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain rounded-t-xl bg-card px-4 pb-4 shadow-lg animate-in slide-in-from-bottom duration-200 motion-reduce:animate-none',
         )}
       >
         {sheet && (
-          <div className={cn('sticky top-0 z-20 mb-1 flex items-center justify-between gap-3 bg-card', mini ? '-mx-3 px-3 py-2' : '-mx-4 px-4 py-3')}>
-            {/* In the corner, where the bar naming what plays is left out, its name. */}
-            <p id={id} className={cn('truncate font-semibold', !mini && 'text-lg')}>
-              {mini && playlist ? playingLabel(playlist, t, f) : title}
+          <div className="sticky top-0 z-20 -mx-4 mb-1 flex items-center justify-between gap-3 bg-card px-4 py-3">
+            <p id={id} className="truncate text-lg font-semibold">
+              {title}
             </p>
-            <Button ref={closeButton} variant="outline" size={mini ? 'sm' : 'lg'} className="bg-card" onClick={closeSheet}>
+            <Button ref={closeButton} variant="outline" size="lg" className="bg-card" onClick={closeSheet}>
               <X aria-hidden />
               {t('sheetClose')}
             </Button>
           </div>
         )}
-        <div className={mini ? 'grid gap-3' : className}>{children}</div>
+        <div className={className}>{children}</div>
       </div>
     </div>
   );
