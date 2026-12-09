@@ -93,6 +93,28 @@ describe('initials', () => {
     );
   });
 
+  it('takes them from the word that parts the names, never a whole first word they share', () => {
+    expect(initials(['Jean Dupont', 'Jean Durand', 'Paul Martin', 'Pierre Martin'])).toEqual(
+      new Map([
+        ['Jean Dupont', 'JDup'],
+        ['Jean Durand', 'JDur'],
+        ['Paul Martin', 'PaM'],
+        ['Pierre Martin', 'PiM'],
+      ]),
+    );
+  });
+
+  it('leaves its plain initials to a name another one starts with', () => {
+    expect(initials(['Marie L', 'Marie Lou', 'Jo', 'Joe'])).toEqual(
+      new Map([
+        ['Marie L', 'ML'],
+        ['Marie Lou', 'MLo'],
+        ['Jo', 'J'],
+        ['Joe', 'Joe'],
+      ]),
+    );
+  });
+
   it('gives a name repeated one mark, keeps its accents and skips an empty one', () => {
     expect(initials(['Élodie', 'Élodie', ' '])).toEqual(new Map([['Élodie', 'É']]));
   });
@@ -104,6 +126,18 @@ describe('playerMarks', () => {
   it('shows the jersey, else initials, else the number for the match', () => {
     const marks = playerMarks({ 0: player(1, 1, 'Noé', 10), 1: player(1, 2, 'Simon'), 2: player(1, 3, null), 3: player(1, null, null), 4: player(1, 4, null, 7) });
     expect(marks).toEqual({ 0: '10', 1: 'S', 2: '3', 3: null, 4: '7' });
+  });
+
+  it('shows the number of a name made of one, which parts no initials', () => {
+    const marks = playerMarks({
+      0: player(1, 1, 'Joueur 1'),
+      1: player(1, 10, 'Joueur 10'),
+      2: player(1, 14, 'Joueur 14'),
+      3: player(1, 6, 'Joueur 6'),
+      4: player(1, 2, 'Jules'),
+      5: player(1, 3, 'Joueur 7', 9),
+    });
+    expect(marks).toEqual({ 0: '1', 1: '10', 2: '14', 3: '6', 4: 'J', 5: '9' });
   });
 
   it('parts initials within a team only, and not from a player with a jersey', () => {

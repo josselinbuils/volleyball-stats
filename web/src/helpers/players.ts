@@ -54,7 +54,23 @@ export function playersAt(players: Players, fps: number, time: number): { person
 
 const capital = (letters: string[]) => letters.map((l, k) => (k ? l : l.toLocaleUpperCase())).join('');
 
-/** Each name's initials, one letter a word; names that would share them take more letters of their first word. */
+/** The ways to give `extra` more letters to words of these `sizes`, the first words served first. */
+function* spreads(sizes: number[], extra: number): Generator<number[]> {
+  if (!sizes.length) {
+    if (!extra) {
+      yield [];
+    }
+    return;
+  }
+  for (let more = Math.min(extra, sizes[0] - 1); more >= 0; more -= 1) {
+    for (const rest of spreads(sizes.slice(1), extra - more)) {
+      yield [more + 1, ...rest];
+    }
+  }
+}
+
+/** Each name's initials, one letter a word; names that would share them take more letters, as few as part them and of
+ * their first words first ("Mathis", "Mila": "Mat", "Mi"; "Jean Dupont", "Jean Durand": "JDup", "JDur"). */
 export function initials(names: string[]): Map<string, string> {
   const words = (name: string) =>
     name
@@ -62,31 +78,42 @@ export function initials(names: string[]): Map<string, string> {
       .split(/[\s-]+/)
       .filter(Boolean)
       .map((w) => [...w]);
-  const mark = (name: string, n: number) => {
-    const [first, ...rest] = words(name);
-    return capital(first.slice(0, n)) + rest.map((w) => w[0].toLocaleUpperCase()).join('');
-  };
+  // A name's words cut to these lengths, a letter each past them.
+  const mark = (name: string, lengths: number[] = []) =>
+    words(name)
+      .map((w, k) => capital(w.slice(0, lengths[k] ?? 1)))
+      .join('');
   const different = [...new Set(names)].filter((name) => words(name).length);
   return new Map(
     different.map((name) => {
-      let n = 1;
-      while (n < words(name)[0].length && different.some((o) => o !== name && mark(o, n) === mark(name, n))) {
-        n += 1;
+      const sizes = words(name).map((w) => w.length);
+      const others = different.filter((o) => o !== name);
+      for (let extra = 0; extra <= sizes.reduce((sum, size) => sum + size - 1, 0); extra += 1) {
+        for (const lengths of spreads(sizes, extra)) {
+          if (others.every((o) => mark(o, lengths) !== mark(name, lengths))) {
+            return [name, mark(name, lengths)];
+          }
+        }
       }
-      return [name, mark(name, n)];
+      // Another name starts with its words: the longer one takes the letters.
+      return [name, mark(name)];
     }),
   );
 }
 
-/** What each player shows on a dot or a shirt, by key in `people`: their jersey number, else their initials, which
- * no jersey can clash with and which part them from their team's other players without a jersey, else their number
- * for the match; null for a track that is no identified player. */
+// The name a card gets from its number alone (`likeness.NUMBERED`).
+const NUMBERED = /^Joueur (\d+)$/;
+
+/** What each player shows on a dot or a shirt, by key in `people`: their jersey number, else the number their name is
+ * made of ("Joueur 10"), else their initials, which no jersey can clash with and which part them from their team's
+ * other players without a jersey, else their number for the match; null for a track that is no identified player. */
 export function playerMarks(people: Record<string, Person>): Record<string, string | null> {
-  const without = (team: number) => Object.values(people).flatMap((p) => (p.team === team && p.jersey == null && p.name ? [p.name] : []));
+  const numbered = (name: string | null | undefined) => (name ? NUMBERED.exec(name)?.[1] : undefined);
+  const without = (team: number) => Object.values(people).flatMap((p) => (p.team === team && p.jersey == null && p.name && !numbered(p.name) ? [p.name] : []));
   const byTeam = new Map([1, 2].map((team) => [team, initials(without(team))]));
   return Object.fromEntries(
     Object.entries(people).map(([key, p]) => {
-      const known = p.jersey ?? (p.name ? byTeam.get(p.team)?.get(p.name) : null) ?? p.number;
+      const known = p.jersey ?? numbered(p.name) ?? (p.name ? byTeam.get(p.team)?.get(p.name) : null) ?? p.number;
       return [key, known == null ? null : String(known)];
     }),
   );
