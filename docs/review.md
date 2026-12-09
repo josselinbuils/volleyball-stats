@@ -205,7 +205,9 @@ here changes there too.
 
 ## The Match tab
 
-`#match` holds the reports and opens on the first rally not checked.
+`#match` holds the reports and opens where its video stood when last left (`localStorage`, kept as the tab or the page
+goes; `helpers/report.ts` `keptPlace`), else on the first rally not checked; so too once rallies were checked elsewhere
+since (another machine), but on a reloaded page (the header's "Annuler", an apply).
 
 ### The video
 
@@ -230,9 +232,7 @@ here changes there too.
   its French name's letter (S service, R réception, P passe, A attaque, L relance, C contre, D défense, F faute de jeu, M balle manquée); V
   validates the rally on the video, N adds a touch at its moment, J opens the named touch's player field (the video
   stopped), Delete or Backspace removes it, Up and Down stop the video on the touch before or after, T goes to the next
-  rally to check. A held key acts once. A player picked in a touch's field leaves it, for the keys to work again. A reload
-  (the header's "Annuler", a team changed) opens the video where it stood (`sessionStorage`), not at the first rally to
-  check.
+  rally to check. A held key acts once. A player picked in a touch's field leaves it, for the keys to work again.
 - A player field lists first the players with touches in the touch's set, its team's first, most touches first: those
   likely on court; then everyone, as before. A touch added lists first its team's players nearest the ball there.
 - Played past the end of a rally not checked, the video stops 1.5 s after it (the ball may still be up at the end found), once until moved back, to check it; "Valider" plays
@@ -255,6 +255,10 @@ here changes there too.
   `helpers/report.ts` `splitAfter`), join two rallies (`join` answers), start a rally at a moment
   (`split` answers: one missed, or the second of two taken for one; `web.rally_table`), with its serve (none within 1 s
   there yet) by the rally before's winner, its player field ready.
+- A touch added where a serve is guessed, in no rally and over 8 s before the next one, starts a rally there as "Nouvel
+  échange" does (`startsRally`, 9 Dec: filed in the next rally, it stretched that one back and unchecked it; on six
+  matches the serves added to the next rally lie at most 1.9 s before it, those starting a rally 13.7 s or more, one
+  apart each).
 - A touch added guesses its action from the one before (`nextTouch`): after an attack, a block under 0.4 s later (on the
   three matches blocks came 0.02-0.54 s after it, median 0.2 s; digs 0.1-1.7 s, median 0.8 s), else a dig.
   After a point, the losing team's touch (the ball fell on their side): a reception after an ace, a block or a dig after

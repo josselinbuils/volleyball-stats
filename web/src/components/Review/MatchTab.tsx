@@ -11,7 +11,7 @@ import { useFullscreen } from '@/hooks/useFullscreen';
 import { match, rallies } from '@/lib/match';
 import type { Edit, Named, Question, ReportChanges, Timeout, TimeoutChange, Was } from '@/lib/review';
 import type { NameOf } from '@/components/Review/helpers/players';
-import { liveReports, openingTime, pageSpans, REPORT_LEAD_S, type Span } from '@/components/Review/helpers/report';
+import { keptPlace, liveReports, openingTime, pageSpans, REPORT_LEAD_S, type Span } from '@/components/Review/helpers/report';
 import { ClipVideo } from '@/components/Review/ClipVideo';
 import { MatchTimeline } from '@/components/Review/MatchTimeline';
 import { PlayerSelect } from '@/components/Review/PlayerSelect';
@@ -25,15 +25,12 @@ import { slowStarts } from '@/components/Review/helpers/scrub';
  * under it, the touches around where it stands beside it, each rally's reports left to handle under
  * its header. */
 /** Focuses a list and opens it, where the browser can (else focused, the keys open it). */
-// Where the video stood when the page reloaded (an undo, a team changed): it opens there again, not at the first rally to
-// check.
+// Where the Match tab's video stood when last left: the tab opens there again, not at the first rally to check.
 const placeKey = () => `review.at.${match.video}`;
-function keptPlace(): number | null {
+function placeKept(checked: number): number | null {
   try {
-    const stood = sessionStorage.getItem(placeKey());
-    sessionStorage.removeItem(placeKey());
     const reloaded = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload';
-    return reloaded && stood !== null && Number.isFinite(Number(stood)) ? Number(stood) : null;
+    return keptPlace(localStorage.getItem(placeKey()), checked, reloaded);
   } catch {
     return null;
   }
@@ -111,19 +108,27 @@ export function MatchTab({
   const [spans, setSpans] = useState<Span[]>(() => pageSpans(rallies, match.fps));
   const playing = useRef(false);
   const [clip] = useState(() => {
-    const at = keptPlace() ?? openingTime(rallies, checked, reports, match.fps);
+    const at = placeKept(checked.length) ?? openingTime(rallies, checked, reports, match.fps);
+    // Left before the video says where it stands, the place kept is this one.
+    clipTime.current = at;
     return { start: at, end: at, around: 0, boxes: [] };
   });
+  const checkedNow = useRef(checked.length);
+  checkedNow.current = checked.length;
+  // Kept when the page or the tab goes: a reload from another tab still finds this one's last place.
   useEffect(() => {
     const keep = () => {
       try {
-        sessionStorage.setItem(placeKey(), String(clipTime.current));
+        localStorage.setItem(placeKey(), JSON.stringify({ at: clipTime.current, checked: checkedNow.current }));
       } catch {
-        // No storage: the page opens at the first rally to check.
+        // No storage: the tab opens at the first rally to check.
       }
     };
     window.addEventListener('pagehide', keep);
-    return () => window.removeEventListener('pagehide', keep);
+    return () => {
+      window.removeEventListener('pagehide', keep);
+      keep();
+    };
   }, []);
   // During the video's lead-in to where it opened, the list already shows that rally.
   const opened = clip.start + REPORT_LEAD_S;

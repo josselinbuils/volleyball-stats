@@ -649,3 +649,18 @@ where the video stopped (`contacts.velocity_change`, the rally's touches left ou
 touch, it lands within 3 frames for 58-65 of the 178 and elsewhere for 75-83 (a median 12 frames off); kept only above a
 change of 500 px/s, it snaps 46% of the stops and is right 66% of those. A wrong snap is a correction more: not kept. The
 touches the pipeline misses are those the ball's flight does not show (unseen, or a block merged with its attack).
+
+## The sixth match's review time (9 Dec): N between two rallies, where the tab opens
+
+The 7 Dec match, 84 of its 113 rallies checked (`benchmarks/review_time/summary.py`): 2 h 10 so far; the match tab 1 h 14
+(the video playing 27 min of it), the names 31 min, the questions 22 min. The rallies with three corrections or more take
+65% of the match tab (29 rallies), 2.6 corrections a checked rally against 3.3 on the 3 Dec match. Every touch is added by
+N, 71% of the players are picked by key; types, results, removals and "Valider" all by the mouse.
+
+- **N at a missed rally's serve** filed it in the next rally, 14-19 s later, stretched back and unchecked; the owner
+  removed it and clicked "Nouvel échange" (twice). N there now starts the rally (`startsRally`, [review.md](review.md)).
+- **The Match tab opened behind the owner** three times, at the first rally not checked or at a place kept by an older
+  reload (380-835 s to seek, a touch added twice). It opens where its video stood when last left (`keptPlace`).
+
+Not pursued: the player guessed for an added touch (right first for 26 of 58 here, 133 of 195 on the 3 Dec match; blocks
+1 of 14, the blocker's track lost and the referee's on the ball), about 2 min of the match tab.

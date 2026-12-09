@@ -10,6 +10,7 @@ import {
   freeFrame,
   joinEnd,
   joinStart,
+  keptPlace,
   liveReports,
   unwarnedReports,
   matchFinished,
@@ -24,6 +25,7 @@ import {
   runningScores,
   sliceOf,
   splitAfter,
+  startsRally,
   timeoutsAfter,
   withAdded,
   withSplits,
@@ -194,6 +196,43 @@ describe('rallyAt', () => {
     expect(rallyAt(rallies, 25)).toBe(0);
     expect(rallyAt(rallies, 50)).toBe(1);
     expect(rallyAt(rallies, 2)).toBe(0);
+  });
+});
+
+describe('startsRally', () => {
+  const rallies = [
+    { start: 10, end: 20 },
+    { start: 40, end: 50 },
+  ];
+
+  it('holds for a serve far before the next rally, or after the last one', () => {
+    expect(startsRally(rallies, 25)).toBe(true);
+    expect(startsRally(rallies, 60)).toBe(true);
+  });
+
+  it('leaves to the next rally a serve just before it, to its rally one inside', () => {
+    expect(startsRally(rallies, 38)).toBe(false);
+    expect(startsRally(rallies, 15)).toBe(false);
+    expect(startsRally(rallies, 39.8)).toBe(false);
+  });
+});
+
+describe('keptPlace', () => {
+  const stored = JSON.stringify({ at: 120.5, checked: 7 });
+
+  it('gives the place kept while the same rallies are checked', () => {
+    expect(keptPlace(stored, 7, false)).toBe(120.5);
+    expect(keptPlace(stored, 9, false)).toBeNull();
+  });
+
+  it('gives it on a reloaded page whatever is checked', () => {
+    expect(keptPlace(stored, 9, true)).toBe(120.5);
+  });
+
+  it('gives none without a place', () => {
+    expect(keptPlace(null, 7, true)).toBeNull();
+    expect(keptPlace('120.5', 7, true)).toBeNull();
+    expect(keptPlace('{', 7, true)).toBeNull();
   });
 });
 

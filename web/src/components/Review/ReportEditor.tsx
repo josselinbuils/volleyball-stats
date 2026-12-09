@@ -43,6 +43,7 @@ import {
   sliceOf,
   type Span,
   splitAfter,
+  startsRally,
   timeoutsAfter,
   withAdded,
   withSplits,
@@ -564,6 +565,11 @@ export function ReportEditor({
     const before = rows.filter((row) => !row.removed && row.time <= time).at(-1);
     const follows = before && before.rally === rallyAt(shown, time) && time - before.time < NEXT_TOUCH_S;
     const guess = nextTouch(follows ? before : undefined, (before && winnerOf(before.rally)) ?? before?.team ?? GROUPS[0], before ? time - before.time : Infinity);
+    // A serve far before the next rally: a rally the pipeline missed, started here.
+    if (guess.type === 'serve' && startsRally(shown, time)) {
+      startHere();
+      return;
+    }
     // The type guessed: a later type fix on this frame says what it was.
     fixed('add', rallyAt(shown, time), { frame, was: guess.type });
     // The ball played on after a point or a fault: that touch was in play (a playing fault stays one), the touch added

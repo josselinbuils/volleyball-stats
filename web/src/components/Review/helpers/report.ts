@@ -333,6 +333,27 @@ export function rallyOf(rallies: Pick<Rally, 'start' | 'end'>[], time: number, t
   return inside < 0 && type === 'serve' && next >= 0 ? next : rallyAt(rallies, time);
 }
 
+/** A serve added over this long before the next rally starts a rally of its own (six matches: the serves added to the
+ * next rally lie at most 1.9 s before it, all but one; those of a rally started in a gap 13.7 s or more, all but one). */
+export const OWN_RALLY_S = 8;
+
+/** Whether a serve added at `time` is a rally the pipeline missed: in no rally, the next one over OWN_RALLY_S later. */
+export function startsRally(rallies: Pick<Rally, 'start' | 'end'>[], time: number): boolean {
+  const next = rallies.find((r) => r.start > time);
+  return !rallies.some((r) => r.start - LEAD_S <= time && time <= r.end) && (!next || next.start - time > OWN_RALLY_S);
+}
+
+/** Where the Match tab's video stood when last left, as `stored` keeps it with the number of rallies checked then: null
+ * once that number differs from `checked` (rallies checked on another machine), but on a page `reloaded` (an undo, an apply). */
+export function keptPlace(stored: string | null, checked: number, reloaded: boolean): number | null {
+  try {
+    const kept = JSON.parse(stored ?? 'null') as { at?: unknown; checked?: unknown } | null;
+    return kept && typeof kept.at === 'number' && Number.isFinite(kept.at) && (reloaded || kept.checked === checked) ? kept.at : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Whether the match tab has nothing left: every rally of `keys` is checked, no report open. */
 export function matchFinished(keys: number[], checked: number[], reports: number): boolean {
   const done = new Set(checked);
