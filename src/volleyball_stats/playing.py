@@ -36,8 +36,9 @@ MARGIN_S, AHEAD_S = 1.5, 30.0
 # A start is pulled back when play began 2 s or more before it, up to 30 s and never into the previous window.
 START_MARGIN_S, BACK_S = 2.0, 30.0
 # A rally no window holds: play ADD_MIN_S or more apart from every window, one ending and one starting within ADD_NEAR_S of it
-# (set breaks and warm-ups, with no window near, keep out). Set on the third match (6 of its 8 checked rallies with no window).
-ADD_MIN_S, ADD_NEAR_S, ADD_APART_S = 3.0, 30.0, 1.0
+# (set breaks and warm-ups, with no window near, keep out). On four matches' final windows, of the 27 rallies the owner started
+# between two of them (`benchmarks/rallies/play_added.py`): 19 added, 1 window on none; 8 and 1 at 3 s and 30 s, 24 and 6 at 1 s.
+ADD_MIN_S, ADD_NEAR_S, ADD_APART_S = 1.5, 60.0, 1.0
 
 
 def load(path: Path) -> tuple[np.ndarray, np.ndarray, tuple[str, ...]]:

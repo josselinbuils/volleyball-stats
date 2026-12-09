@@ -650,13 +650,20 @@ touch, it lands within 3 frames for 58-65 of the 178 and elsewhere for 75-83 (a 
 change of 500 px/s, it snaps 46% of the stops and is right 66% of those. A wrong snap is a correction more: not kept. The
 touches the pipeline misses are those the ball's flight does not show (unseen, or a block merged with its attack).
 
-## The sixth match's review time (9 Dec): N between two rallies, where the tab opens
+## The sixth match's review time (9 Dec): missed rallies, N between two rallies, where the tab opens
 
 The 7 Dec match, 84 of its 113 rallies checked (`benchmarks/review_time/summary.py`): 2 h 10 so far; the match tab 1 h 14
 (the video playing 27 min of it), the names 31 min, the questions 22 min. The rallies with three corrections or more take
 65% of the match tab (29 rallies), 2.6 corrections a checked rally against 3.3 on the 3 Dec match. Every touch is added by
 N, 71% of the players are picked by key; types, results, removals and "Valider" all by the mouse.
 
+- **A rally the pipeline missed costs 20-40 s to find**: "Valider" goes to the next rally, the owner comes back and looks
+  for the serve (6 times on this match, 8 on the 3 Dec one). Each lies between two windows 25-90 s apart, and the play
+  model sees play there for 1.5 s or more, under the 3 s `playing.added` asked, or over 30 s from a window. Now 1.5 s and
+  60 s (`benchmarks/rallies/play_added.py`, four matches, the part reviewed): 19 of the 27 rallies the owner started
+  between two windows added, against 8; 1 window on no rally, as before; at 1 s, 24 and 6. Scored on the windows left once
+  the idle ones went, the pipeline adding before that: an upper bound, the corrections harness not run (no video on the
+  Mac).
 - **N at a missed rally's serve** filed it in the next rally, 14-19 s later, stretched back and unchecked; the owner
   removed it and clicked "Nouvel échange" (twice). N there now starts the rally (`startsRally`, [review.md](review.md)).
 - **The Match tab opened behind the owner** three times, at the first rally not checked or at a place kept by an older

@@ -83,12 +83,12 @@ class TestAdded:
     def test_short_play_or_play_inside_a_window_adds_nothing(self):
         windows = [(250, 500), (1750, 2000)]
 
-        assert playing.added(windows, FPS, TIMES, play((20, 22), (5, 10.5))) == windows
+        assert playing.added(windows, FPS, TIMES, play((20, 21), (5, 10.5))) == windows
 
     def test_play_far_from_the_windows_adds_nothing(self):
-        windows = [(250, 500), (2750, 2900)]
+        windows = [(250, 500), (6000, 6500)]
 
-        assert playing.added(windows, FPS, TIMES, play((48, 54))) == windows
+        assert playing.added(windows, FPS, TIMES, play((50, 54))) == windows
 
     def test_play_after_the_last_window_adds_nothing(self):
         assert playing.added([(250, 500)], FPS, TIMES, play((15, 25))) == [(250, 500)]

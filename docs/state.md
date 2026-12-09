@@ -33,9 +33,9 @@ The pipeline's weak spots and what is left to do, most useful first.
    not pursued (22 Nov): every lead measured failed; only a new idea with a credible gain brings them back.
 2b. The owner's time correcting a match, the goal half of it (29 Nov): the 3 Dec match took 5 h 17, two thirds in rallies with
    three corrections or more, added touches the costliest fix; a snap of added touches to the ball's flight was tried and
-   not kept ([corrections_log.md](corrections_log.md), "The fifth match's review time"). The 7 Dec match's log (9 Dec): N
-   between two rallies starts one, the Match tab opens where it was left ("The sixth match's review time"). After each
-   review, run
+   not kept ([corrections_log.md](corrections_log.md), "The fifth match's review time"). The 7 Dec match's log (9 Dec): missed
+   rallies added from 1.5 s of play, N between two rallies starts one, the Match tab opens where it was left ("The sixth
+   match's review time"); the added rallies' gain waits for the corrections harness on the PC. After each review, run
    `uv run python benchmarks/review_time/summary.py MATCH` and `outputs/app.log`'s "page error" lines.
 4. The play model on someone else's footage: the owner's weights are worse on the one other match and never leave the
    owner's machines; a newcomer's first model is trained on their first checked match alone, and on ours one match gains
