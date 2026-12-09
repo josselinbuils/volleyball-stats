@@ -18,7 +18,7 @@ import { contactClips } from '@/lib/playlist';
 import { useSet } from '@/lib/sets';
 import { Arrows } from '@/components/CourtChart/Arrows';
 import { ContactDots } from '@/components/CourtChart/ContactDots';
-import { ARROWED, arrows as toArrows } from '@/components/CourtChart/helpers/arrows';
+import { ARROWED, arrows as toArrows, shownType } from '@/components/CourtChart/helpers/arrows';
 import { ZoneGrid } from '@/components/CourtChart/ZoneGrid';
 
 const VIEWS = ['contacts', 'zones', 'directions'] as const;
@@ -29,9 +29,9 @@ export function CourtChart() {
   const { t } = useTranslation();
   const { play } = usePlayer();
   const { rallies, contacts } = useSet();
-  // Opens on the serves and attacks; a phone on the zones, its court too small for a match's arrows.
+  // Opens on the arrows; a phone on the zones, its court too small for a match's arrows.
   const [view, setView] = useState<View>(() => (isPhone() ? 'zones' : 'directions'));
-  const [chosen, setType] = useState<ActionType | 'all'>('all');
+  const [chosen, setType] = useState<ActionType | 'all' | null>(null);
   const [group, setGroup] = useState<Group | 'both'>('both');
   const [chosenPlayer, setPlayer] = useState('all');
   // Touches stay where they were played: a half holds one team only when the shown rallies were
@@ -40,7 +40,8 @@ export function CourtChart() {
 
   // Serves and attacks only for their arrows; the action picked for another view comes back with it.
   const present = TYPES.filter((p) => (view !== 'directions' || ARROWED.includes(p)) && contacts.some((c) => c.type === p));
-  const type = chosen !== 'all' && present.includes(chosen) ? chosen : 'all';
+  const type = shownType(chosen, present, view === 'directions');
+  const unpicked = shownType(null, present, view === 'directions');
   // The identified players who touched the ball for their own team, as in the players' table: a track
   // swapping players across the net can lend a touch to the other team's player.
   const everyone = new Map<string, number>();
@@ -141,11 +142,11 @@ export function CourtChart() {
               </SelectContent>
             </Select>
           )}
-          {(type !== 'all' || group !== 'both' || player !== 'all') && (
+          {(type !== unpicked || group !== 'both' || player !== 'all') && (
             <Button
               variant="ghost"
               onClick={() => {
-                setType('all');
+                setType(null);
                 setGroup('both');
                 setPlayer('all');
               }}

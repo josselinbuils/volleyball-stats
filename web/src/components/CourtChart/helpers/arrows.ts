@@ -3,6 +3,15 @@ import { isTouch, played } from '@/helpers/contacts';
 
 export const ARROWED: ActionType[] = ['serve', 'attack'];
 
+/** The action a view shows: the one picked where the view has it; else every action, or as arrows the attacks alone
+ * (a match's serves and attacks together hide each other). */
+export function shownType(picked: ActionType | 'all' | null, present: readonly ActionType[], arrows: boolean): ActionType | 'all' {
+  if (picked !== null && (picked === 'all' || present.includes(picked))) {
+    return picked;
+  }
+  return arrows && present.includes('attack') ? 'attack' : 'all';
+}
+
 /** A serve or an attack, from the player who played it to the next touch of its rally, `landing`
  * when that is the ball hitting the floor or the net. `shape` is the ball's flight, a curved arrow
  * widening from the player to its head, whose tip stops at the mark it ends on; `curve` its centre

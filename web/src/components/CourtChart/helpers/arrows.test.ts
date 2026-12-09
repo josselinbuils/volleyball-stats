@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Contact } from '@/lib/match';
-import { arrows } from '@/components/CourtChart/helpers/arrows';
+import { arrows, shownType } from '@/components/CourtChart/helpers/arrows';
 
 describe('arrows', () => {
   const contact = (i: number, rally: number, type: string, x: number | null, y: number | null, result = 'play') =>
@@ -20,7 +20,11 @@ describe('arrows', () => {
 
   it('widens from the player to a pointed head, thinner for a ball still in play', () => {
     const all = [contact(0, 0, 'serve', 0, 0), contact(1, 0, 'pass', 10, 0), contact(2, 1, 'attack', 0, 0, 'point'), contact(3, 1, 'floor', 10, 0)];
-    const points = (shape: string) => shape.slice(1, -1).split('L').map((p) => p.split(',').map(Number));
+    const points = (shape: string) =>
+      shape
+        .slice(1, -1)
+        .split('L')
+        .map((p) => p.split(',').map(Number));
     const [play, point] = arrows(all, all);
     const pts = points(point.shape);
     // 17 points left of the shaft, the head's left barb, its tip, its right barb, 17 right.
@@ -42,5 +46,20 @@ describe('arrows', () => {
     const all = [contact(0, 0, 'serve', -9, 0), contact(1, 0, 'pass', 6, 0)];
     expect(arrows([all[0]], all)).toHaveLength(1);
     expect(arrows([all[1]], all)).toHaveLength(0);
+  });
+});
+
+describe('shownType', () => {
+  it('shows the attacks alone as arrows until an action is picked', () => {
+    expect(shownType(null, ['serve', 'attack'], true)).toBe('attack');
+    expect(shownType(null, ['serve'], true)).toBe('all');
+    expect(shownType(null, ['serve', 'attack', 'dig'], false)).toBe('all');
+    expect(shownType('all', ['serve', 'attack'], true)).toBe('all');
+    expect(shownType('serve', ['serve', 'attack'], true)).toBe('serve');
+  });
+
+  it('leaves aside a picked action the view does not have', () => {
+    expect(shownType('dig', ['serve', 'attack'], true)).toBe('attack');
+    expect(shownType('dig', ['serve', 'pass'], false)).toBe('all');
   });
 });
