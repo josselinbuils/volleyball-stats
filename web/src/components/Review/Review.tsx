@@ -378,7 +378,9 @@ export function Review({
     sending.current = true;
     setAnswering(choice);
     try {
-      const saved = await post('answer', { id: question.id, choice, ...extra, ...(choice === 'cut' ? { at } : {}) });
+      // For the review's time log only (`review_time.save_event`): why a touch is asked and whether its proposal was kept.
+      const proposal = question.kind === 'touch' ? { reason: question.reason, proposed: question.proposed == null ? null : `player:${question.team}:${question.proposed}` } : {};
+      const saved = await post('answer', { id: question.id, choice, ...extra, ...proposal, ...(choice === 'cut' ? { at } : {}) });
       if (saved.cancelled) {
         return;
       }

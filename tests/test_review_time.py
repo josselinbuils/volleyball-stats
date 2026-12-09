@@ -23,6 +23,10 @@ def test_a_naming_save_says_how_the_name_or_player_was_given_not_who():
     name = {"team": 0, "identity": 4, "name": "Someone", "how": "suggested", "rank": 1}
     assert review_time.save_event("/name", name, 200) == {"save": "name", "card": "0:4", "how": "suggested", "rank": 1}
     assert "how" not in review_time.save_event("/name", {**name, "how": "Someone"}, 200)
+    touch = {"id": "touch:12", "choice": "player:1:4", "reason": "close", "proposed": "player:1:4"}
+    assert review_time.save_event("/answer", touch, 200) == {"save": "answer", "id": "touch:12", "choice": "player:1:4", "reason": "close", "kept": True}
+    assert review_time.save_event("/answer", {**touch, "choice": "nobody", "reason": "other"}, 200) == {"save": "answer", "id": "touch:12", "choice": "nobody", "kept": False}
+    assert "kept" not in review_time.save_event("/answer", {**touch, "proposed": None}, 200)
     odd = {"odd": [{"track": 1, "frame": 2}] * 3, "rest": [{"track": 3, "frame": 4}], "to": [None] * 3, "owner": {"team": 1, "identity": 7}, "act": "pick", "rank": 0, "chance": 0.91234}
     assert review_time.save_event("/odd", odd, 200) == {"save": "odd", "card": "1:7", "odd": 3, "rest": 1, "act": "pick", "rank": 0, "chance": 0.912}
 

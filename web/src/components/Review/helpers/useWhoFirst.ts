@@ -12,7 +12,8 @@ export function useWhoFirst(question: Question | null | undefined): { likely?: s
     }
     let mounted = true;
     const { piece } = question;
-    const frame = Number(id.match(/^touch:(\d+)$/)?.[1] ?? NaN);
+    // A touch's frame, or for an ace where the ball lands: a reception's player is near it then.
+    const frame = question.landing ?? Number(id.match(/^touch:(\d+)$/)?.[1] ?? NaN);
     const asked: Promise<{ likely: string[]; chances?: Record<string, number> } | null> =
       question.kind === 'piece' && piece
         ? likeliest({ team: question.team, identity: null }, [piece]).then((all) => {
@@ -20,7 +21,7 @@ export function useWhoFirst(question: Question | null | undefined): { likely?: s
             return { likely: chances.map(([who]) => who), chances: Object.fromEntries(chances) };
           })
         : question.kind === 'touch' && question.action && Number.isFinite(frame)
-          ? nearestPlayers(frame, question.action).then((likely) => ({ likely }))
+          ? nearestPlayers(frame, question.landing === undefined ? question.action : 'dig').then((likely) => ({ likely }))
           : Promise.resolve(null);
     asked.then((got) => mounted && got && setFound({ id, ...got })).catch(() => undefined);
     return () => {

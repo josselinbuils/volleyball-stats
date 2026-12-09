@@ -45,9 +45,12 @@ MIN_IMPACT = 20.0
 # it (a contact found up to a few frames off): only that moment is asked about.
 TOUCH_AROUND_S, TOUCH_SHOWN_S, TOUCH_SLOW = 1.5, 0.25, 0.5
 UNKNOWN = ("", "0")
-# An ace's receiver is asked on its flight, slowed from the serve to its landing (ACE_FLIGHT_S after
-# the serve when unseen), the whole picture shown: the landing found can be the ball leaving it.
+# An ace's receiver is asked where the ball lands (ACE_FLIGHT_S after the serve when unseen), the whole picture shown (the
+# landing found can be the ball leaving it): slowed from ACE_BEFORE_S before it to ACE_AFTER_S after, those nearest the
+# ball then listed first; unseen, the whole flight from the serve. From the serve on, half its clip was the flight (16 s an
+# answer, Gradignan; the owner, 9 Dec). The 2 aces of a landing seen and a receiver named had them first (Gradignan).
 ACE_FLIGHT_S = 1.5
+ACE_BEFORE_S, ACE_AFTER_S, ACE_AROUND_S = 0.75, 0.5, 0.25
 # Touches not doubted asked too, the same ones each time: how many wrong picks the doubts miss.
 SPOT_CHECKS = 20
 # A rally window asked about is played whole with RALLY_AROUND_S on both sides, unzoomed.
@@ -629,7 +632,8 @@ class Questions:
             missed.append({
                 "id": qid, "kind": "touch", "team": team, "identity": None, "impact": identity.CONTACT_S, "seconds": 0, "contacts": 1,
                 "action": "serve", "time": round(frame / self.fps, 2), "reason": "ace", "proposed": None, "crops": [], "choices": [],
-                "clip": {"start": round(frame / self.fps, 2), "end": round(at / self.fps, 2), "around": TOUCH_AROUND_S, "slow": TOUCH_SLOW, "boxes": []},
+                **({"landing": at, "clip": {"start": round(at / self.fps - ACE_BEFORE_S, 2), "end": round(at / self.fps + ACE_AFTER_S, 2), "around": ACE_AROUND_S, "slow": TOUCH_SLOW, "boxes": []}}
+                   if landing else {"clip": {"start": round(frame / self.fps, 2), "end": round(at / self.fps, 2), "around": TOUCH_AROUND_S, "slow": TOUCH_SLOW, "boxes": []}}),
             })
             refs[qid] = {"receiver": {"frame": frame, "team": team}, "start": key}
         found = []

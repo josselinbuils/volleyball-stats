@@ -24,6 +24,8 @@ MAX_EVENTS = 500
 # kept as proposed, a suggestion taken, another typed, one cleared.
 SAVE_ACTS = ("mark", "unmark", "pick", "clear")
 NAME_HOWS = ("proposed", "suggested", "typed", "cleared")
+# Why a touch question is asked (`review_questions.doubtful`, an ace's receiver): its answers kept the proposal how often.
+TOUCH_REASONS = ("unknown", "brief", "twice", "check", "close", "ace")
 _lock = threading.Lock()
 _name = re.compile(r"[A-Za-z]{1,24}")
 # A fix's values before and after (a type, a result, a player's key): short words only.
@@ -99,7 +101,8 @@ def save_event(path: str, body: dict, status: int) -> dict:
     and how many corrections it holds by kind (the whole set as it stands: two saves' difference is what was done between).
     A card's pictures marked: the card ("TEAM:IDENTITY"), how many marked and left, what the click did and, a player
     picked, their rank in the list (-1: not in it) and the chance it showed; a name: how it was given (`NAME_HOWS`), a
-    suggestion's rank."""
+    suggestion's rank; a touch question's answer: why it was asked and whether it kept the player proposed ("kept", absent
+    without a proposal)."""
     changes = body.get("changes") if isinstance(body.get("changes"), dict) else None
     owner = body.get("owner") if isinstance(body.get("owner"), dict) else {}
     card = f"{owner.get('team')}:{owner.get('identity')}" if all(isinstance(owner.get(k), int) for k in ("team", "identity")) else None
@@ -118,6 +121,8 @@ def save_event(path: str, body: dict, status: int) -> dict:
         **({"how": body["how"]} if body.get("how") in NAME_HOWS else {}),
         **({"rank": body["rank"]} if isinstance(body.get("rank"), int) and not isinstance(body["rank"], bool) else {}),
         **({"chance": round(chance, 3)} if chance is not None else {}),
+        **({"reason": body["reason"]} if body.get("reason") in TOUCH_REASONS else {}),
+        **({"kept": body.get("choice") == body["proposed"]} if isinstance(body.get("proposed"), str) else {}),
     }
 
 

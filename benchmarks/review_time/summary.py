@@ -106,6 +106,14 @@ def answers(events: list[dict]) -> list[str]:
         return []
     rows = ["", "| question | answers | median s | total |", "|---|---|---|---|"]
     rows += [f"| {k} | {len(v)} | {median(v):.0f} | {clock(sum(v))} |" for k, v in sorted(by.items(), key=lambda kv: -sum(kv[1]))]
+    # Touch questions by why they were asked (logged since 9 Dec): a kind kept 95% of the time fixes little the Match tab won't.
+    why = defaultdict(list)
+    for e in events:
+        if e.get("save") == "answer" and "reason" in e:
+            why[e["reason"]].append(e.get("kept"))
+    if why:
+        rows += ["", "| touch asked as | answers | proposal kept | none proposed |", "|---|---|---|---|"]
+        rows += [f"| {k} | {len(v)} | {sum(x is True for x in v)} | {sum(x is None for x in v)} |" for k, v in sorted(why.items(), key=lambda kv: -len(kv[1]))]
     return rows
 
 

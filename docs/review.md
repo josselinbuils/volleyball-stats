@@ -48,7 +48,10 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   speeds the owner picked (an input under a second before, and none the page set itself, `pageRates`: Blanquefort 2's
   961 "speed changes" were mostly the slowdown near touches). The summary gives each fix's cost and share by key, what
   the fixes changed, the rewinds and frame steps, the questions' answers by kind (the time since the save before each),
-  and the fixes per checked rally match after match (the pipeline better or worse).
+  and the fixes per checked rally match after match (the pipeline better or worse). Since 9 Dec a touch question's answer
+  notes why it was asked (`review_questions.doubtful`) and whether it kept the player proposed: a kind kept 95% of the time
+  fixes little the Match tab would not, and goes. Estimated before (the track's player now): touches with another player
+  as near kept 87% (92/106, Gradignan) and 75% (139/185, Blanquefort), the others 38% and 29%: none goes yet.
   The Names tab's too (5 Dec): each picture marked or unmarked with its card and how many are left, the player picked
   by their rank in its list and the chance shown, each name as proposed, a suggestion (its rank) or typed; each apply's
   seconds, cards and cards left unnamed (`"applied"` lines). A beat keeps the page's time: those sent during an apply
@@ -167,7 +170,8 @@ here changes there too.
   an unnamed identity under a tenth of its team's median time, `identity.leftovers`, gets no card in the review and no
   number on the page, `web.unjoined`: one rule for both, so no touch names a player the review cannot offer), and
   who missed every ace its page counts as a missed reception (`review_questions.aces`, read from the page): the page should show no
-  unidentified player.
+  unidentified player. An ace's clip starts just before the ball lands, slowed, those nearest it then listed first (9 Dec:
+  from the serve, it took 16 s an answer); a landing unseen (5 of 9 aces) keeps the flight from the serve.
 - A player's card has "Silhouette 3D", a man's or a woman's figure, and "Cheveux", the hair colour guessed from the
   card's picture (`likeness.py`) to correct, or bald (never guessed) (`/look`, saved at once in `likeness_choices.json`
   by name, else by card: the player's other matches take it too, their pages patched at once, their hosted copies then
