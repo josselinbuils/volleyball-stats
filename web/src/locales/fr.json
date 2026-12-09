@@ -33,7 +33,8 @@
     "captions": {
       "contacts": "Chaque point est une touche, là où elle a été jouée. Appuyez dessus pour la revoir.",
       "zones": "Part des touches dans chaque zone de chaque demi-terrain. Appuyez sur une zone pour revoir ses touches.",
-      "directions": "Où sont allés les services et les attaques. Appuyez sur un trajet pour le revoir."
+      "directions": "Où sont allés les services et les attaques. Appuyez sur un trajet pour le revoir.",
+      "directionsMany": "Où sont allés les services et les attaques. Appuyez sur un trajet pour voir ses joueurs, encore pour le revoir."
     },
     "timelineCaption": "Chaque barre est un échange, plus haute s'il dure longtemps. Appuyez dessus pour le revoir.",
     "histCaption": "Échanges selon leur nombre de touches. Appuyez sur une barre pour les revoir.",
@@ -100,7 +101,8 @@
   "captions": {
     "contacts": "Chaque point est une touche, là où elle a été jouée. Cliquez dessus pour la revoir.",
     "zones": "Part des touches dans chaque zone de chaque demi-terrain. Cliquez sur une zone pour revoir ses touches.",
-    "directions": "Où sont allés les services et les attaques. Cliquez sur un trajet pour le revoir."
+    "directions": "Où sont allés les services et les attaques. Cliquez sur un trajet pour le revoir.",
+    "directionsMany": "Où sont allés les services et les attaques. Survolez un trajet pour voir ses joueurs, cliquez pour le revoir."
   },
   "typeFilter": "Action",
   "allActions": "Toutes les actions",

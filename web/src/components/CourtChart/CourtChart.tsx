@@ -18,7 +18,7 @@ import { contactClips } from '@/lib/playlist';
 import { useSet } from '@/lib/sets';
 import { Arrows } from '@/components/CourtChart/Arrows';
 import { ContactDots } from '@/components/CourtChart/ContactDots';
-import { ARROWED, arrows as toArrows, shownType } from '@/components/CourtChart/helpers/arrows';
+import { ARROWED, arrows as toArrows, crowded, shownType } from '@/components/CourtChart/helpers/arrows';
 import { ZoneGrid } from '@/components/CourtChart/ZoneGrid';
 
 const VIEWS = ['contacts', 'zones', 'directions'] as const;
@@ -60,6 +60,7 @@ export function CourtChart() {
   const picked = contacts.filter((c) => (type === 'all' || c.type === type) && (only === null || c.g === only) && (player === 'all' || playerKey(c.person, match.people) === player));
   const arrows = view === 'directions' ? toArrows(picked, all) : [];
   const shown = view === 'directions' ? arrows.map((a) => a.from) : picked.filter(placed);
+  const caption = t(crowded(arrows) ? 'captions.directionsMany' : `captions.${view}`);
   const title = (tr: TFunction) => [tr(`views.${view}`), type !== 'all' && tr(`types.${type}`), only !== null && groupName(tr, only), one !== null && playerLabel(tr, one)].filter(Boolean).join(', ');
   const describe = (c: Contact) => `${t(`types.${c.type}`)}, ${groupName(t, c.g)} · ${t('rallyLower', { n: c.rally + 1 })} · ${clock(c.t)}`;
   const playFrom = (c: Contact) => play(title, contactClips(shown, match.duration), shown.indexOf(c as (typeof shown)[number]));
@@ -157,9 +158,9 @@ export function CourtChart() {
           )}
         </div>
 
-        <CardDescription>{t(`captions.${view}`)}</CardDescription>
+        <CardDescription>{caption}</CardDescription>
         <div className="relative mx-auto w-full max-w-4xl">
-          <Court zones role="group" aria-label={t(`captions.${view}`)} ends={left === null ? undefined : [groupName(t, left), groupName(t, (3 - left) as Group)]}>
+          <Court zones role="group" aria-label={caption} ends={left === null ? undefined : [groupName(t, left), groupName(t, (3 - left) as Group)]}>
             {view === 'contacts' && <ContactDots shown={shown} describe={describe} onPlay={playFrom} />}
             {view === 'zones' && <ZoneGrid shown={shown} left={left} only={only} onPlay={(zoneTitle, inside) => play(() => zoneTitle, contactClips(inside, match.duration))} />}
             {view === 'directions' && <Arrows arrows={arrows} describe={describe} onPlay={playFrom} />}

@@ -98,8 +98,7 @@ const point = (x: number, y: number) => `${round(x)},${round(y)}`;
 // The most flights that keep their players' marks all at once.
 const MARKED = 40;
 
-/** The flights whose players and balls are marked: every one while they are few, else the pointed one's alone (a match's
- * marks hide its flights). */
-export function marked(arrows: Arrow[], active: number | null): Arrow[] {
-  return arrows.length <= MARKED ? arrows : arrows.filter((a) => a.from.i === active);
+/** Whether the flights are too many for their players' marks, which would hide them: the one pointed at alone shows its own. */
+export function crowded(arrows: Arrow[]): boolean {
+  return arrows.length > MARKED;
 }

@@ -33,7 +33,8 @@
     "captions": {
       "contacts": "Each dot is a touch, where it was played. Tap it to watch it.",
       "zones": "Share of the touches in each zone of each half. Tap a zone to watch its touches.",
-      "directions": "Where the serves and attacks went. Tap a flight to watch it."
+      "directions": "Where the serves and attacks went. Tap a flight to watch it.",
+      "directionsMany": "Where the serves and attacks went. Tap a flight to see its players, again to watch it."
     },
     "timelineCaption": "Each bar is a rally, taller when it lasts longer. Tap it to watch it.",
     "histCaption": "Rallies by number of touches. Tap a bar to watch them.",
@@ -100,7 +101,8 @@
   "captions": {
     "contacts": "Each dot is a touch, where it was played. Click it to watch it.",
     "zones": "Share of the touches in each zone of each half. Click a zone to watch its touches.",
-    "directions": "Where the serves and attacks went. Click a flight to watch it."
+    "directions": "Where the serves and attacks went. Click a flight to watch it.",
+    "directionsMany": "Where the serves and attacks went. Point at a flight to see its players, click to watch it."
   },
   "typeFilter": "Action",
   "allActions": "All actions",
