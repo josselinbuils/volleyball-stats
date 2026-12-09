@@ -103,11 +103,13 @@ export function StatsTable({
   };
   const rating = (stat: Stat | 'time') => stat === 'rated' || stat === 'serveRated' || stat === 'attackRated' || stat === 'digRated';
   const value = (r: Row, stat: Stat | 'time') => (stat === 'time' ? (r.seconds ?? -1) : rating(stat) ? (mean(r, stat as Stat) ?? -1) : r.stats[stat as Stat].length);
-  const order = (stat: Stat | 'time') => (sort?.stat === stat ? (sort.desc ? 'descending' : 'ascending') : undefined);
   // The players' time on the court, beside their names.
   const timed = time && rows.some((r) => r.seconds !== undefined);
+  // A sort by a column the view does not show waits for its column to come back.
+  const by = sort && (sort.stat === 'time' ? timed : columns.some((c) => c.stat === sort.stat)) ? sort : null;
+  const order = (stat: Stat | 'time') => (by?.stat === stat ? (by.desc ? 'descending' : 'ascending') : undefined);
   const body = rows.filter((r) => !r.total);
-  const sorted = sort ? [...body].sort((a, b) => (value(b, sort.stat) - value(a, sort.stat)) * (sort.desc ? 1 : -1)) : body;
+  const sorted = by ? [...body].sort((a, b) => (value(b, by.stat) - value(a, by.stat)) * (by.desc ? 1 : -1)) : body;
   // A line parts each group from its neighbours.
   const parts = (k: number) => k > 0 && columns[k - 1].of !== columns[k].of;
   // Their titles over the groups, when there are several.
