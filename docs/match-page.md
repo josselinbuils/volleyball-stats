@@ -337,6 +337,9 @@ Without player tracks, everything counts each side of the net instead of each te
 
 - **Team colours:** everything is split by team, in each team's jersey colour. A colour too close to
   the background is outlined in grey; Team 2's changes when the two look alike.
+- **The top:** one card (`Header/Header.tsx`): the score as a scoreboard, a row per team (sets won, each set's points, the
+  points won directly and on the other team's faults; with a set picked, that set's score), and beside it the video's
+  length, the rallies, the time in play and the touches. A phone has the two kinds of points under the scoreboard.
 - **Set filter:** with several sets, one filter at the top of the screen shows a single set. Every
   section follows it, and the video's timeline then covers that set only.
 - **The bar at the top:** it stays on screen while the page scrolls, with the set filter and a link to each section, the
