@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import { clock, type Format } from '@/lib/format';
 import { contacts, groupName, match, rallies as allRallies, type Contact, type Rally } from '@/lib/match';
-import { seek, usePlayer, useVideoTime } from '@/lib/player';
+import { seek, usePlayer, useVideoTime, type Playlist } from '@/lib/player';
 import { PAD, rallyClips, rallyNear, type Clip } from '@/lib/playlist';
 import { isTouch } from '@/helpers/contacts';
 import { useSet } from '@/lib/sets';
@@ -44,6 +44,11 @@ export function useWatchList() {
     pick: (k: number) => play(ralliesTitle, rallyClips(rallies, match.duration), k, true),
     step: (by: number) => video && seek(video, Math.max(0, rallies[at + by].start - PAD)),
   };
+}
+
+/** A playlist's title and the clip it is at: "Touches, Léa · 3 sur 10". */
+export function playingLabel(playlist: Playlist, t: TFunction, f: Format): string {
+  return `${playlist.title(t)} · ${t('iOfN', { i: f.num(playlist.at + 1), n: f.num(playlist.clips.length) })}`;
 }
 
 /** When an entry happens: its touch's time, else its rally's start. */

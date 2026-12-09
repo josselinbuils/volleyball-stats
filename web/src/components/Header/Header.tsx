@@ -45,10 +45,11 @@ export function Header() {
       <span className="truncate">{groupName(t, g)}</span>
     </span>
   );
+  const splits = GROUPS.map((g) => pointSplit(rallies, g));
   const split = (g: Group, how: 'direct' | 'faults') => (
     <CountButton
       title={(tr) => tr(how === 'direct' ? 'pointsDirectTitle' : 'pointsFaultsTitle', { team: groupName(tr, g), ofTeam: ofName(groupName(tr, g)) })}
-      picked={pointSplit(rallies, g)[how]}
+      picked={splits[g - 1][how]}
       className="h-7 text-sm"
     />
   );

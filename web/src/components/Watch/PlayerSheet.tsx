@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { useFocusTrap } from '@/lib/focusTrap';
 import { useFormat } from '@/lib/format';
 import { usePlayer } from '@/lib/player';
+import { playingLabel } from '@/components/Watch/useWatchList';
 import { cn } from '@/lib/utils';
 
 /** The player in the page; once something plays out of its sight (`usePlayer().sheet`), over the page: on a phone in a
@@ -72,7 +73,7 @@ export function PlayerSheet({ title, className, children }: { title: string; cla
           <div className={cn('sticky top-0 z-20 mb-1 flex items-center justify-between gap-3 bg-card', mini ? '-mx-3 px-3 py-2' : '-mx-4 px-4 py-3')}>
             {/* In the corner, where the bar naming what plays is left out, its name. */}
             <p id={id} className={cn('truncate font-semibold', !mini && 'text-lg')}>
-              {mini && playlist ? `${playlist.title(t)} · ${t('iOfN', { i: f.num(playlist.at + 1), n: f.num(playlist.clips.length) })}` : title}
+              {mini && playlist ? playingLabel(playlist, t, f) : title}
             </p>
             <Button ref={closeButton} variant="outline" size={mini ? 'sm' : 'lg'} className="bg-card" onClick={closeSheet}>
               <X aria-hidden />

@@ -23,6 +23,7 @@ import { Scoreboard } from '@/components/Watch/Scoreboard';
 import { VideoControls } from '@/components/Watch/VideoControls';
 import { useLayout } from '@/components/Watch/LayoutMenu';
 import { BELOW_TOWER, Overlay, SCORED, type Paint } from '@/components/Watch/Overlay';
+import { playingLabel } from '@/components/Watch/useWatchList';
 import { askVideo } from '@/components/VideoChoice';
 import { cameraAt, throughCut, zoomOn } from '@/components/Watch/helpers/zoom';
 import { useHandZoom } from '@/components/Watch/useHandZoom';
@@ -343,7 +344,7 @@ export function Watch() {
                           drawn && SCORED && typeof ball === 'object' && BELOW_TOWER,
                         )}
                       >
-                        {playlist ? `${playlist.title(t)} · ${t('iOfN', { i: f.num(playlist.at + 1), n: f.num(playlist.clips.length) })}` : pause && timeoutLabel(t, pause)}
+                        {playlist ? playingLabel(playlist, t, f) : pause && timeoutLabel(t, pause)}
                       </span>
                     )}
                     {/* Nothing loads before the video is first played or moved (`seek`). */}
