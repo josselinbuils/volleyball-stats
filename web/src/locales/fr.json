@@ -852,6 +852,8 @@
   "noRally": "Aucun échange trouvé dans la vidéo.",
   "stats": {
     "names": {
+      "overview": "Vue d'ensemble",
+      "all": "Tout",
       "touches": "Touches",
       "serves": "Services",
       "aces": "Aces",

@@ -294,7 +294,9 @@ the reception and defence placements and the attack jump (the owner's call).
 
 ## Statistics
 
-The "Statistiques" table gives, team by team, each player's and the whole team's:
+The "Statistiques" table gives, team by team, each player's and the whole team's, one view of its columns at a time,
+picked above it (`Stats/PlayersTable.tsx`): on a computer "Vue d'ensemble" first (time, touches, points, faults, "Analyse"),
+then a view per action and "Tout", the whole table; a phone has a view per group.
 
 - touches;
 - serves: aces (nobody touches it, or the first receiver loses it with no touch after), faults, and a
@@ -341,7 +343,7 @@ Without player tracks, everything counts each side of the net instead of each te
   one on screen marked (`Header/StickyBar.tsx`); on a phone the links take a row of their own, scrolling sideways.
 - **Phones** (under 640 px): the sections in the same order as on a computer (the owner's, 15 Nov). Something played while the replay is out of sight
   opens the video and court in a sheet from the bottom (`Watch/PlayerSheet.tsx`); "Fermer" stops it, the page where it was.
-  The statistics show one group of columns at a time, picked above the table ("Temps" with "Touches"); the score curve
+  The statistics' views are one group of columns each ("Temps" with "Touches"); the score curve
   has a row per set, on one scale. The score bar above the replay puts the set and "Score estimé" on
   a line above the teams, the court's header leaves the last touch to the bar under the court, the trophies stand two a
   row.

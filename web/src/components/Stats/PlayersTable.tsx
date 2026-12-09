@@ -20,7 +20,10 @@ import { COLUMNS, StatsTable } from '@/components/Stats/StatsTable';
 
 // The column groups in their order, then the strengths and things to work on.
 const GROUPS_SHOWN = [...new Set(COLUMNS.map((c) => c.of)), 'insights'] as const;
-type Shown = (typeof GROUPS_SHOWN)[number];
+type Shown = (typeof GROUPS_SHOWN)[number] | 'overview' | 'all';
+// The groups a computer's first view joins; the others have each their own, then the whole table.
+const OVERVIEW: readonly Shown[] = ['touches', 'overall', 'insights'];
+const WIDE_VIEWS: readonly Shown[] = ['overview', ...GROUPS_SHOWN.filter((g) => !OVERVIEW.includes(g)), 'all'];
 
 /** What each player of a team did with the ball, a count per action and how it ended, and the whole
  * team's; without identified players, the team's alone (each side of the net's without teams). */
@@ -28,10 +31,13 @@ export function PlayersTable() {
   const { t } = useTranslation();
   const { set, contacts, rallies } = useSet();
   const [group, setGroup] = useState<Group>(1);
-  // A phone shows one group of columns at a time: the whole table is many screens wide, its group titles scrolling away.
+  // One view of the columns at a time: the whole table is many screens wide, its group titles scrolling away.
   const phone = usePhone();
-  const [shown, setShown] = useState<Shown>('touches');
+  const [picked, setPicked] = useState<Shown | null>(null);
   const withPlayers = hasTeams && Object.values(match.people).some((p) => p.number !== null);
+  const views = (phone ? GROUPS_SHOWN : WIDE_VIEWS).filter((g) => g !== 'insights' || withPlayers);
+  const shown = picked !== null && views.includes(picked) ? picked : views[0];
+  const inView = (g: Shown) => shown === 'all' || g === shown || (shown === 'overview' && OVERVIEW.includes(g));
   const dropped = useMemo(() => drops(contacts, match.people), [contacts]);
   const seconds = (person: number) => playingTime(person, set);
   const best = useMemo(() => (withPlayers ? bestPlayer() : null), [withPlayers]);
@@ -95,34 +101,26 @@ export function PlayersTable() {
             ))}
           </ToggleGroup>
         </div>
-        {phone && (
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            spacing={0}
-            value={shown}
-            onValueChange={(v) => {
-              if (v) {
-                setShown(v as Shown);
-              }
-            }}
-            aria-label={t('stats.groupsLabel')}
-            className="-mx-4 w-auto justify-start overflow-x-auto px-4 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          >
-            {GROUPS_SHOWN.filter((g) => g !== 'insights' || withPlayers).map((g) => (
-              <ToggleGroupItem key={g} value={g} className="h-9 shrink-0 bg-card px-3 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
-                {g === 'insights' ? t('stats.insights.title') : t(`stats.names.${g}`)}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        )}
-        <StatsTable
-          first={t('players.player')}
-          rows={rows}
-          columns={phone ? COLUMNS.filter((c) => c.of === shown) : COLUMNS}
-          insights={withPlayers && (!phone || shown === 'insights')}
-          time={!phone || shown === 'touches'}
-        />
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          spacing={0}
+          value={shown}
+          onValueChange={(v) => {
+            if (v) {
+              setPicked(v as Shown);
+            }
+          }}
+          aria-label={t('stats.groupsLabel')}
+          className="-mx-4 w-auto justify-start overflow-x-auto px-4 py-0.5 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
+        >
+          {views.map((g) => (
+            <ToggleGroupItem key={g} value={g} className="h-9 shrink-0 bg-card px-3 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground sm:h-8">
+              {g === 'insights' ? t('stats.insights.title') : t(`stats.names.${g}`)}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <StatsTable first={t('players.player')} rows={rows} columns={COLUMNS.filter((c) => inView(c.of))} insights={withPlayers && inView('insights')} time={!phone || shown === 'touches'} />
         <p className="text-[13px] text-muted-foreground">{`${t('stats.noteTitles')} ${t('stats.noteVideo')}`}</p>
       </CardContent>
     </Card>

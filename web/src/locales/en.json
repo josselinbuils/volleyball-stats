@@ -852,6 +852,8 @@
   "noRally": "No rally found in the video.",
   "stats": {
     "names": {
+      "overview": "Overview",
+      "all": "Everything",
       "touches": "Touches",
       "serves": "Serves",
       "aces": "Aces",
