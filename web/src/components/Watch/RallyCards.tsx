@@ -20,7 +20,7 @@ export function RallyCards() {
   const { t } = useTranslation();
   const f = useFormat();
   const { set } = useSet();
-  const { title, playing, whole, entries, at, pick } = useWatchList();
+  const { title, whole, entries, at, pick } = useWatchList();
   const list = useRef<HTMLOListElement>(null);
   useRoving(list);
   const present = TYPES.filter((type) => entries.some((e) => e.rally.contacts.some((c) => c.type === type)));
@@ -43,10 +43,7 @@ export function RallyCards() {
 
   return (
     <div className="min-w-0">
-      <h3 className="font-semibold">
-        {whole ? t('rallies') : title(t)}
-        {playing && <span className="ml-2 font-normal text-muted-foreground tabular-nums">{t('iOfN', { i: f.num(at + 1), n: f.num(entries.length) })}</span>}
-      </h3>
+      <h3 className="font-semibold">{whole ? t('rallies') : title(t)}</h3>
       {entries.length ? (
         <ol ref={list} className="relative mt-3 grid auto-cols-[9.5rem] grid-flow-col items-start gap-2 overflow-x-auto p-0.5 pb-2 sm:auto-cols-[12rem]">
           {entries.map((e, k) => {

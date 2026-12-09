@@ -6,10 +6,11 @@ import { GROUPS, groupName, match, rallies, teamColor, teamRing } from '@/lib/ma
 import { useVideoTime } from '@/lib/player';
 import { exactSet, scoreAt } from '@/components/Watch/helpers/score';
 import { Hint } from '@/components/Tip';
+import { cn } from '@/lib/utils';
 
 /** The set and its score at the video's time, above the video; on a phone the set and whether the score is final or
  * estimated (nothing when its set adds up to its final score) on a line above the teams, for their names to show. */
-export function Scoreboard() {
+export function Scoreboard({ className }: { className?: string }) {
   const { t } = useTranslation();
   const f = useFormat();
   // Drawn again only when the score changes, not on every frame: the store compares the selected text.
@@ -23,7 +24,7 @@ export function Scoreboard() {
     <div
       role="status"
       aria-label={t('scoreLabel', { set: now.set, a, b, s1: now.score[0], s2: now.score[1] })}
-      className="mb-3 flex h-11 items-center gap-3 rounded-lg bg-muted px-3 text-sm max-sm:h-auto max-sm:flex-wrap max-sm:gap-y-1 max-sm:py-2"
+      className={cn('mb-3 flex h-11 items-center gap-3 rounded-lg bg-muted px-3 text-sm max-sm:h-auto max-sm:flex-wrap max-sm:gap-y-1 max-sm:py-2', className)}
     >
       <span className="shrink-0 font-semibold">{t('set', { n: now.set })}</span>
       <span className="flex min-w-0 flex-1 items-center justify-center gap-2.5 font-semibold max-sm:order-last max-sm:basis-full">

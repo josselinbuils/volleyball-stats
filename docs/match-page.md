@@ -21,7 +21,8 @@ moments.
   meanwhile); started from the player's own controls, a card under it or "Regarder le match", it plays at once.
 - Above the video: the set and its score (estimated, or the final score you gave once the set is
   over; nothing said in a set whose rallies add up to its final score, `exactSet`). A set's final score is the one given,
-  else its counted one once every rally of it is checked in the review (`web.settled_scores`): no "(estimé)" then. During a timeout, "Temps mort" and its team over the video and beside the court; in TV mode its card, the
+  else its counted one once every rally of it is checked in the review (`web.settled_scores`): no "(estimé)" then. Where the video
+  shows the score itself with the teams' names ("Vidéo augmentée" on, the video 448 px wide or more), that bar is only read aloud. During a timeout, "Temps mort" and its team over the video and beside the court; in TV mode its card, the
   rally before it held 3 s for it.
 - The video's bar: the timeline on its own row, as wide as the video; under it play, the time, 10 s back and forward, then
   the commentary, the sound, the options (⚙: "Vidéo augmentée", "Ralentir à chaque touche", "Rejouer
@@ -79,7 +80,8 @@ moments.
   to 93 compressed; with the camera, 543 KB, 165 compressed). Seen on paused frames of its 720p copy at 114 s, 2658 s and 4434 s: the trail ends behind the ball.
 - What plays is listed under the player (`Watch/RallyCards.tsx`, `useWatchList.ts`): the set's rallies, or while other
   moments play (a number, a chart, a trophy...) one card per moment, its touch lit among its rally's letters, under the
-  playlist's title and "3 sur 10". The one playing stands out, kept in view; a card plays from it. On a phone it stands
+  playlist's title. The bar under the player names what plays and counts it ("3 sur 10"); the video carries that title
+  only where the bar is out of sight (full screen, a short window). The one playing stands out, kept in view; a card plays from it. On a phone it stands
   under the player's controls, in the sheet too. In full screen, where the bar under the player is out of sight, the
   control bar adds previous and next, and "Liste" opens the same list over the picture (`Watch/WatchPanel.tsx`); on a
   phone held upright the bar's buttons take two rows, previous, play, next, the list and full screen on the first.

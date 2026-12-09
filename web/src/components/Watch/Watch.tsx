@@ -154,6 +154,17 @@ export function Watch() {
     }
     return failed;
   };
+  // Whether the bar under the player, which names what plays, is on screen.
+  const naming = useRef<HTMLDivElement>(null);
+  const [named, setNamed] = useState(true);
+  useEffect(() => {
+    if (!naming.current) {
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => setNamed(entry.isIntersecting), { threshold: 0.5 });
+    observer.observe(naming.current);
+    return () => observer.disconnect();
+  }, []);
   // Full screen: the video fills the screen, its controls over it hiding when still, as what else sits on it.
   const player = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -282,7 +293,10 @@ export function Watch() {
       <CardContent className="grid gap-8">
         <PlayerSheet title={t('video')} className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
           <div className="min-w-0">
-            <Scoreboard />
+            {/* Read aloud only where the video shows the score itself with the teams' names (`Tower`). */}
+            <div className="@container">
+              <Scoreboard className={cn(drawn && SCORED && ball !== 'none' && '@md:sr-only')} />
+            </div>
             <div className="relative">
               {!full && <Feedback />}
               {/* Full screen takes the video with its controls, and the court's replay as chosen. */}
@@ -317,8 +331,8 @@ export function Watch() {
                       </button>
                     )}
                     {!LOCAL && playlist && reached === playlist.clips && playlist.at + 1 < playlist.clips.length && <Preload src={src} clips={playlist.clips} at={playlist.at} />}
-                    {/* What plays, over the video: the bar below is out of sight from the stats and in full screen; else a timeout. */}
-                    {(playlist || pause) && (
+                    {/* What plays, over the video where the bar below is out of sight, as in full screen; else a timeout. */}
+                    {(playlist ? full || !named : pause) && (
                       <span
                         aria-hidden
                         className={cn(
@@ -370,7 +384,9 @@ export function Watch() {
                 </div>
               </div>
             </div>
-            <PlaylistBar />
+            <div ref={naming}>
+              <PlaylistBar />
+            </div>
           </div>
           {/* In the sheet too, under the player on a phone: what plays, to pick from. */}
           <div className="min-w-0 lg:order-last lg:col-span-2 lg:mt-2">
