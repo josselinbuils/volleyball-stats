@@ -330,8 +330,8 @@ for a rate, so a player can have none.
 "Mon match" shows the picked player's FIFA-style card, with their picture from the
 video (`site/players/`: the clearest moment of their longest stretch on court, 3 wide for 4 tall).
 
-"Sur le terrain" puts the touches on the court from above, by zone when it opens ("Par zone"), each touch a dot in "Toutes les
-touches", serves and attacks as arrows in the third view (`CourtChart/`).
+"Sur le terrain" puts the touches on the court from above, each touch a dot in "Toutes les touches", counted by
+zone in "Par zone", serves and attacks as arrows in "Services et attaques", the view it opens on (`CourtChart/`).
 
 Without player tracks, everything counts each side of the net instead of each team.
 
@@ -349,7 +349,7 @@ Without player tracks, everything counts each side of the net instead of each te
 - **Phones** (under 640 px): the sections in the same order as on a computer (the owner's, 15 Nov). Something played while the replay is out of sight
   opens the video and court in a sheet from the bottom (`Watch/PlayerSheet.tsx`); "Fermer" stops it, the page where it was.
   The statistics' views are one group of columns each ("Temps" with "Touches"); the score curve
-  has a row per set, on one scale. The score bar above the replay puts the set and "Score estimé" on
+  has a row per set, on one scale; "Sur le terrain" opens on "Par zone". The score bar above the replay puts the set and "Score estimé" on
   a line above the teams, the court's header leaves the last touch to the bar under the court, the trophies stand two a
   row.
 - **Touch screens** (a coarse pointer): the texts say "Appuyez" where a mouse clicks or hovers (their `touch` versions in
