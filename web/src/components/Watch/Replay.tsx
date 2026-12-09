@@ -104,7 +104,7 @@ export function Replay({ captioned = true }: { captioned?: boolean }) {
   const hovered = dots.find((d) => d.person === hover);
   const tip = hovered && playerLabel(t, hovered.person);
   const pause = playing ? null : timeoutAt(time);
-  // A phone leaves the last touch to the bar under the court: beside the view's buttons it would be cut.
+  // Full screen's text over the view; a phone leaves the last touch out: beside the view's buttons it would be cut.
   const phone = usePhone();
   let now = playing ? t('rally', { n: playing.i + 1 }) : pause ? timeoutLabel(t, pause) : t('betweenRallies');
   if (last && !phone) {
@@ -115,14 +115,23 @@ export function Replay({ captioned = true }: { captioned?: boolean }) {
 
   return (
     <figure className="m-0 min-w-0 [:fullscreen_&]:relative [:fullscreen_&]:flex [:fullscreen_&]:h-full [:fullscreen_&]:flex-col">
-      {/* Boxed like the score bar beside it, at the same height; in full screen its content alone over the view. */}
-      <div className="mb-3 flex h-11 items-center gap-2 rounded-lg bg-muted px-3 text-sm leading-5 font-semibold [:fullscreen_&]:absolute [:fullscreen_&]:inset-x-2 [:fullscreen_&]:top-2 [:fullscreen_&]:z-10 [:fullscreen_&]:mb-0 [:fullscreen_&]:bg-transparent [:fullscreen_&]:[text-shadow:0_0_4px_var(--background),0_0_10px_var(--background)]">
+      {/* As high as the score bar beside it. The page tells the rally and its last touch in the bar by the player: here in
+          full screen alone, over the view; a timeout in the page too, where no video shows it. */}
+      <div
+        className={cn(
+          match.video && !canDraw3d() ? 'hidden [:fullscreen_&]:flex' : 'flex',
+          'mb-3 h-11 items-center justify-end gap-2 text-sm leading-5 font-semibold [:fullscreen_&]:absolute [:fullscreen_&]:inset-x-2 [:fullscreen_&]:top-2 [:fullscreen_&]:z-10 [:fullscreen_&]:mb-0 [:fullscreen_&]:px-3 [:fullscreen_&]:[text-shadow:0_0_4px_var(--background),0_0_10px_var(--background)]',
+        )}
+      >
+        {!match.video && pause && <p className="m-0 min-w-0 flex-1 truncate [:fullscreen_&]:hidden">{timeoutLabel(t, pause)}</p>}
         {/* In full screen on TV the broadcast's score bar holds its place: the view's buttons alone stay. */}
-        <Tip label={now}>
-          <p className={cn('m-0 line-clamp-2 min-w-0 flex-1', tv && '[:fullscreen_&]:invisible')} aria-live="off">
-            {now}
-          </p>
-        </Tip>
+        <div className={cn('hidden min-w-0 flex-1 [:fullscreen_&]:block', tv && '[:fullscreen_&]:invisible')}>
+          <Tip label={now}>
+            <p className="m-0 line-clamp-2" aria-live="off">
+              {now}
+            </p>
+          </Tip>
+        </div>
         {canDraw3d() && (
           <ToggleGroup type="single" variant="outline" size="sm" spacing={0} value={view} onValueChange={(v) => v && choose(v as View)} aria-label={t('scene3d.label')} className="shrink-0 bg-card">
             {VIEWS.map((v) => (
