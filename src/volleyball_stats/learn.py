@@ -22,6 +22,7 @@ NAME (the button inside a match's review), that match alone after the same train
 import argparse
 import csv
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -211,7 +212,7 @@ def answered(outputs: Path) -> list[str]:
     for source in sorted(outputs.glob(f"*/{files.SOURCE}")):
         match, given = source.parent, json.loads(source.read_text(encoding="utf-8"))
         if (match / files.ANSWERS).exists() and (ROOT / given["video"]).exists():
-            found.append(f"{match}:{ROOT / given['video']}:{ROOT / given['court']}")
+            found.append(os.pathsep.join(map(str, (match, ROOT / given["video"], ROOT / given["court"]))))
     return found
 
 

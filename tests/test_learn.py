@@ -1,4 +1,5 @@
 import json
+import os
 
 import pytest
 
@@ -76,7 +77,7 @@ class TestAnswered:
             if answered:
                 (folder / "identity_answers.json").write_text("{}", encoding="utf-8")
 
-        assert learn.answered(tmp_path / "matches") == [f"{tmp_path / 'matches' / n}:{tmp_path / 'a.mp4'}:{tmp_path / 'c.json'}" for n in ("one", "other")]
+        assert learn.answered(tmp_path / "matches") == [os.pathsep.join(map(str, (tmp_path / "matches" / n, tmp_path / "a.mp4", tmp_path / "c.json"))) for n in ("one", "other")]
 
 
 class TestUpdate:

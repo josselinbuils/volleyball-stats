@@ -158,7 +158,7 @@ def trainable(data: list[dict]) -> list[tuple[np.ndarray, int]]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("matches", nargs="*", help="MATCH_DIR:VIDEO[:COURT_JSON], answered in the review")
+    parser.add_argument("matches", nargs="*", help="MATCH_DIR:VIDEO[:COURT_JSON], answered in the review (`;` between them on Windows, whose paths hold a `:`)")
     parser.add_argument("--clips", nargs="*", default=["side_club", "side_long", "side_holdout"])
     parser.add_argument("--l2", type=float, default=0.01)
     parser.add_argument("--write", nargs="?", const=ranker.WEIGHTS, type=Path, metavar="PATH", help=f"Write the weights fit on everything to PATH, else {ranker.WEIGHTS}")
@@ -166,27 +166,32 @@ def main() -> None:
     parser.add_argument("--summaries", action="store_true", help="Write each match's held-out scores in its folder's ranker.json (JSON: touches, rule, learned, kept)")
     args = parser.parse_args()
     CACHE.mkdir(parents=True, exist_ok=True)
-    given = [tuple(map(Path, m.split(":"))) for m in args.matches]
+    given = [tuple(map(Path, m.split(os.pathsep))) for m in args.matches]
     folders = [m[0] for m in given]
+    # The school clips' tables are their benchmarks': an install without them learns from its matches only.
+    clips = [c for c in args.clips if all(Path(f"outputs/benchmarks/{kind}/{c}_{kind}.csv").exists() for kind in ("players", "ball"))]
     # In a terminal its lines are enough.
     part = jobs.parts(
         jobs.quiet if sys.stdout.isatty() else jobs.tell,
-        {**{m[0].name: sum(work(m[0], *m[2:]).values()) for m in given}, **{c: CLIP_S for c in args.clips}, "fits": FITS_S * (len(given) + len(args.clips))},
+        {**{m[0].name: sum(work(m[0], *m[2:]).values()) for m in given}, **{c: CLIP_S for c in clips}, "fits": FITS_S * (len(given) + len(clips))},
     )
-    data = [d for m in given for d in from_match(*m, share=part(m[0].name))] + [d for c in args.clips for d in from_clip(c, part(c))]
+    data = [d for m in given for d in from_match(*m, share=part(m[0].name))] + [d for c in clips for d in from_clip(c, part(c))]
     total, matches = [0, 0, 0], [0, 0, 0]
     each = {f.name: [0, 0, 0] for f in folders}
     groups = sorted({d["group"] for d in data})
     fitted = jobs.every(len(groups), part("fits"), 1)
     for k, g in enumerate(groups):
-        test = [d for d in data if d["group"] == g]
-        model = ranker.fit(trainable([d for d in data if d["group"] != g]), args.l2)
+        test, rest = [d for d in data if d["group"] == g], trainable([d for d in data if d["group"] != g])
+        # A single set answered: nothing else to learn from, nothing held out, the weights kept as they are.
+        if not rest:
+            continue
+        model = ranker.fit(rest, args.l2)
         rule = sum(d["right"][d["tracks"].index(d["rule"])] for d in test)
         learned = sum(d["right"][pick(model, d)] for d in test)
         print(f"{g:24} {len(test):4} touches: rule {rule:4}, learned {learned:4}")
         total = [total[0] + len(test), total[1] + rule, total[2] + learned]
         # The school clips are 720p: the model runs on the matches' footage only.
-        if g not in args.clips:
+        if g not in clips:
             matches = [matches[0] + len(test), matches[1] + rule, matches[2] + learned]
         for name, found in each.items():
             if g.startswith(f"{name} set "):
