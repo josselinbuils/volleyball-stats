@@ -145,6 +145,18 @@ class TestBuild:
         assert [(m["path"], m["rallies"]) for m in matches] == [("2026-10-25-aspom-begles-vs-talence/", 2), ("unnamed/", 1)]
         assert sorted(p.parent.name for p in tmp_path.glob("*/data.js")) == ["2026-10-25-aspom-begles-vs-talence", "unnamed"]
 
+    def test_the_list_installs_on_a_home_screen_with_its_icon(self, tmp_path):
+        from PIL import Image
+
+        for _ in range(2):
+            build(tmp_path, "none")
+
+        manifest = json.loads((tmp_path / matches.MANIFEST).read_text(encoding="utf-8"))
+        assert (manifest["name"], manifest["display"], manifest["start_url"]) == ("Statistiques", "standalone", "./")
+        assert [Image.open(tmp_path / i["src"]).size for i in manifest["icons"]] == [(192, 192), (512, 512)]
+        page = (tmp_path / "index.html").read_text(encoding="utf-8")
+        assert page.count('<link rel="manifest" href="manifest.webmanifest" />') == 1 and page.count('rel="apple-touch-icon"') == 1
+
     def test_a_match_making_no_address_or_a_reserved_one_keeps_its_folder(self, tmp_path):
         # Videos named "_.mp4" and "club.mp4", without teams.
         for folder, name in (("one", "_"), ("two", "club")):

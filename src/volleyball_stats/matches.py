@@ -19,6 +19,7 @@ import argparse
 import gzip
 import hashlib
 import html
+import io
 import json
 import os
 import re
@@ -38,8 +39,9 @@ from pathlib import Path, PurePath, PurePosixPath
 
 import cv2
 import numpy as np
+from PIL import Image
 
-from volleyball_stats import club_settings, files, fonts, jobs, points, tables, timeline, transfer, updates, video_copies, web
+from volleyball_stats import club_settings, files, fonts, icon, jobs, points, tables, timeline, transfer, updates, video_copies, web
 from volleyball_stats.web import CLUB, club_page
 
 TEMPLATE = Path(__file__).with_name("matches_site")
@@ -88,6 +90,11 @@ MONTHS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "ao�
 SHARED_TAGS = re.compile(r"[ \t]*<meta (?:property=\"og:|name=\"twitter:)[^>]*>\n?")
 # Where a match page's list is, for its link back to it.
 LIST_TAG = re.compile(r'[ \t]*<meta name="list"[^>]*>\n?')
+# The list on a phone's home screen (`installable`): what the browser reads to install it, and its icon's sizes.
+MANIFEST = "manifest.webmanifest"
+APP_ICONS = (192, 512)
+# The ball's share of the app icon, on white: a phone cuts the icon to its own shape, a circle at the tightest.
+APP_ICON_BALL = 0.72
 # An update's stages (jobs.Stages) and their seconds before one is measured on this machine, kept in outputs/TIMINGS:
 # the site read from the server, each match rebuilt ("match:NAME"), the site uploaded and checked.
 TOOK = {"copies": 1800.0, "films": 600.0, "mirror": 10.0, "match": 15.0, "upload": 30.0}
@@ -220,6 +227,35 @@ def link_list(folder: Path) -> None:
             _save_if_changed(index, re.sub(r"[ \t]*</head>", lambda _: tag + "  </head>", page, count=1).encode())
 
 
+def installable(site: Path, theme: str, club: dict | None) -> None:
+    """The list of `site` installable on a phone's home screen, by the browser's own offer: its manifest, the pages' icon
+    as the app's, and their tags in index.html. Opened from the icon, it fills the screen without the browser's bars."""
+    pair = web.icon_colours(theme)
+    for size in APP_ICONS:
+        ball = round(size * APP_ICON_BALL)
+        drawn = icon.render(pair, ball)
+        picture = Image.new("RGB", (size, size), icon.WHITE)
+        picture.paste(drawn, ((size - ball) // 2, (size - ball) // 2), drawn)
+        png = io.BytesIO()
+        picture.save(png, "PNG", optimize=True)
+        _save_if_changed(site / f"icon-{size}.png", png.getvalue())
+    name, look = club["name"] if club else None, (club or {}).get("light", {})
+    manifest = {
+        "name": f"Statistiques · {name}" if name else "Statistiques",
+        "short_name": name or "Statistiques",
+        "start_url": "./",
+        "scope": "./",
+        "display": "standalone",
+        "background_color": look.get("background", icon.WHITE),
+        "theme_color": look.get("header", icon.WHITE),
+        "icons": [{"src": f"icon-{size}.png", "sizes": f"{size}x{size}", "type": "image/png", "purpose": "any maskable"} for size in APP_ICONS],
+    }
+    _save_if_changed(site / MANIFEST, (json.dumps(manifest, indent=1, ensure_ascii=False) + "\n").encode())
+    tags = f'    <link rel="manifest" href="{MANIFEST}" />\n    <link rel="apple-touch-icon" href="icon-{APP_ICONS[0]}.png" />\n'
+    index = site / "index.html"
+    index.write_text(re.sub(r"[ \t]*</head>", lambda _: tags + "  </head>", index.read_text(encoding="utf-8"), count=1), encoding="utf-8")
+
+
 def share(folder: Path, url: str, title: str, description: str, card: np.ndarray, site_name: str | None) -> None:
     """`folder`'s page tagged for link previews at its `url`, with `card` as PREVIEW: messaging apps read these without running the page."""
     png = cv2.imencode(".png", card, [cv2.IMWRITE_PNG_COMPRESSION, 9])[1].tobytes()
@@ -286,6 +322,7 @@ def build(site: Path, theme: str = CLUB, url: str | None = None, retired: list[s
     text = index.read_text(encoding="utf-8").replace('src="matches.js"', f'src="matches.js?v={v}"')
     # The quiz's 3D court: the match pages' shared copy.
     index.write_text(scene_tag(text, f"./{ASSETS}/{shared_scene(site, web.TEMPLATE / SCENE3D)}"), encoding="utf-8")
+    installable(site, theme, club)
     for match in matches:
         link_list(site / match["path"])
     if url:

@@ -8,6 +8,7 @@ import { Chips } from '@/components/Chips';
 import { ClubBar } from '@/components/ClubBar';
 import { DrillList } from '@/components/Drills/Drills';
 import { Game } from '@/components/Game/Game';
+import { InstallButton } from '@/components/InstallButton';
 import { Season } from '@/components/Season/Season';
 import { SeasonUnlock } from '@/components/Season/SeasonUnlock';
 import { seasonTeams } from '@/components/Season/helpers/season';
@@ -302,7 +303,15 @@ export function Matches({ matches, club }: MatchList) {
     />
   );
   return (
-    <ListPage club={club} action={unlock}>
+    <ListPage
+      club={club}
+      action={
+        <>
+          <InstallButton />
+          {unlock}
+        </>
+      }
+    >
       <ListTabs tabs={tabs} value={tab} onChange={setTab} />
       <p className="px-1 text-muted-foreground">{t({ season: 'season.intro', learn: 'learn.intro', matches: 'matches.intro' }[tab])}</p>
       {tab === 'season' ? (

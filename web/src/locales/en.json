@@ -1064,6 +1064,7 @@
     "toPull": "To download",
     "checkedN_one": "{{count, number}} checked",
     "checkedN_other": "{{count, number}} checked",
+    "install": "Install",
     "online": "Online",
     "onlineLate": "Online, behind",
     "pulling": "Downloading…",

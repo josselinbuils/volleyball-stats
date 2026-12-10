@@ -458,11 +458,9 @@ def read_teams(match: Path) -> dict | None:
     return files.read_json(path)
 
 
-def club_page(name: str, site: Path) -> dict | None:
-    """The club as the pages show it: the app's (CLUB, none until it has one) or the theme branding/NAME/brand.json,
-    with its icon in its colours (`favicon`), its logo copied into the site's club/, and its sponsors from sponsors/sponsors.json beside it (git-ignored under
-    branding/: brands stay off the repository) with their pictures inlined (the 3D view paints them, which a file:// page
-    cannot do from a file); None for `none`."""
+def club_file(name: str) -> Path | None:
+    """The file of the club of the theme `name`: the app's (CLUB) or branding/NAME/brand.json; None for `none` and for the
+    app's until it has one."""
     own = club_settings.FOLDER / club_settings.FILE
     if name == "none" or (name == CLUB and not own.exists()):
         return None
@@ -470,8 +468,28 @@ def club_page(name: str, site: Path) -> dict | None:
     if not path.exists():
         themes = sorted(p.parent.name for p in club_settings.THEMES.glob(f"*/{club_settings.THEME_FILE}"))
         raise SystemExit(f"Unknown theme {name!r}: available themes are {', '.join([CLUB, *themes, 'none'])}")
+    return path
+
+
+def icon_colours(name: str) -> tuple[str, str]:
+    """The colours of the pages' icon for the theme `name`: its club's, the app's own without one."""
+    path = club_file(name)
+    if path is None:
+        return icon.DEFAULT
     data = json.loads(path.read_text(encoding="utf-8"))
-    data["favicon"] = icon.favicon(icon.colours({"logo": data.get("logo"), "accent": data.get("light", {}).get("accent")}, path.parent))
+    return icon.colours({"logo": data.get("logo"), "accent": data.get("light", {}).get("accent")}, path.parent)
+
+
+def club_page(name: str, site: Path) -> dict | None:
+    """The club as the pages show it: the app's (CLUB, none until it has one) or the theme branding/NAME/brand.json,
+    with its icon in its colours (`favicon`), its logo copied into the site's club/, and its sponsors from sponsors/sponsors.json beside it (git-ignored under
+    branding/: brands stay off the repository) with their pictures inlined (the 3D view paints them, which a file:// page
+    cannot do from a file); None for `none`."""
+    path = club_file(name)
+    if path is None:
+        return None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["favicon"] = icon.favicon(icon_colours(name))
     if data.get("logo"):
         (site / "club").mkdir(parents=True, exist_ok=True)
         logo = club_picture(path.parent / data["logo"])

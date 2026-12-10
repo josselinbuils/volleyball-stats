@@ -357,6 +357,12 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
 
 ## Link previews and crawlers
 
+- The list installs on a phone's home screen (`matches.installable`, at every build): a `manifest.webmanifest`
+  (the club's name, the list as its start, `standalone`), the pages' icon on white in 192 and 512 px (the favicon's
+  colours, `web.icon_colours`), their tags in `index.html`. Chrome and Edge then offer it: the list shows "Installer"
+  beside its title in place of the browser's own banner (`InstallButton`, only while the browser offers); Safari
+  installs from its share menu ("Sur l'écran d'accueil"). Opened from the icon, the list and its matches fill the
+  screen without the browser's bars. Checked in Chrome on a computer (manifest read, installable), not on a phone.
 - `matches.build` with a `url` tags the list and each match page (`og:*`) with a `preview.png` drawn there from teams,
   colours, score and date: never footage or a player.
 - The service's nginx answers 403 to the user agents of its `$blocked_bot` list (search engines, AI scrapers, SEO tools;

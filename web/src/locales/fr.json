@@ -1064,6 +1064,7 @@
     "toPull": "À télécharger",
     "checkedN_one": "{{count, number}} vérifié",
     "checkedN_other": "{{count, number}} vérifiés",
+    "install": "Installer",
     "online": "En ligne",
     "onlineLate": "En ligne, en retard",
     "pulling": "Téléchargement…",
