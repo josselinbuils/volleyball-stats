@@ -275,6 +275,18 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
   (about 37 minutes a match of an hour): the 4K frames go through the CPU. Rejected: ffmpeg's `crop` changed every frame
   (`sendcmd`): stuck on the size change, and whole pixels only. ponytail: a thread reading the next frame while one is cut
   and encoded.
+- 25 frames a second kept (11 Dec, the owner's call). 50 measured on the RTX 5080 (10 Dec; two stretches of 3 minutes and
+  the whole Gradignan match), same CQs, a keyframe every 2 s still (`-g 100`):
+
+  | Copy | 25: Mb/s | 50: Mb/s | Size | VMAF, mean |
+  |---|---|---|---|---|
+  | H.264 1440p | 3.39 | 5.29 | +56% | -0.6 to -0.8 |
+  | AV1 1440p | 2.94 | 4.64 | +58% | -0.6 to -0.8 |
+  | H.264 720p | 1.07 | 1.56 | +46% | 0.0 |
+
+  The match 1.84 to 2.90 GB, the six online 17.4 to 27.4 GB (the 720p copies alone: about +1.1 GB); 47-58 s a minute of copy
+  against 32-43. The 1440p H.264 copy goes to level 5.1 (5.0 today), which the page has no fallback for. Rejected: 50 at
+  today's size (CQ 36.4 / 44.9 / 37.5), VMAF 2.8 to 6 lower. Not tried: phones and TVs playing them, the CPU's encoders.
 - Before 16 Nov, on an NVIDIA GPU the frames stayed there (`video_copies.ON_GPU`, `decode.scale_cuda`, `decode.nvenc`; 14 Nov): decoded,
   resized by `scale_cuda` (lanczos) and encoded by NVENC (`-preset p4 -tune hq -rc vbr -b:v 0`, H.264 at `-cq 33` for 1440p
   and `-cq 34` for 720p, AV1 at `-cq 40`), else as above, each copy on NVENC when it can there. Same harness:
