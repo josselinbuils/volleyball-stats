@@ -368,7 +368,9 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
 `backup.py`, `sync.py`. Tested end to end against local folders (`tests/test_backup_flow.py`).
 
 - With "Sauvegarde automatique" on, every 10 minutes a match changed here since it was last sent or brought
-  (`sync.changed`) is sent, and what sits beside the matches (courts and their clicks, roster, lens, the club, the viewers'
+  (`sync.changed`: a file of the owner's work, not the review's time log, the viewers' reports nor what the app makes
+  again from the rest, `backup.QUIET` and `DERIVED`: the pictures' scores, the numbers read on them, the looks guessed.
+  Made again under a new code, they turned an opened match into a "changed on both sides" choice, Avia on 9 Dec) is sent, and what sits beside the matches (courts and their clicks, roster, lens, the club, the viewers'
   reports, the videos' password, the models trained on the reviewed matches: `learned/`, 660 MB) is kept in step with the server
   (`sync.keep_shared`). From the list it is the Site tab's job (`app.start_backup`, marked `auto`): the tab shows
   "Sauvegarde automatique" and its bar from the tasks, asked every 2 s while it is open (a run with nothing to send ends

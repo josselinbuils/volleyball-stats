@@ -84,10 +84,16 @@ def sources(match: Path) -> list[Path]:
 # and the viewers' reports (`review_server.FEEDBACK`). Else just looking at a match changed it, and the other machine's newer
 # copy turned into a "changed on both sides" choice.
 QUIET = ("review_time.jsonl", "feedback.log")
+# Copied and counted, but made again by the app from the rest, so no change either when rewritten: the pictures' scores and
+# appearances, a card's picture and the moments offered for it (the one picked is in photo_choices.json), the numbers
+# read on the pictures, the looks guessed from the cards (`pictures`, `jerseys`, `likeness`, not imported: they load
+# the models). Made again under a new code, opening a match changed it (Avia, 9 Dec).
+DERIVED = ("photo_scores.json", "photo_vectors.npz", "photo_candidates.json", "photo_shown.json", "jersey_pictures.json", "likeness_seen.json")
 
 
-def signature(paths: list[Path]) -> tuple[int, float]:
-    """The number of files copied from `paths` and the latest time one changed (but QUIET's): any change moves it."""
+def signature(paths: list[Path], derived: bool = False) -> tuple[int, float]:
+    """The number of files copied from `paths` (but QUIET's) and the latest time one changed (but DERIVED's): any change of
+    the owner's moves it. With `derived`, theirs too: what a state written before 10 Dec holds (`sync.changed`)."""
     count, latest = 0, 0.0
     skipped = lambda name: any(fnmatch.fnmatch(name, p) for p in SKIP)  # noqa: E731
     for path in paths:
@@ -96,7 +102,8 @@ def signature(paths: list[Path]) -> tuple[int, float]:
             for name in names:
                 if not skipped(name) and name not in QUIET and not os.path.islink(os.path.join(folder, name)):
                     count += 1
-                    latest = max(latest, os.path.getmtime(os.path.join(folder, name)))
+                    if derived or name not in DERIVED:
+                        latest = max(latest, os.path.getmtime(os.path.join(folder, name)))
     return count, latest
 
 

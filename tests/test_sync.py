@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import time
 from datetime import datetime
@@ -137,6 +138,27 @@ class TestChanged:
         for name in backup.QUIET:
             (match / name).write_text("{}\n", encoding="utf-8")
         assert not sync.changed(match)
+
+    def test_what_the_app_makes_again_does_not_change_it(self, tmp_path):
+        match = tmp_path / "m"
+        match.mkdir()
+        for name in ("answers.json", *backup.DERIVED):
+            (match / name).write_text("a", encoding="utf-8")
+        newest = time.time() + 60
+        os.utime(match / "answers.json", (newest, newest))
+        # A state written before the derived files stopped counting is read too.
+        for before in (False, True):
+            sync.remember(match, 3, backup.signature([match], derived=before))
+            for name in backup.DERIVED:
+                os.utime(match / name, (newest + 60, newest + 60))
+            assert not sync.changed(match)
+        os.utime(match / "answers.json", (newest + 120, newest + 120))
+        assert sync.changed(match)
+
+    def test_derived_files_are_those_their_modules_write(self):
+        from volleyball_stats import jerseys, likeness, pictures
+
+        assert set(backup.DERIVED) == {pictures.PHOTO_SCORES, pictures.PHOTO_VECTORS, pictures.PHOTO_CANDIDATES, pictures.PHOTO_SHOWN, jerseys.PICTURES, likeness.SEEN}
 
 
 class TestOwn:

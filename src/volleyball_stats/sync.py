@@ -145,7 +145,9 @@ def changed(match: Path) -> bool:
     """Whether the match changed here since this machine last pushed or pulled it. Not while a bringing cut off left it
     half replaced (`pulling`): the server's copy is the one to bring again, never this one to send over it."""
     state = local(match)
-    return match.exists() and any(match.iterdir()) and not state.get("pulling") and state["signature"] != list(backup.signature([match]))
+    if not match.exists() or not any(match.iterdir()) or state.get("pulling"):
+        return False
+    return all(state["signature"] != list(backup.signature([match], derived)) for derived in (False, True))
 
 
 def remember(match: Path, version: int, signature: tuple[int, float] | None) -> None:
