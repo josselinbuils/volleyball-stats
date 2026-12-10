@@ -961,9 +961,9 @@ class TestAdoptFilms:
     def page(self, tmp_path):
         page = tmp_path / "site" / "m" / "video"
         (page / "films").mkdir(parents=True)
-        films = {"*": "films/resume.mp4?v=aaa", "Maëlys": "films/2-maelys.mp4?v=bbb", "Gone": "films/1-gone.mp4?v=ccc"}
+        films = {"*": "films/highlights.mp4?v=aaa", "Maëlys": "films/2-maelys.mp4?v=bbb", "Gone": "films/1-gone.mp4?v=ccc"}
         (page / "data.js").write_text("window.MATCH = " + json.dumps({"name": "m", "films": films}) + ";\n", encoding="utf-8")
-        (page / "films" / "resume.mp4").write_bytes(b"r")
+        (page / "films" / "highlights.mp4").write_bytes(b"r")
         (page / "films" / "2-maelys.mp4").write_bytes(b"l")
         return page
 
@@ -972,7 +972,7 @@ class TestAdoptFilms:
         match.mkdir()
         assert matches.adopt_films(match, self.page(tmp_path)) == 2
         made = json.loads((match / "films" / "manifest.json").read_text(encoding="utf-8"))
-        assert {n: (e["file"], e["hash"]) for n, e in made.items()} == {"*": ("resume.mp4", "aaa"), "Maëlys": ("2-maelys.mp4", "bbb")}
+        assert {n: (e["file"], e["hash"]) for n, e in made.items()} == {"*": ("highlights.mp4", "aaa"), "Maëlys": ("2-maelys.mp4", "bbb")}
         assert (match / "films" / "2-maelys.mp4").read_bytes() == b"l"
 
     def test_leaves_this_machines_own_films(self, tmp_path):
@@ -1134,10 +1134,38 @@ class TestUpdateAll:
         monkeypatch.setattr(sync, "behind", lambda found: {})
         monkeypatch.setattr(matches, "ensure_review_page", lambda *args: None)
         monkeypatch.setattr(film, "status", lambda m: {"players": {"total": 2, "stale": ["A"]}, "highlights": {"total": 1, "stale": []}})
-        monkeypatch.setattr(film, "build", lambda m, v, c, share: done.append(("films", m.name)))
+        monkeypatch.setattr(film, "build", lambda m, v, c, share, lang: done.append(("films", m.name, lang)))
         monkeypatch.setattr(matches, "host_all", lambda found, theme, mirrored, told, config=None: done.append(("host", told.plan)))
-        monkeypatch.setattr(sys, "argv", ["matches", "--all", str(folder), "--only", "new", "--only", "bare"])
+        monkeypatch.setattr(sys, "argv", ["matches", "--all", str(folder), "--only", "new", "--only", "bare", "--lang", "en"])
 
         matches.main()
 
-        assert done == [("films", "new"), ("host", ["films:new", "mirror", "match:new", "match:bare", "upload"])]
+        assert done == [("films", "new", "en"), ("host", ["films:new", "mirror", "match:new", "match:bare", "upload"])]
+
+    def test_films_that_fail_do_not_stop_the_upload(self, tmp_path, monkeypatch, capsys):
+        from volleyball_stats import film
+
+        folder = tmp_path / "outputs" / "matches"
+        new = folder / "new"
+        new.mkdir(parents=True)
+        (new / files.SOURCE).write_text(json.dumps({"video": str(tmp_path / "v.mp4"), "court": "c.json"}), encoding="utf-8")
+        (new / matches.PUBLISH).write_text(json.dumps({"site": str(tmp_path / "site"), "video": True, "light": "l", "av1": "a", "small": "s"}), encoding="utf-8")
+        (tmp_path / "v.mp4").write_bytes(b"v")
+        done = []
+
+        def build(m, v, c, share, lang):
+            raise RuntimeError("ffmpeg: no such encoder")
+
+        monkeypatch.setattr(matches, "online", lambda f: [])
+        monkeypatch.setattr(matches, "hosted_folder", lambda m, s: None)
+        monkeypatch.setattr(matches, "copies_missing", lambda c: False)
+        monkeypatch.setattr(sync, "behind", lambda found: {})
+        monkeypatch.setattr(matches, "ensure_review_page", lambda *args: None)
+        monkeypatch.setattr(film, "status", lambda m: {"players": {"total": 2, "stale": ["A"]}, "highlights": {"total": 1, "stale": []}})
+        monkeypatch.setattr(film, "build", build)
+        monkeypatch.setattr(matches, "host_all", lambda found, theme, mirrored, told, config=None: done.append("host"))
+        monkeypatch.setattr(sys, "argv", ["matches", "--all", str(folder), "--only", "new"])
+
+        matches.main()
+
+        assert done == ["host"] and "new: films not made: ffmpeg: no such encoder" in capsys.readouterr().out

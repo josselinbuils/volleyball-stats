@@ -427,7 +427,7 @@
         "favicon": "icon"
       },
       "films": {
-        "*": "summary"
+        "*": "highlights"
       },
       "code": {
         "page": "match page",
@@ -1470,6 +1470,25 @@
     "sideLine": "Sideline"
   },
   "videoOverlay": "Augmented video",
+  "film": {
+    "save": "Save",
+    "close": "Close",
+    "of": "The match of",
+    "ofVowel": "The match of",
+    "point": "Point!",
+    "pointLabel": "Point",
+    "pointOf": "of {{n}}",
+    "rally": "Rally",
+    "touches": "touches",
+    "sets": "Sets",
+    "longest": "Longest rally",
+    "fastestServe": "Fastest serve",
+    "fastestAttack": "Fastest attack",
+    "points": "Points",
+    "touched": "Balls touched",
+    "months": "January February March April May June July August September October November December",
+    "decimal": "."
+  },
   "story": {
     "film": "Highlights",
     "title": "The story of the match",
@@ -1507,10 +1526,7 @@
     "nobody": "No one"
   },
   "myMatch": {
-    "film": {
-      "watch": "Watch my film",
-      "save": "Save the film"
-    },
+    "film": "My match on video",
     "link": "Copy my link",
     "title": "My match",
     "caption": "Pick your name to see your match. Your choice stays on this device.",

@@ -27,6 +27,7 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
 - A run (an apply, the films, an upload) holds the review's lock until it ends, but nothing waits on it: a page opened
   meanwhile gets the review as the run started (`at_start`, `running` naming its request), follows its progress and
   reloads once it ends; `/photos` says its pictures pending, and a request that would change something gets 503 `busy`.
+- A films step can be stopped ("Arrêter" beside the bar while it runs, `/stop`): [hosting.md](hosting.md#films-and-voice).
 - The progress names each step and the pipeline's stage. Only counted work moves the bar (the owner's rule, 15 Nov):
   each step tells its own share (`shared`, `eta`'s `own`: the apply's rows of `players.csv` and page parts, the films'
   frames searched and shots made, the copies' ffmpeg time, the pipeline's stages theirs: `learn.rerun`'s `on_part`), else

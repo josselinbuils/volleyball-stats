@@ -988,11 +988,11 @@ class TestFilms:
 
     def test_deletes_the_film_of_a_renamed_player_and_keeps_the_match_s(self, tmp_path):
         folder, site = self.films(tmp_path), tmp_path / "site"
-        (folder / "resume.mp4").write_bytes(b"film")
-        (folder / "manifest.json").write_text(json.dumps({"Ana": {"hash": "abc", "file": "1-ana.mp4"}, "*": {"hash": "def", "file": "resume.mp4"}}), encoding="utf-8")
+        (folder / "highlights.mp4").write_bytes(b"film")
+        (folder / "manifest.json").write_text(json.dumps({"Ana": {"hash": "abc", "file": "1-ana.mp4"}, "*": {"hash": "def", "file": "highlights.mp4"}}), encoding="utf-8")
         site.mkdir()
 
-        assert web.copy_films(folder, site, {"Anna"}) == {"*": "films/resume.mp4?v=def"}
+        assert web.copy_films(folder, site, {"Anna"}) == {"*": "films/highlights.mp4?v=def"}
         assert not (folder / "1-ana.mp4").exists()
         assert list(json.loads((folder / "manifest.json").read_text(encoding="utf-8"))) == ["*"]
 

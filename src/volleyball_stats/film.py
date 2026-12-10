@@ -4,15 +4,19 @@
 
 The moments are a player's fastest serve and best points, each played then replayed slowly; the match has its own 16/9 film of about a
 minute (HIGHLIGHTS). `build` makes only the films whose `plan` changed (FILMS/manifest.json); the ball's search (`ball_path`) is kept whatever
-changes. Real footage: a film stays behind the hosted page's password (web.write_site puts them only beside a page with the video).
+changes. From a video of any size and rate (`ball_path.use_video`), the film at that rate, its words in the language the app shows
+when it is made (`lang`). Real footage: a film stays behind the hosted page's password (web.write_site puts them only beside a page
+with the video).
 """
 
 import argparse
+import contextlib
 import hashlib
 import json
 import re
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unicodedata
@@ -24,18 +28,20 @@ import cv2
 import numpy as np
 
 from volleyball_stats import ball as tracker
-from volleyball_stats import decode, files, fonts, jobs, tables
-from volleyball_stats.court import Calibration, distort, undistort
+from volleyball_stats import ball_path, decode, files, fonts, jobs
+from volleyball_stats.court import distort, undistort
 from volleyball_stats.web import BALL_R, HALF_X, HALF_Y, film_keys
-from volleyball_stats.ball_path import BALL_CACHE, FPS, SOURCE_H, SOURCE_W, film_path, frame_times, pictures, search_ball
+from volleyball_stats.ball_path import BALL_CACHE, SOURCE_H, at_rate, film_path, frame_times, per_frame, pictures, search_ball
 from volleyball_stats.points import set_scores
 
 FILMS = "films"
 MANIFEST = "manifest.json"
 # Bumped when films must be made again whatever their data.
-VERSION = 4
+VERSION = 5
 SEG_S, SEG_M = Path("models/yolo11s-seg.pt"), Path("models/yolo11m-seg.pt")
-LOCALE = Path(__file__).resolve().parents[2] / "web/src/locales/fr.json"
+LOCALES = Path(__file__).resolve().parents[2] / "web/src/locales"
+# The commentary's voice speaks this language alone (voice.py): a film in another one goes without it.
+SPOKEN = "fr"
 # Films made at once.
 WORKERS = 3
 
@@ -100,8 +106,15 @@ def use_format(name: str) -> None:
     ASPECT = WIDTH / HEIGHT
 
 
-def locale() -> dict:
-    return json.loads(LOCALE.read_text(encoding="utf-8"))
+def locale(lang: str = "fr") -> dict:
+    """The page's texts in `lang`, the French ones for a language it has not."""
+    path = LOCALES / f"{lang}.json"
+    return json.loads((path if re.fullmatch(r"[a-z]{2}", lang) and path.exists() else LOCALES / "fr.json").read_text(encoding="utf-8"))
+
+
+def filled(text: str, **values) -> str:
+    """A text of the page, its `{{values}}` given."""
+    return re.sub(r"{{(\w+)}}", lambda found: str(values[found[1]]), text)
 
 
 def read_page(site: Path) -> dict | None:
@@ -404,7 +417,7 @@ def highlight_moments(page: dict, picks: set[int] = frozenset()) -> list[tuple[d
     room = HIGHLIGHTS_S - HOOK_BEFORE_S - HOOK_AFTER_S - INTRO_S - OUTRO_S - HIGHLIGHTS_REPLAYS * replay_s
     chosen = [longest] if longest is last else [longest, last]
     # A touch picked is its rally's clip when the rally is shown for it, else a clip of its own.
-    wanted = [c for c in picked(page["contacts"], picks, page.get("fps", FPS)) if people.get(str(c.get("person")), {}).get("name") and c.get("result") != "error"]
+    wanted = [c for c in picked(page["contacts"], picks, page.get("fps", ball_path.FPS)) if people.get(str(c.get("person")), {}).get("name") and c.get("result") != "error"]
     chosen += [r for r in played if rally_touch(r, people) in wanted and r not in chosen]
     extras = [(c, clip_start(rallies[c["rally"]], c["t"]), c["t"] + AFTER_S) for c in wanted if not any(c is rally_touch(r, people) for r in chosen)]
     room -= sum(length(r) for r in chosen) + sum(end - start for _, start, end in extras)
@@ -511,7 +524,7 @@ def highlight_film(page: dict, site: Path, stamp: str) -> dict | None:
         },
     }
     film["hash"] = hashlib.sha256(json.dumps(film, sort_keys=True).encode()).hexdigest()[:12]
-    film["file"] = "resume.mp4"
+    film["file"] = "highlights.mp4"
     return film
 
 
@@ -526,7 +539,7 @@ def plan(page: dict, site: Path, stamp: str = "") -> dict[str, dict]:
     rallies, contacts = page["rallies"], page["contacts"]
     people = page.get("people") or {}
     voice = voice_index(site)
-    picks = picked(contacts, read_picks(site.parent), page.get("fps", FPS))
+    picks = picked(contacts, read_picks(site.parent), page.get("fps", ball_path.FPS))
     out = {}
     for (team, name), film_key in film_keys(people).items():
         first = next(q for q in people.values() if q.get("name") == name and q.get("team") == team)
@@ -638,6 +651,15 @@ def encoding() -> list[str]:
     return ["-c:v", "libx264", "-preset", "medium", "-crf", "29"]
 
 
+def ffmpeg(args: list[str]) -> bytes:
+    """What ffmpeg writes on `args`; RuntimeError with its last words when it fails, not its command."""
+    run = subprocess.run(["ffmpeg", "-v", "error", *args], capture_output=True)
+    if run.returncode:
+        said = run.stderr.decode(errors="replace").strip().splitlines()
+        raise RuntimeError(f"ffmpeg: {said[-1] if said else f'exit {run.returncode}'}")
+    return run.stdout
+
+
 # The film.
 
 
@@ -675,7 +697,7 @@ def holds(target: np.ndarray, slack: float) -> np.ndarray:
 
 def handheld(n: int, amount: float, rng: np.random.Generator) -> np.ndarray:
     """An operator's slow drift."""
-    t = np.arange(n) / FPS
+    t = np.arange(n) / ball_path.FPS
     return amount * sum(w * np.sin(2 * np.pi * hz * t + rng.uniform(0, 6.28)) for hz, w in ((0.17, 1), (0.31, 0.7), (0.53, 0.4), (0.97, 0.2)))
 
 
@@ -684,7 +706,7 @@ def keep_in_view(centre: np.ndarray, ball: np.ndarray, half: np.ndarray, known: 
     out = centre.copy()
     for _ in range(4):
         gap = np.where(known, ball - out, 0.0)
-        out = out + gauss(np.sign(gap) * np.maximum(np.abs(gap) - half, 0.0), FPS * 0.1)
+        out = out + gauss(np.sign(gap) * np.maximum(np.abs(gap) - half, 0.0), ball_path.FPS * 0.1)
     return out
 
 
@@ -726,17 +748,18 @@ def add_light(g: np.ndarray, light: np.ndarray, x: int, y: int) -> None:
 class Maker:
     """Makes the films of a match, its models and what they read loaded once."""
 
-    def __init__(self, match: Path, video: Path, court: Path, page: dict):
+    def __init__(self, match: Path, video: Path, court: Path, page: dict, lang: str = "fr"):
         from volleyball_stats.tools import yolo
 
         YOLO = yolo()
         self.match, self.video, self.page = match, video, page
-        self.cal = Calibration.load(court).with_lens((SOURCE_W, SOURCE_H))
+        self.cal = ball_path.calibration(court)
         self.times = frame_times(video)
         self.seg, self.fine = YOLO(str(SEG_S)), YOLO(str(SEG_M))
         self.italic, self.din, self.cond = fonts.face("Arial Bold Italic.ttf"), fonts.face("DIN Alternate Bold.ttf"), fonts.face("DIN Condensed Bold.ttf")
-        self.words = locale()
-        self.detected = tables.seen(match / "ball.csv")
+        self.words, self.spoken = locale(lang), lang == SPOKEN
+        self.own = self.words["film"]
+        self.detected = ball_path.detections(match)
         cache = files.read_json(match / BALL_CACHE, {"found": {}})
         self.found = {int(q): tuple(v) for q, v in cache["found"].items()}
         self.rejected = {int(q): tuple(v) for q, v in cache.get("rejected", {}).items()}
@@ -748,7 +771,7 @@ class Maker:
         inverse = np.linalg.inv(k)
         r1, r2 = inverse @ self.cal.homography[:, 0], inverse @ self.cal.homography[:, 1]
         self.vanishing = k @ np.cross(r1 / np.linalg.norm(r1), r2 / np.linalg.norm(r2))
-        self.step_s = page["positions"]["step"] / FPS
+        self.step_s = page["positions"]["step"] / ball_path.FPS
         self.tracks: dict[int, np.ndarray] = {}
         self.load_tracks()
 
@@ -813,7 +836,8 @@ class Maker:
         return float(np.arctan2(v[0], -v[1]))
 
     def make(self, film: dict, out: Path, share: jobs.Share = jobs.quiet) -> None:
-        """The film of `film` (`plan`) in the file `out`, H.264 with its sound; the share of its shots made told as it goes."""
+        """The film of `film` (`plan`) in the file `out`, H.264 with its sound; the share of its shots made told as it goes.
+        RuntimeError with ffmpeg's words when its encoding or its sound fails."""
         use_format(film.get("format", "tall"))
         self.film = film
         self.name = film["name"]
@@ -826,34 +850,44 @@ class Maker:
         self.masks: dict[tuple, np.ndarray | None] = {}
         self.below = " · ".join(x for x in (film["teams"][film["team"] - 1] if film["teams"] and film["team"] else None, self.long_date(film["date"])) if x).upper()
         silent = out.with_suffix(".video.mp4")
-        encoder = decode.popen(
-            ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{WIDTH}x{HEIGHT}", "-r", str(int(FPS)), "-i", "-", *encoding(), "-g", "50", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(silent)],
-            "stdin",
-        )
         length, made = max(sum(shot["length"] for shot in film["shots"]), 1e-9), 0.0
-        for shot in film["shots"]:
-            self.shoot(shot, encoder)
-            made += shot["length"]
-            # The sound and the muxing after the shots: a few seconds.
-            share(0.95 * made / length)
-        encoder.stdin.close()
-        encoder.wait()
+        with tempfile.TemporaryFile() as errors:
+            encoder = decode.popen(
+                ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{WIDTH}x{HEIGHT}", "-r", f"{ball_path.FPS:g}", "-i", "-", *encoding(), "-g", str(round(ball_path.FPS)), "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(silent)],
+                "stdin",
+                stderr=errors,
+            )
+            gone = None
+            try:
+                for shot in film["shots"]:
+                    self.shoot(shot, encoder)
+                    made += shot["length"]
+                    # The sound and the muxing after the shots: a few seconds.
+                    share(0.95 * made / length)
+                encoder.stdin.close()
+            except OSError as error:
+                # Its pipe closed under a frame: the encoder stopped, and its own words say why.
+                gone = error
+                with contextlib.suppress(OSError):
+                    encoder.stdin.close()
+            if encoder.wait():
+                raise RuntimeError(f"ffmpeg: {ball_path.last_word(errors) or f'exit {encoder.returncode}'}")
+            if gone:
+                raise gone
         sound = out.with_suffix(".pcm")
         sound.write_bytes(self.sound().astype(np.float32).tobytes())
-        subprocess.run(
-            ["ffmpeg", "-y", "-v", "error", "-i", str(silent), "-f", "f32le", "-ar", "48000", "-ac", "2", "-i", str(sound), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", "-shortest", str(out)],
-            check=True,
-        )
+        ffmpeg(["-y", "-i", str(silent), "-f", "f32le", "-ar", "48000", "-ac", "2", "-i", str(sound), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", "-shortest", str(out)])
         silent.unlink()
         sound.unlink()
 
-    @staticmethod
-    def long_date(date: str | None) -> str | None:
+    def long_date(self, date: str | None) -> str | None:
         if not date:
             return None
-        months = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre")
         year, month, day = date.split("-")
-        return f"{int(day)} {months[int(month) - 1]} {year}"
+        return f"{int(day)} {self.own['months'].split()[int(month) - 1]} {year}"
+
+    def decimal(self, value: float) -> str:
+        return f"{value:.2f}".replace(".", self.own["decimal"])
 
     def contact(self, shot: dict) -> dict:
         return self.page["contacts"][shot["contact"]]
@@ -872,19 +906,19 @@ class Maker:
         """The moment around the touch the ball is nearest the player's raised hands."""
         t = self.contact(shot)["t"]
         best, at = 1e9, t
-        for f in range(int((t - 0.14) * FPS), int((t + 0.14) * FPS) + 1):
+        for f in range(int((t - 0.14) * ball_path.FPS), int((t + 0.14) * ball_path.FPS) + 1):
             b = self.ball.get(f)
             if b:
-                feet, ppm = self.hero_px(f / FPS)
+                feet, ppm = self.hero_px(f / ball_path.FPS)
                 d = np.hypot(b[0] - feet[0], b[1] - (feet[1] - 2.3 * ppm))
                 if d < best:
-                    best, at = d, f / FPS
+                    best, at = d, f / ball_path.FPS
         return at
 
     def moments(self, shot: dict) -> np.ndarray:
         """The match time of each frame: the replay ramps down into a freeze on the touch and back up."""
-        n = int(round(shot["length"] * FPS))
-        tau = np.arange(n) / FPS
+        n = int(round(shot["length"] * ball_path.FPS))
+        tau = np.arange(n) / ball_path.FPS
         if shot["kind"] != "replay":
             return shot["from"] + tau * shot["speed"]
         t = self.touch_time(shot)
@@ -893,14 +927,14 @@ class Maker:
 
     def camera(self, shot: dict, ms: np.ndarray) -> tuple[np.ndarray, ...]:
         """Where an operator would frame each frame: holding, then panning, with room towards the net, pushing in on the touch."""
-        n, tau, t, kind = len(ms), np.arange(len(ms)) / FPS, self.contact(shot)["t"], shot["kind"]
+        n, tau, t, kind = len(ms), np.arange(len(ms)) / ball_path.FPS, self.contact(shot)["t"], shot["kind"]
         if kind == "call":
             return self.call_camera(shot, n)
         located = [self.hero_px(m) for m in ms]
         feet = np.array([p for p, _ in located])
         ppm = float(np.median([q for _, q in located]))
         heads = feet[:, 1] - 1.1 * ppm
-        seen = [self.ball.get(int(round(m * FPS))) for m in ms]
+        seen = [self.ball.get(int(round(m * ball_path.FPS))) for m in ms]
         have = np.array([s is not None for s in seen])
         if have.sum() >= 2:
             at = np.flatnonzero(have)
@@ -920,8 +954,8 @@ class Maker:
                 on = ease(t - ON_PLAYER_BEFORE_S, t - 0.25, ms) * (1 - ease(t + 0.1, t + ON_PLAYER_AFTER_S, ms))
                 tall = wide + (tight - wide) * ease(t - 2.2, t - 0.15, ms) + (wide - tight) * ease(t + 0.1, t + 0.9, ms)
             # Wide enough for where the ball is flying.
-            flight = np.hypot(np.gradient(bx), np.gradient(by)) * FPS
-            tall = np.maximum(tall, np.minimum(SOURCE_H, gauss(flight, FPS * 0.2) * FLIGHT_IN_VIEW_S / ASPECT) * (1 - on))
+            flight = np.hypot(np.gradient(bx), np.gradient(by)) * ball_path.FPS
+            tall = np.maximum(tall, np.minimum(SOURCE_H, gauss(flight, ball_path.FPS * 0.2) * FLIGHT_IN_VIEW_S / ASPECT) * (1 - on))
             # Wide enough for both the player and the ball at their touch.
             both = np.maximum(np.abs(bx - feet[:, 0]) * 1.5 / ASPECT, np.abs(by - heads) * 1.5)
             near_touch = np.exp(-(((ms - t) / 0.6) ** 2))
@@ -947,12 +981,12 @@ class Maker:
             tx = np.clip(tx, feet[:, 0] - 0.3 * wide_px - free, feet[:, 0] + 0.3 * wide_px + free)
             ty = np.clip(ty, feet[:, 1] - 0.32 * tall - free, feet[:, 1] + 0.22 * tall + free)
         slack_x, slack_y = (0.13, 0.08) if kind == "live" else (0.05, 0.03)
-        cx = gauss(holds(tx, float(np.median(slack_x * wide_px))), FPS * (0.42 if kind == "live" else 0.3))
-        cy = gauss(holds(ty, float(np.median(slack_y * tall))), FPS * (0.5 if kind == "live" else 0.3))
-        tall = np.exp(gauss(np.log(tall), FPS * 0.18))
+        cx = gauss(holds(tx, float(np.median(slack_x * wide_px))), ball_path.FPS * (0.42 if kind == "live" else 0.3))
+        cy = gauss(holds(ty, float(np.median(slack_y * tall))), ball_path.FPS * (0.5 if kind == "live" else 0.3))
+        tall = np.exp(gauss(np.log(tall), ball_path.FPS * 0.18))
         # An operator is a beat behind the play.
         if kind == "live" and n > 4:
-            lag = int(0.07 * FPS)
+            lag = int(0.07 * ball_path.FPS)
             cx, cy = np.r_[np.full(lag, cx[0]), cx[:-lag]], np.r_[np.full(lag, cy[0]), cy[:-lag]]
         if kind == "live":
             # The player comes first while the shot is on them.
@@ -971,28 +1005,28 @@ class Maker:
             tall = tall * (1 - 0.07 * np.where(after, np.exp(-np.abs(since) / 0.3), 0))
         # Upright, as far as it costs no picture: a corner's full correction would push the player out of the video.
         leans = np.array([self.lean(a, b) for a, b in zip(cx[::10], cy[::10])])
-        roll = gauss(np.clip(np.interp(np.arange(n), np.arange(n)[::10], -leans), -np.radians(7), np.radians(7)), FPS * 0.4) + np.radians(handheld(n, 0.07, self.rng))
+        roll = gauss(np.clip(np.interp(np.arange(n), np.arange(n)[::10], -leans), -np.radians(7), np.radians(7)), ball_path.FPS * 0.4) + np.radians(handheld(n, 0.07, self.rng))
         cx = cx + handheld(n, 0.0022, self.rng) * tall
         cy = cy + handheld(n, 0.0018, self.rng) * tall
         half_w = tall * ASPECT / 2 * np.abs(np.cos(roll)) + tall / 2 * np.abs(np.sin(roll))
         half_h = tall * ASPECT / 2 * np.abs(np.sin(roll)) + tall / 2 * np.abs(np.cos(roll))
-        fit = np.minimum(1, np.minimum(SOURCE_W / 2 / half_w, SOURCE_H / 2 / half_h))
-        return np.clip(cx, half_w * fit, SOURCE_W - half_w * fit), np.clip(cy, half_h * fit, SOURCE_H - half_h * fit), tall * fit, roll
+        fit = np.minimum(1, np.minimum(ball_path.SOURCE_W / 2 / half_w, SOURCE_H / 2 / half_h))
+        return np.clip(cx, half_w * fit, ball_path.SOURCE_W - half_w * fit), np.clip(cy, half_h * fit, SOURCE_H - half_h * fit), tall * fit, roll
 
     def call_camera(self, shot: dict, n: int) -> tuple[np.ndarray, ...]:
         """Still, pushing in on the bounce: where the ball is seen then, else where it was measured on the floor."""
         call = shot["call"]
-        seen = self.ball.get(int(round(call["t"] * FPS)))
+        seen = self.ball.get(int(round(call["t"] * ball_path.FPS)))
         at = np.array(seen, float) if seen else self.cal.to_image(np.array([[call["x"], call["y"]]]))[0]
         a, b = self.cal.to_image(np.array([[call["x"] - 0.5, call["y"]], [call["x"] + 0.5, call["y"]]]))
         ppm = float(np.hypot(*(b - a)))
-        tau = np.arange(n) / FPS
-        tall = np.clip(7.0 * ppm - 3.8 * ppm * ease(0, 0.45 * n / FPS, tau), 600, SOURCE_H)
+        tau = np.arange(n) / ball_path.FPS
+        tall = np.clip(7.0 * ppm - 3.8 * ppm * ease(0, 0.45 * n / ball_path.FPS, tau), 600, SOURCE_H)
         # The bounce above the card.
         cx, cy = np.full(n, at[0]), at[1] + 0.12 * tall
         half_w, half_h = tall * ASPECT / 2, tall / 2
-        fit = np.minimum(1, np.minimum(SOURCE_W / 2 / half_w, SOURCE_H / 2 / half_h))
-        return np.clip(cx, half_w * fit, SOURCE_W - half_w * fit), np.clip(cy, half_h * fit, SOURCE_H - half_h * fit), tall * fit, np.zeros(n)
+        fit = np.minimum(1, np.minimum(ball_path.SOURCE_W / 2 / half_w, SOURCE_H / 2 / half_h))
+        return np.clip(cx, half_w * fit, ball_path.SOURCE_W - half_w * fit), np.clip(cy, half_h * fit, SOURCE_H - half_h * fit), tall * fit, np.zeros(n)
 
     def call_card(self, g: np.ndarray, shot: dict, tau: float) -> None:
         """In or out, the measured mark against its line, and the referee's mistake, slamming in from below after the bounce."""
@@ -1047,17 +1081,17 @@ class Maker:
         punch = shot["kind"] == "live" and self.contact(shot).get("result") == "point"
         self.impact = self.touch_time(shot) if punch else None
         if self.impact is not None:
-            self.impacts.append(shot["start"] + np.searchsorted(ms, self.impact) / FPS)
+            self.impacts.append(shot["start"] + np.searchsorted(ms, self.impact) / ball_path.FPS)
         cx, cy, tall, roll = self.camera(shot, ms)
         # The score stays put across the cuts within a rally.
         fresh, self.on_rally = shot["rally"] != self.on_rally, shot["rally"]
-        first = int(round(ms.min() * FPS))
-        last = int(round(ms.max() * FPS))
+        first = int(round(ms.min() * ball_path.FPS))
+        last = int(round(ms.max() * ball_path.FPS))
         read = pictures(self.video, self.times, first, last - first + 2)
         got, picture = first - 1, None
         people = np.zeros((HEIGHT, WIDTH), bool)
         for i, moment in enumerate(ms):
-            want = int(round(moment * FPS))
+            want = int(round(moment * ball_path.FPS))
             while got < want:
                 next_picture = next(read, None)
                 # Past the video's last frame: the one before held.
@@ -1071,7 +1105,7 @@ class Maker:
             linear = z * np.array([[c, -s], [s, c]])
             m = np.c_[linear, np.array([WIDTH / 2, HEIGHT / 2]) - linear @ np.array([cx[i], cy[i]])]
             g = cv2.warpAffine(picture, m, (WIDTH, HEIGHT), flags=cv2.INTER_CUBIC if tall[i] < HEIGHT else cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-            tau = i / FPS
+            tau = i / ball_path.FPS
             if self.impact is not None and 0 <= moment - self.impact < 0.2:
                 flash = 0.6 * np.exp(-(moment - self.impact) / 0.05)
                 g[:] = cv2.addWeighted(g, 1 - flash, np.full_like(g, 255), flash, 0)
@@ -1131,7 +1165,7 @@ class Maker:
         hx, hy = self.hero_at(moment)
         scale = ppm * HEIGHT / tall
         feet = to(feet_px)
-        mine = self.cut_out(g, int(round(moment * FPS)), feet, scale) if kind == "replay" else None
+        mine = self.cut_out(g, int(round(moment * ball_path.FPS)), feet, scale) if kind == "replay" else None
         if kind == "replay":
             amount = float(ease(REPLAY_PRE - 0.5, REPLAY_PRE, tau) * (1 - ease(REPLAY_PRE + FREEZE, REPLAY_PRE + FREEZE + 0.5, tau)))
             if amount > 0:
@@ -1169,7 +1203,7 @@ class Maker:
         if mine is not None:
             self.glow(g, mine, GOLD if frozen else (60, 170, 255), 0.8 if frozen else 0.45)
         self.comet(g, moment, to, ppm * HEIGHT / tall)
-        hit = self.ball.get(int(round(t * FPS)))
+        hit = self.ball.get(int(round(t * ball_path.FPS)))
         if hit and -0.02 <= since <= 0.35 and not frozen:
             u = (since + 0.02) / 0.37
             self.ring_light(g, to(hit), int(12 + 70 * u), WHITE, max(1, int(5 * (1 - u))), 1 - u)
@@ -1215,10 +1249,10 @@ class Maker:
 
     def comet(self, g: np.ndarray, moment: float, to: Callable, ppm: float) -> None:
         """The ball's trail: as wide as the ball at most, whiter towards it."""
-        frame, tail, last = int(round(moment * FPS)), [], None
-        for q in range(frame - 9, frame + 1):
+        frame, tail, last = int(round(moment * ball_path.FPS)), [], None
+        for q in range(frame - at_rate(9), frame + 1):
             b = self.ball.get(q)
-            if b and (last is None or np.hypot(b[0] - last[0], b[1] - last[1]) < 170):
+            if b and (last is None or np.hypot(b[0] - last[0], b[1] - last[1]) < per_frame(170)):
                 tail.append(to(b))
                 last = b
         if len(tail) < 2:
@@ -1246,21 +1280,25 @@ class Maker:
         x, y, count = int(WIDTH - 380 + (1 - out_back((tau - begin) / 0.3)) * 420), 205, float(ease(begin, begin + 0.55, tau))
         speed = c.get("speed") if c["type"] == "serve" else c.get("attackSpeed")
         # An attack's speed with its height and jump below, as the page's card.
-        below = " · ".join(([f"FRAPPE À {c['reach']:.2f} M".replace(".", ",")] if c.get("reach") else []) + ([f"DÉTENTE {round(c['jump'] * 100)} CM"] if c.get("jump") else [])) if speed is not None else ""
+        said, own = self.words["overlay"], self.own
+        reach = [filled(said["reachOf"], m=self.decimal(c["reach"]))] if c.get("reach") else []
+        jump = [filled(said["jumpOf"], cm=round(c["jump"] * 100))] if c.get("jump") else []
+        below = " · ".join(reach + jump).upper() if speed is not None else ""
         if speed is not None:
-            label, value, unit = "VITESSE", str(int(round(speed * count))), "KM/H"
+            label, value, unit = said["speed"], str(int(round(speed * count))), said["kmh"]
         elif c.get("reach"):
-            label, value, unit = "HAUTEUR DE FRAPPE", f"{c['reach'] * count:.2f}".replace(".", ","), "M"
+            label, value, unit = said["reach"], self.decimal(c["reach"] * count), said["m"]
         elif self.film.get("kind") == "highlights":
             touches = sum(q[2] in TOUCHES for q in self.film["rallies"][str(shot["rally"])]["touches"])
             if touches < LONG_RALLY:
                 return
-            label, value, unit = "ÉCHANGE", str(int(round(touches * count))), "TOUCHES"
+            label, value, unit = own["rally"], str(int(round(touches * count))), own["touches"]
         elif c.get("result") == "point":
             rank = sum(1 for q in self.page["contacts"] if q.get("person") in self.film["persons"] and q.get("result") == "point" and q["t"] <= c["t"])
-            label, value, unit = "POINT", str(int(round(rank * count))), f"SUR {self.film['points']}"
+            label, value, unit = own["pointLabel"], str(int(round(rank * count))), filled(own["pointOf"], n=self.film["points"])
         else:
             return
+        label, unit = label.upper(), unit.upper()
         tall = 210 if below else 170
         slant(g, x, y, 340, tall, INK, 0.86)
         slant(g, x, y, 8, tall, RED)
@@ -1297,7 +1335,7 @@ class Maker:
             write(g, str(shown[k]), x + 34 + off, 102, 38, self.din, INK if moved else WHITE, center=True)
         slant(g, 342 + off, 62, 200, 54, INK, 0.9)
         write(g, teams[1], 362 + off, 100, 26, self.cond, widest=165)
-        write(g, f"SET {rally['set']}", 556 + off, 100, 24, self.cond, GREY)
+        write(g, filled(self.words["set"], n=rally["set"]).upper(), 556 + off, 100, 24, self.cond, GREY)
 
     def caption(self, g: np.ndarray, shot: dict, tau: float) -> None:
         off, top = int((1 - out_back((tau - 0.05) / 0.35)) * -760), HEIGHT - 232
@@ -1333,7 +1371,7 @@ class Maker:
         left = int(30 - float(ease(1.0, 1.2, age)) * 560)
         slant(g, left, HEIGHT - 310, int(400 * out_back(age / 0.22)), 66, GOLD, 1.0, 16)
         if age > 0.14:
-            write(g, "POINT !", left + 28, HEIGHT - 262, 48, self.italic, INK)
+            write(g, self.own["point"].upper(), left + 28, HEIGHT - 262, 48, self.italic, INK)
 
     def stinger(self, g: np.ndarray, film_t: float) -> None:
         """Bars crossing the picture over a cut, hiding it."""
@@ -1352,9 +1390,10 @@ class Maker:
         dx, dy = (WIDTH - 720) // 2, (HEIGHT - 1280) // 2
         off, off2 = int((1 - out_back((tau - 0.1) / 0.4)) * -(760 + dx)), int((1 - out_back((tau - 0.35) / 0.4)) * (760 + dx))
         match_film = self.film.get("kind") == "highlights"
-        of = "d'" if re.match(r"[aeiouyhàâäéèêëîïôöùûü]", self.name, re.I) else "de"
+        # French elides before a vowel: "Le match d'Anthony".
+        of = self.own["ofVowel" if re.match(r"[aeiouyhàâäéèêëîïôöùûü]", self.name, re.I) else "of"]
         slant(g, dx + 20 + off, dy + 520, 680, 150, RED, 1.0, 30)
-        write(g, "LE RÉSUMÉ DU MATCH" if match_film else f"LE FILM {of}".upper(), dx + 50 + off, dy + 505, 40, self.cond)
+        write(g, (self.words["story"]["film"] if match_film else of).upper(), dx + 50 + off, dy + 505, 40, self.cond)
         title = " - ".join(self.film["teams"]) if match_film else self.name
         write(g, title.upper(), dx + 360 + off, dy + 634, 112, self.italic, widest=620, center=True)
         slant(g, dx + 60 + off2, dy + 680, 620, 50, INK, 1.0, 16)
@@ -1366,20 +1405,22 @@ class Maker:
         off = int((1 - out_back(tau / 0.35)) * -(760 + dx))
         slant(g, dx + 20 + off, dy + 300, 680, 130, RED, 1.0, 30)
         film = self.film
+        own = {key: text.upper() for key, text in self.own.items()}
+        kmh = f" {self.words['overlay']['kmh'].upper()}"
         if film.get("kind") == "highlights":
             title = f"{film['teams'][0]}  {film['won'][0]}-{film['won'][1]}  {film['teams'][1]}"
-            rows = [("SETS", None, "   ".join(film["sets"])), ("ÉCHANGE LE PLUS LONG", film["longest"], " TOUCHES")]
+            rows = [(own["sets"], None, "   ".join(film["sets"])), (own["longest"], film["longest"], f" {own['touches']}")]
             if film["fastest"]:
-                rows.append(("SERVICE LE PLUS RAPIDE", film["fastest"], f" KM/H · {film['fastestName'].upper()}"))
+                rows.append((own["fastestServe"], film["fastest"], f"{kmh} · {film['fastestName'].upper()}"))
             if film.get("fastestAttack"):
-                rows.append(("ATTAQUE LA PLUS RAPIDE", film["fastestAttack"], f" KM/H · {film['fastestAttackName'].upper()}"))
+                rows.append((own["fastestAttack"], film["fastestAttack"], f"{kmh} · {film['fastestAttackName'].upper()}"))
         else:
             title = self.name
-            rows = [("POINTS", film["points"], ""), ("BALLONS TOUCHÉS", film["touches"], "")]
+            rows = [(own["points"], film["points"], ""), (own["touched"], film["touches"], "")]
             if film["fastest"]:
-                rows.append(("SERVICE LE PLUS RAPIDE", film["fastest"], " KM/H"))
+                rows.append((own["fastestServe"], film["fastest"], kmh))
             if film.get("fastestAttack"):
-                rows.append(("ATTAQUE LA PLUS RAPIDE", film["fastestAttack"], " KM/H"))
+                rows.append((own["fastestAttack"], film["fastestAttack"], kmh))
         write(g, title.upper(), dx + 360 + off, dy + 398, 96, self.italic, widest=620, center=True)
         for k, (label, value, unit) in enumerate(rows):
             begin = 0.35 + k * 0.3
@@ -1398,8 +1439,10 @@ class Maker:
         hall, voice, marks_fx = (np.zeros((total, 2), np.float32) for _ in range(3))
 
         def read(args: list[str]) -> np.ndarray:
-            raw = subprocess.run(["ffmpeg", "-v", "error", *args, "-f", "f32le", "-ac", "2", "-ar", str(rate), "-"], capture_output=True).stdout
-            return np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
+            return np.frombuffer(ffmpeg([*args, "-f", "f32le", "-ac", "2", "-ar", str(rate), "-"]), np.float32).reshape(-1, 2).copy()
+
+        # A video recorded without sound has no hall.
+        heard = bool(decode.probe(self.video, "-select_streams", "a:0", "-show_entries", "stream=index", "-of", "csv=p=0"))
 
         def put(track: np.ndarray, at: float, clip: np.ndarray) -> None:
             k = max(0, int(at * rate))
@@ -1410,8 +1453,8 @@ class Maker:
         t = np.arange(n) / rate
         hit = (np.sin(2 * np.pi * (70 * t - 25 * t**2)) * np.exp(-t * 9) * 0.75 + np.random.default_rng(5).standard_normal(n) * np.exp(-t * 45) * 0.18).astype(np.float32)
         for shot in film["shots"]:
-            if shot["kind"] == "live":
-                clip = read(["-ss", f"{self.times[round(shot['from'] * FPS)]:.3f}", "-i", str(self.video), "-t", f"{shot['length']:.3f}", "-vn"])
+            if shot["kind"] == "live" and heard:
+                clip = read(["-ss", f"{self.times[round(shot['from'] * ball_path.FPS)]:.3f}", "-i", str(self.video), "-t", f"{shot['length']:.3f}", "-vn"])
                 ramp = min(len(clip) // 2, int(0.06 * rate))
                 clip[:ramp] *= np.linspace(0, 1, ramp)[:, None]
                 clip[-ramp:] *= np.linspace(1, 0, ramp)[:, None]
@@ -1422,7 +1465,7 @@ class Maker:
                 put(marks_fx, shot["start"] + CALL_BEFORE_S / CALL_SPEED + 0.2, np.c_[hit, hit])
         for at in self.impacts:
             put(marks_fx, at, np.c_[hit, hit])
-        for line in film["lines"]:
+        for line in film["lines"] if self.spoken else []:
             put(voice, line["at"], read(["-i", str(self.match / "review" / "voice" / line["file"])]))
         n = int(0.55 * rate)
         noise = np.random.default_rng(3).standard_normal(n)
@@ -1439,14 +1482,25 @@ class Maker:
         return np.clip(hall * 0.8 * (1 - 0.6 * np.clip(level * 20, 0, 1))[:, None] + voice + marks_fx * 0.55, -1, 1)[: int(film["length"] * rate)]
 
 
-def children(match: Path, video: Path, court: Path) -> list[str]:
-    return [sys.executable, "-m", "volleyball_stats.film", str(match), "--video", str(video), "--court", str(court)]
+def children(match: Path, video: Path, court: Path, lang: str) -> list[str]:
+    return [sys.executable, "-m", "volleyball_stats.film", str(match), "--video", str(video), "--court", str(court), "--lang", lang]
 
 
-def build(match: Path, video: Path, court: Path, staged: Callable[[str | None], None] = lambda _: None, names: list[str] | None = None, kind: str | None = None, share: jobs.Share = jobs.quiet) -> list[str]:
-    """Makes the films missing or out of date, or those `names`, of `kind` alone if given, each in its own process so that the review
-    stays free, the ball's search first; a film made is kept even if a later one fails. Returns those made. Each stage's
-    share done told as it goes (`share`): the frames searched, then the films' shots made, by their length."""
+def build(
+    match: Path,
+    video: Path,
+    court: Path,
+    staged: Callable[[str | None], None] = lambda _: None,
+    names: list[str] | None = None,
+    kind: str | None = None,
+    share: jobs.Share = jobs.quiet,
+    stopped: threading.Event | None = None,
+    lang: str = "fr",
+) -> list[str]:
+    """Makes the films missing or out of date, or those `names`, of `kind` alone if given, their words in `lang`, each in its own
+    process so that the review stays free, the ball's search first; a film made is kept even if a later one fails, or once `stopped`
+    is set, which ends it there. Returns those made. Each stage's share done told as it goes (`share`): the frames searched, then
+    the films' shots made, by their length."""
     page = read_page(match / "review")
     films = plan(page, match / "review", tracking_stamp(match)) if page else {}
     made = manifest(match)
@@ -1456,40 +1510,51 @@ def build(match: Path, video: Path, court: Path, staged: Callable[[str | None], 
     todo = [n for n, f in films.items() if kind in (None, kind_of(n)) and (n in names if names else not is_made(made, n, f, folder, legacy))]
     if not todo:
         return []
+    halted = lambda: stopped is not None and stopped.is_set()  # noqa: E731
     staged("filmsBall")
-    jobs.follow([*children(match, video, court), "--search", ",".join(todo)], share)
+    jobs.follow([*children(match, video, court, lang), "--search", ",".join(todo)], share, stopped)
+    if halted():
+        return []
     staged("filmsRender")
     lengths = {n: sum(shot["length"] for shot in films[n].get("shots", [])) for n in todo}
     shares, told = dict.fromkeys(todo, 0.0), threading.Lock()
 
-    def one(name: str) -> str:
+    def one(name: str) -> bool:
+        """Whether the film `name` was made: not once stopped."""
+
         def mine(x: float) -> None:
             with told:
                 shares[name] = x
                 share(sum(lengths[n] * shares[n] for n in todo) / max(sum(lengths.values()), 1e-9))
 
-        jobs.follow([*children(match, video, court), "--make", name], mine)
+        if not halted():
+            jobs.follow([*children(match, video, court, lang), "--make", name], mine, stopped)
+        if halted():
+            return False
         mine(1.0)
-        return name
+        return True
 
-    failed = None
+    failed, done = None, []
     with ThreadPoolExecutor(WORKERS) as pool:
-        for job in [pool.submit(one, n) for n in todo]:
+        for name, job in [(n, pool.submit(one, n)) for n in todo]:
             try:
-                name = job.result()
+                if not job.result():
+                    continue
             except subprocess.CalledProcessError as error:
                 failed = error
                 continue
             made[name] = {"hash": films[name]["hash"], "file": films[name]["file"], "made": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
             files.write_text(folder / MANIFEST, json.dumps(made, indent=1, ensure_ascii=False) + "\n")
-    # Films of players no longer in the match go.
-    wanted = {f["file"] for f in films.values()}
-    for path in folder.glob("*.mp4"):
+            done.append(name)
+    # Films of players no longer in the match go, and what a film stopped or failed left half made; one made under a former file
+    # name stays until made again.
+    wanted = {f["file"] for f in films.values()} | {entry["file"] for name, entry in made.items() if name in films}
+    for path in [*folder.glob("*.mp4"), *folder.glob("*.pcm")]:
         if path.name not in wanted:
             path.unlink()
     if failed:
         raise failed
-    return todo
+    return done
 
 
 def main() -> None:
@@ -1498,11 +1563,13 @@ def main() -> None:
     parser.add_argument("--video", type=Path, required=True)
     parser.add_argument("--court", type=Path, required=True)
     parser.add_argument("--names", help="Only these players, by name, comma separated, even if up to date")
+    parser.add_argument("--lang", default="fr", help="The films' language, one of the page's (fr, en)")
     parser.add_argument("--search", help=argparse.SUPPRESS)
     parser.add_argument("--make", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.search or args.make:
         page = read_page(args.match / "review")
+        ball_path.use_video(args.video)
         films = plan(page, args.match / "review", tracking_stamp(args.match))
         if args.search:
             search_ball(args.match, args.video, args.court, shown([films[n] for n in args.search.split(",")], page), page, jobs.tell)
@@ -1510,11 +1577,11 @@ def main() -> None:
             film = films[args.make]
             target = args.match / FILMS / film["file"]
             draft = target.with_name(f"draft-{target.name}")
-            Maker(args.match, args.video, args.court, page).make(film, draft, jobs.tell)
+            Maker(args.match, args.video, args.court, page, args.lang).make(film, draft, jobs.tell)
             draft.replace(target)
         return
     started = time.time()
-    made = build(args.match, args.video, args.court, print, args.names.split(",") if args.names else None)
+    made = build(args.match, args.video, args.court, print, args.names.split(",") if args.names else None, lang=args.lang)
     print(f"{len(made)} films in {time.time() - started:.0f} s: {', '.join(made)}")
 
 

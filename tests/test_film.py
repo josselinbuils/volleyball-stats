@@ -1,6 +1,7 @@
 import json
 import os
 import subprocess
+import threading
 
 import numpy as np
 import pytest
@@ -323,10 +324,12 @@ class TestBuild:
         planned = {name: {"hash": name, "file": f"{name}.mp4"} for name in ("Élodie", film.HIGHLIGHTS)}
         monkeypatch.setattr(film, "read_page", lambda _: {"rallies": []})
         monkeypatch.setattr(film, "plan", lambda *_: planned)
-        monkeypatch.setattr(film.jobs, "follow", lambda command, share: None)
+        asked = []
+        monkeypatch.setattr(film.jobs, "follow", lambda command, share, stopped: asked.append(command[command.index("--lang") + 1]))
         assert film.build(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json", kind="highlights") == [film.HIGHLIGHTS]
         assert list(film.manifest(tmp_path)) == [film.HIGHLIGHTS]
-        assert film.build(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json", kind="players") == ["Élodie"]
+        assert film.build(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json", kind="players", lang="en") == ["Élodie"]
+        assert asked == ["fr", "fr", "en", "en"]
 
     def test_makes_only_the_films_that_changed_and_keeps_those_made_when_one_fails(self, tmp_path, monkeypatch):
         page = TestPlan.page()
@@ -338,7 +341,7 @@ class TestBuild:
 
         told = []
 
-        def run(command, share):
+        def run(command, share, stopped):
             asked.append(command[-2:])
             share(0.5)
             told.append(command[-2])
@@ -359,6 +362,54 @@ class TestBuild:
         asked.clear()
         assert film.build(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json") == []
         assert asked == []
+
+    def test_stopped_it_keeps_the_films_made_and_starts_no_other(self, tmp_path, monkeypatch):
+        planned = {name: {"hash": name, "file": f"{name}.mp4"} for name in "ABCD"}
+        monkeypatch.setattr(film, "read_page", lambda _: {"rallies": []})
+        monkeypatch.setattr(film, "plan", lambda *_: planned)
+        monkeypatch.setattr(film, "WORKERS", 1)
+        stopped, asked = threading.Event(), []
+
+        def run(command, share, stopped):
+            asked.append(command[-1])
+            if command[-2:] == ["--make", "B"]:
+                # Stopped as it was being made: what it left half made.
+                for left in ("draft-B.mp4", "draft-B.video.mp4", "draft-B.pcm"):
+                    (tmp_path / "films" / left).write_bytes(b"half")
+                stopped.set()
+            elif command[-2] == "--make":
+                (tmp_path / "films" / f"{command[-1]}.mp4").write_bytes(b"film")
+
+        monkeypatch.setattr(film.jobs, "follow", run)
+
+        assert film.build(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json", stopped=stopped) == ["A"]
+        assert asked == ["A,B,C,D", "A", "B"] and list(film.manifest(tmp_path)) == ["A"]
+        assert sorted(p.name for p in (tmp_path / "films").iterdir()) == ["A.mp4", film.MANIFEST]
+
+    def test_a_film_made_under_a_former_file_name_stays_until_made_again(self, tmp_path, monkeypatch):
+        planned = {name: {"hash": name, "file": f"{name}.mp4"} for name in ("Ana", film.HIGHLIGHTS)}
+        monkeypatch.setattr(film, "read_page", lambda _: {"rallies": []})
+        monkeypatch.setattr(film, "plan", lambda *_: planned)
+        folder = tmp_path / "films"
+        monkeypatch.setattr(film.jobs, "follow", lambda command, share, stopped: command[-2] == "--make" and (folder / f"{command[-1]}.mp4").write_bytes(b"new"))
+        folder.mkdir()
+        for name in ("resume.mp4", "gone.mp4"):
+            (folder / name).write_bytes(b"film")
+        (folder / film.MANIFEST).write_text(json.dumps({film.HIGHLIGHTS: {"hash": "old", "file": "resume.mp4"}, "Gone": {"hash": "x", "file": "gone.mp4"}}), encoding="utf-8")
+
+        assert film.build(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json", kind="players") == ["Ana"]
+        assert sorted(p.name for p in folder.iterdir()) == ["Ana.mp4", film.MANIFEST, "resume.mp4"]
+        assert film.build(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json") == [film.HIGHLIGHTS]
+        assert sorted(p.name for p in folder.iterdir()) == ["*.mp4", "Ana.mp4", film.MANIFEST]
+
+    def test_stopped_while_the_ball_is_searched_it_makes_no_film(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(film, "read_page", lambda _: {"rallies": []})
+        monkeypatch.setattr(film, "plan", lambda *_: {"A": {"hash": "A", "file": "A.mp4"}})
+        stopped, asked = threading.Event(), []
+        monkeypatch.setattr(film.jobs, "follow", lambda command, share, stopped: (asked.append(command[-2]), stopped.set()))
+
+        assert film.build(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json", stopped=stopped) == []
+        assert asked == ["--search"]
 
 
 class TestCamera:
@@ -408,3 +459,25 @@ class TestLines:
         shots = [{"kind": "replay", "start": 0.0, "length": 4.0}, {"kind": "live", "start": 2.0, "length": 8.0, "from": 0.0}]
 
         assert film.lines_of(shots, voice, "Ana") == [{"at": 0.0, "file": "ana.mp3"}, {"at": 8.0, "file": "after.mp3"}]
+
+
+class TestWords:
+    def test_a_film_takes_the_pages_texts_in_its_language_the_french_ones_for_one_it_has_not(self):
+        assert film.locale("en")["film"]["longest"] == "Longest rally"
+        assert film.locale("xx") == film.locale("../en") == film.locale()
+        assert film.filled("Frappe à {{m}} m, {{cm}} cm", m="2,85", cm=62) == "Frappe à 2,85 m, 62 cm"
+
+    def test_every_language_has_the_films_words(self):
+        french = film.locale()
+        for path in film.LOCALES.glob("*.json"):
+            words = film.locale(path.stem)
+            assert words["film"].keys() == french["film"].keys() and len(words["film"]["months"].split()) == 12
+            assert words["story"]["film"] and words["set"] and words["broadcast"]["replayTag"]
+            assert {"speed", "kmh", "reach", "m", "reachOf", "jumpOf", "in", "out", "wrongCall"} <= words["overlay"].keys()
+
+    def test_dates_and_numbers_are_written_as_the_language_does(self):
+        maker = film.Maker.__new__(film.Maker)
+        maker.own = film.locale("en")["film"]
+        assert (maker.long_date("2026-11-02"), maker.decimal(2.5)) == ("2 November 2026", "2.50")
+        maker.own = film.locale()["film"]
+        assert (maker.long_date("2026-11-02"), maker.decimal(2.5), maker.long_date(None)) == ("2 novembre 2026", "2,50", None)

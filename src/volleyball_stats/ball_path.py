@@ -1,11 +1,14 @@
 """The ball's path in the films: the first pass's detections (ball.csv) chained into flights and searched again, sharper, around
 them in the frames the films show (`search_ball`, kept in BALL_CACHE whatever changes), then each film's path across the holes
-(`film_path`). And the 4K footage's frames read exactly, at their real times (`frame_times`, `decoder`)."""
+(`film_path`). And the footage's frames read exactly, at their real times (`frame_times`, `decoder`), whatever its size and
+rate (`use_video`)."""
 
 import json
 import subprocess
 import tempfile
 from collections.abc import Callable, Iterator
+from dataclasses import replace
+from fractions import Fraction
 from pathlib import Path
 
 import cv2
@@ -16,8 +19,11 @@ from volleyball_stats import decode, files, jobs, tables
 from volleyball_stats.court import Calibration, distort, undistort
 
 BALL_CACHE = "film_ball.json"
+# The films work on a picture SOURCE_H tall, the video's made that tall (`use_video`: SCALE times larger, SOURCE_W wide),
+# at the video's own rate FPS: the pixels below are that picture's, the counts of frames and the moves per frame what they
+# are at 50 frames a second (`at_rate`, `per_frame`).
 SOURCE_W, SOURCE_H = 3840, 2160
-FPS = 50.0
+SCALE, FPS = 1.0, 50.0
 # The ball. A ball never stays put this long, moves no faster, and a sudden change of its velocity is a touch, a block or the floor.
 STILL_FRAMES, STILL_PX, TELEPORT_PX = 20, 14.0, 110.0
 CHAIN_FRAMES, KINK_PX, INLIER_PX = 60, 8.0, 16.0
@@ -37,13 +43,64 @@ TAIL_FRAMES = 90
 BATCH = 16
 
 
+def rate(video: Path) -> float:
+    """The rate the video's stream names, which a camera's frames keep (the Osmo's 50, their measured 49.9996); their average
+    for a stream naming none, or one its frames do not keep (a phone's uneven recording)."""
+    average = decode.fps(video)
+    try:
+        named = float(Fraction(decode.probe(video, "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate", "-of", "csv=p=0")))
+    except (ValueError, ZeroDivisionError):
+        return average
+    return named if abs(named - average) < 1e-3 * average else average
+
+
+def use_video(video: Path) -> None:
+    """The films being made are `video`'s, of its size and rate: a process makes those of one match."""
+    global SOURCE_W, SCALE, FPS
+    width, height = decode.size(video)
+    SOURCE_W, SCALE, FPS = round(width * SOURCE_H / height), SOURCE_H / height, rate(video)
+
+
+def at_rate(count: float) -> int:
+    """A count of frames at 50 a second, at the video's rate."""
+    return max(1, round(count * FPS / 50))
+
+
+def per_frame(move: float) -> float:
+    """A move per frame at 50 frames a second, at the video's rate."""
+    return move * 50 / FPS
+
+
+def detections(match: Path) -> dict[int, tuple[float, float]]:
+    """The first pass's places of the ball (ball.csv) by frame, in the films' picture."""
+    return {q: (x * SCALE, y * SCALE) for q, (x, y) in tables.seen(match / "ball.csv").items()}
+
+
+def calibration(court: Path) -> Calibration:
+    """The court's calibration in the films' picture, with a lens: what places a point, the record of how it was made left."""
+    cal = Calibration.load(court)
+    if SCALE != 1:
+        by = np.diag([SCALE, SCALE, 1.0])
+        lens = cal.lens and {**cal.lens, "K": (by @ np.array(cal.lens["K"], float)).tolist()}
+        cal = replace(cal, homography=by @ cal.homography, lens=lens, size=cal.size and [round(v * SCALE) for v in cal.size])
+    return cal.with_lens((SOURCE_W, SOURCE_H))
+
+
+def last_word(errors) -> str | None:
+    """The last line ffmpeg wrote in the file `errors`, None when it said nothing."""
+    errors.seek(0)
+    said = errors.read().decode(errors="replace").strip().splitlines()
+    return said[-1] if said else None
+
+
 
 def moving(points: list[tuple]) -> list[tuple]:
     """Without what stays put for STILL_FRAMES: a ball on the floor, a light, a spot on the wall."""
-    need = STILL_FRAMES * 0.6
+    still = at_rate(STILL_FRAMES)
+    need = still * 0.6
     kept = []
     for p in points:
-        near = [q[0] for q in points if abs(q[0] - p[0]) <= STILL_FRAMES and q is not p and np.hypot(q[1] - p[1], q[2] - p[2]) < STILL_PX]
+        near = [q[0] for q in points if abs(q[0] - p[0]) <= still and q is not p and np.hypot(q[1] - p[1], q[2] - p[2]) < STILL_PX]
         long_before = any(p[0] - q >= need for q in near)
         long_after = any(q - p[0] >= need for q in near)
         if len(near) < need or not (long_before or long_after):
@@ -59,15 +116,16 @@ def chain(points: list[tuple]) -> list[tuple]:
     frames = np.array([p[0] for p in points])
     xy = np.array([p[1:3] for p in points], float)
     score, before, speed = np.ones(n), -np.ones(n, int), np.zeros((n, 2))
+    reach, near, fast, far, bend = at_rate(CHAIN_FRAMES), at_rate(25), per_frame(TELEPORT_PX), per_frame(60), per_frame(40)
     for i in range(n):
-        for j in range(np.searchsorted(frames, frames[i] - CHAIN_FRAMES), i):
+        for j in range(np.searchsorted(frames, frames[i] - reach), i):
             gap = frames[i] - frames[j]
             if gap <= 0:
                 continue
             v = (xy[i] - xy[j]) / gap
-            if np.hypot(*v) > (TELEPORT_PX if gap <= 25 else 60):
+            if np.hypot(*v) > (fast if gap <= near else far):
                 continue
-            kink = min(1.0, np.hypot(*(v - speed[j])) / 40) * (0.7 if before[j] >= 0 else 0)
+            kink = min(1.0, np.hypot(*(v - speed[j])) / bend) * (0.7 if before[j] >= 0 else 0)
             value = score[j] + 1 - kink - 0.02 * (gap - 1)
             if value > score[i]:
                 score[i], before[i], speed[i] = value, j, v
@@ -91,12 +149,14 @@ def split(run: list[tuple]) -> list[list[tuple]]:
     f = np.array([p[0] for p in run], float)
     xy = np.array([p[1:3] for p in run], float)
     change = np.zeros(len(run))
+    # Six frames in a row at any rate.
+    close, kink, lost = max(6, at_rate(12)), per_frame(KINK_PX), at_rate(LOST_FRAMES)
     for k in range(3, len(run) - 3):
-        if f[k + 3] - f[k - 3] <= 12:
+        if f[k + 3] - f[k - 3] <= close:
             change[k] = np.hypot(*((xy[k + 3] - xy[k]) / max(1, f[k + 3] - f[k]) - (xy[k] - xy[k - 3]) / max(1, f[k] - f[k - 3])))
     cuts: list[int] = []
     for k in np.argsort(-change):
-        if change[k] > max(KINK_PX, 0.3 * np.hypot(*((xy[min(k + 3, len(run) - 1)] - xy[k]) / 3))) and all(abs(k - c) >= 4 for c in cuts):
+        if change[k] > max(kink, 0.3 * np.hypot(*((xy[min(k + 3, len(run) - 1)] - xy[k]) / 3))) and all(abs(k - c) >= 4 for c in cuts):
             cuts.append(int(k))
     edges = [0, *sorted(cuts), len(run) - 1]
     parts = []
@@ -105,7 +165,7 @@ def split(run: list[tuple]) -> list[list[tuple]]:
         for k in range(a, b):
             hole = f[k + 1] - f[k]
             # Across a long hole the same flight goes on; another one is a touch nothing saw.
-            if hole > LOST_FRAMES and np.hypot(*((xy[k + 1] - xy[k]) / hole - (xy[k] - xy[max(k - 3, 0)]) / max(1, f[k] - f[max(k - 3, 0)]))) > KINK_PX:
+            if hole > lost and np.hypot(*((xy[k + 1] - xy[k]) / hole - (xy[k] - xy[max(k - 3, 0)]) / max(1, f[k] - f[max(k - 3, 0)]))) > kink:
                 parts.append(run[begin : k + 1])
                 begin = k + 1
         parts.append(run[begin : b + 1])
@@ -120,7 +180,7 @@ def curve(part: list[tuple]) -> tuple[np.ndarray, np.ndarray]:
     straight = np.c_[np.interp(frames, f, xy[:, 0]), np.interp(frames, f, xy[:, 1])]
     if len(part) < 4:
         return frames, straight
-    degree = 3 if np.ptp(f) > 30 and len(part) >= 12 else 2
+    degree = 3 if np.ptp(f) > at_rate(30) and len(part) >= 12 else 2
     centre = f.mean()
     design = lambda q: np.vander((np.asarray(q, float) - centre) / 25.0, degree + 1)  # noqa: E731
     good = np.ones(len(f), bool)
@@ -185,9 +245,9 @@ def rally_path(found: dict, marks: list[int], start: int, end: int, also: dict |
                 back = min(3, len(path) - 1)
                 v1 = (path[back] - path[0]) / max(1, back)
                 # The floor: going down, then up, still the same way across. A block turns it back instead.
-                if gap > LOST_FRAMES or (was[0] > last_touch and v0[1] > 2 and v1[1] < -2 and v0[0] * v1[0] >= 0):
+                if gap > at_rate(LOST_FRAMES) or (was[0] > last_touch and v0[1] > per_frame(2) and v1[1] < -per_frame(2) and v0[0] * v1[0] >= 0):
                     break
-            if 1 < gap <= JOIN_FRAMES and np.hypot(*(path[0] - was[1])) / gap <= TELEPORT_PX:
+            if 1 < gap <= at_rate(JOIN_FRAMES) and np.hypot(*(path[0] - was[1])) / gap <= per_frame(TELEPORT_PX):
                 for q in range(was[0] + 1, int(frames[0])):
                     place = was[1] + (path[0] - was[1]) * ((q - was[0]) / gap)
                     out[q] = (float(place[0]), float(place[1]))
@@ -296,7 +356,7 @@ def decoder(video: Path, times: np.ndarray, frame: int, count: int, flags: tuple
     )
 
 
-def read_picture(process: subprocess.Popen, size: tuple[int, int] = (SOURCE_W, SOURCE_H)) -> np.ndarray | None:
+def read_picture(process: subprocess.Popen, size: tuple[int, int]) -> np.ndarray | None:
     w, h = size
     raw = process.stdout.read(w * h * 3)
     return np.frombuffer(raw, np.uint8).reshape(h, w, 3) if len(raw) == w * h * 3 else None
@@ -309,9 +369,10 @@ def closed(process: subprocess.Popen) -> None:
 
 
 def pictures(video: Path, times: np.ndarray, frame: int, count: int) -> Iterator[np.ndarray]:
-    """The video's `count` frames from `frame` (`decoder`), never fewer: a GPU decoder stopping early (a card busy with other
-    work) is taken over on the CPU from the frame it reached, and a CPU one stopping before the video's last frame raises
-    RuntimeError with ffmpeg's words, instead of a film frozen or missing frames, or a search marking frames it never read."""
+    """The video's `count` frames from `frame` (`decoder`) as the films' picture, never fewer: a GPU decoder stopping early (a
+    card busy with other work) is taken over on the CPU from the frame it reached, and a CPU one stopping before the video's last
+    frame raises RuntimeError with ffmpeg's words, instead of a film frozen or missing frames, or a search marking frames it never
+    read."""
     count, size, flags, done = min(count, len(times) - frame), decode.size(video), decode.hardware(video), 0
     while done < count:
         with tempfile.TemporaryFile() as errors:
@@ -319,7 +380,7 @@ def pictures(video: Path, times: np.ndarray, frame: int, count: int) -> Iterator
             try:
                 while done < count and (picture := read_picture(process, size)) is not None:
                     done += 1
-                    yield picture
+                    yield picture if SCALE == 1 else cv2.resize(picture, (SOURCE_W, SOURCE_H), interpolation=cv2.INTER_CUBIC)
             finally:
                 closed(process)
             # The index may count one frame more than the video gives.
@@ -327,9 +388,7 @@ def pictures(video: Path, times: np.ndarray, frame: int, count: int) -> Iterator
                 if flags:
                     flags = ()
                     continue
-                errors.seek(0)
-                said = errors.read().decode(errors="replace").strip().splitlines()
-                raise RuntimeError(said[-1] if said else f"the video stops at frame {frame + done} of {len(times)}")
+                raise RuntimeError(last_word(errors) or f"the video stops at frame {frame + done} of {len(times)}")
             return
 
 
@@ -345,8 +404,8 @@ def search_ball(match: Path, video: Path, court: Path, shown: list[tuple[int, fl
     sizes: dict[str, float] = cache.get("sizes", {})
     sized = {int(q) for q in cache.get("sized", [])}
     rejected = {int(q): tuple(v) for q, v in cache.get("rejected", {}).items()}
-    least = least_sizes(Calibration.load(court).with_lens((SOURCE_W, SOURCE_H)))
-    detected = tables.seen(match / "ball.csv")
+    least = least_sizes(calibration(court))
+    detected = detections(match)
     times = frame_times(video)
     marks_of = marks(page)
     wanted: dict[int, set[int]] = {}
@@ -407,7 +466,7 @@ def search_ball(match: Path, video: Path, court: Path, shown: list[tuple[int, fl
     @torch.no_grad()
     def follow(k: int, frames: list[int], last: int) -> None:
         """The ball after a rally's last touch, followed forward from it."""
-        known = sorted(q for q in {**detected, **found} if last - 8 <= q <= last)
+        known = sorted(q for q in {**detected, **found} if last - at_rate(8) <= q <= last)
         if not known or not frames:
             return
         merged = {**detected, **found}
@@ -430,8 +489,8 @@ def search_ball(match: Path, video: Path, court: Path, shown: list[tuple[int, fl
             if best:
                 spot = np.array(best[1][:2])
                 # Right after the touch it can be anywhere: the touch changed its way.
-                if q - last < 6 or np.hypot(*(spot - expected)) < 260:
-                    if q - at <= 6:
+                if q - last < at_rate(6) or np.hypot(*(spot - expected)) < 260:
+                    if q - at <= at_rate(6):
                         velocity = 0.5 * velocity + 0.5 * (spot - place) / (q - at)
                     place, at = spot, q
                     if q not in detected:
@@ -439,27 +498,29 @@ def search_ball(match: Path, video: Path, court: Path, shown: list[tuple[int, fl
 
     def measure(frames: list[int]) -> None:
         """The size of every detection at `frames`."""
+        gap = at_rate(SIZE_GAP)
         for a, b in ranges(frames):
             kept: dict[int, np.ndarray] = {}
-            current = a - SIZE_GAP - 2
-            for picture in pictures(video, times, a - SIZE_GAP - 1, b - a + 2 * SIZE_GAP + 2):
+            current = a - gap - 2
+            for picture in pictures(video, times, a - gap - 1, b - a + 2 * gap + 2):
                 current += 1
                 kept[current] = picture
-                q = current - SIZE_GAP
-                if q >= a and q - SIZE_GAP in kept:
+                q = current - gap
+                if q >= a and q - gap in kept:
                     for place in (found.get(q), detected.get(q)):
                         if place:
-                            size = ball_size(kept[q - SIZE_GAP], kept[q], picture, place[0], place[1])
+                            size = ball_size(kept[q - gap], kept[q], picture, place[0], place[1])
                             if size is not None:
                                 sizes[size_key(q, place[0], place[1])] = round(size, 1)
                     sized.add(q)
-                kept.pop(current - 2 * SIZE_GAP - 1, None)
+                kept.pop(current - 2 * gap - 1, None)
 
     def save() -> None:
         files.write_text(path, json.dumps({"seen": sorted(seen), "found": {str(q): v for q, v in found.items()}, "sizes": sizes, "sized": sorted(sized), "rejected": {str(q): v for q, v in rejected.items()}}, separators=(",", ":")))
 
     # The share done: the frames not searched yet, rally after rally.
     total, searched = max(sum(len(f - seen) for f in wanted.values()), 1), 0
+    lead, past, tail = at_rate(30), at_rate(10), at_rate(TAIL_FRAMES)
     for k, frames in sorted(wanted.items()):
         new = sorted(frames - seen)
         share(searched / total)
@@ -471,15 +532,15 @@ def search_ball(match: Path, video: Path, court: Path, shown: list[tuple[int, fl
         last = max(rally_marks)
         inside = [q for q in new if q <= last]
         if inside:
-            wide = rally_path({}, rally_marks, min(rally_marks) - 30, last + 10, detected)
+            wide = rally_path({}, rally_marks, min(rally_marks) - lead, last + past, detected)
             sweep(inside, centre_of(wide, detected))
             missing = [q for q in inside if q not in found]
             if missing:
-                sweep(missing, centre_of(rally_path(found, rally_marks, min(rally_marks) - 30, last + 10, detected), detected))
+                sweep(missing, centre_of(rally_path(found, rally_marks, min(rally_marks) - lead, last + past, detected), detected))
         follow(k, [q for q in new if q > last], last)
         seen.update(new)
         # What is too small is another court's ball: dropped, its frames searched again away from it for the real one.
-        start, end = min(rally_marks) - 30, last + TAIL_FRAMES
+        start, end = min(rally_marks) - lead, last + tail
         measure(sorted(frames - sized))
         for part in small_flights(found, detected, start, end, sizes, least):
             rejected.update({p[0]: (p[1], p[2]) for p in part})
@@ -526,11 +587,11 @@ def film_path(page: dict, film: dict, detected: dict, found: dict, places: dict[
     marks_of = marks(page)
     for k in {s["rally"] for s in film["shots"]}:
         m = marks_of[k]
-        path = rally_path(found, m, min(m) - 30, max(m) + TAIL_FRAMES, detected, rejected)
+        path = rally_path(found, m, min(m) - at_rate(30), max(m) + at_rate(TAIL_FRAMES), detected, rejected)
         for c in page["rallies"][k]["contacts"]:
             frame = int(c.get("f", round(c["t"] * FPS)))
             before = max((q for q in path if q < frame), default=None)
-            if c["type"] == "floor" or c["i"] not in places or before is None or not 2 <= frame - before <= 45:
+            if c["type"] == "floor" or c["i"] not in places or before is None or not 2 <= frame - before <= at_rate(45):
                 continue
             a, b = np.array(path[before]), project(*places[c["i"]])
             for q in range(before + 1, frame + 1):

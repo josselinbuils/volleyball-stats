@@ -255,6 +255,14 @@ class Busy(Exception):
     """A request that would wait on the review's run until it ends, or reach a match being opened or left: refused instead."""
 
 
+class Stopped(Exception):
+    """A run's step the owner stopped: the run ends there, nothing failed."""
+
+
+# The steps the owner can stop ("/stop"): what they made is kept.
+STOPPABLE = {"films", "film", "highlights"}
+
+
 def pulled(body, out: Path) -> Reply:
     """The response to /pull: the match `name` brought from the server."""
     try:
@@ -413,6 +421,8 @@ class Review:
         # page says it. The user puts the pages online ("/host"), an apply does not.
         self.online: dict = hosted.read_hosted(match)
         self.films_error: str | None = None
+        # Set when the owner stops the running step (`post_stop`).
+        self.stopping = threading.Event()
         # The last fetch of the viewers' reports from the hosting: when, and how many for this match.
         self.fetched: dict = {}
         # The last copy on the hosting server: when, why it failed.
@@ -446,6 +456,7 @@ class Review:
             "/seen": self.post_seen,
             "/did": self.post_did,
             "/failure": self.post_failure,
+            "/stop": self.post_stop,
             "/backup": self.post_backup,
             "/autoBackup": self.post_auto_backup,
             "/sync/take": self.post_sync_take,
@@ -614,11 +625,12 @@ class Review:
             self.wake.wait(BACKUP_EVERY_S)
             self.wake.clear()
 
-    def hosting(self, every: bool = False) -> None:
-        """This match put online, or with `every` all the matches online, rebuilt then uploaded at once."""
+    def hosting(self, every: bool = False, lang: str = "fr") -> None:
+        """This match put online, or with `every` all the matches online, rebuilt then uploaded at once, a first upload's films
+        made in `lang`."""
         match = self.match
         try:
-            target = ["--all", str(match.parent)] if every else ["--host", str(match), "--video", str(self.video), "--court", str(self.court)]
+            target = ["--all", str(match.parent), "--lang", lang] if every else ["--host", str(match), "--video", str(self.video), "--court", str(self.court)]
             done = [m for m, *_ in matches.online(match.parent)] if every else [match]
             # Those newer on the server are left as they are online (`matches.main`).
             newer = sync.behind(done)
@@ -645,16 +657,17 @@ class Review:
             # The answers stay applied: only the hosted page is behind.
             self.online.update(at=time.strftime("%H:%M"), day=None, error=str(error) or type(error).__name__)
 
-    def filming(self, kind: str, names: list[str] | None = None, strict: bool = False) -> None:
-        """The films of `kind` made (`film.build`), a failure kept for the page; raised too with `strict`."""
+    def filming(self, kind: str, lang: str, names: list[str] | None = None, ends: bool = False) -> None:
+        """The films of `kind` made in `lang` (`film.build`), a failure kept for the page: the run goes on with those made.
+        Stopped by the owner (`post_stop`), those made are kept too, and with `ends` the run ends there."""
         try:
-            film.build(self.match, self.video, self.court, self.staged, names, kind, self.shared)
+            film.build(self.match, self.video, self.court, self.staged, names, kind, self.shared, self.stopping, lang)
             self.films_error = None
         except Exception as error:  # noqa: BLE001
             # The films made are kept: the next press makes those left.
             self.films_error = str(error) or type(error).__name__
-            if strict:
-                raise
+        if ends and self.stopping.is_set():
+            raise Stopped
 
     def page_mark(self) -> int | None:
         """When the review's page was last written."""
@@ -758,13 +771,18 @@ class Review:
             with awake.held():
                 for k, (name, work) in enumerate(steps):
                     progress.update(done=k, since=time.time(), stage=None, own=None, passed=0.0)
+                    self.stopping.clear()
                     try:
                         work()
+                    except Stopped:
+                        break
                     except Exception as error:
                         self.failure.update(step=name, error=repr(error))
                         raise
                     self.staged(None)
-                    self.took[name] = time.time() - progress["since"]
+                    # A step stopped short says nothing of how long it takes.
+                    if not self.stopping.is_set():
+                        self.took[name] = time.time() - progress["since"]
                     files.write_text(self.match / TIMINGS, json.dumps(self.took, indent=1) + "\n")
         finally:
             progress.clear()
@@ -805,7 +823,8 @@ class Review:
         now, step = time.time(), progress["steps"][progress["done"]]
         if progress.get("stage"):
             key = f"{step}:{progress['stage']}"
-            self.took[key] = now - progress["stage_since"]
+            if not self.stopping.is_set():
+                self.took[key] = now - progress["stage_since"]
             progress["passed"] = progress.get("passed", 0.0) + progress["weights"].get(key, 0.0)
         progress.update(stage=name, stage_since=now, own=None)
 
@@ -925,8 +944,9 @@ class Review:
         return reply(body)
 
     def get_progress(self, q: dict) -> Reply:
+        """Where the run stands, and whether its step can be stopped (`stops`)."""
         now = dict(self.progress)
-        return reply(eta(now, self.took, time.time()) if now else {})
+        return reply({**eta(now, self.took, time.time()), "stops": now["steps"][now["done"]] in STOPPABLE} if now else {})
 
     def get_more(self, q: dict) -> Reply:
         team, number = int(q["team"][0]), int(q["identity"][0])
@@ -991,6 +1011,13 @@ class Review:
 
     def post_failure(self, body: dict) -> Reply:
         self.failure.clear()
+        return reply({})
+
+    def post_stop(self, body: dict) -> Reply:
+        """The running step stopped, when it can be (STOPPABLE): its work stops, what it made is kept."""
+        now = dict(self.progress)
+        if now and now["steps"][now["done"]] in STOPPABLE:
+            self.stopping.set()
         return reply({})
 
     def post_backup(self, body: dict) -> Reply:
@@ -1286,7 +1313,8 @@ class Review:
         copies = [("copies", lambda: matches.add_copies(match, video, self.shared, remake))] if needed else []
         # A first upload with the video takes the players' films and the highlights, those not made yet.
         stale = film.status(match) if matches.first_with_video(match, config) else {}
-        films = [(step, lambda kind=kind: self.filming(kind, strict=True)) for step, kind in (("films", "players"), ("highlights", "highlights")) if stale.get(kind, {}).get("stale")]
+        lang = app.language(body)
+        films = [(step, lambda kind=kind: self.filming(kind, lang, ends=True)) for step, kind in (("films", "players"), ("highlights", "highlights")) if stale.get(kind, {}).get("stale")]
         self.run_steps([*copies, *films, *(self.pages() if films else []), ("hosting", self.hosting)])
         return self.answered(e.log)
 
@@ -1295,7 +1323,7 @@ class Review:
             return NOT_ONLINE
         # As each match's own upload: the video copies missing or at a former height made first.
         copies = [("copies", lambda m=m, v=v: matches.add_copies(m, v, self.shared)) for m, v, _, c in matches.online(self.match.parent) if c["video"] and v.exists() and matches.copies_missing(c)]
-        self.run_steps([*copies, ("hostingAll", lambda: self.hosting(every=True))])
+        self.run_steps([*copies, ("hostingAll", lambda: self.hosting(every=True, lang=app.language(body)))])
         return self.answered(e.log)
 
     def post_films(self, e: Edit, body: dict) -> Reply:
@@ -1303,7 +1331,7 @@ class Review:
         path = e.path
         names = [str(body["name"])] if path == "/film" else None
         step, kind = ("highlights", "highlights") if path == "/highlights" else (path[1:], "players")
-        self.run_steps([(step, lambda: self.filming(kind, names)), *self.pages()])
+        self.run_steps([(step, lambda: self.filming(kind, app.language(body), names)), *self.pages()])
         return self.answered(e.log)
 
     def post_sets(self, e: Edit, body: dict) -> Reply:

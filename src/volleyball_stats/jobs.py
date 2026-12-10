@@ -187,18 +187,49 @@ def tell(share: float) -> None:
         print(f"\r{percent}", end="\n" if share >= 1 else "", flush=True)
 
 
-def follow(command: list[str], share: Share, **options) -> None:
-    """Runs `command` (`options` as Popen's), its shares told (`tell`) passed to `share`, its other lines through;
-    CalledProcessError when it fails, as `subprocess.run(check=True)`."""
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, text=True, bufsize=1, **options)
-    assert process.stdout is not None
+class Failed(subprocess.CalledProcessError):
+    """A command that failed, said by its own last words (`error_of`) when it had any, not by its command line."""
+
+    def __str__(self) -> str:
+        return error_of(self.stderr or "") or super().__str__()
+
+
+# How many of a command's last lines of errors are kept to say why it failed.
+KEPT_LINES = 40
+
+
+def follow(command: list[str], share: Share, stopped: threading.Event | None = None, **options) -> None:
+    """Runs `command` (`options` as Popen's), its shares told (`tell`) passed to `share`, its other lines and its errors
+    through; `Failed` when it fails, unless `stopped` was set, which ends it."""
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", bufsize=1, **options)
+    assert process.stdout is not None and process.stderr is not None
+    said: list[str] = []
+
+    def errors() -> None:
+        # Read apart, else a full pipe of errors would stop the command.
+        for line in process.stderr:
+            sys.stderr.write(line)
+            said[:] = [*said[-KEPT_LINES + 1 :], line]
+
+    def watch() -> None:
+        while process.poll() is None:
+            if stopped.wait(0.2):
+                process.terminate()
+                return
+
+    reader = threading.Thread(target=errors, daemon=True)
+    reader.start()
+    if stopped is not None:
+        threading.Thread(target=watch, daemon=True).start()
     for line in process.stdout:
         if line.startswith(PROGRESS):
             share(float(line.removeprefix(PROGRESS).split()[0]))
         else:
             sys.stdout.write(line)
-    if process.wait():
-        raise subprocess.CalledProcessError(process.returncode, command)
+    code = process.wait()
+    reader.join()
+    if code and not (stopped is not None and stopped.is_set()):
+        raise Failed(code, command, stderr="".join(said))
 
 
 def ffmpeg(command: list[str], seconds: float, share: Share) -> subprocess.CompletedProcess:

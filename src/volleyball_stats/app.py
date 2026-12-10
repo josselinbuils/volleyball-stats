@@ -981,6 +981,12 @@ def export_state(listed: list[dict]) -> dict:
     }
 
 
+def language(body: dict) -> str:
+    """The language the page is shown in, as its request says (`lang`): French when it says none."""
+    lang = body.get("lang")
+    return lang if isinstance(lang, str) and re.fullmatch(r"[a-z]{2}", lang) else "fr"
+
+
 def export(names: list[str], listed: list[dict], folder: str | None = None) -> None:
     """Starts zipping the matches `names` of `listed` (matches.export) in `folder`, named in the page's language; LookupError
     for a match it cannot take, ValueError for a folder no plain name."""
@@ -1325,7 +1331,8 @@ def handle(
                     matches.set_password(OUTPUTS, body.get("password"))
                 server.first_upload(OUTPUTS, first, body.get("video"))
             only = [arg for name in picked or [] for arg in ("--only", name)]
-            jobs.start(OUTPUTS, HOSTING, HOSTING, [(HOSTING, ["volleyball_stats.matches", "--all", str(MATCHES), *only])])
+            # A first upload's films are made in the page's language.
+            jobs.start(OUTPUTS, HOSTING, HOSTING, [(HOSTING, ["volleyball_stats.matches", "--all", str(MATCHES), *only, "--lang", language(body)])])
             return reply(server_state())
         if route.startswith("server/password"):
             from volleyball_stats import matches

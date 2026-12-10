@@ -19,7 +19,7 @@ import { strengths, toWorkOn } from '@/components/Stats/helpers/strengths';
 import { lines, type Stat } from '@/components/Stats/helpers/stats';
 import { InsightChip } from '@/components/Stats/StatsTable';
 import { highlights, measures, tops } from '@/components/MyMatch/helpers/myMatch';
-import { Film } from '@/components/MyMatch/Film';
+import { Film } from '@/components/Film';
 import { MyLink } from '@/components/MyMatch/MyLink';
 import { SeasonLink } from '@/components/MyMatch/SeasonLink';
 import { PlayerCard, type CardRow } from '@/components/MyMatch/PlayerCard';
@@ -126,7 +126,7 @@ function Player({ player }: { player: string }) {
           <div className="flex flex-wrap gap-2">
             <Replay picked={line.stats.touches} title={title} label={t('myMatch.replayAll', { count: line.stats.touches.length })} primary />
             {line.stats.points.length > 0 && <Replay picked={line.stats.points} title={title} label={t('myMatch.replayPoints', { count: line.stats.points.length })} />}
-            <Film key={player} name={match.people[line.id]?.name ?? undefined} team={match.people[line.id]?.team} label={t('myMatch.film.watch')} />
+            <Film key={player} name={match.people[line.id]?.name ?? undefined} team={match.people[line.id]?.team} label={t('myMatch.film')} />
             <SeasonLink player={player} team={teams?.[g - 1]?.name} />
             <MyLink player={player} />
           </div>

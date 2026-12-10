@@ -357,6 +357,9 @@ export async function readBehind(): Promise<number> {
   }
 }
 
+/** The requests that may make films: made for the viewers, in the language the page is shown in. */
+const FILMING: readonly string[] = ['films', 'film', 'highlights', 'host', 'hostAll'];
+
 export async function post(
   path:
     | 'answer'
@@ -386,11 +389,12 @@ export async function post(
     | 'photo'
     | 'look'
     | 'failure'
+    | 'stop'
     | 'sync/take'
     | 'sync/keep',
   body: object = {},
 ): Promise<Saved> {
-  const text = JSON.stringify(path === 'answer' && 'changes' in body && seen ? { ...body, seen } : body);
+  const text = JSON.stringify(path === 'answer' && 'changes' in body && seen ? { ...body, seen } : FILMING.includes(path) ? { ...body, lang: i18n.language } : body);
   // An answer sent as the page goes (a reload, the window closed) still lands: `keepalive` takes up to 64 kB.
   const keepalive = (path === 'answer' || path === 'comment') && text.length < 60_000;
   // No answer at all (the server stopped): said so.

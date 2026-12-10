@@ -11,7 +11,7 @@ import { groupName, match, contacts as allContacts, playerLabel, playerMark, tea
 import { usePlayer } from '@/lib/player';
 import { contactClips } from '@/lib/playlist';
 import { cardPicture, SHIELD } from '@/components/Stats/helpers/cardPicture';
-import { fileName, saveFile } from '@/components/MyMatch/helpers/saveFile';
+import { fileName, saveFile } from '@/helpers/saveFile';
 import type { Best } from '@/components/Stats/helpers/best';
 import type { Stat } from '@/components/Stats/helpers/stats';
 import { GOLD_CSS, Mvp } from '@/components/Stats/Mvp';
@@ -81,7 +81,7 @@ export function PlayerCard({ row: r, g, mvp }: CardProps) {
       cardPicture(card.current, colour).toBlob((blob) => blob && then(blob));
     }
   };
-  const save = (blob: Blob) => saveFile(new File([blob], `carte-${fileName(cardName(t, r.key))}.png`, { type: 'image/png' }));
+  const save = (blob: Blob) => void saveFile(new File([blob], `carte-${fileName(cardName(t, r.key))}.png`, { type: 'image/png' }));
   // The clipboard takes the picture still being drawn, within the click; refused (no permission), the card is saved instead.
   const copy = () =>
     void navigator.clipboard

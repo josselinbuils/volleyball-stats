@@ -1183,6 +1183,7 @@ def main() -> None:
     parser.add_argument("--all", type=Path, help="Rebuild every match of this folder whose page is online (outputs/matches), then upload them at once")
     parser.add_argument("--only", action="append", default=[], metavar="MATCH", help="With --all, only this match (its folder's name), online or its first upload's choice made, again for each")
     parser.add_argument("--code", action="store_true", help="With --all, the pages' code put online even with no match to rebuild")
+    parser.add_argument("--lang", default="fr", help="With --all, the language of the films a first upload makes, one of the page's (default: fr)")
     parser.add_argument("--video", type=Path)
     parser.add_argument("--court", type=Path)
     parser.add_argument("--theme", default=CLUB, help=f"Club theme: {CLUB} (the app's), one of branding/NAME/brand.json ({', '.join(themes)}) or none (default: {CLUB})")
@@ -1244,7 +1245,11 @@ def main() -> None:
             for match, video, court, _ in found:
                 if match.name in filmed:
                     told.start(f"films:{match.name}")
-                    film.build(match, video, court, share=told.share_of_stage)
+                    try:
+                        film.build(match, video, court, share=told.share_of_stage, lang=args.lang)
+                    except Exception as error:  # noqa: BLE001
+                        # The match goes online with the films made: its review makes those left.
+                        print(f"{match.name}: films not made: {error}", flush=True)
             told.start("mirror")
             from volleyball_stats import hosted
 

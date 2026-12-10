@@ -52,6 +52,17 @@ class TestBallPath:
 
         assert 129 in path and 145 not in path
 
+    def test_follows_a_fast_ball_filmed_at_half_the_rate(self, monkeypatch):
+        # 80 pixels a frame at 50 frames a second, 160 at 25: farther than a ball goes between two frames at 50.
+        truth = self.flight(100, 40, 300, 900, 80, -10)
+        slow = {q // 2: p for q, p in truth.items() if q % 2 == 0}
+        assert ball_path.rally_path(slow, [50], 45, 85) == {}
+        monkeypatch.setattr(ball_path, "FPS", 25.0)
+
+        path = ball_path.rally_path(slow, [50], 45, 85)
+
+        assert all(math.hypot(path[q][0] - truth[2 * q][0], path[q][1] - truth[2 * q][1]) < 6 for q in range(50, 70))
+
     def test_ends_where_the_ball_is_lost_after_the_last_touch(self):
         ball = {**self.flight(100, 20, 500, 300, 10, 5), **self.flight(150, 20, 700, 1100, -10, -5)}
         assert max(ball_path.rally_path(ball, [100], 90, 175)) == 119
@@ -104,15 +115,63 @@ def test_the_decoder_reads_the_frame_asked_when_the_container_starts_before_the_
         assert int(np.argmin([np.abs(p.astype(int) - picture).mean() for p in whole])) == frame
 
 
-def small_video(path, count=30):
+def small_video(path, count=30, rate=50):
     raw = path.with_suffix(".raw.mp4")
-    writer = cv2.VideoWriter(str(raw), cv2.VideoWriter_fourcc(*"mp4v"), 50, (64, 48))
+    writer = cv2.VideoWriter(str(raw), cv2.VideoWriter_fourcc(*"mp4v"), rate, (64, 48))
     rng = np.random.default_rng(1)
     for _ in range(count):
         writer.write(cv2.GaussianBlur(rng.integers(0, 255, (48, 64, 3), np.uint8), (5, 5), 0))
     writer.release()
     subprocess.run(["ffmpeg", "-v", "error", "-i", str(raw), "-c:v", "libx264", "-crf", "0", "-pix_fmt", "yuv420p", str(path)], check=True)
     return path
+
+
+class TestSource:
+    @pytest.fixture(autouse=True)
+    def restored(self, monkeypatch):
+        """The films' picture and rate put back once the test has set them."""
+        for name in ("SOURCE_W", "SCALE", "FPS"):
+            monkeypatch.setattr(ball_path, name, getattr(ball_path, name))
+
+    def test_a_video_of_another_size_is_read_as_the_films_picture(self, tmp_path):
+        video = small_video(tmp_path / "m.mp4", rate=30)
+
+        ball_path.use_video(video)
+
+        assert (ball_path.SOURCE_W, ball_path.SCALE, ball_path.FPS) == (2880, 45.0, 30.0)
+        assert [p.shape for p in ball_path.pictures(video, ball_path.frame_times(video), 10, 2)] == [(2160, 2880, 3)] * 2
+
+    def test_the_rate_is_the_one_the_stream_names_when_its_frames_keep_it_else_their_average(self, tmp_path, monkeypatch):
+        named = iter(["50/1", "30000/1001", "90000/1", "0/0", ""])
+        monkeypatch.setattr(ball_path.decode, "probe", lambda video, *args: next(named))
+        rates = []
+        for average in (49.99957, 29.97, 29.4, 25.0, 25.0):
+            monkeypatch.setattr(ball_path.decode, "fps", lambda video, average=average: average)
+            rates.append(ball_path.rate(tmp_path / "v.mp4"))
+
+        assert rates == [50.0, pytest.approx(30000 / 1001), 29.4, 25.0, 25.0]
+
+    def test_counts_of_frames_and_moves_per_frame_follow_the_rate(self, monkeypatch):
+        assert (ball_path.at_rate(20), ball_path.per_frame(110.0)) == (20, 110.0)
+        monkeypatch.setattr(ball_path, "FPS", 30.0)
+        assert (ball_path.at_rate(20), ball_path.at_rate(1), ball_path.per_frame(110.0)) == (12, 1, pytest.approx(183.33, abs=0.01))
+
+    def test_the_first_pass_and_the_court_come_in_the_films_picture(self, tmp_path, monkeypatch):
+        from volleyball_stats.court import Calibration, pinhole
+
+        (tmp_path / "ball.csv").write_text("frame,visible,x,y\n1,1,100,50\n2,0,,\n", encoding="utf-8")
+        homography = np.array([[60.0, 4.0, 640.0], [2.0, 30.0, 400.0], [0.0, 0.01, 1.0]])
+        lens = {"model": "standard", "K": [[900.0, 0.0, 640.0], [0.0, 900.0, 360.0], [0.0, 0.0, 1.0]], "D": [-0.2, 0.05, 0.0, 0.0, 0.0]}
+        points = np.array([[0.0, 0.0], [9.0, 4.5], [-9.0, -4.5]])
+        for fitted in (Calibration(homography, lens, size=[1280, 720]), Calibration(homography, size=[1280, 720])):
+            fitted.save(tmp_path / "court.json")
+            monkeypatch.setattr(ball_path, "SCALE", 3.0)
+            monkeypatch.setattr(ball_path, "SOURCE_W", 3840)
+
+            assert ball_path.detections(tmp_path) == {1: (300.0, 150.0)}
+            scaled = ball_path.calibration(tmp_path / "court.json")
+            assert scaled.to_image(points) == pytest.approx(3 * fitted.with_lens((1280, 720)).to_image(points), abs=1e-6)
+            assert scaled.size == [3840, 2160] and scaled.lens["K"][0][2] == pytest.approx(3 * (lens if fitted.lens else pinhole(homography, (1280, 720)))["K"][0][2])
 
 
 class TestPictures:

@@ -426,3 +426,60 @@ def test_an_apply_gives_the_names_proposed_its_page_showed_but_on_a_card_named_s
     ])
     assert given == [{"team": 2, "identity": 1, "name": "Sylvain", "jersey": 30}]
     assert [json.loads(line)["card"] for line in (tmp_path / "review_time.jsonl").read_text().splitlines()] == ["2:1"]
+
+
+class TestFilmRuns:
+    @staticmethod
+    def review(tmp_path, monkeypatch):
+        """A review's runs alone, their films faked (`build`, given what `film.build` takes)."""
+        from contextlib import nullcontext
+
+        r = review_server.Review.__new__(review_server.Review)
+        r.match, r.video, r.court = tmp_path, tmp_path / "v.mp4", tmp_path / "c.json"
+        r.progress, r.failure, r.took, r.at_start, r.acting = {}, {}, {}, {"data": None, "action": None}, None
+        r.stopping, r.films_error = threading.Event(), None
+        r.review_data = lambda: {}
+        monkeypatch.setattr(review_server.awake, "held", nullcontext)
+        return r
+
+    def test_a_film_that_fails_is_said_on_the_page_and_the_run_goes_on(self, tmp_path, monkeypatch):
+        r, asked, done = self.review(tmp_path, monkeypatch), [], []
+
+        def build(*args):
+            asked.append(args[4:])
+            raise RuntimeError("ffmpeg: no such encoder")
+
+        monkeypatch.setattr(review_server.film, "build", build)
+
+        r.run_steps([("film", lambda: r.filming("players", "en", ["Ana"])), ("page", lambda: done.append("page"))])
+
+        assert asked == [(["Ana"], "players", r.shared, r.stopping, "en")]
+        assert (done, r.films_error, r.failure, r.progress) == (["page"], "ffmpeg: no such encoder", {}, {})
+
+    def test_stopped_the_films_made_are_kept_and_an_upload_ends_there(self, tmp_path, monkeypatch):
+        r, done, seen = self.review(tmp_path, monkeypatch), [], []
+
+        def build(*args):
+            seen.append(json.loads(r.get_progress({}).body)["stops"])
+            r.post_stop({})
+
+        monkeypatch.setattr(review_server.film, "build", build)
+
+        r.run_steps([("films", lambda: r.filming("players", "fr")), ("page", lambda: done.append("page"))])
+        assert (done, seen, r.films_error, "films" in r.took, "page" in r.took) == (["page"], [True], None, False, True)
+
+        r.run_steps([("films", lambda: r.filming("players", "fr", ends=True)), ("hosting", lambda: done.append("hosting"))])
+        assert (done, r.failure, r.progress, "films" in r.took) == (["page"], {}, {}, False)
+
+    def test_only_a_step_making_films_stops(self, tmp_path, monkeypatch):
+        r, seen = self.review(tmp_path, monkeypatch), []
+
+        def apply():
+            seen.append(json.loads(r.get_progress({}).body)["stops"])
+            r.post_stop({})
+            seen.append(r.stopping.is_set())
+
+        r.run_steps([("pipeline", apply)])
+        r.post_stop({})
+
+        assert seen == [False, False] and not r.stopping.is_set() and "pipeline" in r.took

@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 
 import pytest
@@ -261,6 +262,21 @@ class TestCounting:
         assert told == [0.25, 1.0] and capsys.readouterr().out == "hello\n"
         with pytest.raises(subprocess.CalledProcessError):
             jobs.follow([sys.executable, "-c", "raise SystemExit(3)"], told.append)
+
+    def test_a_child_that_fails_is_said_by_its_own_last_words(self, capsys):
+        with pytest.raises(jobs.Failed) as caught:
+            jobs.follow([sys.executable, "-c", "import sys; print('first', file=sys.stderr); raise RuntimeError('ffmpeg: no such encoder')"], lambda share: None)
+
+        assert str(caught.value) == "RuntimeError: ffmpeg: no such encoder"
+        assert "first" in capsys.readouterr().err
+
+    def test_stopped_a_child_ends_and_nothing_fails(self):
+        stopped, started = threading.Event(), time.monotonic()
+        threading.Timer(0.3, stopped.set).start()
+
+        jobs.follow([sys.executable, "-c", "import time; time.sleep(60)"], lambda share: None, stopped)
+
+        assert time.monotonic() - started < 30
 
     def test_tells_ffmpeg_s_share_from_the_time_it_wrote(self, tmp_path):
         told = []

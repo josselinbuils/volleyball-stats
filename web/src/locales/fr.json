@@ -427,7 +427,7 @@
         "favicon": "icône"
       },
       "films": {
-        "*": "résumé"
+        "*": "highlights"
       },
       "code": {
         "page": "page du match",
@@ -1470,6 +1470,25 @@
     "sideLine": "Ligne de côté"
   },
   "videoOverlay": "Vidéo augmentée",
+  "film": {
+    "save": "Enregistrer",
+    "close": "Fermer",
+    "of": "Le match de",
+    "ofVowel": "Le match d'",
+    "point": "Point !",
+    "pointLabel": "Point",
+    "pointOf": "sur {{n}}",
+    "rally": "Échange",
+    "touches": "touches",
+    "sets": "Sets",
+    "longest": "Échange le plus long",
+    "fastestServe": "Service le plus rapide",
+    "fastestAttack": "Attaque la plus rapide",
+    "points": "Points",
+    "touched": "Ballons touchés",
+    "months": "janvier février mars avril mai juin juillet août septembre octobre novembre décembre",
+    "decimal": ","
+  },
   "story": {
     "film": "Highlights",
     "title": "L'histoire du match",
@@ -1507,10 +1526,7 @@
     "nobody": "Personne"
   },
   "myMatch": {
-    "film": {
-      "watch": "Voir mon film",
-      "save": "Enregistrer le film"
-    },
+    "film": "Mon match en vidéo",
     "link": "Copier mon lien",
     "title": "Mon match",
     "caption": "Choisissez votre nom pour voir votre match. Votre choix reste sur cet appareil.",

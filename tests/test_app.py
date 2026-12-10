@@ -311,6 +311,9 @@ class TestApp:
         (folder / placement.VERDICT).write_text(json.dumps({"found": True, "ok": True}), encoding="utf-8")
         assert app.placement_state()["verdict"] == {"found": True, "ok": True} and not app.placement_state()["court"]
 
+    def test_the_pages_language_is_one_it_names_else_french(self):
+        assert [app.language(body) for body in ({"lang": "en"}, {}, {"lang": "../en"}, {"lang": 3}, {"lang": "--code"})] == ["en", "fr", "fr", "fr", "fr"]
+
     def test_exports_only_the_matches_ready(self, place, monkeypatch):
         started = []
         monkeypatch.setattr(app.jobs, "start", lambda outputs, job_id, kind, steps: started.append(steps[0][1]))
@@ -340,15 +343,15 @@ class TestApp:
         monkeypatch.setattr(app.server, "first_upload", lambda outputs, names, video: first.append((names, video)))
         matches = str(place / "outputs" / "matches")
         assert app.handle("POST", "/app/server/host", "", {}, list)[2] == 200
-        assert started[-1] == ["volleyball_stats.matches", "--all", matches]
-        assert app.handle("POST", "/app/server/host", "", {"matches": ["two"]}, list)[2] == 200
-        assert started[-1] == ["volleyball_stats.matches", "--all", matches, "--only", "two"]
+        assert started[-1] == ["volleyball_stats.matches", "--all", matches, "--lang", "fr"]
+        assert app.handle("POST", "/app/server/host", "", {"matches": ["two"], "lang": "en"}, list)[2] == 200
+        assert started[-1] == ["volleyball_stats.matches", "--all", matches, "--only", "two", "--lang", "en"]
         for wrong in (["three"], [], "two"):
             assert app.handle("POST", "/app/server/host", "", {"matches": wrong}, list)[2] == 400
         assert len(started) == 2 and not first
         # A match not online yet: its first upload's choice made, the videos' password chosen with the first video.
         assert app.handle("POST", "/app/server/host", "", {"matches": ["new", "one"], "video": False}, list)[2] == 200
-        assert first == [(["new"], False)] and started[-1][-4:] == ["--only", "new", "--only", "one"]
+        assert first == [(["new"], False)] and started[-1][-6:-2] == ["--only", "new", "--only", "one"]
         chosen = []
         from volleyball_stats import matches as app_matches
 

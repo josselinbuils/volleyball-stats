@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, CircleOff, CirclePause, HelpCircle, Keyboard, ListChecks, LoaderCircle, Maximize, Minimize, PenLine, Scissors, Undo2, UserX, Users } from 'lucide-react';
+import { Check, CircleOff, CirclePause, HelpCircle, Keyboard, ListChecks, LoaderCircle, Maximize, Minimize, PenLine, Scissors, Square, Undo2, UserX, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { explain, type Explained } from '@/lib/errors';
@@ -452,6 +452,18 @@ export function Review({
     }
   };
 
+  // The run's step the owner stops: what it made is kept.
+  const [stopped, setStopped] = useState<string | null>(null);
+  const stop = async (step: string) => {
+    setStopped(step);
+    try {
+      await post('stop');
+    } catch (thrown) {
+      setStopped(null);
+      setError(why(thrown));
+    }
+  };
+
   const { update, updateError, setUpdateError, follow: followUpdate } = useAppUpdate(updating, setBusy);
   const startOne = async () => {
     if (!(await mayLeave())) {
@@ -761,20 +773,28 @@ export function Review({
           }}
         />
         {progress && (
-          <JobProgress
-            label={t('review.applying')}
-            fraction={progress.fraction}
-            step={t('review.stepOf', { n: progress.n, of: progress.of })}
-            part={progress.part}
-            left={progress.left}
-            elapsed={progress.elapsed}
-            late={progress.late}
-            task="review"
-            className="px-1"
-          >
-            {t(`review.step.${progress.step}`)}
-            {progress.stage && ` · ${t(`review.stage.${progress.stage}`, { defaultValue: progress.stage })}`}
-          </JobProgress>
+          <div className="flex items-end gap-3 px-1">
+            <JobProgress
+              label={t('review.applying')}
+              fraction={progress.fraction}
+              step={t('review.stepOf', { n: progress.n, of: progress.of })}
+              part={progress.part}
+              left={progress.left}
+              elapsed={progress.elapsed}
+              late={progress.late}
+              task="review"
+              className="min-w-0 flex-1"
+            >
+              {t(`review.step.${progress.step}`)}
+              {progress.stage && ` · ${t(`review.stage.${progress.stage}`, { defaultValue: progress.stage })}`}
+            </JobProgress>
+            {progress.stops && (
+              <Button variant="outline" size="sm" busy={stopped === progress.step} onClick={() => void stop(progress.step)}>
+                <Square aria-hidden />
+                {t('app.stop')}
+              </Button>
+            )}
+          </div>
         )}
         {update && <UpdateProgress job={update} className="px-1" />}
         {updateError && <ErrorNote {...updateError} className="px-1" />}

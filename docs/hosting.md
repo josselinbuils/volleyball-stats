@@ -325,10 +325,28 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
 
 ## Films and voice
 
-- The players' films and the match's summary (`film.py`, real footage): the review's "Créer N films de joueurs" and "Créer
+- The players' films ("Le match de NAME", "Mon match en vidéo" on the page) and the match's highlights ("Highlights"
+  everywhere, `highlights.mp4`) (`film.py`, real footage): the review's "Créer N films de joueurs" and "Créer
   les highlights" each make those of their kind whose `plan` changed, never an apply; a player's card in "Noms" makes
   their film alone when it is out of date (a rename, `/film`). A match's first upload with the video makes those missing.
-  `uv run python -m volleyball_stats.film outputs/matches/MATCH --video VIDEO --court COURT [--names A,B]` does the same.
+  `uv run python -m volleyball_stats.film outputs/matches/MATCH --video VIDEO --court COURT [--names A,B] [--lang en]` does the same.
+- A video of any size and rate (10 Dec; 4K at 50 frames a second was assumed): the films work on a picture 2160 tall,
+  the video's frames, its first pass's detections and its calibration brought to it (`ball_path.use_video`, `SCALE`), at
+  the rate the video's stream names (`ball_path.rate`: 50 for the Osmo, whose films stay frame for frame what they
+  were), the frame counts and moves per frame tuned at 50 scaled to it (`at_rate`, `per_frame`).
+- Their words in the language the app shows when they are made (the owner, 10 Dec; no question asked): the page sends it
+  with the requests that may make films (`lang`: `lib/review.ts` `FILMING`, the Site tab's upload; `app.language`,
+  `matches --lang`), `film.locale` reads the page's own texts (`film`, `overlay`, `actions` in `web/src/locales/`). A
+  film made keeps its language until made again; the voice speaks French only (`voice.py`), so a film in another
+  language has none.
+- "Arrêter" beside the review's bar stops a films step (`/stop`, `STOPPABLE`; `jobs.follow` ends its children): the
+  films made are kept, the page is built with them, and an upload ends there. A film that fails stops nothing: the others
+  are made, the upload goes on with them, and the review says so with ffmpeg's own last words (`filmsError`;
+  `jobs.Failed`, `film.ffmpeg`), never its command; in an upload of every match it is a line of the job's log. A film
+  made under a former file name stays shown until made again.
+- On the page (`components/Film.tsx`): the film opens under its button at the phone's width (upright, at most 80% of
+  the screen's height; the highlights 16/9), "Fermer" closes it, "Enregistrer" hands it to the phone's share sheet, else
+  downloads it, as `NAME-MATCH.mp4` (`helpers/saveFile.ts`).
   A clip whose point ends on a close call (`film.line_call`, the page's rule) is followed by its bounce again at 0.3 times
   the speed (3.3 s), still and pushing in on it, with the page's "Dedans" / "Dehors" card (`Maker.call_card`).
 - Only behind the page's password (the owner's rule): `web.copy_films` puts them only beside a page with the video, and

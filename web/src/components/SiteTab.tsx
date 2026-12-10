@@ -135,7 +135,7 @@ function Status({ ok, alert = !ok, children }: { ok: boolean; alert?: boolean; c
 /** The "Site" tab of the review's list: the hosting server, the matches online, the videos' password and links, the export and the
  * backups. */
 export function SiteTab() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const f = useFormat();
   const [state, setState] = useState<ServerState | null>(null);
   // Whether this page runs on the app's computer, which alone sees the videos' password.
@@ -317,7 +317,8 @@ export function SiteTab() {
   };
   const start = (key: 'host' | 'backup' | 'verify', choice?: HostBody) =>
     run(key, async () => {
-      const body = key !== 'host' ? {} : chosen.length ? { matches: chosen, ...choice } : { code: true };
+      // A first upload's films are made in the page's language.
+      const body = key !== 'host' ? {} : chosen.length ? { matches: chosen, ...choice, lang: i18n.language } : { code: true };
       const show = newer();
       const r = await call<ServerState>(`server/${key}`, body);
       if (r.ok) {

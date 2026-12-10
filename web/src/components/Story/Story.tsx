@@ -11,7 +11,7 @@ import { targets } from '@/helpers/plays';
 import { usePlayer } from '@/lib/player';
 import { rallyClips } from '@/lib/playlist';
 import { useSet } from '@/lib/sets';
-import { Film } from '@/components/MyMatch/Film';
+import { Film } from '@/components/Film';
 import { Curve } from '@/components/Story/Curve';
 import { momentText } from '@/components/Story/helpers/momentText';
 import { story, type Moment } from '@/components/Story/helpers/story';

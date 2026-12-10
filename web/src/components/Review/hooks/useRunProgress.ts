@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { readFailure, type Failure } from '@/lib/review';
 
-/** Where the server's run stands: its step (and the pipeline's stage), which of how many, the time spent and left, and
- * whether it takes longer than last time. */
-export type RunProgress = { fraction: number; part: number | null; step: string; stage: string | null; n: number; of: number; elapsed: number; left: number; late: boolean };
+/** Where the server's run stands: its step (and the pipeline's stage), which of how many, the time spent and left,
+ * whether it takes longer than last time, and whether its step can be stopped (`stops`). */
+export type RunProgress = { fraction: number; part: number | null; step: string; stage: string | null; n: number; of: number; elapsed: number; left: number; late: boolean; stops: boolean };
 
 /** Whether the server runs a step now (false when it does not answer). */
 export async function runGoing(): Promise<boolean> {
@@ -36,6 +36,7 @@ export function useRunProgress(running: string | undefined, onFailed: (failure: 
           late: boolean;
           part?: number | null;
           fraction: number;
+          stops?: boolean;
         };
         if (stopped) {
           return;
@@ -51,6 +52,7 @@ export function useRunProgress(running: string | undefined, onFailed: (failure: 
             elapsed: p.elapsed,
             left: p.left,
             late: p.late,
+            stops: !!p.stops,
           });
         } else {
           ended?.();
