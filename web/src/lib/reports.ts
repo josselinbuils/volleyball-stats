@@ -60,3 +60,21 @@ export function useReports(): MatchReports[] | null {
   }, []);
   return found;
 }
+
+/** In a review: how many reports came on its match since the page loaded (`shown`: the keys of those it shows) and how
+ * many the other matches have left; none until the server names the match open. */
+export function useReviewReports(shown: Set<string>): { fresh: number; elsewhere: number } {
+  const found = useReports();
+  const [current, setCurrent] = useState<string | null>(null);
+  useEffect(() => {
+    void fetch('/current')
+      .then((r) => r.json() as Promise<{ name: string | null }>)
+      .then((r) => setCurrent(r.name))
+      .catch(() => undefined);
+  }, []);
+  const listed = current === null ? [] : (found ?? []);
+  return {
+    fresh: listed.find((m) => m.name === current)?.keys.filter((k) => !shown.has(k)).length ?? 0,
+    elsewhere: listed.filter((m) => m.name !== current).reduce((sum, m) => sum + m.keys.length, 0),
+  };
+}

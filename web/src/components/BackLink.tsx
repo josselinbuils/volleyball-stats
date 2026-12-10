@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-/** The way back to the page above this one, at its top: the app's window has no back button. */
-export function BackLink({ href, label, className }: { href: string; label: string; className?: string }) {
+/** The way back to the page above this one, at its top: the app's window has no back button. `children`: what waits there. */
+export function BackLink({ href, label, className, children }: { href: string; label: string; className?: string; children?: ReactNode }) {
   return (
     <a
       href={href}
@@ -13,6 +14,7 @@ export function BackLink({ href, label, className }: { href: string; label: stri
     >
       <ArrowLeft aria-hidden className="size-4 shrink-0" />
       {label}
+      {children}
     </a>
   );
 }

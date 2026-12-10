@@ -10,7 +10,7 @@ import type { Span } from '@/components/Review/helpers/report';
 import { isTouch, labelled, noBall } from '@/helpers/contacts';
 import type { ReportChanges, Timeout } from '@/lib/review';
 import { tickStep, zoomed } from '@/components/Review/helpers/timeline';
-import { Tip } from '@/components/Tip';
+import { Hint, Tip } from '@/components/Tip';
 
 /** Goes to the next rally to check. */
 export const NEXT_KEY = 't';
@@ -167,6 +167,7 @@ export function MatchTimeline({
             </Button>
           </Tip>
         </div>
+        <Hint label={t('review.matchIntro')} />
         <div className="ml-auto flex gap-1">
           <Tip label={t('review.zoomOutTimeline')}>
             <Button variant="outline" size="icon" className="size-8 bg-card" aria-label={t('review.zoomOutTimeline')} disabled={scale <= fit} onClick={() => zoom(1 / STEP)}>

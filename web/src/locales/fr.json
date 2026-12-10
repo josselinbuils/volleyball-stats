@@ -234,8 +234,7 @@
     "count_other": "{{count}} signalements",
     "new_one": "{{count}} nouveau signalement",
     "new_other": "{{count}} nouveaux signalements",
-    "show": "Afficher",
-    "open": "Ouvrir"
+    "show": "Afficher"
   },
   "scoreLabel": "Set {{set}}, score : {{a}} {{s1}}, {{b}} {{s2}}",
   "scoreEstimated": "Score estimé",

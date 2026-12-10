@@ -214,7 +214,9 @@ here changes there too.
 
 `#match` holds the reports and opens where its video stood when last left (`localStorage`, kept as the tab or the page
 goes; `helpers/report.ts` `keptPlace`), else on the first rally not checked; so too once rallies were checked elsewhere
-since (another machine), but on a reloaded page (the header's "Annuler", an apply).
+since (another machine), but on a reloaded page (the header's "Annuler", an apply). Its video starts right under the
+tabs: what the tab is for sits behind the info icon by its bar's controls, in full screen too (10 Dec; a line above
+the card before, with the other matches' reports, 140 px in all).
 
 ### The video
 

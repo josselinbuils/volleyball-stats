@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Behind } from '@/components/Behind';
 import { ReportsNotice } from '@/components/ReportsNotice';
+import { useReviewReports } from '@/lib/reports';
 import { ClubBar } from '@/components/ClubBar';
 import { matchTitle } from '@/components/Header/helpers/title';
 import { Swatch } from '@/components/Swatch';
@@ -236,6 +237,7 @@ export function Review({
   const reports = unwarnedReports(questions.filter((q) => q.kind === 'report'));
   // The viewers' reports this page loaded, by key: those come since are offered to show.
   const shownReports = useMemo(() => new Set(initial.filter((q) => q.kind === 'report').flatMap((q) => q.id.replace(/^report:/, '').split('+'))), [initial]);
+  const reported = useReviewReports(shownReports);
   // Rallies whose corrections are not saved yet: leaving saves them first.
   const [unsaved, setUnsaved] = useState(0);
   const flush = useRef<(() => Promise<boolean>) | null>(null);
@@ -717,6 +719,7 @@ export function Review({
         <ReviewHeader
           title={title}
           answered={answered}
+          reported={reported.elsewhere}
           hosted={hosted}
           backup={backup}
           backingUp={backingUp}
@@ -776,22 +779,25 @@ export function Review({
         {update && <UpdateProgress job={update} className="px-1" />}
         {updateError && <ErrorNote {...updateError} className="px-1" />}
         {players.length > 0 && <ReviewTabs tab={tab} show={show} named={named} players={toName.length} questions={open.length} reports={reports.length} matchDone={matchDone} />}
-        <p className="px-1 text-muted-foreground">
-          {t({ names: 'review.namesIntro', questions: reviewed ? 'review.introReviewed' : 'review.intro', match: 'review.matchIntro', rules: 'review.rulesIntro' }[tab])}
-          {tab === 'names' && ` ${t('review.oddHint')}`}
-          {tab === 'names' && (
-            <Tip label={t('review.keys')}>
-              <span role="img" tabIndex={0} aria-label={t('review.keys')} className="ml-1.5 inline-flex rounded-sm align-middle outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-                <Keyboard aria-hidden className="size-4" />
-              </span>
-            </Tip>
-          )}
-        </p>
+        {/* The Match tab's sits by its bar (`MatchTimeline`), in full screen too. */}
+        {tab !== 'match' && (
+          <p className="px-1 text-muted-foreground">
+            {t({ names: 'review.namesIntro', questions: reviewed ? 'review.introReviewed' : 'review.intro', rules: 'review.rulesIntro' }[tab])}
+            {tab === 'names' && ` ${t('review.oddHint')}`}
+            {tab === 'names' && (
+              <Tip label={t('review.keys')}>
+                <span role="img" tabIndex={0} aria-label={t('review.keys')} className="ml-1.5 inline-flex rounded-sm align-middle outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                  <Keyboard aria-hidden className="size-4" />
+                </span>
+              </Tip>
+            )}
+          </p>
+        )}
         <ReviewIntro />
         <Conflicts conflicts={conflicts} width={width} height={height} players={current} nameOf={nameOf} onSplit={split} />
         {!full && failed}
         <Behind />
-        <ReportsNotice shown={shownReports} mayLeave={mayLeave} />
+        <ReportsNotice count={reported.fresh} mayLeave={mayLeave} />
         {elsewhere && <Elsewhere claim={elsewhere} onKept={() => setElsewhere(null)} />}
         {failure && (
           <RunFailure

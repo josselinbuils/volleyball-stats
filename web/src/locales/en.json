@@ -234,8 +234,7 @@
     "count_other": "{{count}} reports",
     "new_one": "{{count}} new report",
     "new_other": "{{count}} new reports",
-    "show": "Show",
-    "open": "Open"
+    "show": "Show"
   },
   "scoreLabel": "Set {{set}}, score: {{a}} {{s1}}, {{b}} {{s2}}",
   "scoreEstimated": "Estimated score",

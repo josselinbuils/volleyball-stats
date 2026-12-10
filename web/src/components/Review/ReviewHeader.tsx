@@ -19,6 +19,7 @@ import {
   Shield,
   Sparkles,
   Undo2,
+  Flag,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ask, choose } from '@/components/ask';
@@ -167,6 +168,7 @@ function MatchSwitch({ title, disabled, mayLeave, onFailed }: { title: string; d
 export function ReviewHeader({
   title,
   answered,
+  reported = 0,
   hosted,
   backup,
   backingUp = false,
@@ -186,6 +188,8 @@ export function ReviewHeader({
 }: {
   title: string;
   answered: number;
+  /** The viewers' reports left on the other matches: the list shows whose. */
+  reported?: number;
   hosted?: Hosted | null;
   /** The copies on the hosting server, none without one. */
   backup?: Backup | null;
@@ -291,7 +295,14 @@ export function ReviewHeader({
   const [exportOpen, setExportOpen] = useState(false);
   return (
     <header className="grid gap-1.5 px-1">
-      <BackLink href="/matches/" label={t('allMatches')} className="mb-1.5" />
+      <BackLink href="/matches/" label={t('allMatches')} className="mb-1.5">
+        {reported > 0 && (
+          <span className="ml-1.5 inline-flex items-center gap-1.5 text-destructive">
+            <Flag aria-hidden className="size-3.5 shrink-0" />
+            {t('reports.count', { count: reported })}
+          </span>
+        )}
+      </BackLink>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <div className="flex min-w-0 items-center gap-1">
           <MatchSwitch title={title} disabled={busy !== null} mayLeave={mayLeave} onFailed={onFailed} />

@@ -348,7 +348,8 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
   hosting the matches' publish.json name): each copied to `outputs/feedback/feedback-DATE.log` (the review reads every
   `outputs/feedback/*.log`, the last fetch's time in `fetched.json`), then emptied online. A match's reports no answer
   handled yet (`review_questions.reports_left`, app.py's `/app/reports`, read every minute) show on its card in the list
-  and in a notice of the review (the other matches' with "Ouvrir", the open one's come since it loaded with "Afficher"),
+  and in the review: the other matches' counted beside "Tous les matchs" (the list shows whose; a block above every
+  tab before 10 Dec), the open one's come since it loaded in a notice with "Afficher",
   and those come while a page is open in a system notification (allowed at the first click on the page); `uv run python -m volleyball_stats.feedback LOG` lists a
   log's reports.
 - Test the report endpoint without writing to that log (it holds viewers' reports): a GET writes an empty line too, which
