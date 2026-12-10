@@ -305,7 +305,8 @@ the reception and defence placements and the attack jump (the owner's call).
 
 The "Statistiques" table gives, team by team, each player's and the whole team's, one view of its columns at a time,
 picked above it (`Stats/PlayersTable.tsx`): on a computer "Vue d'ensemble" first (time, touches, points, faults, "Analyse"),
-then a view per action and "Tout", the whole table; a phone has a view per group.
+then a view per action and "Tout", the whole table; a phone has a view per group, "Bilan" (the one it opens on) and
+"Analyse" first.
 
 - touches;
 - serves: aces (nobody touches it, or the first receiver loses it with no touch after), faults, and a

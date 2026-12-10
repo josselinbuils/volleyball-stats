@@ -24,6 +24,9 @@ type Shown = (typeof GROUPS_SHOWN)[number] | 'overview' | 'all';
 // The groups a computer's first view joins; the others have each their own, then the whole table.
 const OVERVIEW: readonly Shown[] = ['touches', 'overall', 'insights'];
 const WIDE_VIEWS: readonly Shown[] = ['overview', ...GROUPS_SHOWN.filter((g) => !OVERVIEW.includes(g)), 'all'];
+// A phone's views, a group each: the summary and the analysis first, where a computer has its overview.
+const PHONE_FIRST: readonly Shown[] = ['overall', 'insights'];
+const PHONE_VIEWS: readonly Shown[] = [...PHONE_FIRST, ...GROUPS_SHOWN.filter((g) => !PHONE_FIRST.includes(g))];
 
 /** What each player of a team did with the ball, a count per action and how it ended, and the whole
  * team's; without identified players, the team's alone (each side of the net's without teams). */
@@ -35,7 +38,7 @@ export function PlayersTable() {
   const phone = usePhone();
   const [picked, setPicked] = useState<Shown | null>(null);
   const withPlayers = hasTeams && Object.values(match.people).some((p) => p.number !== null);
-  const views = (phone ? GROUPS_SHOWN : WIDE_VIEWS).filter((g) => g !== 'insights' || withPlayers);
+  const views = (phone ? PHONE_VIEWS : WIDE_VIEWS).filter((g) => g !== 'insights' || withPlayers);
   const shown = picked !== null && views.includes(picked) ? picked : views[0];
   const inView = (g: Shown) => shown === 'all' || g === shown || (shown === 'overview' && OVERVIEW.includes(g));
   const dropped = useMemo(() => drops(contacts, match.people), [contacts]);
