@@ -1314,7 +1314,7 @@ class Review:
         # The pipeline again, its identities with every answer: an apply too. Undo
         # stops here: the answers moved onto the new rallies.
         own, *published = self.pages()
-        self.run_steps([("pipeline", lambda: learn.rerun(match, self.video, self.court, self.staged)), own, ("questions", self.questions.load), *published])
+        self.run_steps([("pipeline", lambda: learn.rerun(match, self.video, self.court, self.staged, on_part=self.shared)), own, ("questions", self.questions.load), *published])
         self.history.clear()
         log = load_log(self.answers)
         for entry in log:

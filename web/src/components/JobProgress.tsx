@@ -28,10 +28,10 @@ const SHORT = 600;
 
 /** A long run's bar: what it does (`children`) with its share done beside, then below its step (`step`, "this step"
  * when only its share `part` is told) and the time left, when it ends and the time spent with `elapsed` (only the time
- * left for a short run), or that it takes longer than expected when `late`. The bar is the work counted (`fraction`),
- * never the time spent (the owner's rule); without a share told, it slides. On `battery`, it asks to plug the machine in
- * (it stays awake by itself, but a battery runs out). The app's task it shows (`task`, its id) leaves
- * the tasks' pill while it is here. */
+ * left for a short run), or that it takes longer than expected when `late` (the time left unknown: what runs outlasts
+ * its last duration with nothing counted). The bar is the work counted (`fraction`), never the time spent (the owner's
+ * rule); without a share told, it slides. On `battery`, it asks to plug the machine in (it stays awake by itself, but a
+ * battery runs out). The app's task it shows (`task`, its id) leaves the tasks' pill while it is here. */
 export function JobProgress({
   label,
   fraction,
@@ -66,16 +66,15 @@ export function JobProgress({
   const short = (elapsed ?? 0) + (left ?? 0) < SHORT;
   // Under a minute left, said as such, not "about".
   const soon = left != null && left < 60 ? 'soon' : undefined;
-  const time =
-    late && elapsed != null
-      ? t('review.progressLate', { elapsed: duration(elapsed), context: short ? 'short' : undefined })
-      : left != null
-        ? short
-          ? t('app.leftOnly', { left: duration(left), context: soon })
-          : elapsed != null
-            ? t('review.progressLeft', { left: duration(left), end, elapsed: duration(elapsed), context: soon })
-            : t('app.left', { left: duration(left), end, context: soon })
-        : null;
+  const time = late
+    ? t('review.progressLate', { elapsed: elapsed == null ? undefined : duration(elapsed), context: short || elapsed == null ? 'short' : undefined })
+    : left != null
+      ? short
+        ? t('app.leftOnly', { left: duration(left), context: soon })
+        : elapsed != null
+          ? t('review.progressLeft', { left: duration(left), end, elapsed: duration(elapsed), context: soon })
+          : t('app.left', { left: duration(left), end, context: soon })
+      : null;
   const where = part != null ? t('app.stepDone', { step: step ?? t('app.thisStep'), percent: percent(part) }) : step;
   const below = [where, time].filter(Boolean).join(' · ');
   return (

@@ -14,7 +14,10 @@
   on battery (a closing lid still sleeps most laptops); `match` and `import_match` tell their
   stages, the share done of the whole and of the stage, and the time left (`jobs.Stages`: `::progress SHARE part=P left=S`).
   Only counted work moves a bar (the owner's rule, 15 Nov): a stage tells its share (`share_of_stage`, `counter`;
-  `jobs.parts`, `every`, `follow` for a child's `::progress` lines, `ffmpeg` for its time), else it holds; the stages weigh
+  `jobs.parts`, `every`, `follow` for a child's `::progress` lines, `ffmpeg` for its time), else it holds, and once it
+  outlasts its last duration with nothing counted its time left is unknown (` late=1`: the bar says "Plus long que
+  prévu", no countdown standing still); `benchmarks/progress.py` reads a job's log for each stage's longest hold and how
+  far its time left was (the backup's, the check's and the restore's stages still count nothing); the stages weigh
   their last duration by second of video (`outputs/pipeline_timings.json`, `import_timings.json`), kept as the run started,
   and only by a run tracking the players anew (a run on the same tracks reads the last one's wrists, jerseys, embeddings
   in seconds: kept, its durations made the next import's time left hours short, 17 Nov).

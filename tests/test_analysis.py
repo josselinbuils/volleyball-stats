@@ -18,7 +18,8 @@ class TestModules:
         names = {p.stem for p in analysis.modules()}
 
         assert {"match", "actions", "attribution", "rallies"} <= names
-        assert not names & {"web", "review", "app"}
+        # Nor what only tells a run's progress: a bar changed makes no match wait.
+        assert not names & {"web", "review", "app", "jobs"}
 
 
 class TestMadeBy:

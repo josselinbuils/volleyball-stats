@@ -100,6 +100,29 @@ class TestUpdate:
 
         assert done == ["training", "rerun a", "pages a", "rerun b", "pages b", "measured c"]
 
+    def test_the_trainings_a_checked_match_brings_are_planned_from_the_start(self, tmp_path, monkeypatch, capsys):
+        a, c = (tmp_path / "matches" / n for n in "ac")
+        for m in (a, c):
+            m.mkdir(parents=True)
+        done = []
+        monkeypatch.setattr(learn, "waiting", lambda outputs: [(a, a, a), (c, c, c)])
+        monkeypatch.setattr(learn, "train", lambda outputs, share=None: done.append("training"))
+        monkeypatch.setattr(learn, "rerun", lambda m, v, court, on_share, update: done.append(f"rerun {m.name}"))
+        monkeypatch.setattr(learn, "measured", lambda m, v, court, update, share=None: done.append(f"measured {m.name}"))
+        monkeypatch.setattr(learn, "play_due", lambda m: True)
+        monkeypatch.setattr(learn, "gesture_due", lambda m: False)
+        monkeypatch.setattr(learn, "train_play", lambda m, share=None: done.append(f"play {m.name}"))
+        monkeypatch.setattr(learn.review, "rebuilt", lambda m, v, court: None)
+        monkeypatch.setattr(learn.web, "page_data", lambda site: site.parent.name)
+        monkeypatch.setattr(learn.review_answers, "reviewed", lambda page, log: page == "c")
+
+        learn.update(tmp_path / "matches")
+
+        assert done == ["training", "rerun a", "measured c", "play c"]
+        # From its first second the time left counts the play model's training: 120 + 2 x 900 + 2100.
+        first = next(line for line in capsys.readouterr().out.splitlines() if line.startswith(learn.jobs.PROGRESS))
+        assert first.endswith(" left=4020")
+
     def test_only_the_match_named_after_the_same_training(self, tmp_path, monkeypatch):
         a, b = (tmp_path / "matches" / n for n in "ab")
         done = []
@@ -129,6 +152,36 @@ class TestUpdate:
         monkeypatch.setattr(learn, "train", lambda outputs, share=None: pytest.fail("trained"))
 
         learn.update(tmp_path)
+
+
+class TestRerunTold:
+    def test_tells_the_pipeline_s_share_and_its_step_s(self, tmp_path, monkeypatch):
+        import subprocess
+
+        match = tmp_path / "m"
+        match.mkdir()
+        (match / "rallies.csv").write_text("", encoding="utf-8")
+
+        class Stopped:
+            # Its steps told, then stopped: what comes after the pipeline is not this test's.
+            args, returncode = ["match"], 1
+
+            def __init__(self, *_, **__):
+                self.stdout = iter(["::stage wrists\n", "::progress 0.3000 part=0.500 left=12\n", "::stage teams\n", "::progress 0.4000 part= left=9\n"])
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+        monkeypatch.setattr(learn, "scores", lambda *_, **__: {})
+        monkeypatch.setattr(learn.subprocess, "Popen", Stopped)
+        steps, whole, own = [], [], []
+        with pytest.raises(subprocess.CalledProcessError):
+            learn.rerun(match, tmp_path / "v.mp4", tmp_path / "c.json", steps.append, whole.append, on_part=own.append)
+        # A step that counts nothing yet tells no share of its own: the review's bar holds.
+        assert (steps, whole, own) == (["wrists", "teams"], [0.3, 0.4], [0.5])
 
 
 class TestRerunFailed:

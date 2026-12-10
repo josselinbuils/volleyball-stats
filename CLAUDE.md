@@ -61,7 +61,7 @@ Action 3, 4K 50 fps; their processing PC: RTX 5080 under WSL2.
   while it comes: never an empty space that fills in later.
 - A progress bar moves only with counted work (the owner's rule): a new long step or stage tells its share (frames, rows,
   items, bytes, ffmpeg's time: `jobs.parts`, `every`, `follow`, `ffmpeg`, the review's `shared`), else its bar holds;
-  never its time over its last duration.
+  never its time over its last duration. `benchmarks/progress.py` reads a job's log for the stages that held.
 - A button starting an async action is disabled with a loader inside while it runs (`Button`'s `busy`, `useRunning`),
   the buttons beside it that would start another disabled too.
 - Tooltips in `web/`: `Tip` only, never a `title` (one look everywhere, full screen included; `Tip.test.ts` checks).

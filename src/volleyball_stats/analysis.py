@@ -11,8 +11,9 @@ from volleyball_stats import files
 
 FILE = "analysis.json"
 PACKAGE = Path(__file__).resolve().parent
-# The pipeline's entry; web.py makes the pages, not the analysis (scoreboard.py only reads a CSV with it).
-ENTRY, OUTSIDE = "match", {"web"}
+# The pipeline's entry; web.py makes the pages, not the analysis (scoreboard.py only reads a CSV with it), and jobs.py
+# only tells how far a run is: a change to a bar makes no match wait for a rerun.
+ENTRY, OUTSIDE = "match", {"web", "jobs"}
 # What was read, by the files' change times: the fingerprint is asked at every load of the list.
 _seen: dict[tuple, object] = {}
 

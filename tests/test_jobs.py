@@ -49,6 +49,8 @@ class TestJobs:
         assert found == {"stage": "wrists", "progress": 0.62, "part": 0.4, "toldLeft": 1234.0}
         # A new stage forgets the last one's share; an older command's bare share reads as before.
         assert jobs.told("::progress 0.5 part=0.9 left=10\n::stage teams\n") == {"stage": "teams", "progress": None}
+        # A stage whose time left is unknown says so.
+        assert jobs.told("::progress 0.1 part= left=30 late=1\n") == {"stage": None, "progress": 0.1, "toldLeft": 30.0, "late": 1.0}
         assert jobs.told("::progress 0.25\n") == {"stage": None, "progress": 0.25}
 
     def test_reads_the_last_line_shown(self, tmp_path):
@@ -175,6 +177,32 @@ class TestStages:
         assert stages.part() == 0.0 and stages.left() == 100.0
         assert stages.share() == pytest.approx(200.0 / 350.0)
         assert " part= left=100" in stages.line()
+
+    def test_a_stage_counting_nothing_past_its_last_duration_is_late(self, monkeypatch):
+        clock = [1000.0]
+        monkeypatch.setattr(jobs.time, "time", lambda: clock[0])
+        stages = jobs.Stages(None, ["training", "match:a"], {"training": 120.0, "match": 900.0}, told=False)
+        stages.start("training")
+        clock[0] += 119.0
+        assert not stages.late() and stages.line() == f"{jobs.PROGRESS}0.0000 part= left=901"
+        clock[0] += 1441.0
+        # 26 min where the last run took 2, nothing counted: only the match's time is left to tell, as unknown.
+        assert stages.late() and stages.line() == f"{jobs.PROGRESS}0.0000 part= left=900 late=1"
+        stages.share_of_stage(0.5)
+        # Half counted: its pace tells the time left, however long it takes.
+        assert not stages.late() and stages.left() == 1560.0 + 900.0
+
+    def test_a_plan_that_grows_holds_the_share_where_it_was(self):
+        stages = jobs.Stages(None, ["training", "match:a"], {"training": 100.0, "match": 100.0}, told=False)
+        stages.start("training")
+        stages.start("match:a")
+        assert stages.share() == 0.5
+        # The training made two more matches wait: the bar does not go back.
+        stages.plan = ["training", "match:a", "match:b", "match:c"]
+        assert stages.share() == 0.5
+        stages.start("match:b")
+        stages.share_of_stage(0.5)
+        assert stages.share() == pytest.approx(250.0 / 400.0)
 
     def test_tells_which_match_of_how_many(self, tmp_path, capsys):
         stages = jobs.Stages(tmp_path / "took.json", ["match:a", "match:b", "shared"], {}, told=True)

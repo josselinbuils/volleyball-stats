@@ -594,7 +594,7 @@ def preparing(listed: list[dict]) -> list[dict]:
             item["state"] = {"import": "importing", "speed": "measuring", "pipeline": "running"}.get(job.get("step"), "court")
             item["searching"] = job.get("step") == "court" and not job.get("manual")
             item["placing"] = job.get("step") == "court" and bool(job.get("manual"))
-            item["left"] = time_left(job, time.time())
+            item.update(left=time_left(job, time.time()), late=bool(job.get("late")))
         elif job and job.get("failed") == "court" and job.get("error") not in ("stopped", "interrupted") and not (folder / COURT).exists():
             item["state"] = "court"
             item["fitFailed"] = bool(job.get("manual"))
@@ -729,11 +729,13 @@ def court_of(name: str) -> Path:
 
 
 def time_left(job: dict, now: float) -> float | None:
-    """Seconds left of a job's step: as it tells them (the pipeline), else from its progress while it tells one (the
-    copy), then for a pipeline that tells none (started before 13 Nov) each later stage's duration on the first ASPOM
-    match (review.TOOK), in proportion to the video's length."""
+    """Seconds left of a job's step: as it tells them (the pipeline), None once it tells them unknown (`late`), else from
+    its progress while it tells one (the copy), then for a pipeline that tells none (started before 13 Nov) each later
+    stage's duration on the first ASPOM match (review.TOOK), in proportion to the video's length."""
     from volleyball_stats import gesture, playing, review
 
+    if job.get("late"):
+        return None
     # The pipeline tells its own (`jobs.Stages`).
     if job.get("toldLeft") is not None:
         return float(job["toldLeft"])
@@ -752,10 +754,10 @@ def time_left(job: dict, now: float) -> float | None:
 
 def told(job: dict, now: float) -> dict:
     """A running job's stage as its log tells it ("match 2/5": the second of five matches, `n` and `of`), the seconds
-    spent and left."""
+    spent and left, `late` when its stage outlasts its last duration with nothing counted."""
     stage, _, count = (job.get("stage") or "").partition(" ")
     n, _, of = count.partition("/")
-    return {"stage": stage or None, "n": int(n) if n.isdigit() else None, "of": int(of) if of.isdigit() else None, "elapsed": now - job["started"], "left": time_left(job, now)}
+    return {"stage": stage or None, "n": int(n) if n.isdigit() else None, "of": int(of) if of.isdigit() else None, "elapsed": now - job["started"], "left": time_left(job, now), "late": bool(job.get("late"))}
 
 
 def room_for(folder: Path, needed: float) -> None:

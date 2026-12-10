@@ -219,7 +219,7 @@ def train(outputs: Path, share: jobs.Share = jobs.quiet) -> None:
     """The learned order of who touched the ball (ranker.py) trained again on the answers of every
     reviewed match of `outputs` and the school clips' labels, kept only if it gains on the rule on the matches'
     touches held out set by set; each match's held-out scores in its ranker.json for `scores`. Its share is what the
-    script tells (`jobs.follow`), nothing yet: ponytail: it should tell the sets held out of all as it goes."""
+    script tells (`jobs.follow`): the touches read, then the fits."""
     jobs.follow([sys.executable, str(ROOT / "benchmarks/attribution/ranker.py"), *answered(outputs), "--write", str(outputs.parent / ranker.LEARNED), "--if-better", "--summaries"], share, cwd=ROOT, stdin=subprocess.DEVNULL)
 
 
@@ -258,13 +258,13 @@ def measured(match: Path, video: Path, court: Path, update: str | None = None, s
 
 
 def rerun(
-    match: Path, video: Path, court: Path, on_stage: Callable[[str], None] = lambda _: None, on_share: Callable[[float], None] = lambda _: None, update: str | None = None
+    match: Path, video: Path, court: Path, on_stage: Callable[[str], None] = lambda _: None, on_share: jobs.Share = jobs.quiet, update: str | None = None, on_part: jobs.Share = jobs.quiet
 ) -> dict[str, Score]:
     """The pipeline run again on the match (match.py, the trackers' outputs and the poses kept), the
     answers moved onto its rally windows (`rekey`), then every step scored, kept in learn.json with
     what the replaced results scored on the same answers (the held-out scores are the training's).
     `on_stage` is told each step as it starts (match.STAGE lines), "answers" for the last one, `on_share` the share
-    of the pipeline done; `update` names the app's update it is part of."""
+    of the pipeline done and `on_part` that of its step running; `update` names the app's update it is part of."""
     from volleyball_stats import match as pipeline, rekey
 
     replaced = {k: v for k, v in scores(match, video, court).items() if k not in from_training(match)}
@@ -286,7 +286,10 @@ def rerun(
             if line.startswith(pipeline.STAGE):
                 on_stage(line.removeprefix(pipeline.STAGE).strip())
             elif line.startswith(jobs.PROGRESS):
-                on_share(float(line.removeprefix(jobs.PROGRESS).split()[0]))
+                found = jobs.told(line)
+                on_share(found["progress"])
+                if "part" in found:
+                    on_part(found["part"])
             else:
                 sys.stdout.write(line)
     if run.returncode:
@@ -343,36 +346,34 @@ def update(outputs: Path, only: str | None = None) -> None:
     """Every match of `outputs` waiting brought up to date, or the one named `only`: the learned order trained once on
     all the matches' answers, then each one's pipeline again with its pages, the answers applied (`review.rebuilt`); a
     fully checked one only measured, the play and gesture models then trained again if one taught them something. Its stages told as
-    it goes (jobs.Stages)."""
+    it goes (jobs.Stages), those trainings planned from the start: the time left counts them."""
     pick = lambda: [m for m in waiting(outputs) if only is None or m[0].name == only]  # noqa: E731
     found = pick()
     if not found:
         print("Nothing to update.", flush=True)
         return
-    told = jobs.Stages(files.root(found[0][0]) / TIMINGS, ["training", *(f"match:{m.name}" for m, *_ in found)], TOOK)
+    checked = [m for m, *_ in found if review_answers.reviewed(web.page_data(m / "review"), review_answers.log_of(m))]
+    taught, typed = next((m for m in checked if play_due(m)), None), next((m for m in checked if gesture_due(m)), None)
+    plan = lambda: ["training", *(f"match:{m.name}" for m, *_ in found), *(["play"] if taught else []), *(["gesture"] if typed else [])]  # noqa: E731
+    told = jobs.Stages(files.root(found[0][0]) / TIMINGS, plan(), TOOK)
     started = time.strftime("%Y-%m-%d %H:%M:%S")
     told.start("training")
     train(outputs, told.share_of_stage)
     # A new learned order makes every match's analysis older: each one not fully checked waits too.
     found = pick()
-    told.plan = ["training", *(f"match:{m.name}" for m, *_ in found)]
-    taught = typed = None
+    told.plan = plan()
     for match, video, court in found:
         told.start(f"match:{match.name}")
         print(f"{match.name}:", flush=True)
-        if review_answers.reviewed(web.page_data(match / "review"), review_answers.log_of(match)):
+        if match in checked:
             measured(match, video, court, started, told.share_of_stage)
-            taught = taught or (match if play_due(match) else None)
-            typed = typed or (match if gesture_due(match) else None)
         else:
             rerun(match, video, court, on_share=told.share_of_stage, update=started)
             review.rebuilt(match, video, court)
     if taught:
-        told.plan.append("play")
         told.start("play")
         train_play(taught, told.share_of_stage)
     if typed:
-        told.plan.append("gesture")
         told.start("gesture")
         train_gesture(typed, told.share_of_stage)
     told.start(None)

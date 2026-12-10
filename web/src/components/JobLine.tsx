@@ -5,8 +5,9 @@ import { explain } from '@/lib/errors';
 import { useFormat } from '@/lib/format';
 import type { Job } from '@/components/Setup/helpers/setup';
 
-/** A job of the Site tab, with its stage ("match": the `n`th of `of`) and the seconds spent and left while it runs. */
-export type Told = Job & { n?: number | null; of?: number | null; elapsed?: number; left?: number | null };
+/** A job of the Site tab, with its stage ("match": the `n`th of `of`) and the seconds spent and left while it runs,
+ * `late` once those left are unknown. */
+export type Told = Job & { n?: number | null; of?: number | null; elapsed?: number; left?: number | null; late?: boolean };
 
 /** A job's last run: running (its bar, what it does after `lead` and the time left), failed with its reason, or done and
  * when (unless `quiet`: the card already says it). */
@@ -18,7 +19,7 @@ export function JobLine({ job, running, quiet, lead }: { job: Told | null; runni
   }
   if (job.running) {
     return (
-      <JobProgress label={running} fraction={job.progress ?? null} part={job.part} left={job.left} elapsed={job.elapsed} battery={job.battery} task={job.id}>
+      <JobProgress label={running} fraction={job.progress ?? null} part={job.part} left={job.left} elapsed={job.elapsed} late={job.late} battery={job.battery} task={job.id}>
         {job.stage ? [lead, t(`server.stage.${job.stage}`, { n: job.n, of: job.of, defaultValue: running })].filter(Boolean).join(' · ') : (lead ?? running)}
       </JobProgress>
     );

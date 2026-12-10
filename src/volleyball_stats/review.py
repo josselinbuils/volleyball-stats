@@ -161,7 +161,8 @@ def eta(progress: dict, took: dict[str, float], now: float) -> dict:
     counted, `own`) stands at `now`. Only counted work moves it (the owner's rule): the whole run's share (`fraction`),
     each step and stage weighted by its last duration (`weights`, kept as the run started, else `took`), the running
     one's counted share (`part`, None while it counts nothing: the bar holds); the time spent and left, from the pace
-    of the counted share, else the last duration; and whether the step or stage runs longer than it did (`late`)."""
+    of the counted share, else the last duration; and whether the step or stage outlasts that duration with nothing
+    counted (`late`: its time left unknown)."""
     weights = progress.get("weights") or took
     steps, done, stage, own = progress["steps"], progress["done"], progress.get("stage"), progress.get("own")
     step = steps[done]
@@ -178,7 +179,7 @@ def eta(progress: dict, took: dict[str, float], now: float) -> dict:
     whole = weights.get(step, 1.0)
     within = min(whole, progress.get("passed", 0.0) + (own or 0.0) * (expected if stage else whole))
     fraction = (sum(weights.get(s, 1.0) for s in steps[:done]) + within) / max(sum(weights.get(s, 1.0) for s in steps), 1e-9)
-    late = spent / own > expected > 0 if counted else 0 < expected < spent
+    late = not counted and 0 < expected < spent
     return {"steps": steps, "done": done, "stage": stage, "elapsed": now - progress["started"], "left": left, "late": late, "part": own, "fraction": min(1.0, fraction)}
 
 

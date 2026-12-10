@@ -579,8 +579,11 @@ class TestApp:
 
     def test_tells_the_match_an_update_rebuilds(self):
         job = {"started": 0.0, "stepStarted": 0.0, "step": "hosting", "stage": "match 2/5", "progress": 0.5}
-        assert app.told(job, 60.0) == {"stage": "match", "n": 2, "of": 5, "elapsed": 60.0, "left": pytest.approx(60.0)}
+        assert app.told(job, 60.0) == {"stage": "match", "n": 2, "of": 5, "elapsed": 60.0, "left": pytest.approx(60.0), "late": False}
         assert app.told({**job, "stage": "upload"}, 60.0)["n"] is None
+        # A stage outlasting its last duration with nothing counted: no time left to tell.
+        late = app.told({**job, "toldLeft": 900.0, "late": 1.0}, 60.0)
+        assert (late["left"], late["late"]) == (None, True)
 
 
 class TestPickVideo:

@@ -36,11 +36,12 @@ TELL_EVERY_S = 1.0
 class Stages:
     """A command's stages told as it goes, for the app's job: `::stage KIND K/N` ("match 2/5": the second of five
     "match:NAME" stages of the `plan`, `::stage KIND` for one alone), then every TELL_EVERY_S the share done of the
-    whole, of the stage (`part`) and the seconds left (`told`). Only counted work moves the share (the owner's rule): the
-    stage running tells its own share (`share_of_stage`, `counter`), else it holds; the stages are weighted by their last
-    duration on this machine kept in `path`, else their kind's in `took`, both per unit of `scale` (the video's seconds
-    for the pipeline). `plan` may change as it goes. Not `told`, it only keeps the durations; not `keep`, it keeps none (a
-    run reusing what an earlier one computed, its quick stages no measure of the next full run's)."""
+    whole, of the stage (`part`) and the seconds left (`told`), `late` once they are unknown. Only counted work moves the
+    share (the owner's rule): the stage running tells its own share (`share_of_stage`, `counter`), else it holds; the
+    stages are weighted by their last duration on this machine kept in `path`, else their kind's in `took`, both per unit
+    of `scale` (the video's seconds for the pipeline). `plan` may change as it goes: the share never goes back. Not `told`,
+    it only keeps the durations; not `keep`, it keeps none (a run reusing what an earlier one computed, its quick stages no
+    measure of the next full run's)."""
 
     def __init__(self, path: Path | None, plan: list[str], took: dict[str, float], told: bool = True, scale: float = 1.0, keep: bool = True):
         self.path, self.plan, self.told, self.scale, self.keep = path, plan, told, max(scale, 1e-9), keep
@@ -49,7 +50,7 @@ class Stages:
         except (OSError, ValueError):
             self.took = dict(took)
         self.kept = dict(self.took)
-        self.key, self.done, self.since, self.own, self.base = None, 0.0, time.time(), None, 0.0
+        self.key, self.done, self.since, self.own, self.base, self.most = None, 0.0, time.time(), None, 0.0, 0.0
         self.stopped = threading.Event()
         if told:
             threading.Thread(target=tell_every, args=(weakref.ref(self), self.stopped), daemon=True).start()
@@ -62,20 +63,30 @@ class Stages:
         return self.own or 0.0
 
     def share(self) -> float:
-        return min(1.0, (self.done + self.part() * self.expected(self.key or "")) / max(sum(self.expected(k) for k in self.plan), 1.0))
+        """The share done of the whole; a plan grown since holds it where it was until its work catches up."""
+        self.most = max(self.most, min(1.0, (self.done + self.part() * self.expected(self.key or "")) / max(sum(self.expected(k) for k in self.plan), 1.0)))
+        return self.most
+
+    def paced(self) -> float:
+        """The share the stage running counted since it started (`resumed`: not what an earlier run did), 0 until enough
+        to time it."""
+        counted = (self.own or 0.0) - self.base
+        return counted if counted > 0.01 else 0.0
+
+    def late(self) -> bool:
+        """Whether the stage running outlasts its last duration with nothing counted to time it: its time left unknown."""
+        return not self.paced() and 0 < self.expected(self.key or "") * (1 - self.base) < time.time() - self.since
 
     def left(self) -> float:
         """Seconds left: the stage running's, from its own share's pace when it tells one, then the later stages'."""
-        spent, expected = time.time() - self.since, self.expected(self.key or "")
-        # The pace of the share counted since the stage started (`resumed`: not what an earlier run did).
-        counted = (self.own or 0.0) - self.base
-        here = spent * (1 - self.own) / counted if self.own is not None and counted > 0.01 else max(0.0, expected * (1 - self.base) - spent) if self.own is None else expected * (1 - self.base)
+        spent, expected, counted = time.time() - self.since, self.expected(self.key or ""), self.paced()
+        here = spent * (1 - self.own) / counted if counted else max(0.0, expected * (1 - self.base) - spent) if self.own is None else expected * (1 - self.base)
         later = self.plan[self.plan.index(self.key) + 1 :] if self.key in self.plan else []
         return here + sum(self.expected(k) for k in later)
 
     def line(self) -> str:
         part = "" if self.own is None else f"{self.own:.3f}"
-        return f"{PROGRESS}{self.share():.4f} part={part} left={self.left():.0f}"
+        return f"{PROGRESS}{self.share():.4f} part={part} left={self.left():.0f}{' late=1' if self.late() else ''}"
 
     def share_of_stage(self, share: float) -> None:
         """The stage running tells its own share done (0-1)."""
@@ -331,9 +342,14 @@ def tail(path: Path) -> str:
     return "\n".join(line.rsplit("\r", 1)[-1] for line in text.split("\n"))
 
 
+# What a share's line tells beside it (`Stages.line`), as `told` names each.
+TOLD = {"part": "part", "left": "toldLeft", "late": "late"}
+
+
 def told(text: str, total_s: float | None = None) -> dict:
-    """What a log last tells: the share done (`progress`, 0-1), the stage, the stage's own share (`part`) and the
-    seconds left (`toldLeft`) when it tells them (`Stages`); ffmpeg's time over `total_s` for a copy that tells none."""
+    """What a log last tells: the share done (`progress`, 0-1), the stage, the stage's own share (`part`), the seconds
+    left (`toldLeft`) and that they are unknown (`late`) when it tells them (`Stages`); ffmpeg's time over `total_s` for a
+    copy that tells none."""
     found: dict = {"progress": None, "stage": None}
     for line in text.split("\n"):
         if line.startswith(PROGRESS):
@@ -341,8 +357,8 @@ def told(text: str, total_s: float | None = None) -> dict:
             found = {"stage": found["stage"], "progress": float(share)}
             for item in extra:
                 key, _, value = item.partition("=")
-                if key in ("part", "left") and value:
-                    found["part" if key == "part" else "toldLeft"] = float(value)
+                if key in TOLD and value:
+                    found[TOLD[key]] = float(value)
         elif line.startswith(STAGE):
             found = {"stage": line.removeprefix(STAGE).strip(), "progress": None}
     if total_s and found["progress"] is None:

@@ -6,7 +6,8 @@ gives the outputs folder's learned/ranker.json).
 
     uv run --group bench python benchmarks/attribution/ranker.py outputs/matches/2026-10-29-aspom-1-vs-aspom-2:data/matches/2026-10-29-aspom-1-vs-aspom-2/2026-10-29-aspom-1-vs-aspom-2.mp4:outputs/matches/2026-10-29-aspom-1-vs-aspom-2/court.json [--clips side_club side_long side_holdout] [--write]
 
-The poses are kept in outputs/benchmarks/ranker/ (first run: about a second per touch).
+The poses are kept in outputs/benchmarks/ranker/ (first run: about a second per touch). Run by the app's update
+(`learn.train`), it tells its share done (`jobs.tell`): the touches read, weighted by what is not kept yet, then the fits.
 """
 
 import argparse
@@ -21,19 +22,26 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import bench  # noqa: E402
 
-from volleyball_stats import actions, attribution, ball3d, ballsize, contacts, identity, ranker, web  # noqa: E402
+from volleyball_stats import actions, attribution, ball3d, ballsize, contacts, identity, jobs, ranker, web  # noqa: E402
 from volleyball_stats.court import Calibration  # noqa: E402
 
 CACHE = Path("outputs/benchmarks/ranker")
 # VB_NO_WIDTH=1: the features without the ball's width, to compare.
 NO_WIDTH = bool(os.environ.get("VB_NO_WIDTH"))
+# What its share weighs, in seconds on the M4 (10 Dec): a match's tables read and its features made, a touch's ball
+# width and its poses where none is kept yet (`work`; 0.6 and 1 s through a whole match, 2.2 s a pose for a touch here
+# and there), a school clip, and the fits by match or clip.
+READ_S, WIDTH_S, POSE_S, CLIP_S, FITS_S = 6.0, 0.7, 1.5, 0.5, 2.0
 
 
-def candidates_features(video: Path, typed: list, rows: list, fps: float, cache: Path, places: dict | None = None, widths: dict | None = None, calibration: Calibration | None = None) -> tuple[list, list, list]:
-    """Each touch's candidates, their features as by_wrists computes them (the ball's `widths` with the `calibration`), and the rule's order."""
+def candidates_features(
+    video: Path, typed: list, rows: list, fps: float, cache: Path, places: dict | None = None, widths: dict | None = None, calibration: Calibration | None = None, share: jobs.Share = jobs.quiet
+) -> tuple[list, list, list]:
+    """Each touch's candidates, their features as by_wrists computes them (the ball's `widths` with the `calibration`), and
+    the rule's order; the share of the poses made told to `share`."""
     found = attribution.ranked(typed, rows, fps)
     # The poses of every touch with two candidates or more, kept for the next runs.
-    attribution.by_wrists(video, typed, found, rows, fps, cache, learned={"w": [0.0] * 34, "mean": [0.0] * 34, "std": [1.0] * 34})
+    attribution.by_wrists(video, typed, found, rows, fps, cache, learned={"w": [0.0] * 34, "mean": [0.0] * 34, "std": [1.0] * 34}, share=share)
     rule = attribution.by_wrists(video, typed, found, rows, fps, cache)
     kept = json.loads(cache.read_text(encoding="utf-8")) if cache.exists() else {}
     by_track, gap = attribution.tracks(rows), round(attribution.GAP_S * fps)
@@ -56,10 +64,8 @@ def candidates_features(video: Path, typed: list, rows: list, fps: float, cache:
     return found, feats, rule
 
 
-def from_match(match: Path, video: Path, court: Path | None = None) -> list[dict]:
-    """The answered touches of a match: group "MATCH set N"; with its `court`, the ball's 3D places
-    are among the features."""
-    fps = 50.0
+def answered(match: Path) -> tuple[list, dict, list]:
+    """A match's touches answered in its review as actions.csv types them, who each answer names, and identities.csv's table."""
     rows_csv = {int(r["frame"]): r for r in web.read_csv(match / "actions.csv")}
     answers = json.loads((match / "identity_answers.json").read_text(encoding="utf-8"))
     table = identity.read_identities(match / "identities.csv")
@@ -67,15 +73,45 @@ def from_match(match: Path, video: Path, court: Path | None = None) -> list[dict
     by_name = {(team, g["name"]): n for (team, n), g in given.items() if g.get("name")}
     last = {a["frame"]: a for a in answers["touch"] if a["frame"] in rows_csv and a["identity"] is not None}
     truth = {f: (a["team"], by_name.get((a["team"], a.get("name")), a["identity"])) for f, a in last.items()}
-    typed = [(f, int(rows_csv[f]["x"]), int(rows_csv[f]["y"]), rows_csv[f]["type"], rows_csv[f]["side"]) for f in sorted(truth)]
+    return [(f, int(rows_csv[f]["x"]), int(rows_csv[f]["y"]), rows_csv[f]["type"], rows_csv[f]["side"]) for f in sorted(truth)], truth, table
+
+
+def sized(court: Path | None) -> bool:
+    """Whether the ball's width (ballsize.py) is among a match's features: with a lens."""
+    return bool(court and Calibration.load(court).lens and not NO_WIDTH)
+
+
+def new(cache: Path, typed: list) -> int:
+    """How many touches of `typed` have nothing kept in `cache` (by frame and ball place) yet."""
+    kept = json.loads(cache.read_text(encoding="utf-8")) if cache.exists() else {}
+    return sum(f"{t[0]}:{t[1]}:{t[2]}" not in kept for t in typed)
+
+
+def work(match: Path, court: Path | None = None) -> dict[str, float]:
+    """`from_match`'s parts and what each weighs: mostly the touches whose ball width or poses are still to make."""
+    typed = answered(match)[0]
+    return {
+        "read": READ_S,
+        "widths": WIDTH_S * new(CACHE / f"{match.name}_widths.json", [t for t in typed if t[3] not in ("floor", "net")]) if sized(court) else 0.0,
+        "poses": POSE_S * new(CACHE / f"{match.name}_wrists.json", typed),
+    }
+
+
+def from_match(match: Path, video: Path, court: Path | None = None, share: jobs.Share = jobs.quiet) -> list[dict]:
+    """The answered touches of a match: group "MATCH set N"; with its `court`, the ball's 3D places
+    are among the features. Its share done (`work`) told to `share` as it goes."""
+    fps = 50.0
+    typed, truth, table = answered(match)
+    part = jobs.parts(share, work(match, court))
     rows = attribution.read_players(match / "players.csv")
     windows = [(int(r["start_frame"]), int(r["end_frame"])) for r in web.read_csv(match / "rallies.csv")]
     every = [(int(r["frame"]), int(r["x"]), int(r["y"]), r["type"], r["side"]) for r in web.read_csv(match / "actions.csv")]
     calibration = Calibration.load(court) if court else None
     places = ball3d.flight_places(every, windows, round(actions.LEAD_S * fps), match / "ball.csv", calibration, fps) if court else None
-    # The ball's width (ballsize.py) with a lens: kept beside the poses.
-    widths = ballsize.widths(video, typed, match / "ball.csv", fps, CACHE / f"{match.name}_widths.json") if court and calibration.lens and not NO_WIDTH else None
-    found, feats, rule = candidates_features(video, typed, rows, fps, CACHE / f"{match.name}_wrists.json", places, widths, calibration)
+    part("read")(1.0)
+    # The ball's width with a lens: kept beside the poses.
+    widths = ballsize.widths(video, typed, match / "ball.csv", fps, CACHE / f"{match.name}_widths.json", part("widths")) if sized(court) else None
+    found, feats, rule = candidates_features(video, typed, rows, fps, CACHE / f"{match.name}_wrists.json", places, widths, calibration, part("poses"))
     by_track = defaultdict(list)
     for r in table:
         by_track[r[0]].append(r)
@@ -90,8 +126,8 @@ def from_match(match: Path, video: Path, court: Path | None = None) -> list[dict
     return out
 
 
-def from_clip(clip: str) -> list[dict]:
-    """The labelled touches of a school clip (the attribution bench's `truth`)."""
+def from_clip(clip: str, share: jobs.Share = jobs.quiet) -> list[dict]:
+    """The labelled touches of a school clip (the attribution bench's `truth`); the share of their poses made told to `share`."""
     fps = bench.FPS
     cal = bench.calibration()
     rows = attribution.read_players(Path(f"outputs/benchmarks/players/{clip}_players.csv"))
@@ -102,7 +138,7 @@ def from_clip(clip: str) -> list[dict]:
         given = [(f, round(filled[f, 0]), round(filled[f, 1])) for f in rally["contacts"]]
         typed += [(f, x, y, rally["contacts"][f], side) for f, x, y, _, side in actions.classify_rally(given, rally["net"], fps, bench.NET_X, cal)]
     typed = [t for t in typed if touchers[t[0]]["toucher"] != "none" and t[3] not in attribution.NO_PLAYER]
-    found, feats, rule = candidates_features(Path(f"data/benchmarks/{clip}.mp4"), typed, rows, fps, CACHE / f"{clip}_wrists.json")
+    found, feats, rule = candidates_features(Path(f"data/benchmarks/{clip}.mp4"), typed, rows, fps, CACHE / f"{clip}_wrists.json", share=share)
     by_track, gap = attribution.tracks(rows), round(attribution.GAP_S * fps)
     out = []
     for t, c, x, ru in zip(typed, found, feats, rule):
@@ -130,11 +166,19 @@ def main() -> None:
     parser.add_argument("--summaries", action="store_true", help="Write each match's held-out scores in its folder's ranker.json (JSON: touches, rule, learned, kept)")
     args = parser.parse_args()
     CACHE.mkdir(parents=True, exist_ok=True)
-    data = [d for m in args.matches for d in from_match(*map(Path, m.split(":")))] + [d for c in args.clips for d in from_clip(c)]
+    given = [tuple(map(Path, m.split(":"))) for m in args.matches]
+    folders = [m[0] for m in given]
+    # In a terminal its lines are enough.
+    part = jobs.parts(
+        jobs.quiet if sys.stdout.isatty() else jobs.tell,
+        {**{m[0].name: sum(work(m[0], *m[2:]).values()) for m in given}, **{c: CLIP_S for c in args.clips}, "fits": FITS_S * (len(given) + len(args.clips))},
+    )
+    data = [d for m in given for d in from_match(*m, share=part(m[0].name))] + [d for c in args.clips for d in from_clip(c, part(c))]
     total, matches = [0, 0, 0], [0, 0, 0]
-    folders = [Path(m.split(":")[0]) for m in args.matches]
     each = {f.name: [0, 0, 0] for f in folders}
-    for g in sorted({d["group"] for d in data}):
+    groups = sorted({d["group"] for d in data})
+    fitted = jobs.every(len(groups), part("fits"), 1)
+    for k, g in enumerate(groups):
         test = [d for d in data if d["group"] == g]
         model = ranker.fit(trainable([d for d in data if d["group"] != g]), args.l2)
         rule = sum(d["right"][d["tracks"].index(d["rule"])] for d in test)
@@ -147,6 +191,7 @@ def main() -> None:
         for name, found in each.items():
             if g.startswith(f"{name} set "):
                 found[:] = [found[0] + len(test), found[1] + rule, found[2] + learned]
+        fitted(k)
     print(f"{'held out, all':24} {total[0]:4} touches: rule {total[1]:4}, learned {total[2]:4}")
     kept = args.write and (not args.if_better or matches[2] > matches[1])
     if kept:

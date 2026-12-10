@@ -76,7 +76,9 @@ export interface Preparing {
   lens?: 'none' | 'refit' | null;
   /** How the camera frames the court, when it could do better (placement.judge). */
   framing?: Framing | null;
+  /** The seconds left of its job, `late` once unknown. */
   left?: number | null;
+  late?: boolean;
   /** Before the analysis: its seconds on this machine (null when it was never timed), whether that is too slow, and whether a lid could sleep it. */
   seconds?: number | null;
   slow?: boolean;

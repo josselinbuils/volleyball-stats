@@ -361,9 +361,9 @@ class TestReports:
         took = {"players": 40.0, "review": 10.0}
         run = {"steps": ["players", "review"], "done": 0, "started": 0.0, "since": 0.0, "own": 0.25}
 
-        # A quarter counted in 30 s: 90 s more, though the last run took 40 in all.
+        # A quarter counted in 30 s: 90 s more, though the last run took 40 in all; its pace tells the time left, never late.
         found = eta(run, took, 30.0)
-        assert (found["part"], found["left"], found["late"]) == (0.25, 90.0 + 10.0, True)
+        assert (found["part"], found["left"], found["late"]) == (0.25, 90.0 + 10.0, False)
         assert found["fraction"] == pytest.approx(10.0 / 50.0)
         # The run's own weights, not the durations it already recorded.
         assert eta({**run, "weights": {"players": 10.0, "review": 10.0}}, took, 30.0)["fraction"] == pytest.approx(2.5 / 20.0)
