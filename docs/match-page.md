@@ -126,7 +126,8 @@ moments.
 
 ## Mon match and L'histoire du match
 
-"Mon match": a viewer picks their name (remembered on that device) and sees what they did, their touches
+"Mon match", the first section under the score (the owner, 10 Dec: the page is the players' first, on their phone): a
+viewer picks their name (remembered on that device) and sees what they did, their touches
 to replay, their best points, their run on serve, who sets whom and their card to save. "Copier mon lien" copies the
 page's address with the player in it (`?me=KEY#mine`, `lib/me.ts` `myLink`): opened, the page shows their "Mon match",
 their name picked and kept on the device unless it has another (a player the match has no more falls back on the
@@ -355,7 +356,7 @@ Without player tracks, everything counts each side of the net instead of each te
   section follows it, and the video's timeline then covers that set only.
 - **The bar at the top:** it stays on screen while the page scrolls, with the set filter and a link to each section, the
   one on screen marked (`Header/StickyBar.tsx`); on a phone the links take a row of their own, scrolling sideways.
-- **Phones** (under 640 px): the sections in the same order as on a computer (the owner's, 15 Nov). Something played while the replay is out of sight
+- **Phones** (under 640 px): the sections in the same order as on a computer (the owner's, 15 Nov; "Mon match" first, 10 Dec). Something played while the replay is out of sight
   opens the video and court in a sheet from the bottom (`Watch/PlayerSheet.tsx`); "Fermer" stops it, the page where it was.
   The statistics' views are one group of columns each ("Temps" with "Touches"); the score curve
   has a row per set, on one scale; "Sur le terrain" opens on "Par zone". The score bar above the replay puts the set and "Score estimé" on

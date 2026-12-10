@@ -6,7 +6,7 @@ import { match } from '@/lib/match';
 import { cn } from '@/lib/utils';
 
 // The page's sections by their ids, each a direct child of `main`.
-const SECTIONS = ['story', 'stats', 'replay', 'court', 'mine', 'trophies', 'coach', 'rallies'];
+const SECTIONS = ['mine', 'story', 'stats', 'replay', 'court', 'trophies', 'coach', 'rallies'];
 // Pixels between the bar and a section brought under it.
 const GAP = 12;
 
