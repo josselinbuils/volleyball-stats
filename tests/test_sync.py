@@ -225,7 +225,7 @@ class TestPush:
         with pytest.raises(sync.Conflict) as error:
             sync.push(match)
 
-        assert calls == [("begin", 0, False)] and error.value.claim == {"machine": "mac", "at": self.local("2026-11-08T14:02:00+0100"), "changed": True}
+        assert calls == [("begin", 0, False)] and error.value.claim == {**error.value.claim, "machine": "mac", "at": self.local("2026-11-08T14:02:00+0100"), "changed": True}
 
     def test_waits_while_another_machine_sends_it(self, tmp_path, monkeypatch):
         match, _ = self.setup(tmp_path, monkeypatch, {"begin": {"ok": False, "busy": True, "pushing": {"machine": "mac", "at": 0}}})
@@ -294,7 +294,22 @@ class TestCheck:
     def test_asks_which_to_keep_when_both_changed(self, tmp_path, monkeypatch):
         match, pulled = self.setup(tmp_path, monkeypatch, version=3, here=2, changed=True)
 
-        assert sync.check(match) == {"machine": "mac", "at": TestPush.local("2026-11-08T14:02:00+0100"), "changed": True} and pulled == []
+        found = sync.check(match)
+
+        assert (found["machine"], found["at"], found["copy"], found["changed"]) == ("mac", TestPush.local("2026-11-08T14:02:00+0100"), "2026-11-08", True) and pulled == []
+        # The server's copy's time and this machine's own last change, each with its day.
+        assert datetime.fromisoformat(found["theirs"]) == datetime.fromisoformat("2026-11-08T14:02:00+01:00")
+        assert datetime.fromisoformat(found["mine"]).timestamp() == int((match / "answers.json").stat().st_mtime)
+
+    def test_reads_files_of_the_servers_copy(self, tmp_path, monkeypatch):
+        match = tmp_path / "outputs" / "matches" / "m"
+        match.mkdir(parents=True)
+        asked = []
+        monkeypatch.setattr(sync, "server", lambda outputs: {"upload": "root@host:/site/", "key": "k"})
+        monkeypatch.setattr(sync, "ssh_run", lambda config, command, timeout: asked.append(command) or '{"log": []}\x1e\x1e')
+
+        assert sync.copy_texts(match, "2026-11-08T14", ("answers.json", "names.json")) == {"answers.json": '{"log": []}'}
+        assert f"cd {sync.backup.ROOT}/2026-11-08T14/m && " in asked[0]
 
     def test_nothing_when_this_copy_is_the_servers(self, tmp_path, monkeypatch):
         match, pulled = self.setup(tmp_path, monkeypatch, version=2, here=2, changed=True)

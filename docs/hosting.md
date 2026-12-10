@@ -405,10 +405,16 @@ match (the owner's rule, 8 Nov: no machine holds one).
 - Opening a match, once the machine keeps its matches there (`sync.active`: automatic copies on, a server set in the
   Site tab, or a match pushed or pulled; otherwise the review reaches the server only when asked), the review first
   brings the server's newer copy when nothing changed here (`sync.check`, 15 s at most).
-- Changed on both sides (at opening, or a copy refused later), it asks which to keep, "Modifié ici et sur MACHINE": "Celle
-  de MACHINE" pulls it (this machine's changes kept in `backup-sync-<time>/`), "Celle d'ici" sends this one, the server's
+- Changed on both sides (at opening, or a copy refused later), it asks which to keep, "Modifié ici et sur MACHINE": a
+  card a copy, "Ici" and the machine's, each with the day and time it last changed (this machine's time: the server's
+  clock is UTC) and what it holds of the review that the other lacks (the owner's call, 10 Dec: the time alone did not
+  tell which to keep): the rallies checked when the counts differ, the answers and corrections ("N modifications en
+  plus", but the entries an apply adds by itself) and the names (`review_answers.compared`, on the answers and names
+  read from the server's copy, `sync.copy_texts`, 15 s at most; nothing said when it cannot be read). The copy that
+  alone holds more is the one put forward. "Garder" under the machine's pulls it (this machine's changes kept in
+  `backup-sync-<time>/`), under "Ici" sends this one, the server's
   set aside first in `aside/<time>-v<version>/` beside the dated copies (hard links), kept 30 days (`backup.ASIDE_DAYS`,
-  removed by the next backup after). Its time is this machine's (the server's clock is UTC). A backup (`sync push --all`) skips such a match without failing: the Site tab lists it, "Choisir
+  removed by the next backup after). A backup (`sync push --all`) skips such a match without failing: the Site tab lists it, "Choisir
   la version" opening it (`sync.CONFLICT` lines in the job's log, `app.conflicts`), until it is kept or brought.
 - The Site tab saved rewrites a match's `publish.json` only when it changes (`matches.update_publish`): rewritten the
   same on 21 Nov, every match looked changed here and two waited on a choice against the PC's newer copies.

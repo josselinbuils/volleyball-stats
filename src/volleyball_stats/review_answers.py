@@ -830,6 +830,23 @@ def checked(log: list[dict]) -> list[int]:
     return sorted(out)
 
 
+# The entries an apply adds by itself (`review.pinned`, `locked`, `unlocked`), by their id.
+OWN = ("pin", "lock", "unlock")
+
+
+def compared(mine: tuple[list[dict], list[dict]], theirs: tuple[list[dict], list[dict]]) -> dict:
+    """What two copies of a match, each its log and its names (`identity.read_names`), hold of the review, as `mine` and
+    `theirs`: the rallies `checked`, the answers and corrections the other lacks (`changes`, but the app's OWN entries)
+    and the `names` it lacks."""
+
+    def side(copy: tuple[list[dict], list[dict]], other: tuple[list[dict], list[dict]]) -> dict:
+        given = [Counter((e["id"], e.get("choice")) for e in log if e["id"] not in OWN) for log in (copy[0], other[0])]
+        known = {n["name"].casefold() for n in other[1] if n.get("name")}
+        return {"checked": len(checked(copy[0])), "changes": (given[0] - given[1]).total(), "names": sorted({n["name"] for n in copy[1] if n.get("name") and n["name"].casefold() not in known})}
+
+    return {"mine": side(mine, theirs), "theirs": side(theirs, mine)}
+
+
 def restorable(log: list[dict]) -> dict[str, dict]:
     """The rallies an edit unchecked and nothing checked since, by their key: the corrections on their frames when last
     checked (`was`, as the page sent them), to put back. An apply ends it: the page then shows what was saved."""

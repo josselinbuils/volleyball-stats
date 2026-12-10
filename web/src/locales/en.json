@@ -1074,10 +1074,15 @@
   },
   "sync": {
     "conflict": "Changed here and on {{machine}}",
-    "which": "{{machine}}'s copy at {{at}}. Which one to keep? The other stays saved.",
-    "whichNoTime": "Which one to keep? The other stays saved.",
-    "theirs": "{{machine}}'s",
-    "mine": "This one"
+    "which": "Which one to keep? The other stays saved.",
+    "here": "Here",
+    "keep": "Keep",
+    "checked_one": "{{count, number}} rally checked",
+    "checked_other": "{{count, number}} rallies checked",
+    "more_one": "{{count, number}} more change",
+    "more_other": "{{count, number}} more changes",
+    "noMore": "No more changes",
+    "names": "More names: {{names}}"
   },
   "learn": {
     "tab": "Learn",

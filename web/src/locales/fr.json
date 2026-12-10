@@ -1074,10 +1074,15 @@
   },
   "sync": {
     "conflict": "Modifié ici et sur {{machine}}",
-    "which": "Copie de {{machine}} à {{at}}. Laquelle garder ? L'autre reste sauvegardée.",
-    "whichNoTime": "Laquelle garder ? L'autre reste sauvegardée.",
-    "theirs": "Celle de {{machine}}",
-    "mine": "Celle d'ici"
+    "which": "Laquelle garder ? L'autre reste sauvegardée.",
+    "here": "Ici",
+    "keep": "Garder",
+    "checked_one": "{{count, number}} échange vérifié",
+    "checked_other": "{{count, number}} échanges vérifiés",
+    "more_one": "{{count, number}} modification en plus",
+    "more_other": "{{count, number}} modifications en plus",
+    "noMore": "Aucune modification en plus",
+    "names": "Noms en plus : {{names}}"
   },
   "learn": {
     "tab": "Apprendre",

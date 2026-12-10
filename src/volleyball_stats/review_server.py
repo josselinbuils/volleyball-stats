@@ -32,6 +32,7 @@ from volleyball_stats.review import APPLIED, STALE_PHOTOS, TIMINGS, TOOK, applie
 from volleyball_stats.review_answers import (
     ROSTER,
     checked,
+    compared,
     constraints,
     fingerprint,
     follow_teams,
@@ -418,6 +419,7 @@ class Review:
         # The match changed both here and on another machine since this one's copy (`sync.check`, a push refused): the page
         # asks which to keep.
         self.elsewhere: dict = dict(conflict or {})
+        self.compare()
         self.backup_lock = threading.Lock()
         # The timer woken when automatic copies are switched on.
         self.wake = threading.Event()
@@ -551,6 +553,18 @@ class Review:
         files.write_bytes(path, body)
         return body
 
+    def compare(self) -> None:
+        """What this machine's copy and the server's newer one each hold of the review that the other lacks, for the page's
+        question (`differs`): left out when the server's cannot be read."""
+        if not self.elsewhere.get("copy"):
+            return
+        try:
+            theirs = sync.copy_texts(self.match, self.elsewhere["copy"], (files.ANSWERS, identity.NAMES))
+            there = (json.loads(theirs.get(files.ANSWERS, "{}")).get("log", []), json.loads(theirs.get(identity.NAMES, "{}")).get("players", []))
+            self.elsewhere["differs"] = compared((load_log(self.answers), identity.read_names(self.match)), there)
+        except (OSError, RuntimeError, ValueError, LookupError, subprocess.SubprocessError) as error:
+            print(f"sync: {error}", flush=True)
+
     def backup_state(self) -> dict | None:
         """What the page shows of the copies on the server; None without one."""
         return {**self.backed, "auto": sync.auto(self.outputs)} if self.can_back_up else None
@@ -565,6 +579,7 @@ class Review:
                 return True
             except sync.Conflict as error:
                 self.elsewhere.update(error.claim)
+                self.compare()
                 self.backed.update(at=time.strftime("%H:%M"), error=str(error))
                 return False
             except (OSError, RuntimeError, ValueError, LookupError, subprocess.SubprocessError) as error:

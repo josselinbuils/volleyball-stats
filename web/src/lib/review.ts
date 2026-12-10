@@ -330,8 +330,14 @@ export async function readFailure(): Promise<Failure | null> {
 
 export type Failure = { step: string; error: string };
 
-/** The server's newer copy: the machine that sent it, its time, whether this machine changed the match since its last copy. */
-export type Claim = { machine: string; at: string | null; changed: boolean };
+/** What a copy of the match holds of the review: its rallies checked, the answers and corrections the other copy lacks,
+ * the names it alone has. */
+export type CopySide = { checked: number; changes: number; names: string[] };
+
+/** The server's newer copy: the machine that sent it and when (`theirs`), when this machine's own last changed (`mine`),
+ * what each holds that the other lacks (`differs`, once the server's is read), whether this machine changed the match
+ * since its last copy. */
+export type Claim = { machine: string; theirs: string | null; mine: string | null; differs?: { mine: CopySide; theirs: CopySide }; changed: boolean };
 
 /** The match changed here and on another machine since this one's copy: null otherwise, or without a server. */
 export async function readElsewhere(): Promise<Claim | null> {

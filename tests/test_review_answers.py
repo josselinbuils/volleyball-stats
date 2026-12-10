@@ -10,6 +10,7 @@ from volleyball_stats.identity import read_names
 from volleyball_stats.review_answers import (
     card_numbers,
     checked,
+    compared,
     constraints,
     corrections,
     follow_teams,
@@ -320,6 +321,20 @@ class TestChecked:
         assert not teaches(lost, double, 2, 150, 250, 5, 9)
         assert teaches(lost, double, 2, 250, 350, 8, 7)
         assert joins(lost, 2, 9, 5) and not joins(lost, 2, 9, 6)
+
+
+class TestCompared:
+    def test_what_each_copy_holds_that_the_other_lacks(self):
+        base = [{"id": "touch:1", "choice": "player:1:2"}, {"id": "edit:1", "choice": "report", "checked": [10]}]
+        mine = [*base, {"id": "pin", "choice": "pinned", "pinned": [{"start": 10}]}]
+        theirs = [*base, {"id": "edit:2", "choice": "report", "checked": [20, 30]}, {"id": "touch:1", "choice": "player:1:3"}]
+        names = [{"ref": {}, "name": "Lea", "jersey": 4}, {"ref": {}, "name": None, "jersey": None}]
+
+        found = compared((mine, [*names, {"ref": {}, "name": "Paul", "jersey": None}]), (theirs, [{"ref": {}, "name": "lea", "jersey": 4}]))
+
+        # An apply's own entries are no change of the owner's.
+        assert found["mine"] == {"checked": 1, "changes": 0, "names": ["Paul"]}
+        assert found["theirs"] == {"checked": 3, "changes": 2, "names": []}
 
 
 class TestMarkOdd:

@@ -165,10 +165,32 @@ def settle(match: Path, record: dict) -> bool:
 
 
 def shown(record: dict, match: Path) -> dict:
-    """What the review says of the server's newer copy: which machine sent it, when, whether this machine changed its own."""
+    """What the review says of the server's newer copy: which machine sent it, when (`at` its hour, `theirs` its day too),
+    which copy it is there (`copy`), when this machine's own last changed (`mine`) and whether it did since its last copy."""
     at = record.get("pushed")
     # The server's clock is often UTC: said in this machine's time.
-    return {"machine": record.get("pushedBy") or "?", "at": datetime.strptime(at, "%Y-%m-%dT%H:%M:%S%z").astimezone().strftime("%H:%M") if at else None, "changed": changed(match)}
+    sent = datetime.strptime(at, "%Y-%m-%dT%H:%M:%S%z").astimezone() if at else None
+    here = backup.signature([match])[1] if match.exists() else 0
+    return {
+        "machine": record.get("pushedBy") or "?",
+        "at": sent.strftime("%H:%M") if sent else None,
+        "theirs": sent.isoformat() if sent else None,
+        "mine": datetime.fromtimestamp(here).astimezone().isoformat(timespec="seconds") if here else None,
+        "copy": record.get("day"),
+        "changed": changed(match),
+    }
+
+
+def copy_texts(match: Path, copy: str, names: tuple[str, ...]) -> dict[str, str]:
+    """The files `names` of the server's `copy` of `match` as text, by name, but those it lacks; CHECK_S at most.
+    LookupError without a server."""
+    config = server(files.root(match))
+    if config is None:
+        raise LookupError("no server")
+    folder = shlex.quote(f"{backup.ROOT}/{copy}/{match.name}")
+    # Parted by a character no JSON text holds.
+    each = f"for f in {shlex.join(names)}; do cat \"$f\" 2>/dev/null; printf '\\036'; done"
+    return {name: text for name, text in zip(names, ssh_run(config, f"cd {folder} && {each}", timeout=CHECK_S).split("\x1e")) if text}
 
 
 # The review waits this long for the server when it opens a match; unreached, it opens as it is (the next push checks).
