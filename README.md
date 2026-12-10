@@ -46,7 +46,7 @@ of players already seen in earlier matches.
 <table>
   <tr>
     <td width="50%"><img src="docs/images/tv-mode.webp" alt="TV mode: a rally rebuilt in 3D in a model of the gym, filmed like a broadcast"><br><b>TV mode:</b> each rally rebuilt in 3D, filmed like a broadcast</td>
-    <td width="50%"><img src="docs/images/statistics.webp" alt="The statistics table: touches, serves, receptions and sets per player"><br><b>Statistics:</b> each player's touches and their outcomes</td>
+    <td width="50%"><img src="docs/images/statistics.webp" alt="The statistics table: each player's playing time, touches, points and faults, their strengths and what to work on"><br><b>Statistics:</b> each player's touches and their outcomes</td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/images/court-map.webp" alt="Every touch of the match drawn where it was played on the court"><br><b>On the court:</b> every touch where it was played</td>
@@ -57,7 +57,7 @@ of players already seen in earlier matches.
     <td width="50%"><img src="docs/images/trophies.webp" alt="The trophies: the best server, attacker, defender and more"><br><b>Trophies:</b> what players did well</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/app.webp" alt="The app: two matches to update, one match being analysed, one waiting for its court, and the buttons to import a match, sync the videos, set the club and run the diagnostics"><br><b>The app:</b> import a match, follow its analysis, keep every match up to date</td>
+    <td width="50%"><img src="docs/images/app.webp" alt="The app: the first steps, two matches to reanalyse, one match being analysed, one waiting for its court, and the buttons to import a match, test the framing, set the club and the gyms and run the diagnostics"><br><b>The app:</b> import a match, follow its analysis, keep every match up to date</td>
     <td width="50%"><img src="docs/images/app-court.webp" alt="Placing the court: a click on each point the small court shows, with a magnifier"><br><b>A new gym:</b> click the court's points once</td>
   </tr>
 </table>
@@ -122,8 +122,8 @@ lens calibration.
    Check the sides and the court's lines on two pictures, then start the analysis: hours for a 2-hour match.
 3. **Review:** once analysed, the match opens in the review. Name each player from their pictures, answer the
    questions about the players it is unsure of, then apply: the match page is rebuilt in seconds.
-4. **Update:** your answers teach the analysis. When matches wait for it (new answers, or a new version of the code),
-   "Update" on the list runs them again, all at once; its "Progress" tab shows what the answers taught.
+4. **Reanalyse:** your answers teach the analysis. When matches wait for it (new answers, or a new version of the code),
+   "Reanalyse" on the list runs them again, all at once; its "Progress" tab shows what the answers taught.
 
 "Club" sets your club's name, logo, colours, teams and sponsors, the same on every page. The match page is in
 `outputs/matches/MATCH/site/index.html`. The app's Site tab zips the pages for any host ("Export the site"), or uploads

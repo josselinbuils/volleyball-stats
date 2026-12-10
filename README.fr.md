@@ -47,7 +47,7 @@ de matchs précédents sont proposés.
 <table>
   <tr>
     <td width="50%"><img src="docs/images/tv-mode.webp" alt="Le mode TV : un échange reconstitué en 3D dans une maquette du gymnase, filmé comme à la télévision"><br><b>Mode TV :</b> chaque échange reconstitué en 3D, filmé comme à la télévision</td>
-    <td width="50%"><img src="docs/images/statistics.webp" alt="Le tableau des statistiques : touches, services, réceptions et passes par joueur"><br><b>Statistiques :</b> les touches de chaque joueur et leurs résultats</td>
+    <td width="50%"><img src="docs/images/statistics.webp" alt="Le tableau des statistiques : temps de jeu, touches, points et fautes de chaque joueur, ses points forts et ce qu'il a à travailler"><br><b>Statistiques :</b> les touches de chaque joueur et leurs résultats</td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/images/court-map.webp" alt="Chaque touche du match dessinée là où elle a été jouée sur le terrain"><br><b>Sur le terrain :</b> chaque touche là où elle a été jouée</td>
@@ -58,7 +58,7 @@ de matchs précédents sont proposés.
     <td width="50%"><img src="docs/images/trophies.webp" alt="Les trophées : le meilleur serveur, attaquant, défenseur et d'autres"><br><b>Trophées :</b> ce que les joueurs ont bien fait</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/app.webp" alt="L'application : deux matchs à mettre à jour, un match en cours d'analyse, un autre attendant son terrain, et les boutons pour importer un match, synchroniser les vidéos, régler le club et lancer le diagnostic"><br><b>L'application :</b> importer un match, suivre son analyse, garder chaque match à jour</td>
+    <td width="50%"><img src="docs/images/app.webp" alt="L'application : les premiers pas, deux matchs à réanalyser, un match en cours d'analyse, un autre attendant son terrain, et les boutons pour importer un match, tester le cadrage, régler le club et les gymnases et lancer le diagnostic"><br><b>L'application :</b> importer un match, suivre son analyse, garder chaque match à jour</td>
     <td width="50%"><img src="docs/images/app-court.webp" alt="Placer le terrain : un clic sur chaque point montré par le petit terrain, avec une loupe"><br><b>Un nouveau gymnase :</b> cliquer une fois sur les points du terrain</td>
   </tr>
 </table>
@@ -128,8 +128,8 @@ l'application montre le placement et les réglages, « Tester le cadrage » le v
 3. **Relire :** une fois analysé, le match s'ouvre dans la relecture. Nommez chaque joueur d'après ses photos,
    répondez aux questions sur les joueurs dont elle doute, puis appliquez : la page du match est refaite en quelques
    secondes.
-4. **Mettre à jour :** vos réponses apprennent à l'analyse. Quand des matchs l'attendent (de nouvelles réponses, ou une
-   nouvelle version du code), « Mettre à jour » dans la liste les relance tous d'un coup ; l'onglet « Progrès » montre
+4. **Réanalyser :** vos réponses apprennent à l'analyse. Quand des matchs l'attendent (de nouvelles réponses, ou une
+   nouvelle version du code), « Réanalyser » dans la liste les relance tous d'un coup ; l'onglet « Progrès » montre
    ce que les réponses ont appris.
 
 « Club » règle le nom du club, son logo, ses couleurs, ses équipes et ses partenaires, les mêmes sur chaque page. La
