@@ -16,6 +16,22 @@ class TestRanker:
         x = np.array([[5.0, -1.0], [0.0, 2.0], [-3.0, 0.0]])
         assert int(np.argmax(scores(model, x))) == 1
 
+    def test_fit_steps_as_the_sum_of_each_touch_s_gradient(self):
+        # Touches with 2 to 5 candidates: the weights of a loop over them, a touch at a time.
+        rng = np.random.default_rng(1)
+        touches = [(rng.normal(size=(n, 4)), int(rng.integers(n))) for n in rng.integers(2, 6, size=60)]
+        allx = np.vstack([x for x, _ in touches])
+        xs = [(x - allx.mean(0)) / (allx.std(0) + 1e-6) for x, _ in touches]
+        w = np.zeros(4)
+        for _ in range(200):
+            grad = 0.01 * w
+            for x, (_, y) in zip(xs, touches):
+                p = np.exp(x @ w - (x @ w).max())
+                grad += (x.T @ (p / p.sum()) - x[y]) / len(xs)
+            w -= 0.05 * grad
+
+        assert np.allclose(fit(touches, steps=200)["w"], w, rtol=1e-9, atol=1e-12)
+
     def test_features_repeat_for_touches_below_the_head(self):
         args = ((100, 150), "pass", (0.0, 0.1, 7), 0.0, 0, (90, 100, 130, 300), 200, 0.2, True, 3.0)
         below = features(*args)

@@ -47,19 +47,21 @@ def features(
 
 def fit(touches: list[tuple[np.ndarray, int]], l2: float = 0.01, steps: int = 3000, rate: float = 0.05) -> dict:
     """Weights maximising each touch's right candidate's softmax share: `touches` as (candidates'
-    features, index of the right one)."""
+    features, index of the right one). Every touch's candidates in one table, a step a few numpy calls: a Python loop
+    over the touches took 14 s a fit on two matches, growing with each one reviewed."""
     allx = np.vstack([x for x, _ in touches])
     mean, std = allx.mean(0), allx.std(0) + 1e-6
-    xs = [(x - mean) / std for x, _ in touches]
+    xs = (allx - mean) / std
+    counts = np.array([len(x) for x, _ in touches])
+    # Where each touch's candidates start in the table.
+    starts = np.cumsum(counts) - counts
+    right = xs[starts + np.array([y for _, y in touches])].sum(0)
     w = np.zeros(allx.shape[1])
     for _ in range(steps):
-        grad = l2 * w
-        for x, (_, y) in zip(xs, touches):
-            s = x @ w
-            p = np.exp(s - s.max())
-            p /= p.sum()
-            grad += (x.T @ p - x[y]) / len(xs)
-        w -= rate * grad
+        s = xs @ w
+        p = np.exp(s - np.repeat(np.maximum.reduceat(s, starts), counts))
+        p /= np.repeat(np.add.reduceat(p, starts), counts)
+        w -= rate * (l2 * w + (xs.T @ p - right) / len(touches))
     return {"w": w.tolist(), "mean": mean.tolist(), "std": std.tolist()}
 
 
