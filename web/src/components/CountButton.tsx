@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/Tip';
 import { useFormat } from '@/lib/format';
-import { match, type Contact } from '@/lib/match';
+import { match, contacts as allContacts, type Contact } from '@/lib/match';
 import { usePlayer } from '@/lib/player';
 import { contactClips } from '@/lib/playlist';
 
@@ -31,7 +31,7 @@ export function CountButton({ title, picked, value, tip, className }: { title: (
         variant="ghost"
         aria-label={`${shown} · ${title(t)} · ${hint}`}
         className={cn('tap relative min-w-12 bg-primary/10 text-base font-semibold text-link hover:bg-primary hover:text-primary-foreground max-sm:min-w-10', className)}
-        onClick={() => play(title, contactClips(picked, match.duration))}
+        onClick={() => play(title, contactClips(picked, match.duration, allContacts))}
       >
         {shown}
       </Button>

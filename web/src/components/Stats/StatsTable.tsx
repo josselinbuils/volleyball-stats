@@ -7,7 +7,7 @@ import { Tip } from '@/components/Tip';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { CountButton } from '@/components/CountButton';
 import { clock, useFormat } from '@/lib/format';
-import { match } from '@/lib/match';
+import { match, contacts as allContacts } from '@/lib/match';
 import { usePlayer } from '@/lib/player';
 import { contactClips } from '@/lib/playlist';
 import { chipLook, type Insight } from '@/components/Stats/helpers/insights';
@@ -266,7 +266,7 @@ export function InsightChip({ insight: i, who }: { insight: Insight; who: (t: TF
           'outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
           i.strength ? 'hover:bg-emerald-200 dark:hover:bg-emerald-900' : 'hover:bg-amber-200 dark:hover:bg-amber-900',
         )}
-        onClick={() => play((tr) => `${label(tr)}, ${who(tr)}`, contactClips(i.picked, match.duration))}
+        onClick={() => play((tr) => `${label(tr)}, ${who(tr)}`, contactClips(i.picked, match.duration, allContacts))}
       >
         {label(t)}
       </button>

@@ -26,3 +26,21 @@ export const noBall = (c: { type: string }) => NO_BALL.includes(c.type);
 
 /** What a touch holds for the review, before the statistics' reading. */
 export const labelled = (c: Contact) => c.label ?? c.result;
+
+/** The other team's touch that answers the `k`-th of `contacts`: the next contact of its rally (the ball's own skipped),
+ * when theirs. */
+export function answer(contacts: Contact[], k: number): Contact | undefined {
+  const next = contacts[played(contacts, k)];
+  return next && isTouch(next) && next.g !== contacts[k].g ? next : undefined;
+}
+
+/** Whether the `k`-th of `contacts` is an attack in play its own team's fault followed, the other team never touching
+ * it (a net touch on landing): not defended. */
+export function selfEnded(contacts: Contact[], k: number): boolean {
+  const c = contacts[k];
+  const next = c.type === 'attack' && c.result === 'play' ? contacts[played(contacts, k)] : undefined;
+  return !!next && noBall(next) && next.g === c.g;
+}
+
+/** What a touch's result is shown as: none for an attack its own team's fault ended (`selfEnded`), an attack alone. */
+export const shownResult = (contacts: Contact[], k: number): Contact['result'] | undefined => (selfEnded(contacts, k) ? undefined : contacts[k].result);

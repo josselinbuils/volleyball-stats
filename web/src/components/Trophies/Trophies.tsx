@@ -5,7 +5,7 @@ import type { TFunction } from 'i18next';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { SetBadge } from '@/components/SetBadge';
 import { useFormat } from '@/lib/format';
-import { GROUPS, hasTeams, match, playerLabel, rallies as allRallies } from '@/lib/match';
+import { GROUPS, hasTeams, match, contacts as allContacts, playerLabel, rallies as allRallies } from '@/lib/match';
 import { usePlayer } from '@/lib/player';
 import { contactClips, rallyClips, type Clip } from '@/lib/playlist';
 import { useSet } from '@/lib/sets';
@@ -52,7 +52,7 @@ function clips(trophy: Trophy): Clip[] {
       match.duration,
     );
   }
-  return contactClips(trophy.contacts, match.duration);
+  return contactClips(trophy.contacts, match.duration, allContacts);
 }
 
 /** The match's awards, for what players did well, each replaying its moments. */

@@ -3,7 +3,7 @@ import { Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Legend } from '@/components/Court';
-import { color, match, playerLabel, teamColor, teamEdge, type Contact, type Group } from '@/lib/match';
+import { color, match, contacts as allContacts, playerLabel, teamColor, teamEdge, type Contact, type Group } from '@/lib/match';
 import { usePlayer } from '@/lib/player';
 import { contactClips } from '@/lib/playlist';
 import { Section } from '@/components/Coach/Section';
@@ -121,7 +121,7 @@ function Card({ formation, taken, person, g }: { formation: Formation; taken: Ta
             onClick={() =>
               play(
                 (tr) => tr('coach.reception.playing', { player: playerLabel(tr, person) }),
-                contactClips(off, match.duration).map(({ player: _, name: __, ...clip }) => clip),
+                contactClips(off, match.duration, allContacts).map(({ player: _, name: __, ...clip }) => clip),
               )
             }
             className={`${box} transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50`}

@@ -1,7 +1,7 @@
 import { Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { color, match, playerLabel } from '@/lib/match';
+import { color, match, contacts as allContacts, playerLabel } from '@/lib/match';
 import { usePlayer } from '@/lib/player';
 import { contactClips } from '@/lib/playlist';
 import { Section } from '@/components/Coach/Section';
@@ -67,7 +67,7 @@ function Row({ label, title, attacks, most }: { label: string; title: (t: TFunct
         <button
           type="button"
           aria-label={`${label}, ${detail}`}
-          onClick={() => play(title, contactClips(attacks, match.duration))}
+          onClick={() => play(title, contactClips(attacks, match.duration, allContacts))}
           className="grid w-full grid-cols-[minmax(0,6rem)_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm pointer-coarse:py-2 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <span className="truncate">{label}</span>

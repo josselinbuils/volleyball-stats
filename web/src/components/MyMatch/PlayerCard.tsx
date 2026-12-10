@@ -7,7 +7,7 @@ import type { TFunction } from 'i18next';
 import { cn } from '@/lib/utils';
 import { useFormat } from '@/lib/format';
 import { CARD_SHADE } from '@/helpers/colors';
-import { groupName, match, playerLabel, playerMark, teamColor, type Contact, type Group } from '@/lib/match';
+import { groupName, match, contacts as allContacts, playerLabel, playerMark, teamColor, type Contact, type Group } from '@/lib/match';
 import { usePlayer } from '@/lib/player';
 import { contactClips } from '@/lib/playlist';
 import { cardPicture, SHIELD } from '@/components/Stats/helpers/cardPicture';
@@ -51,7 +51,7 @@ function Play({ stat, row, className }: { stat: Stat; row: CardRow; className?: 
         type="button"
         aria-label={`${f.num(picked.length)} · ${title(t)} · ${t('watchN', { count: picked.length })}`}
         className={cn('rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-current/50', className)}
-        onClick={() => play(title, contactClips(picked, match.duration))}
+        onClick={() => play(title, contactClips(picked, match.duration, allContacts))}
       >
         {f.num(picked.length)}
       </button>

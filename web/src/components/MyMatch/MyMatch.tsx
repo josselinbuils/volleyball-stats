@@ -182,25 +182,25 @@ function Player({ player }: { player: string }) {
         {(fastest || fastestAttack || measured.reach !== null || measured.jump !== null) && (
           <Section title={t('myMatch.measures')}>
             {fastest && (
-              <Row title={(tr) => tr('myMatch.fastestServe', { speed: fastest.speed })} clips={contactClips([fastest], match.duration)}>
+              <Row title={(tr) => tr('myMatch.fastestServe', { speed: fastest.speed })} clips={contactClips([fastest], match.duration, allContacts)}>
                 <b className="font-semibold">{t('myMatch.fastestServe', { speed: fastest.speed })}</b>
                 {measured.speed !== null && <span className="block text-xs text-muted-foreground">{t('myMatch.usualSpeed', { speed: measured.speed, count: measured.timed })}</span>}
               </Row>
             )}
             {fastestAttack && (
-              <Row title={(tr) => tr('myMatch.fastestAttack', { speed: fastestAttack.attackSpeed })} clips={contactClips([fastestAttack], match.duration)}>
+              <Row title={(tr) => tr('myMatch.fastestAttack', { speed: fastestAttack.attackSpeed })} clips={contactClips([fastestAttack], match.duration, allContacts)}>
                 <b className="font-semibold">{t('myMatch.fastestAttack', { speed: fastestAttack.attackSpeed })}</b>
                 {measured.attackSpeed !== null && <span className="block text-xs text-muted-foreground">{t('myMatch.usualAttackSpeed', { speed: measured.attackSpeed, count: measured.hit })}</span>}
               </Row>
             )}
             {measured.reach !== null && (
-              <Row title={(tr) => tr('myMatch.reach', { height: f.dec(measured.reach as number) })} clips={contactClips(measured.reached, match.duration)}>
+              <Row title={(tr) => tr('myMatch.reach', { height: f.dec(measured.reach as number) })} clips={contactClips(measured.reached, match.duration, allContacts)}>
                 <b className="font-semibold">{t('myMatch.reach', { height: f.dec(measured.reach) })}</b>
                 <span className="block text-xs text-muted-foreground">{t('myMatch.reachOf', { count: measured.reached.length })}</span>
               </Row>
             )}
             {measured.jump !== null && (
-              <Row title={(tr) => tr('myMatch.jump', { cm: measured.jump })} clips={contactClips(measured.jumped, match.duration)}>
+              <Row title={(tr) => tr('myMatch.jump', { cm: measured.jump })} clips={contactClips(measured.jumped, match.duration, allContacts)}>
                 <b className="font-semibold">{t('myMatch.jump', { cm: measured.jump })}</b>
                 <span className="block text-xs text-muted-foreground">{t('myMatch.jumpOf', { count: measured.jumped.length })}</span>
               </Row>
@@ -222,7 +222,7 @@ function Player({ player }: { player: string }) {
               </Row>
             )}
             {moments.map((m) => (
-              <Row key={m.contact.i} title={title} clips={contactClips([m.contact], match.duration)}>
+              <Row key={m.contact.i} title={title} clips={contactClips([m.contact], match.duration, allContacts)}>
                 <b className="font-semibold">{t(`myMatch.highlight.${m.kind}`)}</b>
                 <span className="block text-xs text-muted-foreground">
                   {t(m.kind === 'longRally' ? 'myMatch.highlightLong' : 'myMatch.highlightDetail', {
@@ -246,7 +246,11 @@ function Player({ player }: { player: string }) {
               ]
                 .filter((x) => x.attacks.length > 0)
                 .map((x) => (
-                  <Row key={x.id} title={(tr) => tr('myMatch.duo', { setter: x.setter(tr), ofSetter: ofName(x.setter(tr)), attacker: x.attacker(tr) })} clips={contactClips(x.attacks, match.duration)}>
+                  <Row
+                    key={x.id}
+                    title={(tr) => tr('myMatch.duo', { setter: x.setter(tr), ofSetter: ofName(x.setter(tr)), attacker: x.attacker(tr) })}
+                    clips={contactClips(x.attacks, match.duration, allContacts)}
+                  >
                     {t('myMatch.duo', { setter: x.setter(t), ofSetter: ofName(x.setter(t)), attacker: x.attacker(t) })}
                     <span className="block text-xs text-muted-foreground">{`${t('myMatch.duoAttacks', { count: x.attacks.length })}, ${t('myMatch.duoWon', { count: x.attacks.filter((c) => c.result === 'point').length })}`}</span>
                   </Row>
@@ -291,7 +295,7 @@ function Row({ title, clips, children }: { title: (t: TFunction) => string; clip
 function Replay({ picked, title, label, primary }: { picked: Contact[]; title: (t: TFunction) => string; label: string; primary?: boolean }) {
   const { play } = usePlayer();
   return (
-    <Button variant={primary ? 'default' : 'outline'} onClick={() => play(title, contactClips(picked, match.duration))}>
+    <Button variant={primary ? 'default' : 'outline'} onClick={() => play(title, contactClips(picked, match.duration, allContacts))}>
       <Play aria-hidden />
       {label}
     </Button>
@@ -307,7 +311,7 @@ function Lead({ stat, picked, title }: { stat: Stat; picked: Contact[]; title: (
     <Tip label={`${t('myMatch.tops')} · ${t('watchN', { count: picked.length })}`}>
       <button
         type="button"
-        onClick={() => play(name, contactClips(picked, match.duration))}
+        onClick={() => play(name, contactClips(picked, match.duration, allContacts))}
         className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium whitespace-nowrap text-emerald-900 outline-none hover:bg-emerald-200 focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-emerald-950 dark:text-emerald-200 dark:hover:bg-emerald-900"
       >
         <Trophy aria-hidden className="size-3" />

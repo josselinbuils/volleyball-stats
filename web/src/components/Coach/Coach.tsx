@@ -5,7 +5,7 @@ import type { TFunction } from 'i18next';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { SetBadge } from '@/components/SetBadge';
-import { GROUPS, groupName, hasTeams, match, type Group } from '@/lib/match';
+import { contacts as allContacts, GROUPS, groupName, hasTeams, match, type Group } from '@/lib/match';
 import { remembered } from '@/lib/me';
 import { usePlayer } from '@/lib/player';
 import { contactClips } from '@/lib/playlist';
@@ -101,7 +101,7 @@ function ThingRow({ thing, rank, g }: { thing: Thing; rank: number; g: Group }) 
       <Tip label={t('watchN', { count: thing.n })}>
         <button
           type="button"
-          onClick={() => play(title, contactClips(thing.contacts, match.duration))}
+          onClick={() => play(title, contactClips(thing.contacts, match.duration, allContacts))}
           className="flex w-full items-start gap-2.5 px-2.5 py-2 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
         >
           <span aria-hidden className="inline-grid size-6 shrink-0 place-items-center rounded-full bg-foreground text-sm font-semibold text-background tabular-nums">

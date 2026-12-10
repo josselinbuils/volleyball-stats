@@ -344,6 +344,14 @@ describe('a fault put on a teammate', () => {
     expect(meanRating(receiver)).toBe(0);
   });
 
+  it("counts an attack its own team's fault ended as no defended one", () => {
+    const contacts = [touch(2, 'set', 1), touch(3, 'attack', 2), touch(4, 'fault', 2, 'error')];
+    const attacker = of(contacts, 2);
+    expect([attacker.attacks.length, attacker.defended.length, attacker.kills.length, attacker.attackFaults.length, attacker.faults.length]).toEqual([1, 0, 0, 0, 1]);
+    const dug = of([...contacts.slice(0, 2), touch(4, 'dig', 3, 'play', { g: 2, team: 2, side: 'right', person: null })], 2);
+    expect(dug.defended.length).toBe(1);
+  });
+
   it('counts a blocked attack apart, no fault of its player', () => {
     const contacts = [touch(2, 'set', 1), touch(3, 'attack', 2, 'error'), touch(4, 'block', 1, 'point', { g: 2, team: 2, side: 'right', person: null })];
     const attacker = of(contacts, 2);

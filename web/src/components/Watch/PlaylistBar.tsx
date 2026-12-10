@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Swatch } from '@/components/Swatch';
 import { clock, useFormat } from '@/lib/format';
-import { isTouch } from '@/helpers/contacts';
+import { isTouch, shownResult } from '@/helpers/contacts';
 import { contacts, groupName, match, playerLabel, rallies as allRallies, teamColor, teamRing } from '@/lib/match';
 import { seek as seekTo, usePlayer, useVideoTime } from '@/lib/player';
 import { clipLabel, PAD, rallyAt, rallyClips, rallyNear } from '@/lib/playlist';
@@ -73,7 +73,7 @@ export function PlaylistBar() {
           {action && (
             <span className="block truncate">
               <Swatch color={teamColor(action.g)} ring={teamRing(action.g)} className="mr-1.5 align-[-1px]" />
-              <b className="font-semibold text-foreground">{t(`actions.${action.type}.${action.result}`)}</b>
+              <b className="font-semibold text-foreground">{t(shownResult(contacts, shown) ? `actions.${action.type}.${action.result}` : `types.${action.type}`)}</b>
               {` · ${[groupName(t, action.g), playerLabel(t, action.person)].filter(Boolean).join(', ')} · ${clock(action.t)}`}
             </span>
           )}

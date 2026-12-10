@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { ActionType, Contact, Group, Rally, Result } from '@/lib/match';
 import { clock, type Format } from '@/lib/format';
+import { answer, shownResult } from '@/helpers/contacts';
 
 /** Seconds of video played before and after a touch, and around a rally. */
 export const BEFORE = 2;
@@ -24,19 +25,28 @@ export interface Clip {
   contact?: number;
 }
 
-export function contactClips(contacts: Contact[], duration: number): Clip[] {
-  const mixed = (key: 'type' | 'result' | 'g' | 'person') => new Set(contacts.map((c) => c[key])).size > 1;
-  const showResult = mixed('result');
+// The touches sending the ball over, whose clip plays the other team's answer too.
+const ANSWERED = new Set(['serve', 'attack', 'relance']);
+
+/** The clips of `contacts`, the match's touches (`every`, by their `i`) giving what follows each: a serve, attack or relance
+ * plays to AFTER past the other team's answer (a defence seen whole), and an attack its team's own fault ended shows as an
+ * attack alone, not defended. */
+export function contactClips(contacts: Contact[], duration: number, every: Contact[]): Clip[] {
+  // A touch copied keeps its `i`.
+  const at = (c: Contact) => (every[c.i]?.t === c.t ? c.i : -1);
+  const shown = (c: Contact) => (at(c) < 0 ? c.result : shownResult(every, at(c)));
+  const mixed = (key: 'type' | 'g' | 'person') => new Set(contacts.map((c) => c[key])).size > 1;
+  const showResult = new Set(contacts.map(shown)).size > 1;
   const showType = showResult || mixed('type');
   const showTeam = mixed('g');
   const showPlayer = mixed('person');
   return contacts.map((c) => ({
     start: Math.max(0, c.t - BEFORE),
-    end: Math.min(duration, c.t + AFTER),
+    end: Math.min(duration, ((ANSWERED.has(c.type) && at(c) >= 0 && answer(every, at(c))?.t) || c.t) + AFTER),
     rally: c.rally,
     time: c.t,
     type: showType ? c.type : undefined,
-    result: showResult ? c.result : undefined,
+    result: showResult ? shown(c) : undefined,
     team: showTeam ? c.g : undefined,
     player: showPlayer ? (c.player ?? undefined) : undefined,
     name: showPlayer ? (c.name ?? undefined) : undefined,

@@ -9,7 +9,7 @@ describe('contactClips', () => {
   const touch = (t: number, type: string, g: number, rally = 0, player: number | null = null, result = 'play') => ({ t, type, g, rally, player, person: player, name: null, result }) as Contact;
 
   it('plays from 2 s before each touch to 1.5 s after, within the video', () => {
-    const clips = contactClips([touch(1, 'serve', 1), touch(50, 'serve', 1, 3), touch(59, 'serve', 1, 4)], 60);
+    const clips = contactClips([touch(1, 'serve', 1), touch(50, 'serve', 1, 3), touch(59, 'serve', 1, 4)], 60, []);
     expect(clips.map((c) => [c.start, c.end, c.rally, c.time])).toEqual([
       [0, 2.5, 0, 1],
       [48, 51.5, 3, 50],
@@ -18,27 +18,42 @@ describe('contactClips', () => {
   });
 
   it('names the action, the team and the player only when the playlist mixes them', () => {
-    expect(contactClips([touch(5, 'serve', 1), touch(9, 'serve', 1)], 60)[0]).toMatchObject({ type: undefined, team: undefined, player: undefined });
-    expect(contactClips([touch(5, 'serve', 1), touch(9, 'attack', 1)], 60)[1]).toMatchObject({ type: 'attack', team: undefined });
-    expect(contactClips([touch(5, 'serve', 1), touch(9, 'serve', 2, 0, 3)], 60)[1]).toMatchObject({ type: undefined, team: 2, player: 3 });
+    expect(contactClips([touch(5, 'serve', 1), touch(9, 'serve', 1)], 60, [])[0]).toMatchObject({ type: undefined, team: undefined, player: undefined });
+    expect(contactClips([touch(5, 'serve', 1), touch(9, 'attack', 1)], 60, [])[1]).toMatchObject({ type: 'attack', team: undefined });
+    expect(contactClips([touch(5, 'serve', 1), touch(9, 'serve', 2, 0, 3)], 60, [])[1]).toMatchObject({ type: undefined, team: 2, player: 3 });
   });
 
   it('names how a touch ended when the playlist mixes the outcomes, with its action', () => {
     const t = ((key: string, o?: { n: number }) => `${key}${o?.n !== undefined ? ` ${o.n}` : ''}`) as TFunction;
-    const clips = contactClips([touch(5, 'attack', 1, 0, 3, 'point'), touch(9, 'attack', 1, 1, 3)], 60);
+    const clips = contactClips([touch(5, 'attack', 1, 0, 3, 'point'), touch(9, 'attack', 1, 1, 3)], 60, []);
     expect(clips[1]).toMatchObject({ type: 'attack', result: 'play' });
     expect(clipLabel(clips[1], t, {} as Format, (g) => `Team ${g}`)).toBe('actions.attack.play · rallyLower 2 · 0:09');
   });
 
+  it("plays a serve's or an attack's clip past the other team's answer, whole", () => {
+    const every = [touch(10, 'set', 1), touch(11, 'attack', 1), touch(12, 'dig', 2), touch(13.4, 'set', 2), touch(14, 'set', 1, 1)].map((c, i) => ({ ...c, i }));
+    const clips = contactClips([every[0], every[1], every[4]], 60, every);
+    expect(clips.map((c) => c.end)).toEqual([11.5, 13.5, 15.5]);
+  });
+
+  it("shows an attack its own team's fault ended as an attack alone, not defended", () => {
+    const every = [touch(11, 'attack', 1), touch(11.8, 'fault', 1), touch(20, 'attack', 1, 1, null, 'point')].map((c, i) => ({ ...c, i }));
+    const clips = contactClips([every[0], every[2]], 60, every);
+    expect(clips.map((c) => [c.result, c.end])).toEqual([
+      [undefined, 12.5],
+      ['point', 21.5],
+    ]);
+  });
+
   it('names the player when the user named them', () => {
     const t = ((key: string, o?: { n: number }) => `${key}${o?.n !== undefined ? ` ${o.n}` : ''}`) as TFunction;
-    const clip = contactClips([touch(1, 'serve', 1, 0, 3), { ...touch(5, 'serve', 1, 0, 4), name: 'Julie' }], 60)[1];
+    const clip = contactClips([touch(1, 'serve', 1, 0, 3), { ...touch(5, 'serve', 1, 0, 4), name: 'Julie' }], 60, [])[1];
     expect(clipLabel(clip, t, {} as Format, (g) => `Team ${g}`)).toBe('Julie · rallyLower 1 · 0:05');
   });
 
   it('labels a touch with its action, team, player, rally and time', () => {
     const t = ((key: string, o?: { n: number }) => `${key}${o?.n !== undefined ? ` ${o.n}` : ''}`) as TFunction;
-    const clip = contactClips([touch(5, 'serve', 1), touch(65, 'attack', 2, 3, 4)], 70)[1];
+    const clip = contactClips([touch(5, 'serve', 1), touch(65, 'attack', 2, 3, 4)], 70, [])[1];
     expect(clipLabel(clip, t, {} as Format, (g) => `Team ${g}`)).toBe('types.attack · Team 2 · player 4 · rallyLower 4 · 1:05');
   });
 });

@@ -1,5 +1,5 @@
 import type { Contact, Group, Person } from '@/lib/match';
-import { isTouch, noBall, played } from '@/helpers/contacts';
+import { isTouch, noBall, played, selfEnded } from '@/helpers/contacts';
 import { playerKey } from '@/helpers/players';
 import type { Drop } from '@/components/Stats/helpers/between';
 
@@ -281,7 +281,8 @@ export function stats(contacts: Contact[], mine: (c: Contact) => boolean, missed
         }
       }
     } else if (c.type === 'attack') {
-      add('attacks', 'kills', 'attackFaults', 'defended');
+      // Not defended when its own team's fault ended the rally, the other team never touching it.
+      add('attacks', 'kills', 'attackFaults', selfEnded(contacts, k) ? null : 'defended');
       const grade = graded(attackRating(c, contacts.slice(k + 1, k + 8)));
       if (grade !== null) {
         out.attackRated.push(c);
