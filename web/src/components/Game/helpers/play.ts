@@ -1,8 +1,8 @@
 import type { Contact, Person, Rally } from '@/lib/match';
-import type { SceneState } from '@/scene3d/scene';
+import type { Mood, SceneState } from '@/scene3d/scene';
 import { isTouch } from '@/helpers/contacts';
 import { ball3dAt, trail3dAt, type Point3 } from '@/components/Watch/helpers/flight';
-import { ballBeforeServe, keyed, posesAt, restPose, SPEED_S, type Dot, type Pose } from '@/components/Watch/helpers/pose';
+import { ballBeforeServe, blended, keyed, posesAt, restPose, SPEED_S, type Arm, type Dot, type Pose } from '@/components/Watch/helpers/pose';
 import type { Point } from '@/components/Game/helpers/spots';
 
 /** A figure of a scripted play: where it stands over time, [time, x, y] in time order, and its jumps without the ball
@@ -16,13 +16,14 @@ export interface Mover {
 }
 
 /** A scripted play: its figures, the ball's touches with their 3D places, its length; `quiet` without the landings' rings
- * (a line call). */
+ * (a line call); `missed` the figure who let the ball fall, their team fuming at them. */
 export interface Clip {
   movers: Mover[];
   contacts: Contact[];
   places: Map<number, Point3>;
   end: number;
   quiet?: boolean;
+  missed?: number;
 }
 
 /** A touch of a scripted play: by `mover` (none for the floor) at `at`, `t` seconds in. */
@@ -91,21 +92,27 @@ function blockPose(mover: Mover, t: number, pose: Pose): Pose {
     // The arms rise before the takeoff and come down after the landing.
     const arms = Math.min(1, Math.max(0, 1 - Math.abs(t - top) / (BLOCK_HALF_S + 0.3)) * 2);
     if (arms > 0) {
-      return {
-        ...pose,
-        jump: u > 0 && u < 1 ? height * 4 * u * (1 - u) : 0,
-        crouch: pose.crouch * (1 - arms),
-        arms: pose.arms.map((a) => ({
-          pitch: a.pitch + (BLOCK_ARMS.pitch - a.pitch) * arms,
-          roll: a.roll + (BLOCK_ARMS.roll - a.roll) * arms,
-          stretch: a.stretch + (BLOCK_ARMS.stretch - a.stretch) * arms,
-          bend: a.bend + (BLOCK_ARMS.bend - a.bend) * arms,
-        })) as Pose['arms'],
-      };
+      return { ...blended(pose, { ...pose, crouch: 0, arms: [BLOCK_ARMS, BLOCK_ARMS] }, arms), jump: u > 0 && u < 1 ? height * 4 * u * (1 - u) : 0 };
     }
   }
   return pose;
 }
+
+// A ball let fall: the team turns on the culprit over FUME_S, then keeps at it to a beat, as in a cartoon.
+const FUME_S = 0.4;
+const BEAT_HZ = 2.4;
+const arm = (pitch: number, roll: number, bend: number, stretch = 1): Arm => ({ pitch, roll, stretch, bend });
+const STILL: Pose = { jump: 0, crouch: 0, lean: 0, stride: 0, shift: { x: 0, y: 0 }, arms: [arm(0, 0, 0.2), arm(0, 0, 0.2)] };
+/** How a teammate fumes, `beat` swinging between -1 and 1: hopping with fists shaken overhead, stamping with arms spread
+ * wide, a finger jabbed at the culprit, hands on the head. */
+const FUMES: ((beat: number) => Partial<Pose>)[] = [
+  (beat) => ({ jump: 0.16 * Math.abs(beat), arms: [arm(2.7 + 0.25 * beat, -0.3, 1 + 0.5 * beat), arm(2.7 - 0.25 * beat, -0.3, 1 - 0.5 * beat)] }),
+  (beat) => ({ lean: 0.2, stride: 0.5 * beat, arms: [arm(0.7 + 0.2 * beat, -0.9, 1.3, 1.1), arm(0.7 + 0.2 * beat, -0.9, 1.3, 1.1)] }),
+  (beat) => ({ lean: 0.3, arms: [arm(1.45, 0.1, 0, 1.3 + 0.2 * beat), arm(0.3, -0.6, 1.6)] }),
+  (beat) => ({ lean: -0.12 + 0.08 * beat, arms: [arm(2.5, 0.25, 2), arm(2.5, 0.25, 2)] }),
+];
+/** The culprit: small, a hand behind the head. */
+const SORRY: Pose = { ...STILL, crouch: 0.6, lean: 0.15, arms: [arm(2.5, 0.25, 2.1), STILL.arms[1]] };
 
 /** What the scene shows of `clip` at `t`; `moved` puts a figure elsewhere (the player going to their pick while the
  * play waits), running at `speed`; `tip` names one. */
@@ -123,11 +130,34 @@ export function frameAt(
   }
   const first = clip.contacts.find(isTouch);
   const server = first?.type === 'serve' ? dots.find((d) => d.person === first.person) : undefined;
+  const culprit = clip.movers.find((m) => m.key === clip.missed);
+  const fell = culprit && clip.contacts.find((c) => c.type === 'floor')?.t;
+  const fuming = fell === undefined ? 0 : Math.min(1, Math.max(0, (t - fell) / FUME_S));
+  const team = clip.movers.filter((m) => m.team === culprit?.team && m !== culprit);
+  const blamed = culprit && placeAt(culprit, t);
   return {
     players: clip.movers.map((m) => {
       const dot = dots.find((d) => d.person === m.key) as Dot;
-      const pose = blockPose(m, t, poses.get(m.key) ?? restPose(m.key, t, 0, 1));
-      return { key: m.key, team: m.team, label: m.label, x: dot.x + pose.shift.x, y: dot.y + pose.shift.y, jump: pose.jump, pose, tip: tip?.key === m.key ? tip.text : undefined };
+      let pose = blockPose(m, t, poses.get(m.key) ?? restPose(m.key, t, 0, 1));
+      const k = team.indexOf(m);
+      const mood: Mood | undefined = fuming === 0 ? undefined : m === culprit ? 'sorry' : k >= 0 ? 'angry' : undefined;
+      if (mood) {
+        // Each to their own gesture and beat.
+        const fume = mood === 'angry' ? { ...STILL, ...FUMES[k % FUMES.length](Math.sin(2 * Math.PI * (BEAT_HZ * wall + k * 0.37))) } : SORRY;
+        pose = blended(pose, fume, fuming);
+      }
+      return {
+        key: m.key,
+        team: m.team,
+        label: m.label,
+        x: dot.x + pose.shift.x,
+        y: dot.y + pose.shift.y,
+        jump: pose.jump,
+        pose,
+        tip: tip?.key === m.key ? tip.text : undefined,
+        mood,
+        faces: mood === 'angry' ? blamed : undefined,
+      };
     }),
     ball: ballBeforeServe(rally, t, server, clip.places, ball3dAt(clip.contacts, t, clip.places)),
     trail: trail3dAt(clip.contacts, t, clip.places),

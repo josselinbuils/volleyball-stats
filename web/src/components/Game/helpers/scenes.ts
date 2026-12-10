@@ -196,7 +196,7 @@ export function defence(random: Random): SpotRound {
         end = land + 1.2;
       }
     }
-    return { movers, contacts, places, end };
+    return { movers, contacts, places, end, missed: answer && !answer.good ? me : undefined };
   };
   return { kind: 'spot', level: 'defence', ask, cameras: [[0, BEHIND]], question: ['ask.defence', { n: me }], why: [`why.${defenceWhy(spots.get(me) as Spot, a, double)}`], me, spot, land, clip };
 }
@@ -254,7 +254,7 @@ export function reception(random: Random): SpotRound {
         }
       }
     }
-    return { movers, contacts, places, end };
+    return { movers, contacts, places, end, missed: answer && !answer.good ? me : undefined };
   };
   return {
     kind: 'spot',
@@ -329,7 +329,7 @@ export function covering(random: Random): SpotRound {
         end = land + 1.2;
       }
     }
-    return { movers, contacts, places, end };
+    return { movers, contacts, places, end, missed: answer && !answer.good ? me : undefined };
   };
   return {
     kind: 'spot',

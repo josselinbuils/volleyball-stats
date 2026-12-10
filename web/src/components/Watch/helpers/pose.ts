@@ -85,6 +85,23 @@ const smooth = (a: number, b: number, x: number) => {
 };
 const mix = (a: number, b: number, u: number) => a + (b - a) * u;
 
+/** `a` on its way to `b`, `u` of it done. */
+export function blended(a: Pose, b: Pose, u: number): Pose {
+  return {
+    jump: mix(a.jump, b.jump, u),
+    crouch: mix(a.crouch, b.crouch, u),
+    lean: mix(a.lean, b.lean, u),
+    stride: mix(a.stride, b.stride, u),
+    shift: { x: mix(a.shift.x, b.shift.x, u), y: mix(a.shift.y, b.shift.y, u) },
+    arms: [0, 1].map((k) => ({
+      pitch: mix(a.arms[k].pitch, b.arms[k].pitch, u),
+      roll: mix(a.arms[k].roll, b.arms[k].roll, u),
+      stretch: mix(a.arms[k].stretch, b.arms[k].stretch, u),
+      bend: mix(a.arms[k].bend, b.arms[k].bend, u),
+    })) as [Arm, Arm],
+  };
+}
+
 /** The value at `t` of `keys`, [time, value] in time order, eased between them and held outside. */
 export function keyed(keys: [number, number][], t: number): number {
   if (t <= keys[0][0]) {
@@ -462,19 +479,7 @@ export function posesAt(rally: Rally | undefined, time: number, dots: Dot[], bef
     const pose = gesture(c.type, t, peak, up, long, height > SHOULDER_M + ARM_M);
     const lunge = moved * smooth(-0.35, -0.05, t) * (1 - smooth(0.1, 0.5, t));
     const toward = aimed && away > 0 ? { x: (((place as Point3).x - body.x) / away) * lunge, y: (((place as Point3).y - body.y) / away) * lunge } : { x: 0, y: 0 };
-    out.set(body.person, {
-      jump: shape ? jumpAt(t, peak, shape.half, c.air) : 0,
-      crouch: mix(rest.crouch, pose.crouch, ease),
-      lean: mix(rest.lean, pose.lean, ease),
-      stride: rest.stride * (1 - ease),
-      shift: toward,
-      arms: [0, 1].map((k) => ({
-        pitch: mix(rest.arms[k].pitch, pose.arms[k].pitch, ease),
-        roll: mix(rest.arms[k].roll, pose.arms[k].roll, ease),
-        stretch: mix(rest.arms[k].stretch, pose.arms[k].stretch, ease),
-        bend: mix(rest.arms[k].bend, pose.arms[k].bend, ease),
-      })) as [Arm, Arm],
-    });
+    out.set(body.person, { ...blended(rest, { ...rest, ...pose, stride: 0 }, ease), jump: shape ? jumpAt(t, peak, shape.half, c.air) : 0, shift: toward });
   }
   return out;
 }

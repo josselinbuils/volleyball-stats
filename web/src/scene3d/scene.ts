@@ -27,10 +27,28 @@ export interface FigurePose {
   arms: { pitch: number; roll: number; stretch: number; bend?: number }[];
 }
 
+/** A figure's mood, as a cartoon draws it: angry, its face red under a frown, a vein throbbing over its head; sorry, a drop
+ * of sweat running down beside it. */
+export type Mood = 'angry' | 'sorry';
+
 /** What the scene shows at a moment. Colours are CSS colours. */
 export interface SceneState {
-  /** `tip` names the player under the pointer, shown above them; `taped`: adhesive tape on their feet; `look` their hair and skin. */
-  players: { key: number; x: number; y: number; jump: number; team: 1 | 2; label: string; tip?: string; pose?: FigurePose; taped?: boolean; look?: Look }[];
+  /** `tip` names the player under the pointer, shown above them; `taped`: adhesive tape on their feet; `look` their hair and
+   * skin; `faces` where they turn, else to the ball; `mood` a cartoon's, drawn on them (`Mood`). */
+  players: {
+    key: number;
+    x: number;
+    y: number;
+    jump: number;
+    team: 1 | 2;
+    label: string;
+    tip?: string;
+    pose?: FigurePose;
+    taped?: boolean;
+    look?: Look;
+    faces?: { x: number; y: number };
+    mood?: Mood;
+  }[];
   ball: Point3 | null;
   trail: Point3[];
   rings: { x: number; y: number; f: number }[];
@@ -160,6 +178,13 @@ function badge(text: string, background: string, color: string): THREE.Sprite {
   return sprite;
 }
 
+// A mood's marks: the frown's slant, the flush's red, the sign's size over the head, its throb and the drop's fall.
+const FROWN = 0.5;
+const FLUSH = 0xe53935;
+const SIGN_M = 0.5;
+const THROB_HZ = 3;
+const DROP_HZ = 0.8;
+
 // The hovered player's name: its height on screen in pixels.
 const TIP_PX = 26;
 
@@ -239,6 +264,35 @@ function blob(): THREE.CanvasTexture {
     g.fillStyle = fade;
     g.fillRect(0, 0, 64, 64);
   });
+}
+
+/** A mood's sign over a head: a cartoon's red vein, a blue drop of sweat. */
+function moodSign(mood: Mood): THREE.SpriteMaterial {
+  const map = painted(128, 128, (g) => {
+    // White around each, to show on any floor.
+    g.lineCap = 'round';
+    g.strokeStyle = '#ffffff';
+    if (mood === 'angry') {
+      // Four corners bulging towards the middle.
+      const vein = new Path2D('M50 16 Q50 50 16 50 M78 16 Q78 50 112 50 M50 112 Q50 78 16 78 M78 112 Q78 78 112 78');
+      g.lineWidth = 28;
+      g.stroke(vein);
+      g.lineWidth = 16;
+      g.strokeStyle = '#e5202e';
+      g.stroke(vein);
+    } else {
+      const drop = new Path2D('M64 14 C64 14 30 62 30 82 A34 34 0 0 0 98 82 C98 62 64 14 64 14 Z');
+      g.lineWidth = 12;
+      g.stroke(drop);
+      g.fillStyle = '#38a8f0';
+      g.fill(drop);
+      g.fillStyle = '#d6efff';
+      g.beginPath();
+      g.ellipse(50, 84, 7, 13, 0.3, 0, Math.PI * 2);
+      g.fill();
+    }
+  });
+  return new THREE.SpriteMaterial({ map, depthTest: false });
 }
 
 function shirtNumber(text: string, color: string): THREE.MeshBasicMaterial {
@@ -421,6 +475,9 @@ export function mount(element: HTMLElement, sponsors: Sponsor[] = [], events: Sc
     arms: { shoulder: THREE.Group; upper: THREE.Mesh; elbow: THREE.Group; forearm: THREE.Mesh; hand: THREE.Mesh }[];
   };
   const limbsOf = (group: THREE.Object3D) => group.userData.limbs as Limbs;
+  // A figure's face: its head in its skin or flushed, its frown; its mood's sign once it had one.
+  type Face = { skull: THREE.Mesh; brows: THREE.Mesh[]; skin: THREE.Material; flushed: THREE.Material; sign?: THREE.Sprite };
+  const signs = new Map<Mood, THREE.SpriteMaterial>();
   // The figures' shapes, shared by all of them.
   const shapes = {
     shoe: new THREE.BoxGeometry(0.12, 0.08, 0.23),
@@ -435,6 +492,7 @@ export function mount(element: HTMLElement, sponsors: Sponsor[] = [], events: Sc
     forearm: new THREE.CapsuleGeometry(0.05, FOREARM - 0.06, 4, 10),
     hand: new THREE.SphereGeometry(0.058, 12, 8),
     eye: new THREE.SphereGeometry(0.03, 10, 8),
+    brow: new THREE.BoxGeometry(0.12, 0.035, 0.03),
     shorts: new THREE.CylinderGeometry(0.21, 0.22, 0.2, 18),
     chest: new THREE.CylinderGeometry(0.24, 0.2, 0.42, 18),
     shoulders: new THREE.SphereGeometry(0.24, 18, 10),
@@ -453,7 +511,8 @@ export function mount(element: HTMLElement, sponsors: Sponsor[] = [], events: Sc
   /** A figure in `shirt` and `shorts` with `look`'s hair and skin, else short black hair and a made-up skin, jointed at the
    * hips, knees, ankles, shoulders, elbows and neck (`limbsOf`, its right side first). */
   const figure = (shirt: THREE.Material, shorts: THREE.Material, taped = false, look?: Look) => {
-    const skin = coloured(look?.skin ? SKINS[look.skin - 1] : SKIN);
+    const tone = look?.skin ? SKINS[look.skin - 1] : SKIN;
+    const skin = coloured(tone);
     // A woman's: narrower shoulders and waist, wider hips, a little smaller.
     const woman = look?.figure === 'woman';
     const [shoulders, waist, hips] = woman ? [0.8, 0.85, 1.08] : [1, 1, 1];
@@ -519,7 +578,16 @@ export function mount(element: HTMLElement, sponsors: Sponsor[] = [], events: Sc
     part(torso, shapes.chest, shirt, 0, 0.88 - HIP).scale.set(waist, 1, 0.7);
     part(torso, shapes.shoulders, shirt, 0, SHOULDER - HIP).scale.set(shoulders, 0.42, 0.7);
     part(torso, shapes.neck, skin, 0, 1.15 - HIP);
-    part(head, shapes.head, skin, 0, 1.38 - NECK);
+    const skull = part(head, shapes.head, skin, 0, 1.38 - NECK);
+    const brows = [-1, 1].map((side) => {
+      const brow = part(head, shapes.brow, eye, side * 0.09, EYES - NECK + 0.06, 0.245);
+      // Slanted, its outer end wrapped around the head.
+      brow.rotation.set(0, side * 0.5, side * FROWN);
+      brow.visible = false;
+      return brow;
+    });
+    const flushed = coloured(`#${new THREE.Color(tone).lerp(new THREE.Color(FLUSH), 0.75).getHexString()}`);
+    group.userData.face = { skull, brows, skin, flushed } satisfies Face;
     // A cap of hair over the top, tilted back to leave the forehead bare. Never guessed bald (the owner's rule, 16 Nov): only
     // when the Names tab says so.
     // A woman's short hair in a long bob: the card's picture, from the front, does not show hair tied behind.
@@ -574,6 +642,39 @@ export function mount(element: HTMLElement, sponsors: Sponsor[] = [], events: Sc
       arm.forearm.position.y = (-FOREARM / 2) * stretch;
       arm.hand.position.y = -FOREARM * stretch;
     });
+  };
+  /** A figure's `mood` drawn at `seconds`; none, its marks wiped off. */
+  const mooded = (group: THREE.Group, mood: Mood | undefined, seconds: number) => {
+    const face = group.userData.face as Face;
+    face.skull.material = mood === 'angry' ? face.flushed : face.skin;
+    face.brows.forEach((brow) => (brow.visible = mood === 'angry'));
+    if (face.sign) {
+      face.sign.visible = !!mood;
+    }
+    if (!mood) {
+      return;
+    }
+    if (!signs.has(mood)) {
+      signs.set(mood, moodSign(mood));
+    }
+    if (!face.sign) {
+      face.sign = new THREE.Sprite();
+      face.sign.renderOrder = 2;
+      group.add(face.sign);
+    }
+    const sign = face.sign;
+    sign.material = signs.get(mood)!;
+    if (mood === 'angry') {
+      // Over the head's right, throbbing.
+      sign.center.set(-0.2, 0);
+      sign.position.y = 1.5;
+      sign.scale.setScalar(SIGN_M * (1 + 0.2 * Math.sin(2 * Math.PI * THROB_HZ * seconds)));
+    } else {
+      // Down the head's left, again and again.
+      sign.center.set(1.9, 1);
+      sign.position.y = 1.75 - 0.3 * ((seconds * DROP_HZ) % 1);
+      sign.scale.setScalar(SIGN_M * 0.7);
+    }
   };
   /** Tilts a figure's head up or down towards the height `rise` above its eyes, `away` from it. */
   const looks = (group: THREE.Group, rise: number, away: number) => {
@@ -961,14 +1062,16 @@ export function mount(element: HTMLElement, sponsors: Sponsor[] = [], events: Sc
         if (p.pose) {
           posed(body.group, p.pose);
         }
-        // Facing the ball, else the net.
-        const [tx, ty] = state.ball ? [state.ball.x, state.ball.y] : [0, p.y];
+        // Facing where they turn, else the ball, else the net.
+        const [tx, ty] = p.faces ? [p.faces.x, p.faces.y] : state.ball ? [state.ball.x, state.ball.y] : [0, p.y];
         if (Math.hypot(tx - p.x, ty - p.y) > 0.3) {
           const facing = Math.atan2(tx - p.x, ty - p.y);
           body.group.rotation.y = body.group.visible ? turnedTo(body.group.rotation.y, facing, elapsed) : facing;
         }
-        // The eyes on the ball while it flies, else ahead.
-        looks(body.group, state.ball ? state.ball.h - p.jump - EYES : 0, state.ball ? Math.hypot(state.ball.x - p.x, state.ball.y - p.y) : 1);
+        // The eyes on the ball while it flies, else ahead: on whom they turn to.
+        const watched = p.faces ? null : state.ball;
+        looks(body.group, watched ? watched.h - p.jump - EYES : 0, watched ? Math.hypot(watched.x - p.x, watched.y - p.y) : 1);
+        mooded(body.group, p.mood, now / 1000);
         body.shadow.position.copy(at(p.x, p.y, 0.006));
         body.group.visible = p.key !== state.hidden;
         // On TV the shirts and the commentary say who it is: a badge would fill a close-up.

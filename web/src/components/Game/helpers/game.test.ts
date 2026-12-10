@@ -140,6 +140,28 @@ describe('frameAt', () => {
       }
     }
   });
+
+  it('turns the team on the player who let the ball fall, once it fell, on nobody after a right answer', () => {
+    for (const round of games.map((game) => game[0])) {
+      if (round.kind === 'spot') {
+        const from = placeAt(
+          round.clip(null).movers.find((m) => m.key === round.me)!,
+          round.ask,
+        );
+        const missed = round.clip({ pick: from, from, good: false });
+        const players = frameAt(missed, missed.end).players;
+        const me = players.find((p) => p.key === round.me)!;
+        expect(me.mood).toBe('sorry');
+        for (const p of players.filter((p) => p !== me)) {
+          expect(p.mood).toBe(p.team === me.team ? 'angry' : undefined);
+          expect(p.faces).toEqual(p.team === me.team ? { x: me.x, y: me.y } : undefined);
+        }
+        expect(frameAt(missed, round.ask).players.some((p) => p.mood)).toBe(false);
+        const played = round.clip({ pick: round.spot, from, good: true });
+        expect(frameAt(played, played.end).players.some((p) => p.mood)).toBe(false);
+      }
+    }
+  });
 });
 
 describe('score', () => {

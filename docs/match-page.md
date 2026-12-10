@@ -201,7 +201,10 @@ fills it above the answers, or beside them with the phone turned. An upright cou
 
 - Défense, Réception, Couverture: the play stops (seen from behind our team), "Vous" over one of our players; a tap on
   the floor sends them there (`floorAt`), "Valider" or the 10 s timer answers. Within 1.5 m of the textbook's spot it is
-  right: the ball comes to them and the team counters; else it falls on the spot, shown on the floor. Spots: the
+  right: the ball comes to them and the team counters; else it falls on the spot, shown on the floor, and the team turns on
+  them as in a cartoon (`Clip.missed`; the scene's `mood` and `faces`): red faces under a frown, a vein throbbing over each
+  head, fists shaken, feet stamped, a finger pointed; the player small, a hand behind the head, under a drop of sweat.
+  Spots: the
   perimeter defence of "Placement en défense" (`spots.perimeter`, `defense.py`'s), reception by the three back-row
   players in a line 6 m off the net, the setter and the other front players at the net (out of the passers' way), cover
   around the hitter. A game gives each spot once before one comes back, never the same player twice in a row. The player starts 2.5 to 3.5 m from
