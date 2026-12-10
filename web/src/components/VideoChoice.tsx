@@ -57,8 +57,8 @@ export function askVideo(): void {
 
 /** On the page without the video, the choice between it and the copy with the video behind a password,
  * asked on arrival unless the viewer chose to stay this visit or this browser holds the password already
- * (`leaveForVideo` went there). */
-export function VideoChoice() {
+ * (`leaveForVideo` went there). `onOpenChange` is told whether it asks. */
+export function VideoChoice({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
   const { t } = useTranslation();
   const title = useId();
   const page = match.videoPage;
@@ -73,6 +73,7 @@ export function VideoChoice() {
   const box = useRef<HTMLFormElement>(null);
   useFocusTrap(box, !!page && open);
   const [state, setState] = useState<'idle' | 'checking' | 'wrong' | 'changed' | 'unreached' | 'failed'>(() => (denied && hasVideoKey() ? 'changed' : 'idle'));
+  useEffect(() => onOpenChange(!!page && open), [onOpenChange, page, open]);
   useEffect(() => {
     if (!page) {
       return;

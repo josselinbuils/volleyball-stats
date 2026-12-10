@@ -126,8 +126,8 @@ moments.
 
 ## Mon match and L'histoire du match
 
-"Mon match", the first section under the score (the owner, 10 Dec: the page is the players' first, on their phone): a
-viewer picks their name (remembered on that device) and sees what they did, their touches
+"Mon match", the first section under the score (the owner, 10 Dec: the page is the players' first, on their phone): the
+viewer who said who they are ("Who the viewer is", below) sees what they did, their touches
 to replay, their best points, their run on serve, who sets whom and their card to save. "Copier mon lien" copies the
 page's address with the player in it (`?me=KEY#mine`, `lib/me.ts` `myLink`): opened, the page shows their "Mon match",
 their name picked and kept on the device unless it has another (a player the match has no more falls back on the
@@ -355,8 +355,17 @@ Without player tracks, everything counts each side of the net instead of each te
   length, the rallies, the time in play and the touches. A phone has the two kinds of points under the scoreboard.
 - **Set filter:** with several sets, one filter at the top of the screen shows a single set. Every
   section follows it, and the video's timeline then covers that set only.
-- **The bar at the top:** it stays on screen while the page scrolls, with the set filter and a link to each section, the
-  one on screen marked (`Header/StickyBar.tsx`); on a phone the links take a row of their own, scrolling sideways.
+- **Who the viewer is** (the owner, 10 Dec): "Qui êtes-vous ?" (`MePicker.tsx`, `lib/me.ts`), their team or their name, a
+  tap each, kept on the device ("Personne" forgets it). A phone asks as the page opens, once, after the video's own
+  choice ("Passer" skips; never when a personal link, the device or the name given on another match already says who:
+  one player bearing it, never by jersey number); a computer does not ask. Its button stays in the bar at the top, the
+  player's mark alone on a phone. Every section opens on them and follows a new choice, its own team and player choices
+  free after that (`useFollowing`): "Mon match" is theirs, the statistics on their team with their row marked, "Sur le
+  terrain" on their team and their touches ("Réinitialiser" shows everyone), "Le coin du coach" on their team with
+  their own places in reception and in defence.
+- **The bar at the top:** it stays on screen while the page scrolls, with what every section follows (the set filter, who
+  the viewer is) and a link to each section, the one on screen marked (`Header/StickyBar.tsx`); on a phone the links
+  take a row of their own, scrolling sideways, as do more sets than the first row holds.
 - **Phones** (under 640 px): the sections in the same order as on a computer (the owner's, 15 Nov; "Mon match" first, 10 Dec). Something played while the replay is out of sight
   opens the video and court in a sheet from the bottom (`Watch/PlayerSheet.tsx`); "Fermer" stops it, the page where it was.
   The statistics' views are one group of columns each ("Temps" with "Touches"); the score curve

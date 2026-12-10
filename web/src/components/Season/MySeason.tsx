@@ -135,8 +135,8 @@ export function MySeason({ season }: { season: SeasonData }) {
       <h2 className="flex flex-wrap items-center justify-between gap-2 text-lg font-semibold">
         {t('mySeason.title')}
         <Select value={player?.key ?? ''} onValueChange={pick}>
-          <SelectTrigger aria-label={t('myMatch.pick')} className="w-full text-base font-normal sm:w-56">
-            <SelectValue placeholder={t('myMatch.pick')} />
+          <SelectTrigger aria-label={t('me.ask')} className="w-full text-base font-normal sm:w-56">
+            <SelectValue placeholder={t('me.ask')} />
           </SelectTrigger>
           <SelectContent>
             {season.players.map((p) => (

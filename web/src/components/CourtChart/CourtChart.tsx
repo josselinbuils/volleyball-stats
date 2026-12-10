@@ -11,6 +11,7 @@ import { SetBadge } from '@/components/SetBadge';
 import { Swatch } from '@/components/Swatch';
 import { clock } from '@/lib/format';
 import { color, contacts as all, GROUPS, groupName, hasTeams, match, placed, playerLabel, playerNumber, teamColor, teamRing, TYPES, type ActionType, type Contact, type Group } from '@/lib/match';
+import { useFollowing, useMe } from '@/lib/me';
 import { isPhone } from '@/lib/phone';
 import { usePlayer } from '@/lib/player';
 import { playerKey } from '@/helpers/players';
@@ -32,8 +33,10 @@ export function CourtChart() {
   // Opens on the arrows; a phone on the zones, its court too small for a match's arrows.
   const [view, setView] = useState<View>(() => (isPhone() ? 'zones' : 'directions'));
   const [chosen, setType] = useState<ActionType | 'all' | null>(null);
-  const [group, setGroup] = useState<Group | 'both'>('both');
-  const [chosenPlayer, setPlayer] = useState('all');
+  // Opens on the viewer's team and their own touches.
+  const me = useMe();
+  const [group, setGroup] = useFollowing<Group | 'both'>(me.team ?? 'both');
+  const [chosenPlayer, setPlayer] = useFollowing(me.player ?? 'all');
   // Touches stay where they were played: a half holds one team only when the shown rallies were
   // all played on the same ends.
   const left = rallies.length && rallies.every((r) => r.left === rallies[0].left) ? rallies[0].left : null;

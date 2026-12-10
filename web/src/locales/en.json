@@ -1500,6 +1500,12 @@
     "replay": "Watch this moment",
     "timeout": "{{team}} calls a timeout at {{from}} and wins {{n}} of the next {{of}} points."
   },
+  "me": {
+    "ask": "Who are you?",
+    "caption": "The page opens on your team and your actions.",
+    "skip": "Skip",
+    "nobody": "No one"
+  },
   "myMatch": {
     "film": {
       "watch": "Watch my film",
@@ -1508,7 +1514,6 @@
     "link": "Copy my link",
     "title": "My match",
     "caption": "Pick your name to see your match. Your choice stays on this device.",
-    "pick": "Who are you?",
     "summaryTouches_one": "{{count}} touch",
     "summaryTouches_other": "{{count}} touches",
     "summaryPoints_one": "{{count}} point scored",

@@ -55,9 +55,11 @@ const RATED_FROM = 5;
 const HEAD = 'px-1 text-center leading-tight whitespace-normal text-muted-foreground';
 // The first column stays in view while the table scrolls sideways.
 const FIRST = 'sticky left-0 z-10 min-w-32 bg-card pl-3 shadow-[inset_-1px_0_0_var(--border)] max-sm:pl-2';
+// The viewer's row: a bar in the page's colour at its start, their name bold.
+const MINE = 'font-semibold shadow-[inset_-1px_0_0_var(--border),inset_3px_0_0_var(--primary)]';
 
 /** A row: its first cell (`name`), its name in a playlist's title, its counts and what their hover
- * adds (`tips`), its strengths and things to work on; a `total` row sits in the footer. */
+ * adds (`tips`), its strengths and things to work on; a `total` row sits in the footer, the viewer's (`mine`) is marked. */
 export interface Row {
   key: string | number;
   name: ReactNode;
@@ -68,6 +70,8 @@ export interface Row {
   /** Shown first among its strengths: the match's MVP badge. */
   badge?: ReactNode;
   total?: boolean;
+  /** The viewer's own row, marked. */
+  mine?: boolean;
   /** A player's time on the court, in seconds. */
   seconds?: number;
 }
@@ -140,7 +144,7 @@ export function StatsTable({
             : r.tips?.[stat];
   const row = (r: Row) => (
     <TableRow key={r.key} className={r.total ? 'hover:bg-transparent' : undefined}>
-      <TableCell className={cn(FIRST, 'max-w-48 py-1.5 whitespace-normal', r.total && 'font-semibold')}>{r.name}</TableCell>
+      <TableCell className={cn(FIRST, 'max-w-48 py-1.5 whitespace-normal', r.total && 'font-semibold', r.mine && MINE)}>{r.name}</TableCell>
       {timed && <TableCell className="border-r px-2 py-1.5 text-center text-muted-foreground">{r.seconds !== undefined && clock(r.seconds)}</TableCell>}
       {columns.map(({ stat }, k) => (
         <TableCell key={stat} className={cn('px-1 py-1.5 text-center', parts(k) && 'border-l')}>

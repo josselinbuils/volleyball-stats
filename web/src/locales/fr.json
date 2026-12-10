@@ -1500,6 +1500,12 @@
     "replay": "Revoir ce moment",
     "timeout": "{{team}} prend un temps mort à {{from}} et gagne {{n}} des {{of}} points suivants."
   },
+  "me": {
+    "ask": "Qui êtes-vous ?",
+    "caption": "La page s'ouvre sur votre équipe et vos actions.",
+    "skip": "Passer",
+    "nobody": "Personne"
+  },
   "myMatch": {
     "film": {
       "watch": "Voir mon film",
@@ -1508,7 +1514,6 @@
     "link": "Copier mon lien",
     "title": "Mon match",
     "caption": "Choisissez votre nom pour voir votre match. Votre choix reste sur cet appareil.",
-    "pick": "Qui êtes-vous ?",
     "summaryTouches_one": "{{count}} ballon touché",
     "summaryTouches_other": "{{count}} ballons touchés",
     "summaryPoints_one": "{{count}} point marqué",

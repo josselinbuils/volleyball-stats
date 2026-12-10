@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Legend } from '@/components/Court';
 import { color, match, contacts as allContacts, playerLabel, teamColor, teamEdge, type Contact, type Group } from '@/lib/match';
+import { useFollowing, useMe } from '@/lib/me';
 import { usePlayer } from '@/lib/player';
 import { contactClips } from '@/lib/playlist';
 import { Section } from '@/components/Coach/Section';
@@ -25,7 +26,8 @@ export function Reception({ g, contacts }: { g: Group; contacts: Contact[] }) {
   const formation = useMemo(() => deeper(FORMATIONS[mode], DEPTHS[depth]), [mode, depth]);
   const found = useMemo(() => receivers(contacts, g, match.people, formation), [contacts, g, formation]);
   const players = useMemo(() => found.map((r) => ({ ...r, label: playerLabel(t, r.person) ?? r.key })).sort((a, b) => a.label.localeCompare(b.label)), [found, t]);
-  const [key, setKey] = useState<string | null>(null);
+  // The viewer's own places first, when they played there.
+  const [key, setKey] = useFollowing(useMe().player);
   const picked = players.find((p) => p.key === key) ?? null;
   return (
     <Section title={t('coach.reception.title')} caption={t('coach.reception.caption')}>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { SetBadge } from '@/components/SetBadge';
 import { contacts as allContacts, GROUPS, groupName, hasTeams, match, type Group } from '@/lib/match';
-import { remembered } from '@/lib/me';
+import { useFollowing, useMe } from '@/lib/me';
 import { usePlayer } from '@/lib/player';
 import { contactClips } from '@/lib/playlist';
 import { useSet } from '@/lib/sets';
@@ -27,7 +27,7 @@ import { Tip } from '@/components/Tip';
 export function Coach() {
   const { t } = useTranslation();
   const { contacts, rallies } = useSet();
-  const [picked, pick] = useState<Group>(() => (Number(remembered()?.split(':')[0]) === 2 ? 2 : 1));
+  const [picked, pick] = useFollowing<Group>(useMe().team ?? 1);
   const read = useMemo(
     () =>
       GROUPS.map((g) => ({

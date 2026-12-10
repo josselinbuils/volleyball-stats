@@ -6,7 +6,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { SetBadge } from '@/components/SetBadge';
 import { Swatch } from '@/components/Swatch';
-import { GROUPS, groupName, hasTeams, match, playerLabel, playerMark, teamColor, teamRing, type Contact, type Group } from '@/lib/match';
+import { Who } from '@/components/Who';
+import { GROUPS, groupName, hasTeams, match, playerLabel, teamColor, teamRing, type Contact, type Group } from '@/lib/match';
+import { useFollowing, useMe } from '@/lib/me';
 import { targets } from '@/helpers/plays';
 import { playerKey } from '@/helpers/players';
 import { usePhone } from '@/lib/phone';
@@ -33,7 +35,9 @@ const PHONE_VIEWS: readonly Shown[] = [...PHONE_FIRST, ...GROUPS_SHOWN.filter((g
 export function PlayersTable() {
   const { t } = useTranslation();
   const { set, contacts, rallies } = useSet();
-  const [group, setGroup] = useState<Group>(1);
+  // Opens on the viewer's team, their row marked.
+  const me = useMe();
+  const [group, setGroup] = useFollowing<Group>(me.team ?? 1);
   // One view of the columns at a time: the whole table is many screens wide, its group titles scrolling away.
   const phone = usePhone();
   const [picked, setPicked] = useState<Shown | null>(null);
@@ -64,6 +68,7 @@ export function PlayersTable() {
       badge: typeof line.id === 'number' && best && playerKey(line.id, match.people) === best.key ? <Mvp stats={best.stats} seconds={best.seconds} /> : undefined,
       seconds: typeof line.id === 'number' ? seconds(line.id) : undefined,
       total: line.id === 'total',
+      mine: typeof line.id === 'number' && playerKey(line.id, match.people) === me.player,
     }));
 
   return (
@@ -127,23 +132,6 @@ export function PlayersTable() {
         <p className="text-[13px] text-muted-foreground">{`${t('stats.noteTitles')} ${t('stats.noteVideo')}`}</p>
       </CardContent>
     </Card>
-  );
-}
-
-/** A player's mark in their team's colour, and their name. */
-function Who({ person, g }: { person: number; g: Group }) {
-  const { t } = useTranslation();
-  return (
-    <span className="flex min-h-8 items-center gap-2">
-      <span
-        aria-hidden
-        className="inline-grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold"
-        style={{ background: teamColor(g), color: `var(--team${g}-text)`, boxShadow: `inset 0 0 0 1.5px ${teamRing(g)}` }}
-      >
-        {playerMark(person)}
-      </span>
-      <span className="break-words">{playerLabel(t, person)}</span>
-    </span>
   );
 }
 

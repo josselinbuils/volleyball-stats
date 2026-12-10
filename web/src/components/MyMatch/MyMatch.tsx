@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Play, Trophy } from 'lucide-react';
+import { useEffect, useMemo, type ReactNode } from 'react';
+import { Play, Trophy, UserRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SetBadge } from '@/components/SetBadge';
 import { clock, ofName, useFormat } from '@/lib/format';
-import { contacts as allContacts, GROUPS, groupName, hasTeams, match, playerLabel, rallies as allRallies, teams, type Contact, type Group } from '@/lib/match';
-import { linked, remember, remembered } from '@/lib/me';
+import { contacts as allContacts, hasTeams, match, playerLabel, rallies as allRallies, teams, type Contact, type Group } from '@/lib/match';
+import { askMe, linked, useMe } from '@/lib/me';
 import { playerKey } from '@/helpers/players';
+import { roster } from '@/helpers/roster';
 import { duos, serveRun, targets } from '@/helpers/plays';
 import { usePlayer } from '@/lib/player';
 import { contactClips, rallyClips, type Clip } from '@/lib/playlist';
@@ -33,41 +33,20 @@ const TOPS: readonly Stat[] = ['points', 'kills', 'aces', 'blockPoints', 'digs',
 const MAIN = ['sets', 'attacks', 'receptions', 'digs'] as const;
 const DUOS_SHOWN = 4;
 
-/** Every identified player who touched the ball in the match, by team, named first. */
-function everyone(t: TFunction): { g: Group; players: { key: string; label: string }[] }[] {
-  return GROUPS.map((g) => ({
-    g,
-    players: lines(allContacts, match.people, g)
-      .flatMap((l) => {
-        const key = typeof l.id === 'number' ? playerKey(l.id, match.people) : null;
-        return key !== null && typeof l.id === 'number' ? [{ key, label: playerLabel(t, l.id) ?? key }] : [];
-      })
-      .sort((a, b) => a.label.localeCompare(b.label)),
-  }));
-}
-
-/** One player's match: their name picked once, what they did, their best points, who they play with
+/** The match of the player the viewer says they are (`MePicker`): what they did, their best points, who they play with
  * and their card. */
 export function MyMatch() {
   const { t } = useTranslation();
-  const groups = useMemo(() => everyone(t), [t]);
-  const known = groups.flatMap((g) => g.players);
-  // A personal link's player first, when the match has them.
-  const [key, setKey] = useState(() => [linked(), remembered()].find((k) => known.some((p) => p.key === k)) ?? null);
-  const picked = known.some((p) => p.key === key) ? key : null;
+  const picked = useMe().player;
   useEffect(() => {
-    // Opened from their link, the section shows (the page is drawn after the browser looked for it), and the device
-    // keeps the player unless it has another.
+    // Opened from their link, the section shows (the page is drawn after the browser looked for it).
     if (picked && picked === linked()) {
       document.getElementById('mine')?.scrollIntoView();
-      if (remembered() === picked) {
-        remember(picked);
-      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page opens
   }, []);
 
-  if (!hasTeams || !known.length) {
+  if (!hasTeams || !roster().some((team) => team.players.length)) {
     return null;
   }
   return (
@@ -80,33 +59,17 @@ export function MyMatch() {
             <SetBadge />
           </h2>
         </CardTitle>
-        <CardDescription>{t('myMatch.caption')}</CardDescription>
+        {!picked && <CardDescription>{t('myMatch.caption')}</CardDescription>}
       </CardHeader>
       <CardContent className="grid gap-4">
-        <Select
-          value={picked ?? undefined}
-          onValueChange={(v) => {
-            setKey(v);
-            remember(v);
-          }}
-        >
-          <SelectTrigger aria-label={t('myMatch.pick')} className="w-full bg-card sm:w-72">
-            <SelectValue placeholder={t('myMatch.pick')} />
-          </SelectTrigger>
-          <SelectContent>
-            {groups.map(({ g, players }) => (
-              <SelectGroup key={g}>
-                <SelectLabel>{groupName(t, g)}</SelectLabel>
-                {players.map((p) => (
-                  <SelectItem key={p.key} value={p.key}>
-                    {p.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            ))}
-          </SelectContent>
-        </Select>
-        {picked && <Player key={picked} player={picked} />}
+        {picked ? (
+          <Player key={picked} player={picked} />
+        ) : (
+          <Button variant="outline" size="lg" aria-haspopup="dialog" onClick={() => askMe(true)} className="bg-card text-[15px] sm:justify-self-start">
+            <UserRound aria-hidden />
+            {t('me.ask')}
+          </Button>
+        )}
       </CardContent>
     </Card>
   );

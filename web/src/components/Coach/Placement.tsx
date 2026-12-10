@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Legend } from '@/components/Court';
 import { color, match, contacts as allContacts, playerLabel, teamColor, teamEdge, type Contact, type Group } from '@/lib/match';
+import { useFollowing, useMe } from '@/lib/me';
 import { usePlayer } from '@/lib/player';
 import { contactClips } from '@/lib/playlist';
 import { Section } from '@/components/Coach/Section';
@@ -28,7 +29,8 @@ export function Placement({ g, contacts }: { g: Group; contacts: Contact[] }) {
   const [setter, setSetter] = useState(2);
   const found = useMemo(() => defenders(contacts, g, match.people, mode, setter), [contacts, g, mode, setter]);
   const players = useMemo(() => found.map((d) => ({ ...d, label: playerLabel(t, d.person) ?? d.key })).sort((a, b) => a.label.localeCompare(b.label)), [found, t]);
-  const [key, setKey] = useState<string | null>(null);
+  // The viewer's own places first, when they played there.
+  const [key, setKey] = useFollowing(useMe().player);
   if (!match.defense) {
     return null;
   }
