@@ -170,8 +170,10 @@ def range_of(header: str | None, size: int) -> tuple[int, int] | None:
 
 def match_list(out: Path) -> list[dict]:
     """The matches of `out` that have a SOURCE, newest first, as the hosted list shows them, by their folder's name; `ready` once
-    their pipeline has ended and their files are there, `checked` their rallies checked in the review."""
+    their pipeline has ended and their files are there, `checked` their rallies checked in the review, `online` once their
+    page is on the hosting server: "late" when the match changed since it went up (`hosted.read_hosted`), else "current"."""
     found = []
+    online = {match.name for match, *_ in matches.online(out)}
     for source in out.glob(f"*/{files.SOURCE}"):
         folder, given = source.parent, json.loads(source.read_text(encoding="utf-8"))
         if (folder / "review" / "data.js").exists():
@@ -187,6 +189,8 @@ def match_list(out: Path) -> list[dict]:
         item["ready"] = all(p.exists() for p in (folder / "report.md", Path(given["video"]), Path(given["court"])))
         if item["ready"]:
             item["due"] = due(folder)
+        if folder.name in online:
+            item["online"] = "late" if hosted.read_hosted(folder)["behind"] else "current"
         if not Path(given["video"]).exists():
             item["missing"] = "video"
         elif not Path(given["court"]).exists() and (folder / "report.md").exists():

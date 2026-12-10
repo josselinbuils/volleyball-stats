@@ -1064,6 +1064,8 @@
     "toPull": "À télécharger",
     "checkedN_one": "{{count, number}} vérifié",
     "checkedN_other": "{{count, number}} vérifiés",
+    "online": "En ligne",
+    "onlineLate": "En ligne, en retard",
     "pulling": "Téléchargement…",
     "pullFailed": "Téléchargement impossible : réessayez.",
     "noVideo": "Vidéo absente",

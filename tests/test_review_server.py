@@ -206,6 +206,14 @@ class TestMatchList:
 
         assert match_list(tmp_path)[0]["checked"] == 1
 
+    def test_says_whose_page_is_online_and_late(self, tmp_path, monkeypatch):
+        for name in ("late", "current", "local"):
+            self.folder(tmp_path, name, "2026-10-29")
+        monkeypatch.setattr(review_server.matches, "online", lambda out: [(out / name, None, None, {}) for name in ("late", "current")])
+        monkeypatch.setattr(review_server.hosted, "read_hosted", lambda match: {"behind": match.name == "late"})
+
+        assert {m["path"]: m.get("online") for m in match_list(tmp_path)} == {"late": "late", "current": "current", "local": None}
+
     def test_a_match_whose_video_is_gone_is_not_ready(self, tmp_path):
         self.folder(tmp_path, "m", "2026-10-29")
         (tmp_path / "m.mp4").unlink()

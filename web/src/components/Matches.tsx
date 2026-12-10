@@ -43,6 +43,8 @@ export interface ListedMatch {
   due?: Due | null;
   /** In the review: how many of its rallies are checked there. */
   checked?: number;
+  /** In the review: its page is online, late once the match changed since it went up. */
+  online?: 'current' | 'late';
 }
 
 export interface MatchList {
