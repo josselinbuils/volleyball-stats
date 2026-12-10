@@ -1,6 +1,7 @@
 import { filmKey } from '@/lib/films';
 import { useEffect, useRef, useState } from 'react';
 import { Check, Clapperboard, Sparkles, UserX } from 'lucide-react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -32,6 +33,8 @@ const keyOf = (p: Named) => `${p.team}:${p.identity}`;
 /** Whether a card shows the name proposed, not saved. */
 const proposed = (p: Named, saved: Given, value: Given) => !saved.name.trim() && p.proposed !== null && value.name === p.proposed.name;
 const fold = (name: string) => name.trim().toLocaleLowerCase();
+/** A card's number: its jersey's when it has one, else its own in the match. */
+const numberOf = (t: TFunction, identity: number, jersey: string) => (jersey ? `#${jersey}` : t('player', { n: identity }));
 
 /** Focuses the card `step` cards away from the one holding `from` (the first without one), on its
  * first picture. */
@@ -223,7 +226,7 @@ export function Names({
                   saved={saved.get(keyOf(p))!}
                   film={((key) => (key ? () => onFilm(key) : undefined))(filmKey(staleFilms, saved.get(keyOf(p))!.name.trim(), p.team))}
                   busy={busy}
-                  others={mine.filter((o) => o !== p).map((o) => ({ identity: o.identity, name: fold(given.get(keyOf(o))!.name) }))}
+                  others={mine.filter((o) => o !== p).map((o) => ({ identity: o.identity, name: fold(given.get(keyOf(o))!.name), jersey: given.get(keyOf(o))!.jersey }))}
                   absent={[...absent].flatMap((a) => (a.startsWith(`${g}:`) ? [a.slice(2)] : []))}
                   onEdit={(value) => edit(p, value)}
                   onSave={(value) => save(p, value)}
@@ -270,7 +273,7 @@ function NameCard({
   /** Makes the player's film, out of date. */
   film?: () => void;
   busy: boolean;
-  others: { identity: number; name: string }[];
+  others: { identity: number; name: string; jersey: string }[];
   /** The names removed from this team's cards, folded. */
   absent: string[];
   onEdit: (value: Given) => void;
@@ -303,7 +306,7 @@ function NameCard({
   const [gone, setGone] = useState(false);
   const meta = (
     <p className="m-0 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
-      <span className={cn('font-medium text-foreground', gone && 'line-through')}>{t('player', { n: p.identity })}</span>
+      <span className={cn('font-medium text-foreground', gone && 'line-through')}>{numberOf(t, p.identity, value.jersey)}</span>
       <span>· {t('review.played', { time: clock(p.seconds) })}</span>
       {p.contacts > 0 && <span>· {t('touchesN', { count: p.contacts })}</span>}
       {isSaved && (
@@ -320,7 +323,7 @@ function NameCard({
       )}
     </p>
   );
-  const more = <More player={p} label={nameOf(p.team, p.identity) ?? t('player', { n: p.identity })} onSaved={onSaved} />;
+  const more = <More player={p} label={nameOf(p.team, p.identity) ?? numberOf(t, p.identity, value.jersey)} onSaved={onSaved} />;
 
   return (
     <div
@@ -344,6 +347,7 @@ function NameCard({
         owner={p}
         players={players}
         nameOf={nameOf}
+        hinted
         onSaved={onSaved}
         // Every picture someone else's: the name given or proposed is not this player's, nor offered again in the match.
         onAllMarked={() => {
@@ -453,7 +457,7 @@ function NameCard({
           )}
           {twins.length > 0 && (
             <p role="status" className="m-0 text-sm">
-              {t('review.sameName', { players: twins.map((o) => t('player', { n: o.identity })).join(', ') })}
+              {t('review.sameName', { players: twins.map((o) => numberOf(t, o.identity, o.jersey)).join(', ') })}
             </p>
           )}
         </>

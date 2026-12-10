@@ -778,6 +778,7 @@ export function Review({
         {players.length > 0 && <ReviewTabs tab={tab} show={show} named={named} players={toName.length} questions={open.length} reports={reports.length} matchDone={matchDone} />}
         <p className="px-1 text-muted-foreground">
           {t({ names: 'review.namesIntro', questions: reviewed ? 'review.introReviewed' : 'review.intro', match: 'review.matchIntro', rules: 'review.rulesIntro' }[tab])}
+          {tab === 'names' && ` ${t('review.oddHint')}`}
           {tab === 'names' && (
             <Tip label={t('review.keys')}>
               <span role="img" tabIndex={0} aria-label={t('review.keys')} className="ml-1.5 inline-flex rounded-sm align-middle outline-none focus-visible:ring-3 focus-visible:ring-ring/50">

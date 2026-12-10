@@ -10,13 +10,14 @@ import { Tip } from '@/components/Tip';
 /** The pictures of `owner`, an identity; clicking one marks it as someone else than the others, and
  * a list under it says who, among `players` (`nameOf` their names). Saved at once and applied with
  * the answers; `onSaved` gets what the server tells after saving, `onAllMarked` once every picture is marked, `onGone`
- * whether every one is, at each click. */
+ * whether every one is, at each click. `hinted`: what a click does is said above them. */
 export function Pictures({
   crops,
   pieces,
   owner,
   players,
   nameOf,
+  hinted = false,
   onSaved,
   onAllMarked,
   onGone,
@@ -27,6 +28,7 @@ export function Pictures({
   owner: { team: Group; identity: number };
   players: Named[];
   nameOf: (team: Group, identity: number) => string | null;
+  hinted?: boolean;
   onSaved: (saved: Saved) => void;
   onAllMarked?: () => void;
   onGone?: (gone: boolean) => void;
@@ -167,7 +169,7 @@ export function Pictures({
           );
         })}
       </div>
-      {crops.length > 1 && <p className="m-0 text-[13px] text-muted-foreground">{t(gone ? 'review.goneHint' : 'review.oddHint')}</p>}
+      {crops.length > 1 && (gone || !hinted) && <p className="m-0 text-[13px] text-muted-foreground">{t(gone ? 'review.goneHint' : 'review.oddHint')}</p>}
     </div>
   );
 }
