@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Play, Trophy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrig
 import { SetBadge } from '@/components/SetBadge';
 import { clock, ofName, useFormat } from '@/lib/format';
 import { contacts as allContacts, GROUPS, groupName, hasTeams, match, playerLabel, rallies as allRallies, teams, type Contact, type Group } from '@/lib/match';
-import { remember, remembered } from '@/lib/me';
+import { linked, remember, remembered } from '@/lib/me';
 import { playerKey } from '@/helpers/players';
 import { duos, serveRun, targets } from '@/helpers/plays';
 import { usePlayer } from '@/lib/player';
@@ -20,6 +20,7 @@ import { lines, type Stat } from '@/components/Stats/helpers/stats';
 import { InsightChip } from '@/components/Stats/StatsTable';
 import { highlights, measures, tops } from '@/components/MyMatch/helpers/myMatch';
 import { Film } from '@/components/MyMatch/Film';
+import { MyLink } from '@/components/MyMatch/MyLink';
 import { SeasonLink } from '@/components/MyMatch/SeasonLink';
 import { PlayerCard, type CardRow } from '@/components/MyMatch/PlayerCard';
 import { DrillsButton } from '@/components/Drills/Drills';
@@ -51,14 +52,27 @@ export function MyMatch() {
   const { t } = useTranslation();
   const groups = useMemo(() => everyone(t), [t]);
   const known = groups.flatMap((g) => g.players);
-  const [key, setKey] = useState(remembered);
+  // A personal link's player first, when the match has them.
+  const [key, setKey] = useState(() => [linked(), remembered()].find((k) => known.some((p) => p.key === k)) ?? null);
   const picked = known.some((p) => p.key === key) ? key : null;
+  useEffect(() => {
+    // Opened from their link, the section shows (the page is drawn after the browser looked for it), and the device
+    // keeps the player unless it has another.
+    if (picked && picked === linked()) {
+      document.getElementById('mine')?.scrollIntoView();
+      if (remembered() === picked) {
+        remember(picked);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page opens
+  }, []);
 
   if (!hasTeams || !known.length) {
     return null;
   }
   return (
-    <Card id="mine">
+    // Its scroll margin: the sticky bar's height, two rows on a phone, for a personal link to land under it.
+    <Card id="mine" className="scroll-mt-18 max-sm:scroll-mt-28">
       <CardHeader>
         <CardTitle>
           <h2 className="text-lg font-semibold">
@@ -151,6 +165,7 @@ function Player({ player }: { player: string }) {
             {line.stats.points.length > 0 && <Replay picked={line.stats.points} title={title} label={t('myMatch.replayPoints', { count: line.stats.points.length })} />}
             <Film key={player} name={match.people[line.id]?.name ?? undefined} team={match.people[line.id]?.team} label={t('myMatch.film.watch')} />
             <SeasonLink player={player} team={teams?.[g - 1]?.name} />
+            <MyLink player={player} />
           </div>
           {(leads.length > 0 || chips.length > 0) && (
             <div className="flex flex-wrap items-center gap-1">

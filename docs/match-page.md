@@ -127,7 +127,10 @@ moments.
 ## Mon match and L'histoire du match
 
 "Mon match": a viewer picks their name (remembered on that device) and sees what they did, their touches
-to replay, their best points, their run on serve, who sets whom and their card to save. Their measures: the fastest
+to replay, their best points, their run on serve, who sets whom and their card to save. "Copier mon lien" copies the
+page's address with the player in it (`?me=KEY#mine`, `lib/me.ts` `myLink`): opened, the page shows their "Mon match",
+their name picked and kept on the device unless it has another (a player the match has no more falls back on the
+device's); hosted pages only, never the review's preview nor a page on the disk. Their measures: the fastest
 serve and the median speed (from 3), the fastest attack and its median speed (from 5: spikes and tips mix), the median hitting height and the median "Détente" (from 5 measured jumps), each median named so on the page (the owner, 15 Nov: a plain number reads as a best). "L'histoire du
 match": the score gap rally by rally, a few plain sentences per set and the key moments (runs of 5 points,
 deficits of 4 caught up, set points saved, the longest rally, a timeout after 3 points in a row against its team that
