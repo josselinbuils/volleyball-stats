@@ -1,8 +1,8 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Ball } from '@/lib/video';
 import { useFormat } from '@/lib/format';
-import { contacts, groupName, match, rallies, teamColor, teamRing, type Group } from '@/lib/match';
+import { contacts, groupName, match, playerLabel, rallies, teamColor, teamRing, type Group } from '@/lib/match';
 import { Swatch } from '@/components/Swatch';
 import { useVideoTime } from '@/lib/player';
 import { TRAIL_S, ease, onScreen, outBack, shownAt, stamps, statCards, trailAt, type Card, type View } from '@/components/Watch/helpers/overlay';
@@ -43,6 +43,9 @@ const LANDED_S = 1.5;
 const LINE_CALLS = match.lineCalls;
 const CALL_AFTER_S = 0.2;
 const CALL_HOLD_S = 2.4;
+/** The playing faults the review tells (the net touched, the centre line crossed, a rotation), which the picture rarely
+ * tells by itself: each has its card too, from its moment. */
+const FAULTS = contacts.filter((c) => c.type === 'fault');
 /** The call's colours: in, out (RED); their words, lighter on the dark card. */
 const IN_RGB = 'rgb(22 163 74)';
 const IN_TEXT = 'rgb(74 222 128)';
@@ -50,6 +53,9 @@ const OUT_TEXT = 'rgb(255 90 90)';
 /** The cards' slanted panel and the coloured stripe at its left. */
 const CARD_SLANT = 'polygon(1cqw 0, 100% 0, calc(100% - 1cqw) 100%, 0 100%)';
 const STRIPE_SLANT = 'polygon(1cqw 0, 1.6cqw 0, 0.6cqw 100%, 0 100%)';
+/** A card's small line, and a call's word. */
+const SMALL = 'text-[max(0.5rem,1cqw)] font-semibold tracking-wide text-white/75';
+const WORD = 'mt-[0.3cqw] text-[max(1.05rem,3.4cqw)] font-black tracking-tight italic';
 /** The match has a score to show: the score's tower then holds the top left corner. */
 export const SCORED = rallies.some((r) => r.score !== null);
 /** The tower's place and height in the picture's width (`cqw`, `SIZED`); what shows in that corner too (Watch's title of
@@ -240,14 +246,19 @@ export function Overlay({ video, ball, paint }: { video: HTMLVideoElement; ball:
       <canvas ref={canvas} className="absolute inset-0 size-full" />
       <div ref={sized} className={SIZED}>
         {SCORED && <Tower />}
-        {LINE_CALLS.length > 0 && <Call />}
+        {(LINE_CALLS.length > 0 || FAULTS.length > 0) && (
+          <div className="absolute inset-x-0 bottom-[3cqw] flex flex-col items-center gap-[0.8cqw] @max-md:items-end @max-md:pr-[2.5cqw]">
+            <Fault />
+            <Call />
+          </div>
+        )}
         <div
           ref={card}
           className="invisible absolute bottom-[3cqw] left-[2.5cqw] grid py-[0.8cqw] pr-[2cqw] pl-[1.8cqw] leading-none whitespace-nowrap text-white tabular-nums uppercase"
           style={{ background: INK, clipPath: CARD_SLANT, minWidth: 'max(5rem, 14.5cqw)' }}
         >
           <span className="absolute inset-y-0 left-0 w-[1.6cqw]" style={{ background: RED, clipPath: STRIPE_SLANT }} />
-          <span ref={label} className="text-[max(0.5rem,1cqw)] font-semibold tracking-wide text-white/75" />
+          <span ref={label} className={SMALL} />
           <span className="mt-[0.3cqw] flex items-baseline justify-between gap-[0.8cqw]">
             <span ref={value} className="text-[max(1.05rem,3.4cqw)] font-black tracking-tight italic" />
             <span ref={unit} className="text-[max(0.55rem,1.25cqw)] font-bold" />
@@ -255,7 +266,7 @@ export function Overlay({ video, ball, paint }: { video: HTMLVideoElement; ball:
           <div ref={gauge} className="mt-[0.4cqw] h-[max(2px,0.35cqw)] bg-white/25">
             <div ref={fill} className="h-full" style={{ background: GOLD }} />
           </div>
-          <span ref={below} className="mt-[0.4cqw] text-[max(0.5rem,1cqw)] font-semibold tracking-wide text-white/75" />
+          <span ref={below} className={`mt-[0.4cqw] ${SMALL}`} />
         </div>
       </div>
     </div>
@@ -305,34 +316,57 @@ function Tower() {
   );
 }
 
-/** The close call on screen, as the measured numbers' card: in or out in its colour, the line it is told against when the
- * measure agrees, and the referee's mistake when the review says so; at the bottom's middle, clear of the corners' cards (on
- * a narrow video in its right corner). It slams in with the cards' overshoot while the hosted video holds the bounce. */
+/** A call's card, as the measured numbers': its stripe in `colour`. At the bottom's middle, clear of the corners' cards (on a
+ * narrow video in its right corner), it slams in with the cards' overshoot. */
+function Slam({ colour, children }: { colour: string; children: ReactNode }) {
+  return (
+    <div
+      className="relative grid animate-in py-[0.8cqw] pr-[2cqw] pl-[2.4cqw] leading-none whitespace-nowrap text-white uppercase duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] fade-in slide-in-from-bottom-8 motion-reduce:animate-none"
+      style={{ background: INK, clipPath: CARD_SLANT }}
+    >
+      <span className="absolute inset-y-0 left-0 w-[1.6cqw]" style={{ background: colour, clipPath: STRIPE_SLANT }} />
+      {children}
+    </div>
+  );
+}
+
+/** The close call on screen: in or out in its colour, the line it is told against when the measure agrees, and the referee's
+ * mistake when the review says so, while the hosted video holds the bounce. */
 function Call() {
   const { t } = useTranslation();
   const shown = useVideoTime((time) => callAt(LINE_CALLS, rallies, time, CALL_AFTER_S, CALL_HOLD_S));
   if (!shown) {
     return null;
   }
-  const colour = shown.in ? IN_RGB : RED;
   return (
-    <div className="absolute inset-x-0 bottom-[3cqw] flex justify-center @max-md:justify-end @max-md:pr-[2.5cqw]">
-      <div
-        key={shown.rally}
-        className="relative grid animate-in py-[0.8cqw] pr-[2cqw] pl-[2.4cqw] leading-none whitespace-nowrap text-white uppercase duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] fade-in slide-in-from-bottom-8 motion-reduce:animate-none"
-        style={{ background: INK, clipPath: CARD_SLANT }}
-      >
-        <span className="absolute inset-y-0 left-0 w-[1.6cqw]" style={{ background: colour, clipPath: STRIPE_SLANT }} />
-        {shown.mark && <span className="text-[max(0.5rem,1cqw)] font-semibold tracking-wide text-white/75">{t(shown.mark.line === 'end' ? 'overlay.endLine' : 'overlay.sideLine')}</span>}
-        <span className="mt-[0.3cqw] text-[max(1.05rem,3.4cqw)] font-black tracking-tight italic" style={{ color: shown.in ? IN_TEXT : OUT_TEXT }}>
-          {t(shown.in ? 'overlay.in' : 'overlay.out')}
+    <Slam key={shown.rally} colour={shown.in ? IN_RGB : RED}>
+      {shown.mark && <span className={SMALL}>{t(shown.mark.line === 'end' ? 'overlay.endLine' : 'overlay.sideLine')}</span>}
+      <span className={WORD} style={{ color: shown.in ? IN_TEXT : OUT_TEXT }}>
+        {t(shown.in ? 'overlay.in' : 'overlay.out')}
+      </span>
+      {shown.wrongCall && (
+        <span className="mt-[0.5cqw] px-[0.6cqw] py-[0.35cqw] text-center text-[max(0.5rem,1cqw)] font-bold tracking-wide" style={{ background: GOLD, color: INK }}>
+          {t('overlay.wrongCall')}
         </span>
-        {shown.wrongCall && (
-          <span className="mt-[0.5cqw] px-[0.6cqw] py-[0.35cqw] text-center text-[max(0.5rem,1cqw)] font-bold tracking-wide" style={{ background: GOLD, color: INK }}>
-            {t('overlay.wrongCall')}
-          </span>
-        )}
-      </div>
-    </div>
+      )}
+    </Slam>
+  );
+}
+
+/** A playing fault on screen: whose it is (their team's without a player), under its name. */
+function Fault() {
+  const { t } = useTranslation();
+  const shown = useVideoTime((time) => callAt(FAULTS, rallies, time, 0, CALL_HOLD_S)?.i ?? null);
+  if (shown === null) {
+    return null;
+  }
+  const { person, g } = contacts[shown];
+  return (
+    <Slam key={shown} colour={RED}>
+      <span className={SMALL}>{playerLabel(t, person) ?? groupName(t, g)}</span>
+      <span className={WORD} style={{ color: OUT_TEXT }}>
+        {t('types.fault')}
+      </span>
+    </Slam>
   );
 }

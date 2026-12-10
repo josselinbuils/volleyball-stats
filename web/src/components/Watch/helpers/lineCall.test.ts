@@ -14,4 +14,9 @@ describe('callAt', () => {
     expect([10.5, 10.8, 12, 12.5].map((t) => callAt(calls, rallies, t, 0.2, 2.5)?.rally ?? null)).toEqual([null, 0, 0, 0]);
     expect(callAt(calls, rallies, 13.1, 0.2, 2.5)).toBeNull();
   });
+
+  it('holds a playing fault from its moment', () => {
+    const faults = [{ ...touch(10.2, 'fault', 0, 0, 2), rally: 0 }];
+    expect([10.1, 10.2, 12.6, 12.8, 13.1].map((t) => callAt(faults, rallies, t, 0, 2.5)?.t ?? null)).toEqual([null, 10.2, 10.2, null, null]);
+  });
 });

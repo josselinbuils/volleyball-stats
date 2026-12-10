@@ -11,8 +11,9 @@ export interface LineCall {
   mark: { x: number; y: number; line: 'end' | 'side' } | null;
 }
 
-/** The call shown at `time`: from just after its bounce for `hold` seconds, until the next rally starts. */
-export function callAt(calls: LineCall[], rallies: Rally[], time: number, after: number, hold: number): LineCall | null {
+/** The one of `calls` (line calls, or a rally's other moments to tell: its playing faults) shown at `time`: from `after`
+ * seconds past its moment for `hold` seconds, until the next rally starts. */
+export function callAt<T extends { rally: number; t: number }>(calls: T[], rallies: Rally[], time: number, after: number, hold: number): T | null {
   const call = calls.findLast((c) => c.t + after <= time);
   if (!call || time > call.t + after + hold) {
     return null;
