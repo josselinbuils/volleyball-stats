@@ -41,7 +41,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from volleyball_stats import club_settings, files, fonts, icon, jobs, points, tables, timeline, transfer, updates, video_copies, web
+from volleyball_stats import club_settings, decode, files, fonts, icon, jobs, points, tables, timeline, transfer, updates, video_copies, web
 from volleyball_stats.web import CLUB, club_page
 
 TEMPLATE = Path(__file__).with_name("matches_site")
@@ -683,7 +683,29 @@ def review_cut(match: Path) -> dict:
         text = path.read_text(encoding="utf-8")
         samples = json.loads(text[text.index("{") : text.rindex("}") + 1]).get("samples", [])
     page.setdefault("lineCalls", web.line_calls(page))
-    return timeline.cut(page, np.array(samples, dtype=float).reshape(-1, 3))
+    return timeline.cut(page, np.array(samples, dtype=float).reshape(-1, 3), landing_ball(match, page))
+
+
+def landing_ball(match: Path, page: dict) -> np.ndarray | None:
+    """The ball at every frame it is seen near the close calls of `page` (rows [time, x, y], x and y in pixels), which
+    places their bounces (`timeline.plan`): the page's ball, one place in four, misses the frame the ball touches. On the
+    frames' real times when the video is here (`decode.timestamps`, kept on disk), else their numbers over the page's fps;
+    None without ball.csv."""
+    if not (match / "ball.csv").exists() or not page.get("lineCalls"):
+        return None
+    reach = timeline.BOUNCE_S + timeline.FIT_S
+    fps = float(page.get("fps") or 50.0)
+    video = Path(files.read_json(match / files.SOURCE, {}).get("video") or "")
+    times = decode.timestamps(video) if video.name and video.exists() else None
+    calls = np.array([c["t"] for c in page["lineCalls"]], dtype=float)
+
+    # A frame's number over fps drifts from its time by a few frames over a match: a second more read.
+    def near(frames: np.ndarray, within: float = reach + 1.0) -> np.ndarray:
+        return (np.abs(frames[:, None] / fps - calls[None, :]) <= within).any(axis=1)
+
+    seen = tables.seen(match / "ball.csv", near)
+    found = np.array([(times[f] if times is not None and f < len(times) else f / fps, x, y) for f, (x, y) in seen.items()], dtype=float).reshape(-1, 3)
+    return found[(np.abs(found[:, :1] - calls[None, :]) <= reach).any(axis=1)]
 
 
 def copies_stale(match: Path, config: dict) -> bool:

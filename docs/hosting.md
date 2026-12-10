@@ -241,9 +241,12 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
 - Shorter than the match (16 Nov, the owner's calls; `timeline.py`): the rallies at their speed, the breaks within a set
   twice as fast (but 1 s after the rally and before the next serve, the sound sped up by ffmpeg's `atempo`, its pitch
   kept), the long pauses cut with a 0.3 s fade through black, picture and sound (timeouts, between sets, any break over
-  45 s, before the first rally and after the last; 2 s kept either side), and each close call slowed down to half speed
-  over its last 0.6 s (the source's own 50 frames a second) then its bounce held 2 s while the camera closes in 5x on the
-  ball, silent. The bounce: the ball's lowest place in the picture within 0.3 s of the landing touch. On the three
+  45 s, before the first rally and after the last; 2 s kept either side), and each close call played at its speed to its
+  bounce, held 2 s while the camera closes in 5x on the ball, silent (until 10 Dec slowed to half speed over its last
+  0.6 s: the owner found the attack lost its pace). The bounce (`timeline.bounce_at`): where the ball's fall and rise meet
+  around its lowest place in the picture within 0.3 s of the landing touch, on ball.csv's every frame
+  (`matches.landing_ball`): the camera often misses the ball on the floor, and the page's ball, one place in four, held it
+  up to 3 frames above the floor (10 Dec, Gradignan: 2 of 5 calls; copies made before are stale). On the three
   matches 67, 85 and 91 minutes play in 40, 47 and 52 (29 Oct made so on the PC: 39 min, 2.4 GB for the three copies). The
   close call's card lands as the bounce is held. The copies are made along that map
   (`copies_made.json` keeps it with the camera); the hosted page's data is retimed by it (`timeline.retimed`: rallies,

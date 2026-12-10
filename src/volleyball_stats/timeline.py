@@ -1,6 +1,7 @@
 """The hosted video's own time: the rallies at their speed, the breaks within a set twice as fast, the long pauses cut
-(timeouts, between sets, before the first rally and after the last), and each close call slowed down to its bounce,
-held there while the camera closes in on the ball (the owner's calls, 16 Nov).
+(timeouts, between sets, before the first rally and after the last), and each close call held at its bounce while the
+camera closes in on the ball (the owner's calls, 16 Nov), played at its speed up to it (10 Dec: slowed, the attack lost
+its pace).
 
 A map of pieces [from, to, at, until]: the source's seconds `from` to `to` play from the copy's `at` to `until`, at
 their ratio's speed (a held frame: `from` == `to`). Between two pieces the source jumps ahead: a cut, faded through
@@ -19,30 +20,50 @@ FAST = 2.0
 CALM_S = 1.0
 # The fade through black at a cut, each side.
 CUT_FADE_S = 0.3
-# A close call: this long before its bounce at half speed, then its bounce held this long (the copy's seconds).
-SLOW_S, SLOW = 0.6, 0.5
+# A close call's bounce held this long (the copy's seconds).
 HOLD_S = 2.0
-# The bounce: the ball's lowest place in the picture this near the landing touch.
+# The bounce: the ball's lowest place in the picture this near the landing touch; its fall and its rise, this many of its
+# places either side within this long, meet at the bounce itself.
 BOUNCE_S = 0.3
+FIT, FIT_S = 3, 0.12
 # A copy's cut this near the review's still serves: the copies are worth making again past it (the owner's call, 21 Nov).
 MOVED_S = 2.0
 
 
 def bounce_at(t: float, ball: np.ndarray) -> float | None:
-    """The time of the ball's bounce near the landing at `t`: its lowest place in the picture (rows [time, x, y] by time)
-    within BOUNCE_S; None where it is not seen then."""
+    """The time of the ball's bounce near the landing at `t` (the ball: rows [time, x, y] by time): where its fall and its
+    rise around its lowest place in the picture within BOUNCE_S meet, the camera often missing the ball on the floor itself
+    (its last place falling is still above it: held there, the video stopped before the ball touched, 10 Dec); else that
+    lowest place; None where it is not seen then."""
     near = ball[np.abs(ball[:, 0] - t) <= BOUNCE_S] if len(ball) else ball
-    return float(near[near[:, 2].argmax(), 0]) if len(near) else None
+    if not len(near):
+        return None
+    k = int(near[:, 2].argmax())
+    low = float(near[k, 0])
+    # The lowest place seen is either side of the bounce.
+    for split in (k, k + 1):
+        fall, rise = near[max(0, split - FIT) : split], near[split : split + FIT]
+        fall, rise = fall[fall[:, 0] >= low - FIT_S], rise[rise[:, 0] <= low + FIT_S]
+        if len(fall) < 2 or len(rise) < 2:
+            continue
+        (down, a), (up, b) = (np.polyfit(side[:, 0] - low, side[:, 2], 1) for side in (fall, rise))
+        if down <= 0 or up >= 0:
+            continue
+        at = low + (b - a) / (down - up)
+        if fall[-1, 0] <= at <= rise[0, 0]:
+            return round(float(at), 3)
+    return low
 
 
-def plan(data: dict, ball: np.ndarray) -> list[list[float]]:
+def plan(data: dict, ball: np.ndarray, landing: np.ndarray | None = None) -> list[list[float]]:
     """The map of the hosted video of `data` (its rallies, sets, timeouts, `lineCalls`, `duration`, on the source's
-    time), the ball (rows [time, x, y] by time) placing the close calls' bounces."""
+    time), the ball (rows [time, x, y] by time) placing the close calls' bounces: `landing`'s when given, the ball at every
+    frame it is seen near them."""
     rallies = data["rallies"]
     if not rallies:
         return [[0.0, data["duration"], 0.0, data["duration"]]]
     timeouts = data.get("timeouts") or []
-    held = sorted(b for c in data.get("lineCalls") or [] if (b := bounce_at(c["t"], ball)) is not None)
+    held = sorted(b for c in data.get("lineCalls") or [] if (b := bounce_at(c["t"], ball if landing is None else landing)) is not None)
     # The source's spans and their speed (0: a held frame, its length the copy's), cuts between those not touching.
     spans: list[tuple[float, float, float]] = []
 
@@ -51,12 +72,11 @@ def plan(data: dict, ball: np.ndarray) -> list[list[float]]:
             spans.append((start, end, speed))
 
     def rally(start: float, end: float, before: float) -> float:
-        """Plays the rally, its close calls slowed and held; its end, past its own when a bounce comes after it (the
+        """Plays the rally, its close calls' bounces held; its end, past its own when a bounce comes after it (the
         rally ended at the landing touch), never at the next one's start `before`."""
         at = start
         for b in (b for b in held if start <= b <= min(end + BOUNCE_S, before)):
-            play(at, max(at, b - SLOW_S))
-            play(max(at, b - SLOW_S), b, SLOW)
+            play(at, b)
             spans.append((b, b, 0.0))
             at = b
         play(at, end)
@@ -96,8 +116,9 @@ def plan(data: dict, ball: np.ndarray) -> list[list[float]]:
 
 def moved(made: list[list[float]], now: list[list[float]]) -> bool:
     """Whether the map `now` differs from `made` enough to make the copies again: a piece's end on the source over
-    MOVED_S from every one of the other map (a rally moved, added or gone), or a close call's held frame added, gone or
-    moved past BOUNCE_S. The camera follows them."""
+    MOVED_S from every one of the other map (a rally moved, added or gone), a close call's held frame added, gone or
+    moved past BOUNCE_S, or a slowed piece added or gone (copies made until 10 Dec slowed down to each bounce). The camera
+    follows them."""
 
     def ends(pieces: list[list[float]]) -> np.ndarray:
         return np.unique(np.array(pieces, dtype=float).reshape(-1, 4)[:, :2])
@@ -105,6 +126,11 @@ def moved(made: list[list[float]], now: list[list[float]]) -> bool:
     def far(a: np.ndarray, b: np.ndarray) -> bool:
         return bool((np.abs(a[:, None] - b[None, :]).min(axis=1) > MOVED_S).any())
 
+    def slowed(pieces: list[list[float]]) -> int:
+        return sum(1 for p in pieces if p[1] > p[0] and p[3] - p[2] > p[1] - p[0] + 1e-6)
+
+    if slowed(made) != slowed(now):
+        return True
     a, b = ends(made), ends(now)
     if not len(a) or not len(b):
         return len(a) != len(b)
@@ -205,12 +231,13 @@ def retimed_positions(players: dict, fps: float, pieces: list[list[float]]) -> d
     return {**players, "samples": [samples[k] for k in at]}
 
 
-def cut(data: dict, ball: np.ndarray) -> dict:
+def cut(data: dict, ball: np.ndarray, landing: np.ndarray | None = None) -> dict:
     """How the hosted video's copies are made from the match of `data` (the page's, its `lineCalls` in) and the ball
-    (rows [time, x, y] by time): its `map` and its `camera` (`framing.camera_spans`) on the copy's time."""
+    (rows [time, x, y] by time; `landing`, `plan`'s): its `map` and its `camera` (`framing.camera_spans`) on the copy's
+    time."""
     from volleyball_stats import framing
 
-    pieces = plan(data, ball)
+    pieces = plan(data, ball, landing)
     on, seen = retimed(data, pieces), retimed_ball(ball, pieces)
     calls = framing.bounces(on.get("lineCalls") or [], seen, on["rallies"], held(pieces))
     return {"map": pieces, "camera": framing.camera_spans(framing.camera(on.get("views") or [], seen, on["duration"], calls))}

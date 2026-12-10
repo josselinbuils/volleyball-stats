@@ -59,8 +59,8 @@ moments.
   (`outBack`) and counting up to gold over 0.55 s, sized by the picture's width (`cqw`) up to 80rem: in full screen on a
   1920 px screen two thirds of the whole width's size (the owner, 15 Nov: that too big, 56rem too small), placed on the picture, not its black
   bars. All on the video's clock: paused,
-  it shows that moment. Names at each touch were tried and dropped (the owner, 15 Nov). A close call (`web.line_calls`, in data.js; `helpers/lineCall.ts`, 15 Nov; on the hosted video, 16 Nov: slowed down
-  to its bounce, held 2 s while the camera closes in 5x on the ball: [hosting.md](hosting.md)):
+  it shows that moment. Names at each touch were tried and dropped (the owner, 15 Nov). A close call (`web.line_calls`, in data.js; `helpers/lineCall.ts`, 15 Nov; on the hosted video, 16 Nov: its bounce
+  held 2 s while the camera closes in 5x on the ball: [hosting.md](hosting.md)):
   a rally ending on the ball landing within 0.4 m of a line on the other side from its last touch, or any such landing the
   review marks as a wrong call, zooms 2.5 times on the bounce (from 0.6 s before it to 2.2 s after, where the ball is seen
   then: `framing.bounces`, in the camera, so cut into the copies since 16 Nov and shown with "Vidéo augmentée" off too) and,

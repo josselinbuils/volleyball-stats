@@ -25,29 +25,39 @@ def test_a_timeout_cuts_its_break():
     assert tl.cuts(tl.plan(data, np.empty((0, 3)))) == [14]
 
 
-def test_a_close_call_slows_down_to_its_bounce_and_holds_it():
+def test_a_close_call_plays_at_its_speed_to_its_bounce_and_holds_it():
     ball = np.array([[t / 100, 0.5, 0.3 + (0.1 if t == 1507 else 0)] for t in range(1450, 1550)])
     data = match([(10, 16, 1)], calls=[{"t": 15.0}])
 
     pieces = tl.plan(data, ball)
 
-    # The bounce is where the ball is lowest: 15.07.
-    assert [p[:2] for p in pieces] == [[8, 14.47], [14.47, 15.07], [15.07, 15.07], [15.07, 18]]
-    assert pieces[1][3] - pieces[1][2] == pytest.approx(1.2) and pieces[2][3] - pieces[2][2] == tl.HOLD_S
-    assert tl.held(pieces) == [(pytest.approx(7.67), pytest.approx(9.67))]
+    # The bounce is where the ball is lowest: 15.07. The attack before it plays at its speed (10 Dec).
+    assert [p[:2] for p in pieces] == [[8, 15.07], [15.07, 15.07], [15.07, 18]]
+    assert pieces[0][3] - pieces[0][2] == pytest.approx(7.07) and pieces[1][3] - pieces[1][2] == tl.HOLD_S
+    assert tl.held(pieces) == [(pytest.approx(7.07), pytest.approx(9.07))]
     # The call, its touch just before its bounce, shows from the hold.
-    assert tl.retimed({**data, "contacts": []}, pieces)["lineCalls"] == [{"t": pytest.approx(7.67)}]
+    assert tl.retimed({**data, "contacts": []}, pieces)["lineCalls"] == [{"t": pytest.approx(7.07)}]
 
 
-def test_a_bounce_just_after_the_rallys_end_is_slowed_and_held_too():
+def test_a_bounce_just_after_the_rallys_end_is_held_too():
     ball = np.array([[t / 100, 0.5, 0.3 + (0.1 if t == 1607 else 0)] for t in range(1550, 1650)])
     data = match([(10, 16, 1), (30, 40, 1)], calls=[{"t": 15.95}])
 
     pieces = tl.plan(data, ball)
 
-    # The rally marked ended at 16, its bounce at 16.07: slowed, held, then the break from there.
-    assert [p[:2] for p in pieces][:4] == [[8, 15.47], [15.47, 16.07], [16.07, 16.07], [16.07, 17.07]]
-    assert tl.held(pieces) == [(pytest.approx(8.67), pytest.approx(10.67))]
+    # The rally marked ended at 16, its bounce at 16.07: held, then the break from there.
+    assert [p[:2] for p in pieces][:3] == [[8, 16.07], [16.07, 16.07], [16.07, 17.07]]
+    assert tl.held(pieces) == [(pytest.approx(8.07), pytest.approx(10.07))]
+
+
+def test_the_bounce_is_where_the_fall_and_the_rise_meet_in_a_frame_missed():
+    # Every 0.02 s, falling 10 px a frame and rising 12 (y down), the frame on the floor (15.08) not seen: the ball's
+    # lowest place seen comes after it, the last one falling still above it.
+    times = np.round(np.arange(14.9, 15.2, 0.02), 2)
+    y = np.where(times <= 15.08, 700 + (times - 15.08) * 500, 700 - (times - 15.08) * 600)
+    ball = np.column_stack([times, np.full(len(times), 1000.0), y])[times != 15.08]
+
+    assert tl.bounce_at(15.0, ball) == pytest.approx(15.08, abs=0.002)
 
 
 def test_times_both_ways():
@@ -91,3 +101,6 @@ def test_copies_are_worth_making_again_once_a_rally_or_a_close_call_moved():
     assert tl.moved(plan, tl.plan(match([(10, 16, 1)]), np.empty((0, 3))))
     # A close call added.
     assert tl.moved(plan, tl.plan(match([(10, 16, 1), (30, 40, 1)], calls=[{"t": 15.0}]), ball))
+    # Copies made until 10 Dec, slowed down to each bounce.
+    held = tl.plan(match([(10, 16, 1), (30, 40, 1)], calls=[{"t": 15.0}]), ball)
+    assert tl.moved([[8, 14.47, 0, 6.47], [14.47, 15.07, 6.47, 7.67], [15.07, 15.07, 7.67, 9.67], *[[a, b, c + 0.6, d + 0.6] for a, b, c, d in held[2:]]], held)

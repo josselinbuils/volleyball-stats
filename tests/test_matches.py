@@ -838,6 +838,18 @@ class TestAddCopies:
 
         assert plan["map"][0][:2] == [8, 21] and plan["map"][-1][1] == 42 and plan["camera"]
 
+    def test_a_close_calls_bounce_from_the_ball_at_every_frame(self, tmp_path):
+        # 50 fps: the ball falls to the floor at frame 754 (15.08 s), not seen there, and rises; far from the call, unread.
+        rows = ["frame,visible,x,y", "10,1,5,5"] + [f"{f},1,1000,{700 - abs(f - 754) * 11}" for f in range(740, 770) if f != 754]
+        (tmp_path / "ball.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
+        page = {"fps": 50, "lineCalls": [{"t": 15.0}]}
+
+        found = matches.landing_ball(tmp_path, page)
+
+        assert found[0].tolist() == [14.8, 1000, 546] and len(found) == 29
+        assert matches.timeline.bounce_at(15.0, found) == pytest.approx(15.08, abs=0.002)
+        assert matches.landing_ball(tmp_path, {"fps": 50, "lineCalls": []}) is None
+
     def test_copies_made_before_the_zoom_was_cut_in_them_are_stale(self, tmp_path, monkeypatch):
         copies = {key: tmp_path / f"{key}.mp4" for key in matches.video_copies.COPIES}
         for path in copies.values():
