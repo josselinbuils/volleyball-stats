@@ -41,10 +41,11 @@ NAMED_KEYS = ("club", "people", "films")
 
 
 def page_content(match: Path) -> dict:
-    """The review's page data without its `v` (`page_stamp`), and its code's stamp for each of CODE_PAGES."""
+    """The review's page data without its `v` (`page_stamp`), its commentary as an upload now sends it (`with_voice`), and its
+    code's stamp for each of CODE_PAGES."""
     data = page_data(match / "review") or {}
     data.pop("v", None)
-    return {"data": data, "code": {name: hashlib.sha256(path.read_bytes()).hexdigest()[:16] for name, path in CODE_PAGES.items()}}
+    return {"data": with_voice(match, data), "code": {name: hashlib.sha256(path.read_bytes()).hexdigest()[:16] for name, path in CODE_PAGES.items()}}
 
 
 def page_changes(sent: dict, now: dict) -> list[dict]:
@@ -153,14 +154,21 @@ def page_taken(match: Path) -> tuple[dict, str]:
     return page_content(match), page_stamp(match)
 
 
-def sent_page(match: Path, taken: tuple[dict, str] | None = None) -> tuple[dict, str]:
-    """The page an upload of `match` that took `taken` (`page_taken`, else now) sent: its content and stamp."""
-    content, stamp = taken or page_taken(match)
-    # The upload made the commentary's missing audio (`matches.make_voice`) after it took the page, and its build took it:
-    # the review's page takes it at its next build, and the online page was shown late for it ("Commentaire").
-    data = {k: v for k, v in content["data"].items() if k != "voice"}
+def with_voice(match: Path, data: dict) -> dict:
+    """The page data `data` with the commentary an upload of `match` now sends: an upload makes its missing audio
+    (`matches.make_voice`) and its build takes it, the review's page only at its next build. Compared without it, the online
+    page stayed late for it ("Commentaire") until then, an update changing nothing."""
+    data = {k: v for k, v in data.items() if k != "voice"}
     if speech.voice_index(match, data):
         data["voice"] = True
+    return data
+
+
+def sent_page(match: Path, taken: tuple[dict, str] | None = None) -> tuple[dict, str]:
+    """The page an upload of `match` that took `taken` (`page_taken`, else now) sent: its content and stamp, with the commentary
+    it made after taking it (`with_voice`)."""
+    content, stamp = taken or page_taken(match)
+    data = with_voice(match, content["data"])
     if data != content["data"]:
         content, stamp = {**content, "data": data}, data_stamp(data)
     return content, stamp

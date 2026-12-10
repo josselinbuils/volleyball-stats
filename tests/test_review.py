@@ -707,8 +707,10 @@ def test_the_commentary_an_upload_makes_leaves_its_page_on_time(tmp_path, monkey
     monkeypatch.setattr(speech, "voice_index", lambda match, data, walls=(): {"lines": [[1.0, "a.mp3"]], "replay": {}, "folder": match})
 
     hosted.record_hosted(tmp_path, taken)
-    (site / "data.js").write_text(f"window.MATCH = {json.dumps({'people': {'1': {'team': 1, 'number': 3}}, 'voice': True, 'v': 'b'})};\n", encoding="utf-8")
 
+    # On time before the review's page takes it too, and after.
+    assert not hosted.read_hosted(tmp_path)["behind"]
+    (site / "data.js").write_text(f"window.MATCH = {json.dumps({'people': {'1': {'team': 1, 'number': 3}}, 'voice': True, 'v': 'b'})};\n", encoding="utf-8")
     assert not hosted.read_hosted(tmp_path)["behind"]
 
 
