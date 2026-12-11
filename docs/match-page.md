@@ -76,7 +76,7 @@ moments.
   without one (`Fault`, `callAt`). A canvas in the video's box, drawn by the zoom's loop for the frame
   on screen (`requestVideoFrameCallback`), so it moves with the zoom. `video.js` (`ball.js` until 16 Nov) holds the ball's place by each frame's
   real seconds (`web.ball_track`, `ball_path.frame_times`): the camera drops 5 to 10 frames a match, a frame's number then
-  runs up to 45 ms off the video, one to two balls for a fast one, and the hosted copies play 50 frames a second (25 until 11 Dec) on the
+  runs up to 45 ms off the video, one to two balls for a fast one, and the hosted copies play 50 frames a second at most (25 until 11 Dec) on the
   source's timeline. A place every 0.08 s, and the frames between where a straight line would miss the ball by 0.004 of
   the picture's width, the corners at touches: on the Avia match a line between the 0.08 s places alone misses it by
   2.6 px in 4K at the median but 60 at the 99th percentile; the corners add 11% of places (`ball.js` 246 to 305 KB, 80

@@ -341,6 +341,15 @@ class TestHost:
         assert built == [("voice", Path("outputs/first")), ("none", None, site / "first")] and not old.exists()
         assert [command[0] for command in ran] == ["rsync", "rsync", "rsync"]
 
+    def test_drops_the_copy_no_longer_made(self, tmp_path, monkeypatch):
+        args, _, _, _ = self.hosting(tmp_path, monkeypatch, video=False, av1="a.mp4")
+        dropped = []
+        monkeypatch.setattr(matches, "drop_former", lambda match, config: dropped.append((match, config["av1"])))
+
+        matches.host(*args)
+
+        assert dropped == [(Path("outputs/first"), "a.mp4")]
+
     def test_refuses_without_a_choice(self, tmp_path, monkeypatch):
         args, built, ran, _ = self.hosting(tmp_path, monkeypatch)
 
@@ -804,21 +813,27 @@ class TestAddCopies:
 
         assert not former.exists() and elsewhere.exists() and kept.exists()
 
-    def test_a_copy_no_longer_made_goes_with_the_copies_made_again(self, tmp_path, monkeypatch):
-        folder = tmp_path / matches.video_copies.FOLDER
-        folder.mkdir()
-        made = {"light": folder / "m_1440p.mp4", "small": folder / "m_720p.mp4"}
-        gone = folder / "m_av1.mp4"
-        for path in (*made.values(), gone):
+    @pytest.mark.parametrize("folder, stays", [(matches.video_copies.FOLDER, False), ("mine", True)])
+    def test_a_copy_no_longer_made_goes_from_the_list_and_from_the_copies_folder_only(self, tmp_path, folder, stays):
+        (tmp_path / folder).mkdir()
+        kept, former = tmp_path / folder / "m_1440p.mp4", tmp_path / folder / "m_av1.mp4"
+        for path in (kept, former):
             path.write_bytes(b"")
-        (tmp_path / matches.PUBLISH).write_text(json.dumps({**{key: str(path) for key, path in made.items()}, "av1": str(gone)}), encoding="utf-8")
-        monkeypatch.setattr(matches, "review_cut", lambda match: self.PLAN)
-        monkeypatch.setattr(matches.video_copies, "current", lambda key, path: False)
-        monkeypatch.setattr(matches.video_copies, "make", lambda video, plan, share: made)
+        config = {"light": str(kept), "av1": str(former)}
+        (tmp_path / matches.PUBLISH).write_text(json.dumps(config), encoding="utf-8")
 
-        config = matches.add_copies(tmp_path, Path("m.mp4"))
+        matches.drop_former(tmp_path, config)
 
-        assert not gone.exists() and config["av1"] is None and all(path.exists() for path in made.values())
+        assert kept.exists() and former.exists() == stays
+        assert json.loads((tmp_path / matches.PUBLISH).read_text(encoding="utf-8")) == {"light": str(kept), "av1": None}
+
+    def test_a_match_listing_no_copy_no_longer_made_keeps_its_list_untouched(self, tmp_path):
+        path = tmp_path / matches.PUBLISH
+        path.write_text('{"light": "l", "av1": null}', encoding="utf-8")
+
+        matches.drop_former(tmp_path, {"light": "l", "av1": None})
+
+        assert path.read_text(encoding="utf-8") == '{"light": "l", "av1": null}'
 
     def test_copies_made_otherwise_are_made_again_only_when_asked(self, tmp_path, monkeypatch):
         copies = {key: tmp_path / f"{key}.mp4" for key in matches.video_copies.COPIES}
@@ -876,18 +891,16 @@ class TestAddCopies:
         assert matches.copies_stale(tmp_path, config)
         assert not matches.copies_stale(tmp_path, {**config, "video": False})
 
-    def test_a_copy_at_a_former_height_or_rate_is_missing(self, tmp_path, monkeypatch):
+    def test_a_copy_at_a_former_height_is_missing(self, tmp_path, monkeypatch):
         copies = {key: tmp_path / f"{key}.mp4" for key in matches.video_copies.COPIES}
         for key, path in copies.items():
-            path.write_text(f"{matches.video_copies.COPIES[key][1]} {matches.video_copies.FPS}", encoding="utf-8")
+            path.write_text(str(matches.video_copies.COPIES[key][1]), encoding="utf-8")
         monkeypatch.setattr(matches.video_copies, "current", CURRENT)
-        monkeypatch.setattr(matches.video_copies, "picture", lambda path: tuple(map(int, path.read_text(encoding="utf-8").split())))
+        monkeypatch.setattr(matches.video_copies, "height", lambda path: int(path.read_text(encoding="utf-8")))
         config = {key: str(path) for key, path in copies.items()}
 
         assert not matches.copies_missing(config)
-        copies["light"].write_text("1080 50", encoding="utf-8")
-        assert matches.copies_missing(config)
-        copies["light"].write_text("1440 25", encoding="utf-8")
+        copies["light"].write_text("1080", encoding="utf-8")
         assert matches.copies_missing(config)
 
 

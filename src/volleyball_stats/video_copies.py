@@ -4,7 +4,7 @@ the long pauses cut, the close calls held) and cut by the automatic zoom.
     uv run python -m volleyball_stats.video_copies VIDEO MADE_JSON
 
 `light`, 1440p, plays in full screen or wide; `small`, 720p, while the player is small: both H.264, which every device
-decodes, at FPS frames a second. Each frame is the source's at the map's time, its sound rebuilt
+decodes, at the source's frames a second, MAX_FPS at most (`fps`). Each frame is the source's at the map's time, its sound rebuilt
 piece by piece (`sound`), cut from the source where the automatic zoom looks
 then (`framing.camera`, given as `framing.camera_spans`), so a zoomed moment keeps the source's pixels: the page zoomed a
 1440p copy until 16 Nov. VMAF on 20 s of the Avia match zoomed 1.9x on average, against the 4K source cut the same way,
@@ -14,7 +14,7 @@ decodes it (on the GPU when it can), OpenCV cuts each frame at sub-pixel precisi
 the area's 2.4 under on the whole picture), ffmpeg encodes them (NVENC when it can, else x264). A copy only appears
 once whole.
 ponytail: a frame read while the last one is encoded (a thread) would save the pipe's share of the time.
-ponytail: FPS whatever the source's rate; the source's own, up to 60, would show each frame of another camera's once.
+ponytail: a source over MAX_FPS loses frames unevenly (one in six at 60); its own rate, or half of it, would play evenly.
 """
 
 import argparse
@@ -22,7 +22,6 @@ import json
 import subprocess
 import sys
 import tempfile
-from fractions import Fraction
 from pathlib import Path
 
 import cv2
@@ -32,12 +31,11 @@ from volleyball_stats import decode, files, framing, jobs, timeline
 
 # CRF 26 at 50 frames a second gives the pictures of 28 at 25, where the rest was measured: x264 lowers each picture's
 # quality as the rate rises (docs/hosting.md).
+# ponytail: 26 at any rate, more than a slower source's pictures need; 28 - 2 * log2(rate / 25) once measured at 30.
 H264 = ["-c:v", "libx264", "-preset", "slow", "-crf", "26", "-maxrate", "8M", "-bufsize", "16M"]
 NVENC = ["-preset", "p4", "-tune", "hq", "-rc", "vbr", "-b:v", "0"]
-# The owner's camera's: every frame of its video shows.
-FPS = 50
-# Every 2 s: the jumps between clips do not freeze.
-KEYFRAMES = ["-g", str(2 * FPS)]
+# The most frames a second a copy plays, the owner's camera's: every frame of its video shows.
+MAX_FPS = 50
 COPIES = {
     "light": ("_1440p", 1440, H264),
     "small": ("_720p", 720, H264),
@@ -48,7 +46,7 @@ ON_GPU = {
     "small": ("h264", ["-c:v", "h264_nvenc", *NVENC, "-cq", "34", "-maxrate", "8M", "-bufsize", "16M"]),
 }
 # A copy made until 11 Dec (AV1, on a graphics card hardly smaller than `light`), which a match may still list: it goes
-# when its copies are made again.
+# at the match's next upload.
 FORMER = ("av1",)
 TOLERANCE_S = 1.0
 # How long the source's last frame may be held when its decoder stops before the copy's end: further, the decoding failed.
@@ -84,16 +82,23 @@ def reading(video: Path, flags: tuple[str, ...], spans: list[tuple[int, int]]) -
     return ["ffmpeg", "-nostdin", "-v", "error", *flags, "-i", str(video), "-an", "-sn", "-dn", "-vf", f"select='{select}'", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-"]
 
 
-def writing(sound: Path | None, size: tuple[int, int], made: dict[str, Path]) -> list[str]:
-    """ffmpeg's command encoding the cut frames (raw YUV 4:2:0 of `size`, on its input) into the copies `made`, with
-    `sound` (raw RATE stereo 16-bit) if any."""
+def fps(video: Path) -> float:
+    """The frames a second of `video`'s copies: its own, so that each of its frames shows once, MAX_FPS at most."""
+    return min(MAX_FPS, decode.fps(video))
+
+
+def writing(sound: Path | None, size: tuple[int, int], rate: float, made: dict[str, Path]) -> list[str]:
+    """ffmpeg's command encoding the cut frames (raw YUV 4:2:0 of `size` at `rate` a second, on its input) into the
+    copies `made`, with `sound` (raw RATE stereo 16-bit) if any."""
     small = COPIES["small"][1]
     graph = f"[0:v]split[light][big];[big]scale=-2:{small}:flags=lanczos[small]"
     heard = ["-f", "s16le", "-ar", str(RATE), "-ac", "2", "-i", str(sound)] if sound else []
+    # A keyframe every 2 s: the jumps between clips do not freeze.
+    keyframes = ["-g", str(round(2 * rate))]
     outputs = []
     for key in COPIES:
-        outputs += ["-map", f"[{key}]", *(["-map", "1:a:0", "-c:a", "aac", "-b:a", "96k"] if sound else []), *encoding(key), *KEYFRAMES, "-movflags", "+faststart", str(part(made[key]))]
-    return ["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{size[0]}x{size[1]}", "-r", str(FPS), "-i", "-", *heard, "-filter_complex", graph, *outputs]
+        outputs += ["-map", f"[{key}]", *(["-map", "1:a:0", "-c:a", "aac", "-b:a", "96k"] if sound else []), *encoding(key), *keyframes, "-movflags", "+faststart", str(part(made[key]))]
+    return ["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{size[0]}x{size[1]}", "-r", str(rate), "-i", "-", *heard, "-filter_complex", graph, *outputs]
 
 
 def cut(frame: np.ndarray, size: tuple[int, int], out: tuple[int, int], view: np.ndarray, shown: float = 1.0) -> bytes:
@@ -165,30 +170,29 @@ def duration(path: Path) -> float:
     return float(decode.probe(path, "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "csv=p=0", check=True))
 
 
-# Each file's picture by its path, with the size and time it had: the Site tab asks it on every look.
-_pictures: dict[str, tuple[tuple[int, int], tuple[int, int] | None]] = {}
+# Each file's height by its path, with the size and time it had: the Site tab asks it on every look.
+_heights: dict[str, tuple[tuple[int, int], int | None]] = {}
 
 
-def picture(path: Path) -> tuple[int, int] | None:
-    """The height of `path`'s picture and its frames a second, None if it is no video."""
+def height(path: Path) -> int | None:
+    """The height of `path`'s picture, None if it is no video."""
     stat = path.stat()
     stamp = (stat.st_size, stat.st_mtime_ns)
-    known = _pictures.get(str(path))
+    known = _heights.get(str(path))
     if known and known[0] == stamp:
         return known[1]
     try:
-        high, rate = decode.probe(path, "-select_streams", "v:0", "-show_entries", "stream=height,avg_frame_rate", "-of", "csv=p=0", check=True).split(",")
-        found = (int(high), round(Fraction(rate)))
-    except (subprocess.CalledProcessError, ValueError, ZeroDivisionError):
+        found = int(decode.probe(path, "-select_streams", "v:0", "-show_entries", "stream=height", "-of", "csv=p=0", check=True))
+    except (subprocess.CalledProcessError, ValueError):
         found = None
-    _pictures[str(path)] = (stamp, found)
+    _heights[str(path)] = (stamp, found)
     return found
 
 
 def current(key: str, path: Path) -> bool:
-    """Whether `path` is the `key` copy as made today: there, at its height and at FPS (a copy made before 1440p, or at 25
-    frames a second, is not)."""
-    return path.exists() and picture(path) == (COPIES[key][1], FPS)
+    """Whether `path` is the `key` copy as made today: there, at its height (a copy made before 1440p is not). One made at
+    25 frames a second, until 11 Dec, is: the matches of before keep theirs (the owner's call)."""
+    return path.exists() and height(path) == COPIES[key][1]
 
 
 def nearest(times: np.ndarray, at: np.ndarray) -> np.ndarray:
@@ -215,9 +219,10 @@ def encode(video: Path, made_by: dict, made: dict[str, Path], heard: Path | None
     size = (2 * round(HEIGHT * width / high / 2), HEIGHT)
     pieces = made_by["map"] or [[0.0, duration(video), 0.0, duration(video)]]
     times = decode.timestamps(video)
-    count = max(1, int(pieces[-1][3] * FPS))
+    rate = fps(video)
+    count = max(1, int(pieces[-1][3] * rate))
     told = jobs.every(count, share)
-    at = np.arange(count) / FPS
+    at = np.arange(count) / rate
     # The source frame each frame of the copy shows (the nearest), where its camera looks, and how much of it a cut's fade
     # leaves; the frames read, those of the pieces' spans of the source.
     wanted = nearest(times, timeline.to_source(pieces, at))
@@ -226,7 +231,7 @@ def encode(video: Path, made_by: dict, made: dict[str, Path], heard: Path | None
     spans = read_spans(nearest(times, np.array([p[0] for p in pieces])), nearest(times, np.array([p[1] for p in pieces])))
     with tempfile.TemporaryFile() as read_errors, tempfile.TemporaryFile() as write_errors:
         reader = decode.popen(reading(video, flags, spans), stderr=read_errors)
-        writer = decode.popen(writing(heard, size, made), "stdin", stderr=write_errors)
+        writer = decode.popen(writing(heard, size, rate, made), "stdin", stderr=write_errors)
         delivered = (k for a, b in spans for k in range(a, b + 1))
         # Read into `incoming`, kept in `frame` once whole: a short read never shows half a frame.
         frame, incoming = (np.empty(width * high * 3 // 2, np.uint8) for _ in range(2))

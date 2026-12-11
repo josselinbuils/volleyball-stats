@@ -665,7 +665,7 @@ def copies_gone(config: dict) -> list[str]:
 
 
 def copies_missing(config: dict) -> bool:
-    """Whether a copy of the video is gone, or made at a former height or rate: the match's upload makes it again."""
+    """Whether a copy of the video is gone, or made at a former height: the match's upload makes it again."""
     return bool(copies_gone(config)) or not all(video_copies.current(key, Path(config[key]).expanduser()) for key in video_copies.COPIES)
 
 
@@ -736,19 +736,31 @@ def review_map(match: Path) -> list:
 
 def add_copies(match: Path, video: Path, share: jobs.Share = jobs.quiet, remake: bool = False) -> dict:
     """The video's copies made as the review now has them (`review_cut`), if one is missing or former, or with `remake`
-    made otherwise, then listed (rename refuses a listed copy that is gone); a former one in the copies' folder removed,
-    as a copy no longer made (`video_copies.FORMER`). The share made told as it goes."""
+    made otherwise, then listed (rename refuses a listed copy that is gone); a former one in the copies' folder removed. The
+    share made told as it goes."""
     config = json.loads((match / PUBLISH).read_text(encoding="utf-8"))
     if not copies_missing(config) and not (remake and copies_stale(match, config)):
         return config
-    listed = {key: Path(path).expanduser() for key in (*video_copies.COPIES, *video_copies.FORMER) if (path := config.get(key))}
+    listed = {key: Path(path).expanduser() for key in video_copies.COPIES if (path := config.get(key))}
     cut = review_cut(match)
     made = video_copies.make(video, cut, share)
     for key, path in listed.items():
-        if (key not in made or path.resolve() != made[key].resolve()) and path.parent.name == video_copies.FOLDER:
+        if path.resolve() != made[key].resolve() and path.parent.name == video_copies.FOLDER:
             path.unlink(missing_ok=True)
     video_copies.record(match, made["light"], cut)
-    return update_publish(match, **{key: str(path.resolve()) for key, path in made.items()}, **{key: None for key in video_copies.FORMER if key in config})
+    return update_publish(match, **{key: str(path.resolve()) for key, path in made.items()})
+
+
+def drop_former(match: Path, config: dict) -> None:
+    """A copy no longer made (`video_copies.FORMER`) that `config`, the match's publish.json, still lists goes: its file
+    when in the copies' folder, and its place in the list."""
+    former = [key for key in video_copies.FORMER if config.get(key)]
+    for key in former:
+        path = Path(config[key]).expanduser()
+        if path.parent.name == video_copies.FOLDER:
+            path.unlink(missing_ok=True)
+    if former:
+        update_publish(match, **dict.fromkeys(former))
 
 
 def key_command(service: PurePath, key: str) -> str:
@@ -1066,6 +1078,8 @@ def upload_all(hosted: list[tuple[Path, Path, Path, dict]], theme: str, mirrored
             web.publish(match, video, court, theme, {"footage": "full", "club": "both", "pictures": True, "copy": True, "light": path("light"), "small": path("small"), "feedback": feedback}, folder / "video", part("video"), data)
         else:
             shutil.rmtree(folder / "video", ignore_errors=True)
+        # No page plays it any more.
+        drop_former(match, c)
         public = {"footage": "none", "club": c.get("club", 1), "pictures": False, "feedback": feedback, **({"link": "video/"} if c["video"] else {})}
         web.publish(match, video, court, theme, public, folder, part("page"), data)
         files.write_text(folder / MADE, json.dumps({"from": made}) + "\n")
@@ -1220,7 +1234,7 @@ def main() -> None:
         found = [h for h in found if h[0].name not in newer]
         for name, other in newer.items():
             print(f"{name}: newer on the server, from {other}: left as it is online")
-        # As each match's own upload: the video copies missing, or at a former height or rate, made first (hours for a match).
+        # As each match's own upload: the video copies missing or at a former height made first (hours for a match).
         encode = [m.name for m, v, _, c in found if c["video"] and v.exists() and copies_missing(c)]
         # A first upload with the video takes the players' films and the highlights, those not made yet.
         from volleyball_stats import film

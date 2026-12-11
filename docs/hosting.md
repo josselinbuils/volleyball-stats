@@ -217,7 +217,7 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
   card, whose AV1 was 13% smaller than its H.264 for 1 VMAF point more (6.98 GB against 8.07 on the six matches online):
   40% of what was hosted for that. SVT-AV1 on the PC's processor: not measured, 1 to 2 hours a match at 50 frames a
   second by the three copies it made at 12.5 frames a second (14 Nov). A match made before lists its AV1 copy until its
-  copies are made again (`video_copies.FORMER`): it then goes from `reencoded/` and, with the upload, from the server.
+  next upload (`video_copies.FORMER`, `matches.drop_former`): it then goes from `reencoded/` and from the server.
 - The H.264 and AV1 copies at 1440p (14 Nov), for the automatic zoom, which then enlarged the picture 1.4x (median, up to 1.9x on the two
   matches). VMAF on 18 s of a rally of the Avia match against the 4K source, shown at 1920x1080, the copy enlarged to 4K
   then cropped as the browser does:
@@ -237,7 +237,7 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
 
   Pixels beat bits: at the same size, 1440p CRF 40 beats 1080p CRF 34. About 3.7 GB a match instead of 2.3, the AV1
   copy about +45% to encode. ponytail: an HEVC copy would give the devices that play it the H.264 one's quality at -37%.
-  A copy made at another height or rate is made again on the match's next upload with its video (`video_copies.current`),
+  A copy made at another height is made again on the match's next upload with its video (`video_copies.current`),
   the former one removed from `reencoded/`; updating every match makes them first, as each match's upload does.
 - `--small-video`: a 720p H.264 one (same with `scale=1280:720`, -56% against 1080p, -78% against 1440p) the page plays while its player is
   small; the 1440p copy in full screen or over 1600 screen pixels wide (always for copies the page zooms, made before 16
@@ -280,8 +280,10 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
   (about 37 minutes a match of an hour): the 4K frames go through the CPU. Rejected: ffmpeg's `crop` changed every frame
   (`sendcmd`): stuck on the size change, and whole pixels only. ponytail: a thread reading the next frame while one is cut
   and encoded.
-- 50 frames a second, the camera's (11 Dec, the owner's call; 25 before, every other frame), a keyframe every 2 s still
-  (`-g 100`). ponytail: 50 whatever the source's rate. Measured on the RTX 5080 at the same CQs (10 Dec; two stretches of
+- The camera's frames a second, 50 at most (`video_copies.fps`; 11 Dec, the owner's calls; 25 before, every other frame
+  of the owner's camera), a keyframe every 2 s still (`-g 100` at 50). The matches made before keep their copies at 25:
+  only a new match's are at its camera's rate. ponytail: a camera over 50 loses frames unevenly (one in six at 60).
+  Measured on the RTX 5080 at the same CQs (10 Dec; two stretches of
   3 minutes and the whole Gradignan match; VMAF against the frames sent to the encoder, so above the other tables'):
 
   | Copy on the RTX 5080 | 25: Mb/s | 50: Mb/s | Size | VMAF, mean |
@@ -290,8 +292,8 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
   | AV1 1440p (made until 11 Dec) | 2.94 | 4.64 | +58% | -0.6 to -0.8 |
   | H.264 720p | 1.07 | 1.56 | +46% | 0.0 |
 
-  Without the AV1 copy, the six matches online go from 17.4 to about 16.3 GB, a match of 47.5 minutes from 2.90 to about
-  2.7 (by the measure's ratios); the three copies at 50 took 47-58 s a minute of copy against 32-43 at 25. The 1440p copy
+  Without their AV1 copy, the six matches online go from 17.4 to 10.4 GB at 25; a match of 47.5 minutes at 50 from 2.90
+  to about 2.7 (by the measure's ratios); the three copies at 50 took 47-58 s a minute of copy against 32-43 at 25. The 1440p copy
   goes to level 5.1 (5.0 before), the 720p one to 3.2: a device refusing the first plays the second. Rejected: 50 at the
   former size (CQ 36.4 / 44.9 / 37.5), VMAF 2.8 to 6 lower. On the M4 Pro's x264 (11 Dec; 60 s of the Avia match, copy
   530-590 s, same harness), CRF 28 kept at 50 loses 2.5 to 3.5 points (x264 lowers each picture's quality as the rate

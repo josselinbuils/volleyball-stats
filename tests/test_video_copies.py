@@ -7,8 +7,8 @@ import pytest
 from volleyball_stats import framing, video_copies
 
 
-def clip(path, seconds=2, size="640x360"):
-    command = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s={size}:r=50:d={seconds}", "-f", "lavfi", "-i", f"sine=d={seconds}", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", str(path)]
+def clip(path, seconds=2, size="640x360", rate=50):
+    command = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s={size}:r={rate}:d={seconds}", "-f", "lavfi", "-i", f"sine=d={seconds}", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", str(path)]
     subprocess.run(command, check=True)
 
 
@@ -32,14 +32,24 @@ def test_makes_the_copies_on_the_sources_timeline_with_its_sound(tmp_path):
     assert subprocess.run(sound, capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.strip() == "aac"
 
 
-def test_a_copy_at_a_former_height_or_rate_is_not_as_made_today(tmp_path):
+@pytest.mark.parametrize("rate, played", [(30, "30/1"), (60, "50/1")])
+def test_the_copies_play_the_sources_frames_a_second_50_at_most(tmp_path, rate, played):
+    video = tmp_path / "m.mp4"
+    clip(video, seconds=1, rate=rate)
+
+    made = video_copies.make(video, {"map": [], "camera": []})
+
+    assert [stream(path).split(",")[2] for path in made.values()] == [played, played]
+    assert all(video_copies.duration(path) == pytest.approx(1.0, abs=0.1) for path in made.values())
+
+
+def test_a_copy_at_a_former_height_is_not_as_made_today_one_at_a_former_rate_is(tmp_path):
     def copy(name, size, rate):
         path = tmp_path / name
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s={size}:r={rate}:d=0.2", "-c:v", "libx264", "-preset", "ultrafast", str(path)], check=True)
         return path
 
-    assert video_copies.current("light", copy("now.mp4", "64x1440", 50))
-    assert not video_copies.current("light", copy("slower.mp4", "64x1440", 25))
+    assert video_copies.current("light", copy("slower.mp4", "64x1440", 25))
     assert not video_copies.current("light", copy("lower.mp4", "64x1080", 50))
     assert not video_copies.current("light", tmp_path / "gone.mp4")
 
