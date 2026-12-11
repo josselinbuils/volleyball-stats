@@ -224,17 +224,30 @@ def mount(drive: str) -> Path:
     return target
 
 
+# Unmounts $1 here, then the copies a service started meanwhile took in its own mount namespace (polkitd's kept the
+# card in use for Windows, 11 Dec): the mount is private, so unmounting it here leaves theirs.
+UNMOUNT = """mountpoint -q "$1" && { umount "$1" || exit 1; }
+seen=" $(readlink /proc/self/ns/mnt) "
+for m in /proc/[0-9]*/mountinfo; do
+  p=${m#/proc/}; p=${p%/mountinfo}
+  ns=$(readlink "/proc/$p/ns/mnt" 2>/dev/null) || continue
+  case "$seen" in *" $ns "*) continue;; esac
+  seen="$seen$ns "
+  awk -v t="$1" '$5 == t && / - 9p / {found = 1} END {exit !found}' "$m" 2>/dev/null && nsenter -t "$p" -m umount "$1"
+done
+exit 0"""
+
+
 def release(paths: list[Path]) -> None:
-    """Under WSL2, the Windows drives (but C) holding `paths` unmounted: a drive mounted in WSL stays in use for
-    Windows, which then cannot eject the card. One still in use (another import from it) is left."""
+    """Under WSL2, the Windows drives (but C) holding `paths` unmounted, in every mount namespace: a drive mounted in WSL
+    stays in use for Windows, which then cannot eject the card. One still in use (another import from it) is left."""
     if doctor.system() != "wsl":
         return
     for drive in sorted({p.resolve().parts[2] for p in paths if len(p.resolve().parts) > 2 and p.resolve().parts[1] == "mnt"}):
-        target = Path("/mnt") / drive
-        if re.fullmatch(r"[abd-z]", drive) and os.path.ismount(target):
+        if re.fullmatch(r"[abd-z]", drive):
             try:
                 subprocess.run(
-                    ["wsl.exe", *(["-d", os.environ["WSL_DISTRO_NAME"]] if os.environ.get("WSL_DISTRO_NAME") else []), "-u", "root", "--", "umount", str(target)],
+                    ["wsl.exe", *(["-d", os.environ["WSL_DISTRO_NAME"]] if os.environ.get("WSL_DISTRO_NAME") else []), "-u", "root", "-e", "sh", "-c", UNMOUNT, "sh", f"/mnt/{drive}"],
                     capture_output=True, timeout=60, stdin=subprocess.DEVNULL, cwd="/mnt/c",
                 )
             except (OSError, subprocess.SubprocessError):

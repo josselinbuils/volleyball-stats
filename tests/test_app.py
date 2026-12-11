@@ -84,6 +84,16 @@ class TestApp:
         monkeypatch.setattr(app.doctor, "system", lambda: "mac")
         assert [app.drive_of(Path(p)) for p in ("/Volumes/SD_Card/DCIM/a.MP4", "/Volumes/Macintosh HD/Users/x/m.mp4", "/Users/x/m.mp4")] == ["SD_Card", None, None]
 
+    def test_releases_the_card_in_every_mount_namespace(self, monkeypatch):
+        # A service started while the card was mounted keeps its own copy of the mount: Windows could not eject it.
+        ran, run = [], subprocess.run
+        monkeypatch.setattr(app.doctor, "system", lambda: "wsl")
+        monkeypatch.setattr(app.subprocess, "run", lambda args, **_: ran.append(args))
+        app.release([Path("/mnt/e/DCIM/a.MP4"), Path("/mnt/e/DCIM/b.MP4"), Path("/mnt/c/Users/x/m.mp4")])
+        assert len(ran) == 1 and ran[0][-3:] == [app.UNMOUNT, "sh", "/mnt/e"] and "nsenter" in app.UNMOUNT
+        if os.name != "nt":
+            assert run(["sh", "-n", "-c", app.UNMOUNT]).returncode == 0
+
     def test_a_stopped_analysis_tells_the_share_of_its_tracking_kept(self, place, monkeypatch):
         from volleyball_stats import resume
 
