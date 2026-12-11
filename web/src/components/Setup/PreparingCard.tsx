@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeftRight, Camera, Crosshair, Play, RotateCcw, HardDriveDownload, Square, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, Camera, CircleCheck, Crosshair, Play, RotateCcw, HardDriveDownload, Square, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,7 @@ import { importing } from '@/components/Tasks';
 import { Zoomable } from '@/components/Zoomable';
 import { call } from '@/lib/app';
 import { explain, failedAs, type Explained } from '@/lib/errors';
+import { sticky } from '@/lib/sticky';
 import { imageUrl, teamNames, type Check, type Preparing } from './helpers/setup';
 
 /** When work of `seconds` started now ends: its time today, else its day too. */
@@ -58,13 +59,12 @@ export function PreparingCard({ item, onChange }: { item: Preparing; onChange: (
       setVersion((v) => v + 1);
       await onChange();
     });
-  // The card or disk the video came from, told by a notification of the system once free (allowed at the first click: `useReports`).
+  // The card or disk the video came from, told by a notification of the system once free, kept on screen until closed.
   const card = item.card;
   const cardBusy = useRef(card?.busy);
   useEffect(() => {
-    if (cardBusy.current && card && !card.busy && 'Notification' in window && Notification.permission === 'granted') {
-      const shown = new Notification(t('app.card.free', { card: card.name }), { body: names ? t('matchTitle', { one: names[0], two: names[1] }) : item.name, tag: `card-${item.name}` });
-      shown.onclick = () => window.focus();
+    if (cardBusy.current && card && !card.busy) {
+      sticky(t('app.card.free', { card: card.name }), { body: names ? t('matchTitle', { one: names[0], two: names[1] }) : item.name, tag: `card-${item.name}` });
     }
     cardBusy.current = card?.busy;
   }, [card, names, item.name, t]);
@@ -113,11 +113,10 @@ export function PreparingCard({ item, onChange }: { item: Preparing; onChange: (
       ) : (
         <p className={(item.state === 'failed' && !stopped) || item.fitFailed || item.missed ? 'text-destructive' : undefined}>{status}</p>
       )}
-      {/* Once free, it shows above the matches until taken out (`FreeCards`). */}
-      {card?.busy && (
+      {card && (
         <p className="flex items-center gap-1.5 text-sm">
-          <HardDriveDownload aria-hidden className="size-4 shrink-0" />
-          {t('app.card.busy', { card: card.name })}
+          {card.busy ? <HardDriveDownload aria-hidden className="size-4 shrink-0" /> : <CircleCheck aria-hidden className="size-4 shrink-0 text-emerald-700 dark:text-emerald-400" />}
+          {t(card.busy ? 'app.card.busy' : 'app.card.free', { card: card.name })}
         </p>
       )}
       {item.state === 'failed' && (job?.why || job?.failed === 'import') && (

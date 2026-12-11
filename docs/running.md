@@ -74,8 +74,7 @@
   name ("SD_Card (E:)"). A card or disk read (`app.drive_of`: not the system's own) shows on the import's card, kept in
   while the copy runs, then free to take out (under WSL2 unmounted, copied or failed, in every mount namespace: a service started meanwhile, polkitd, kept
   its copy and Windows the card: `app.release`), told by a system
-  notification too, and above the matches until it is taken out or hidden (`app.free_cards`, `outputs/cards.json`; under
-  Windows its drive listed aside every 15 s). The import plays the recording (the camera's own files, `/app/video` by byte ranges, chapter after
+  notification too, kept on screen until closed or the server stops or restarts (`lib/sticky.ts`). The import plays the recording (the camera's own files, `/app/video` by byte ranges, chapter after
   chapter; HEVC needs a browser that decodes it, else the pictures of a slider), zoomed and full screen, above the two teams
   side by side as on the picture. The pictures to check before the analysis zoom too (`Zoomable`). A second start
   only opens the page.

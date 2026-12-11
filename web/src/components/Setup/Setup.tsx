@@ -8,7 +8,6 @@ import { useRunning } from '@/hooks/useRunning';
 import { ClubDialog } from '@/components/ClubDialog';
 import { Doctor, checkText } from './Doctor';
 import { FirstSteps } from './FirstSteps';
-import { FreeCards } from './FreeCards';
 import { FramingDialog } from './FramingDialog';
 import { GuideDialog } from './GuideDialog';
 import { GymsDialog } from './Gyms';
@@ -20,6 +19,7 @@ import { explain, failedAs, type Explained } from '@/lib/errors';
 import { call } from '@/lib/app';
 import { useFormat } from '@/lib/format';
 import { reloadWhenFree } from '@/lib/reload';
+import { dropSticky } from '@/lib/sticky';
 import { STEPS, type AppState, type Check, type FirstState, type FirstStep } from './helpers/setup';
 
 /** Whether the models' download brings what `check` lacks: the models, ffmpeg where the app installs it. */
@@ -40,10 +40,16 @@ export function Setup({ first: given, onReview, reviewing }: { first?: FirstStat
   const [checks, setChecks] = useState<Check[] | 'failed' | null>(null);
   const [modelsError, setModelsError] = useState<Explained | null>(null);
   const [dialog, setDialog] = useState<'import' | 'guide' | 'framing' | 'doctor' | 'club' | 'gyms' | 'network' | null>(null);
+  const since = useRef<number | null>(null);
   const refresh = useCallback(async () => {
     // Unanswered (the server restarts): the next poll reads it.
     const found = await call<AppState>('state');
+    // The server stopped or restarted: what it told on screen is gone with it.
+    if (!found.ok || (since.current !== null && found.since !== since.current)) {
+      dropSticky();
+    }
     if (found.ok) {
+      since.current = found.since;
       setState(found);
     }
   }, []);
@@ -236,7 +242,6 @@ export function Setup({ first: given, onReview, reviewing }: { first?: FirstStat
       </div>
       {markError && <ErrorNote {...markError} />}
       {state && <UpdateLine learn={state.learn} onChange={refresh} />}
-      {state && <FreeCards cards={state.cards} onChange={refresh} />}
       {state && state.preparing.length > 0 && (
         <div className="grid gap-3">
           <h2 className="px-1 text-lg font-semibold">{t('app.preparing')}</h2>

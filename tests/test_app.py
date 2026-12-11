@@ -75,37 +75,6 @@ class TestApp:
             (jobs.folder(place / "outputs") / "m.json").write_text(json.dumps(record), encoding="utf-8")
             assert app.preparing([])[0]["card"]["busy"] is busy
 
-    def test_tells_a_card_free_until_it_is_taken_out(self, place, monkeypatch):
-        listed = []
-        monkeypatch.setattr(app.doctor, "system", lambda: "wsl")
-        monkeypatch.setattr(app, "windows_drives", lambda: listed.append(1) or [("E", "OSMO")])
-        (place / "outputs").mkdir()
-        # Windows' drives listed aside, at once here.
-        monkeypatch.setattr(app.threading, "Thread", lambda target, daemon: type("T", (), {"start": lambda self: target()})())
-        app.card_read("OSMO (E:)", Path("/mnt/e/DCIM"), "m")
-        # Still read by its import: told on the match's card only.
-        record = {"id": "m", "kind": "import", "steps": [{"name": "import", "args": []}], "started": time.time(), "card": "OSMO (E:)", "step": "import"}
-        jobs.folder(place / "outputs").mkdir(parents=True, exist_ok=True)
-        (jobs.folder(place / "outputs") / "m.json").write_text(json.dumps(record), encoding="utf-8")
-        assert app.free_cards() == []
-        (jobs.folder(place / "outputs") / "m.json").write_text(json.dumps({**record, "step": "court"}), encoding="utf-8")
-        assert app.free_cards() == ["OSMO (E:)"] and app.free_cards() == ["OSMO (E:)"] and len(listed) == 1
-        # Taken out: forgotten.
-        monkeypatch.setattr(app, "windows_drives", lambda: [("E", "")])
-        app._DRIVES[0] = 0.0
-        app.free_cards()
-        assert app.free_cards() == [] and json.loads((place / "outputs" / app.CARDS).read_text(encoding="utf-8")) == []
-        # Hidden by the owner.
-        app.card_read("OSMO (E:)", Path("/mnt/e/DCIM"), "m")
-        monkeypatch.setattr(app, "windows_drives", lambda: [("E", "OSMO")])
-        assert app.free_cards() == ["OSMO (E:)"]
-        body, _, status = app.handle("POST", "/app/card/hide", "", {"name": "OSMO (E:)"}, list)
-        assert status == 200 and json.loads(body)["cards"] == []
-        # Elsewhere, a card is in while what was read on it is there.
-        monkeypatch.setattr(app.doctor, "system", lambda: "mac")
-        app.card_read("SD_Card", place, "m")
-        assert app.free_cards() == ["SD_Card"]
-
     def test_names_the_card_or_disk_an_import_reads(self, monkeypatch):
         monkeypatch.setattr(app.doctor, "system", lambda: "wsl")
         monkeypatch.setattr(app, "windows_drives", lambda: [("D", ""), ("E", "OSMO ACTION")])
