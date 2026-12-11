@@ -11,11 +11,12 @@ import { INPUT, call } from '@/lib/app';
 import { cn } from '@/lib/utils';
 import { explain, type Explained } from '@/lib/errors';
 
-/** A gym's stored courts (court.library): one view per place the camera stood, `picture` when one has its lines drawn. */
-export type Gym = { name: string; views: number; picture: boolean };
+/** A gym's stored courts (court.library): its folder, its name as typed (null for one stored before), one view per place
+ * the camera stood, `picture` when one has its lines drawn. */
+export type Gym = { name: string; label?: string | null; views: number; picture: boolean };
 
-/** A gym's folder name ("gymnase_dorat") as read. */
-export const gymLabel = (name: string) => name.replace(/_/g, ' ');
+/** A gym as shown: its name as typed, else its folder's ("gymnase_dorat") as words ("Gymnase Dorat", as court.shown). */
+export const gymLabel = (gym: Gym) => gym.label ?? gym.name.replace(/_/g, ' ').replace(/(^| )(\S)/g, (_, space: string, first: string) => space + first.toUpperCase());
 
 /** The gyms stored, null while they come. */
 export function useGyms() {
@@ -61,9 +62,9 @@ export function GymList({ gyms, onChange, onSearch }: { gyms: Gym[] | null; onCh
       setVersion((v) => v + 1);
       onChange(r.gyms ?? []);
     });
-  const remove = async (gym: string) => {
+  const remove = async (gym: Gym) => {
     if (await ask({ title: t('app.gyms.deleteTitle', { gym: gymLabel(gym) }), text: t('app.gyms.deleteText'), confirm: t('app.gyms.delete'), danger: true })) {
-      await change(gym, 'courts/delete', {});
+      await change(gym.name, 'courts/delete', {});
     }
   };
   const search = (gym: string) =>
@@ -82,10 +83,10 @@ export function GymList({ gyms, onChange, onSearch }: { gyms: Gym[] | null; onCh
           <div className="flex flex-wrap items-center gap-3">
             <Picture gym={gym.name} version={version} />
             {editing === gym.name ? (
-              <Rename gym={gym.name} busy={doing === `courts/rename:${gym.name}`} onSave={(name) => void change(gym.name, 'courts/rename', { name })} onCancel={() => setEditing(null)} />
+              <Rename gym={gymLabel(gym)} busy={doing === `courts/rename:${gym.name}`} onSave={(name) => void change(gym.name, 'courts/rename', { name })} onCancel={() => setEditing(null)} />
             ) : (
               <>
-                <p className="min-w-0 flex-1 font-medium break-words capitalize">{gymLabel(gym.name)}</p>
+                <p className="min-w-0 flex-1 font-medium break-words">{gymLabel(gym)}</p>
                 <div className="flex gap-1">
                   <Tip label={t('app.gyms.rename')}>
                     <Button variant="ghost" size="icon-sm" aria-label={t('app.gyms.rename')} disabled={!!doing} onClick={() => setEditing(gym.name)}>
@@ -93,7 +94,7 @@ export function GymList({ gyms, onChange, onSearch }: { gyms: Gym[] | null; onCh
                     </Button>
                   </Tip>
                   <Tip label={t('app.gyms.delete')}>
-                    <Button variant="ghost" size="icon-sm" aria-label={t('app.gyms.delete')} busy={doing === `courts/delete:${gym.name}`} disabled={!!doing} onClick={() => void remove(gym.name)}>
+                    <Button variant="ghost" size="icon-sm" aria-label={t('app.gyms.delete')} busy={doing === `courts/delete:${gym.name}`} disabled={!!doing} onClick={() => void remove(gym)}>
                       <Trash2 aria-hidden />
                     </Button>
                   </Tip>
@@ -137,7 +138,7 @@ function Picture({ gym, version }: { gym: string; version: number }) {
 
 function Rename({ gym, busy, onSave, onCancel }: { gym: string; busy: boolean; onSave: (name: string) => void; onCancel: () => void }) {
   const { t } = useTranslation();
-  const [name, setName] = useState(gymLabel(gym));
+  const [name, setName] = useState(gym);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     onSave(name.trim());

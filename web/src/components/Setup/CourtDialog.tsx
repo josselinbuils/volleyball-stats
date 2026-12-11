@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type PointerEvent } from 'react';
-import { Check, EyeOff, LoaderCircle, RotateCcw, Undo2 } from 'lucide-react';
+import { Check, EyeOff, LoaderCircle, Maximize, Minimize, RotateCcw, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
+import { Tip } from '@/components/Tip';
 import { Button } from '@/components/ui/button';
+import { useFullscreen } from '@/hooks/useFullscreen';
 import { useRunning } from '@/hooks/useRunning';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
@@ -89,14 +91,17 @@ export function CourtDialog({ match, onClose }: { match: string; onClose: (place
 export type Clicks = Record<string, [number, number]>;
 /** Each landmark placed: its place in the picture's pixels, or null when hidden. */
 export type Placed = Record<string, [number, number] | null>;
-/** Where a placement starts (app.court_start): the court found or placed before, its gym. */
+/** Where a placement starts (app.court_start): the court found or placed before, its gym as shown. */
 export type Start = { gym?: string | null; clicks?: Placed };
 
 /** The clicks on a picture of the court, then the gym's name: `onFit` sends them, answering why it failed, or null.
- * From `start`, its points shown, to move only the wrong ones: dragged, or tapped then put in place by a click. */
+ * From `start`, its points shown, to move only the wrong ones: dragged, or tapped then put in place by a click. Full
+ * screen, the picture as large as the screen lets it, its buttons and the name around it. */
 export function CourtPlacer({ src, gyms, start, onFit }: { src: string; gyms: Gym[] | null; start?: Start | null; onFit: (clicks: Clicks, court: string) => Promise<Explained | null> }) {
   const { t } = useTranslation();
   const image = useRef<HTMLImageElement>(null);
+  const block = useRef<HTMLDivElement>(null);
+  const [full, toggleFull] = useFullscreen(block);
   const [placed, setPlaced] = useState<Placed>(() => ({ ...start?.clicks }));
   // The placements before each change, for "Annuler le dernier".
   const [history, setHistory] = useState<Placed[]>([]);
@@ -108,7 +113,7 @@ export function CourtPlacer({ src, gyms, start, onFit }: { src: string; gyms: Gy
   const [loaded, setLoaded] = useState(false);
   const [unreadable, setUnreadable] = useState(false);
   const [lens, setLens] = useState<{ x: number; y: number } | null>(null);
-  const [name, setName] = useState(start?.gym ? gymLabel(start.gym) : '');
+  const [name, setName] = useState(start?.gym ?? '');
   const [error, setError] = useState<Explained | null>(null);
   const current = chosen ?? nextLandmark(placed);
   const clicks: Clicks = Object.fromEntries(Object.entries(placed).filter((e): e is [string, [number, number]] => !!e[1]));
@@ -171,7 +176,7 @@ export function CourtPlacer({ src, gyms, start, onFit }: { src: string; gyms: Gy
   const magnified = dragging ?? current;
 
   return (
-    <>
+    <div ref={block} className={cn('grid gap-4', full && 'h-dvh grid-rows-[auto_minmax(0,1fr)] overflow-y-auto bg-background p-4')}>
       <div className="flex flex-wrap items-center gap-3">
         <svg viewBox="0 0 21 13" className="h-20 shrink-0" aria-hidden>
           <rect x={1.5} y={2} width={18} height={9} className="fill-none stroke-muted-foreground" strokeWidth={0.15} />
@@ -200,71 +205,81 @@ export function CourtPlacer({ src, gyms, start, onFit }: { src: string; gyms: Gy
               {t('app.court.restart')}
             </Button>
           )}
+          {document.fullscreenEnabled && (
+            <Tip label={t(full ? 'exitFullscreen' : 'fullscreen')}>
+              <Button variant="outline" size="icon" aria-label={t(full ? 'exitFullscreen' : 'fullscreen')} onClick={toggleFull}>
+                {full ? <Minimize aria-hidden /> : <Maximize aria-hidden />}
+              </Button>
+            </Tip>
+          )}
         </div>
       </div>
-      <div className="relative">
-        {!loaded && <p className={cn('py-12 text-center', unreadable ? 'text-destructive' : 'text-muted-foreground')}>{t(unreadable ? 'app.court.noPicture' : 'app.court.loading')}</p>}
-        <img
-          ref={image}
-          src={src}
-          alt={t('app.court.picture')}
-          onLoad={() => setLoaded(true)}
-          onError={() => setUnreadable(true)}
-          onClick={place}
-          onMouseMove={(e) => !drag.current && setLens(at(e).shown)}
-          onMouseLeave={() => !drag.current && setLens(null)}
-          className={cn('w-full rounded-md select-none', current ? 'cursor-crosshair' : 'cursor-default', !loaded && 'hidden')}
-          draggable={false}
-        />
-        {loaded && shown && (
-          // The court's lines between the points placed, to see which are wrong.
-          <svg viewBox={`0 0 ${shown.naturalWidth} ${shown.naturalHeight}`} className="pointer-events-none absolute inset-0 size-full" aria-hidden>
-            {COURT_LINES.flatMap((line) =>
-              line.slice(1).map((b, k) => {
-                const p = placed[line[k]];
-                const q = placed[b];
-                return p && q ? <line key={`${line[k]}-${b}`} x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} stroke="yellow" strokeOpacity={0.8} strokeWidth={2} vectorEffect="non-scaling-stroke" /> : null;
-              }),
-            )}
-          </svg>
-        )}
-        {loaded &&
-          shown &&
-          LANDMARKS.map(([id]) => {
-            const p = placed[id];
-            return p ? (
-              <span
-                key={id}
-                aria-hidden
-                onPointerDown={take(id)}
-                onPointerMove={move}
-                onPointerUp={drop}
-                onPointerCancel={drop}
-                className="absolute flex size-6 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none items-center justify-center"
-                style={{ left: `${(p[0] / shown.naturalWidth) * 100}%`, top: `${(p[1] / shown.naturalHeight) * 100}%` }}
-              >
-                <span className={cn('size-3 rounded-full border-2 border-white shadow', id === magnified ? 'bg-destructive' : 'bg-primary')} />
-              </span>
-            ) : null;
-          })}
-        {loaded && lens && magnified && shown && (
-          <span
-            aria-hidden
-            className="pointer-events-none absolute rounded-full border-2 border-white shadow-lg"
-            style={{
-              width: 2 * LENS,
-              height: 2 * LENS,
-              left: lens.x + 24 + 2 * LENS < shown.clientWidth ? lens.x + 24 : lens.x - 24 - 2 * LENS,
-              top: Math.max(0, lens.y - LENS),
-              backgroundImage: `url("${shown.currentSrc}")`,
-              backgroundSize: `${shown.clientWidth * ZOOM}px ${shown.clientHeight * ZOOM}px`,
-              backgroundPosition: `${LENS - lens.x * ZOOM}px ${LENS - lens.y * ZOOM}px`,
-            }}
-          >
-            <span className="absolute top-1/2 left-0 h-px w-full bg-destructive" />
-            <span className="absolute top-0 left-1/2 h-full w-px bg-destructive" />
-          </span>
-        )}
+      {/* Full screen, the picture fits the room left (`cq` units: the box's size), its points placed on it as before. */}
+      <div className={cn(full && 'grid min-h-0 place-items-center')} style={full ? { containerType: 'size' } : undefined}>
+        <div className="relative" style={full ? { width: `min(100cqw, 100cqh * ${shown && loaded ? shown.naturalWidth / shown.naturalHeight : 16 / 9})` } : undefined}>
+          {!loaded && <p className={cn('py-12 text-center', unreadable ? 'text-destructive' : 'text-muted-foreground')}>{t(unreadable ? 'app.court.noPicture' : 'app.court.loading')}</p>}
+          <img
+            ref={image}
+            src={src}
+            alt={t('app.court.picture')}
+            onLoad={() => setLoaded(true)}
+            onError={() => setUnreadable(true)}
+            onClick={place}
+            onMouseMove={(e) => !drag.current && setLens(at(e).shown)}
+            onMouseLeave={() => !drag.current && setLens(null)}
+            className={cn('w-full rounded-md select-none', current ? 'cursor-crosshair' : 'cursor-default', !loaded && 'hidden')}
+            draggable={false}
+          />
+          {loaded && shown && (
+            // The court's lines between the points placed, to see which are wrong.
+            <svg viewBox={`0 0 ${shown.naturalWidth} ${shown.naturalHeight}`} className="pointer-events-none absolute inset-0 size-full" aria-hidden>
+              {COURT_LINES.flatMap((line) =>
+                line.slice(1).map((b, k) => {
+                  const p = placed[line[k]];
+                  const q = placed[b];
+                  return p && q ? <line key={`${line[k]}-${b}`} x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} stroke="yellow" strokeOpacity={0.8} strokeWidth={2} vectorEffect="non-scaling-stroke" /> : null;
+                }),
+              )}
+            </svg>
+          )}
+          {loaded &&
+            shown &&
+            LANDMARKS.map(([id]) => {
+              const p = placed[id];
+              return p ? (
+                <span
+                  key={id}
+                  aria-hidden
+                  onPointerDown={take(id)}
+                  onPointerMove={move}
+                  onPointerUp={drop}
+                  onPointerCancel={drop}
+                  className="absolute flex size-6 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none items-center justify-center"
+                  style={{ left: `${(p[0] / shown.naturalWidth) * 100}%`, top: `${(p[1] / shown.naturalHeight) * 100}%` }}
+                >
+                  <span className={cn('size-3 rounded-full border-2 border-white shadow', id === magnified ? 'bg-destructive' : 'bg-primary')} />
+                </span>
+              ) : null;
+            })}
+          {loaded && lens && magnified && shown && (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute rounded-full border-2 border-white shadow-lg"
+              style={{
+                width: 2 * LENS,
+                height: 2 * LENS,
+                left: lens.x + 24 + 2 * LENS < shown.clientWidth ? lens.x + 24 : lens.x - 24 - 2 * LENS,
+                top: Math.max(0, lens.y - LENS),
+                backgroundImage: `url("${shown.currentSrc}")`,
+                backgroundSize: `${shown.clientWidth * ZOOM}px ${shown.clientHeight * ZOOM}px`,
+                backgroundPosition: `${LENS - lens.x * ZOOM}px ${LENS - lens.y * ZOOM}px`,
+              }}
+            >
+              <span className="absolute top-1/2 left-0 h-px w-full bg-destructive" />
+              <span className="absolute top-0 left-1/2 h-full w-px bg-destructive" />
+            </span>
+          )}
+        </div>
       </div>
       {(!current || enough) && (
         <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
@@ -274,7 +289,7 @@ export function CourtPlacer({ src, gyms, start, onFit }: { src: string; gyms: Gy
             <datalist id="gyms">
               {/* The gyms already stored: the same name adds this view to that gym's others. */}
               {(gyms ?? []).map((gym) => (
-                <option key={gym.name} value={gymLabel(gym.name)} />
+                <option key={gym.name} value={gymLabel(gym)} />
               ))}
             </datalist>
             {/[,:/]/.test(name) && <span className="text-sm font-normal text-muted-foreground">{t('app.court.nameChars')}</span>}
@@ -286,6 +301,6 @@ export function CourtPlacer({ src, gyms, start, onFit }: { src: string; gyms: Gy
         </form>
       )}
       {error && <ErrorNote {...error} />}
-    </>
+    </div>
   );
 }

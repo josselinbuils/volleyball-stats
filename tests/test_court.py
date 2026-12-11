@@ -388,14 +388,30 @@ class TestGyms:
         court.rename(tmp_path, "aspom", "dorat")
         court.rename(tmp_path, "old", "dorat")
 
-        assert court.library(tmp_path) == [{"name": "dorat", "views": 3, "picture": True}]
+        assert court.library(tmp_path) == [{"name": "dorat", "label": "dorat", "views": 3, "picture": True}]
         assert json.loads((tmp_path / "aspom" / "b.json").read_text()) == {"moved": "dorat"}
         assert (tmp_path / "dorat" / "old.json").exists()
-        court.rename(tmp_path, "dorat", "begles")
+        # Only its case changed: the same folder, the name as typed.
+        court.rename(tmp_path, "dorat", "Dorat")
+        assert court.library(tmp_path)[0]["label"] == "Dorat" and court.shown(tmp_path, "dorat") == "Dorat"
+        court.rename(tmp_path, "dorat", "Bègles")
         assert court.picture(tmp_path, "begles") == tmp_path / "begles" / "a.jpg"
+        assert court.shown(tmp_path, "begles") == "Bègles" and court.label(tmp_path, "dorat") is None
         court.forget(tmp_path, "begles")
         assert court.library(tmp_path) == [] and court.picture(tmp_path, "begles") is None
         assert json.loads((tmp_path / "begles" / "a.json").read_text()) == {"moved": None}
+        assert court.shown(tmp_path, "begles") == "Begles" and court.shown(tmp_path, "salle_2b") == "Salle 2b"
+        with pytest.raises(ValueError):
+            court.rename(tmp_path, "begles", "?!")
+
+    def test_a_new_gym_keeps_its_name_as_typed_one_it_joins_its_own(self, tmp_path):
+        court.name_new(tmp_path, "gymnase_dorat", "Gymnase Dorat")
+        assert court.shown(tmp_path, "gymnase_dorat") == "Gymnase Dorat"
+        self.view(tmp_path, "gymnase_dorat", "a")
+        court.name_new(tmp_path, "gymnase_dorat", "gymnase dorat")
+        assert court.library(tmp_path)[0]["label"] == "Gymnase Dorat"
+        self.view(tmp_path, "aspom", "b")
+        assert court.library(tmp_path)[0] == {"name": "aspom", "label": None, "views": 1, "picture": True}
 
     def test_a_gym_s_name_is_the_same_on_every_system(self):
         assert court.gym_name(" Gymnase Dorat, Bègles ") == "gymnase_dorat_begles"

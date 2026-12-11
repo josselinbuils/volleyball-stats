@@ -668,13 +668,46 @@ def gym_name(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", plain.lower()).strip("_")
 
 
+# A gym's name as typed ("Gymnase Dorat"), beside its views: `{"name": ...}`, null once the gym moved or went (a file
+# left, as the views' `{"moved"}`, for the backups and the other machine to follow).
+LABEL = ".name.json"
+
+
+def label(courts: Path, gym: str) -> str | None:
+    """`gym`'s name as typed, None when it was never given (a gym stored before) or no longer holds."""
+    try:
+        found = json.loads((courts / gym / LABEL).read_text(encoding="utf-8")).get("name")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return found if isinstance(found, str) and found.strip() else None
+
+
+def shown(courts: Path, gym: str) -> str:
+    """`gym` as the app shows it: its name as typed, else its folder's as words ("gymnase_dorat" -> "Gymnase Dorat")."""
+    return label(courts, gym) or " ".join(word[:1].upper() + word[1:] for word in gym.split("_") if word)
+
+
+def name(courts: Path, gym: str, text: str | None) -> None:
+    """`text` kept as `gym`'s name as typed (None: forgotten)."""
+    path = courts / gym / LABEL
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"name": text.strip() if text else None}, ensure_ascii=False), encoding="utf-8")
+
+
+def name_new(courts: Path, gym: str, text: str) -> None:
+    """`text` kept as `gym`'s name when it has no view yet: a new gym's name as first typed (one it joins keeps its own)."""
+    if not any(gym_of(courts, p) == gym for p in views(courts)):
+        name(courts, gym, text)
+
+
 def library(courts: Path) -> list[dict]:
-    """Each gym, its views (newest first) and whether one has a picture, for the app to list them."""
+    """Each gym, its views (newest first) and whether one has a picture, for the app to list them; `label` its name as
+    typed, None when it was never given."""
     found: dict[str, list[Path]] = {}
     for view in views(courts):
         found.setdefault(gym_of(courts, view), []).append(view)
     return [
-        {"name": gym, "views": len(paths), "picture": any(p.with_suffix(".jpg").exists() for p in paths)}
+        {"name": gym, "label": label(courts, gym), "views": len(paths), "picture": any(p.with_suffix(".jpg").exists() for p in paths)}
         for gym, paths in sorted(found.items())
     ]
 
@@ -698,11 +731,17 @@ def store(courts: Path, gym: str, video: str, calibration: Calibration, image: n
     return path
 
 
-def rename(courts: Path, gym: str, to: str) -> None:
-    """Every view of `gym` moved into `to` (joined to its views when it has some: the two gyms merged); its old places
-    left as `{"moved": to}`, for the backups and the other machine to follow."""
-    if not to or to == gym:
+def rename(courts: Path, gym: str, text: str) -> None:
+    """`gym` named `text`: every view of it moved into `text`'s folder (`gym_name`; joined to its views when it has some:
+    the two gyms merged), its old places left as `{"moved": ...}`, for the backups and the other machine to follow; the
+    name kept as typed, its case and accents too (the same folder: only the name changes)."""
+    to = gym_name(text)
+    if not to:
+        raise ValueError("gym")
+    name(courts, to, text)
+    if to == gym:
         return
+    name(courts, gym, None)
     for view in [p for p in views(courts) if gym_of(courts, p) == gym]:
         target = courts / to / (view.name if view.parent != courts else f"{gym}.json")
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -716,6 +755,8 @@ def rename(courts: Path, gym: str, to: str) -> None:
 
 def forget(courts: Path, gym: str) -> None:
     """`gym`'s views deleted: `{"moved": null}` in their place, for the backups and the other machine to follow."""
+    if (courts / gym / LABEL).exists():
+        name(courts, gym, None)
     for view in [p for p in views(courts) if gym_of(courts, p) == gym]:
         view.write_text(json.dumps({"moved": None}), encoding="utf-8")
         view.with_suffix(".jpg").unlink(missing_ok=True)

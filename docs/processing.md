@@ -48,8 +48,9 @@ uv run python -m volleyball_stats.court grid VIDEO [--frame N] [--crop X,Y,W,H] 
 ```
 
 - **First match on a court:** `click`, then `fit`. It writes `outputs/courts/NAME/VIDEO.json`, a view of that gym
-  (`NAME` as typed, lower case ASCII: `court.gym_name`), its lines drawn beside it (`VIDEO.jpg`, the app's picture of
-  the gym): a camera placed elsewhere in the same gym adds another, under the same name.
+  (`NAME` as typed, lower case ASCII: `court.gym_name`; the name as typed, its case and accents, in `NAME/.name.json`,
+  `court.shown`), its lines drawn beside it (`VIDEO.jpg`, the app's picture of the gym): a camera placed elsewhere in
+  the same gym adds another, under the same name.
 - **Next matches on that court:** `auto` recognises it, even when the stand moved a little; with the camera elsewhere
   in the gym (the court up to ~120 px from a view at 720p, its perspective changed), it searches the camera's turn
   (`court.camera_moved`) and writes `outputs/court/VIDEO_gym.json` (`new`: the app adds the court as the gym's view
@@ -57,7 +58,8 @@ uv run python -m volleyball_stats.court grid VIDEO [--frame N] [--crop X,Y,W,H] 
   said it was filmed there: the app's "Chercher ici"). It writes `outputs/court/VIDEO.json`.
 - **Gyms:** the app's "Gymnases" (and the court dialog) renames, merges (renamed to a name taken) or deletes them
   (`court.rename`, `court.forget`). A view moved or deleted leaves `{"moved": GYM}` (null: deleted) at its old path, as
-  the backups and the other machine keep every file: the newer note replaces their copy.
+  the backups and the other machine keep every file: the newer note replaces their copy. A rename to the same folder
+  ("dorat" to "Dorat") changes only `.name.json`.
 
 Either file is the `--court` of the next steps. `fit --out` and `auto --out` write elsewhere; `auto --background` saves the median
 frame, which `fit --background` reads instead of the video again (the app does so when no court matches).

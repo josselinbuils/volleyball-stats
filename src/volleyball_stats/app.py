@@ -540,6 +540,13 @@ def gym_given(text: str) -> str:
     return name
 
 
+def gym_shown(gym: str) -> str:
+    """A gym's folder as the app shows it: its name as typed (`court.shown`)."""
+    from volleyball_stats import court
+
+    return court.shown(COURTS, gym)
+
+
 def background(name: str) -> None:
     """The court's picture to click on, the players taken off (court.background), when the court's search made none."""
     import cv2
@@ -599,7 +606,7 @@ def preparing(listed: list[dict]) -> list[dict]:
             item["state"] = "court"
             item["fitFailed"] = bool(job.get("manual"))
             # Looked for in the gym the owner named, and not found there.
-            item["missed"] = job.get("gym")
+            item["missed"] = gym_shown(job["gym"]) if job.get("gym") else None
         elif job and job.get("failed"):
             item["state"] = "failed"
         elif (folder / files.SOURCE).exists() and not job:
@@ -701,6 +708,7 @@ def fit_placement(clicks: dict, court_name: str) -> None:
         raise jobs.Running(PLACEMENT)
     files.write_text(folder / "clicks.json", json.dumps(points, indent=2))
     slug = court.gym_name(court_name) or "court"
+    court.name_new(COURTS, slug, court_name)
     jobs.start(OUTPUTS, PLACEMENT, PLACEMENT, [("fit", ["volleyball_stats.placement", "fit", str(folder / "clicks.json"), "--court", slug, "--outputs", str(OUTPUTS)])])
 
 
@@ -855,19 +863,20 @@ def court_start(name: str) -> dict:
     if newest is None:
         return {}
     if newest.name == GUESS:
-        return files.read_json(newest, {})
+        found = files.read_json(newest, {})
+        return {**found, "gym": gym_shown(found["gym"])} if isinstance(found, dict) and found.get("gym") else found
     if newest.name == CLICKS:
         # The gym they were given, from the fit's command.
         job = files.read_json(jobs.folder(OUTPUTS) / f"{name}.json", {})
         args = job["steps"][0]["args"] if job.get("kind") == "court" and job.get("steps") else []
         gym = args[args.index("--court") + 1] if "--court" in args[:-1] else None
-        return {"gym": gym, "clicks": files.read_json(newest, {})}
+        return {"gym": gym_shown(gym) if gym else None, "clicks": files.read_json(newest, {})}
     calibration = court.Calibration.load(newest)
     told = files.read_json(folder / "court_gym.json", None)
     gym = told.get("gym") if isinstance(told, dict) else None
     if not gym and COURTS.is_dir():
         gym = next((court.gym_of(COURTS, view) for view in court.views(COURTS) if view.stem == name), None)
-    return {"gym": gym, "clicks": court.placed(calibration, calibration.size)}
+    return {"gym": gym_shown(gym) if gym else None, "clicks": court.placed(calibration, calibration.size)}
 
 
 def fit_court(name: str, clicks: dict, court_name: str) -> None:
@@ -891,6 +900,7 @@ def fit_court(name: str, clicks: dict, court_name: str) -> None:
     # Placed by hand, stored as its gym's view by the fit: no view to keep from a search before.
     (folder / "court_gym.json").unlink(missing_ok=True)
     (folder / GUESS).unlink(missing_ok=True)
+    court.name_new(COURTS, slug, court_name)
     jobs.start(OUTPUTS, name, "court", [("court", command)], manual=True)
 
 
@@ -1271,7 +1281,7 @@ def handle(
             if not COURTS.is_dir():
                 raise LookupError("courts")
             if route == "courts/rename":
-                court.rename(COURTS, str(body["gym"]), gym_given(str(body["name"])))
+                court.rename(COURTS, str(body["gym"]), str(body["name"]))
             else:
                 court.forget(COURTS, str(body["gym"]))
             return reply({"gyms": court.library(COURTS)})

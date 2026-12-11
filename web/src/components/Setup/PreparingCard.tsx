@@ -10,7 +10,6 @@ import { useFormat, type Format } from '@/lib/format';
 import { CalibrateDialog } from './CalibrateDialog';
 import { CourtDialog } from './CourtDialog';
 import { FramingVerdict } from './FramingDialog';
-import { gymLabel } from './Gyms';
 import { JobProgress, roughly, useDuration } from '@/components/JobProgress';
 import { importing } from '@/components/Tasks';
 import { Zoomable } from '@/components/Zoomable';
@@ -79,7 +78,7 @@ export function PreparingCard({ item, onChange }: { item: Preparing; onChange: (
         : item.fitFailed
           ? t('app.state.fitFailed')
           : item.missed
-            ? t('app.state.missed', { gym: gymLabel(item.missed) })
+            ? t('app.state.missed', { gym: item.missed })
             : t('app.state.court'),
     check: t('app.state.check', { context: item.seconds == null ? 'unknown' : undefined }),
     running: [t('app.state.running'), job?.stage && t(`review.stage.${job.stage}`, { defaultValue: job.stage })].filter(Boolean).join(' · '),

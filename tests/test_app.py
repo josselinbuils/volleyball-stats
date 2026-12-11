@@ -25,6 +25,7 @@ class TestApp:
         monkeypatch.setattr(app, "OUTPUTS", tmp_path / "outputs")
         monkeypatch.setattr(app, "MATCHES", tmp_path / "outputs" / "matches")
         monkeypatch.setattr(app, "DATA", tmp_path / "data" / "matches")
+        monkeypatch.setattr(app, "COURTS", tmp_path / "outputs" / "courts")
         return tmp_path
 
     @staticmethod
@@ -210,20 +211,25 @@ class TestApp:
 
         assert app.handle("POST", "/app/court/auto", "", {"match": "m", "gym": "Gymnase Dorat"}, list)[2] == 200
         assert started[0][0][-2:] == ["--gym", "gymnase_dorat"] and started[0][1] == {"gym": "gymnase_dorat"}
+        # Placed by hand in a new gym: its name kept as typed.
+        clicks = {k: [float(i), 2.0] for i, k in enumerate(["corner_left_far", "corner_right_far", "corner_left_near", "corner_right_near"])}
+        assert app.handle("POST", "/app/court/fit", "", {"match": "m", "clicks": clicks, "court": "Salle Bègles"}, list)[2] == 200
+        assert "salle_begles" in started[-1][0] and (courts / "salle_begles" / ".name.json").read_text(encoding="utf-8") == '{"name": "Salle Bègles"}'
         answer = app.handle("POST", "/app/courts/rename", "", {"gym": "aspom", "name": "Dorat"}, list)
-        assert json.loads(answer[0])["gyms"] == [{"name": "dorat", "views": 1, "picture": False}]
+        assert json.loads(answer[0])["gyms"] == [{"name": "dorat", "label": "Dorat", "views": 1, "picture": False}]
         assert app.handle("POST", "/app/courts/rename", "", {"gym": "dorat", "name": "?!"}, list)[2] == 400
         # Found with the camera elsewhere: a view of its gym once its lines are approved.
         Calibration(np.eye(3), size=[1280, 720]).save(folder / app.COURT)
         (folder / "court_gym.json").write_text(json.dumps({"gym": "dorat", "new": True}), encoding="utf-8")
         app.keep_view("m")
-        assert json.loads(app.handle("GET", "/app/courts", "", None, list)[0])["gyms"] == [{"name": "dorat", "views": 2, "picture": False}]
+        assert json.loads(app.handle("GET", "/app/courts", "", None, list)[0])["gyms"] == [{"name": "dorat", "label": "Dorat", "views": 2, "picture": False}]
         app.keep_view("m")
         assert json.loads(app.handle("POST", "/app/courts/delete", "", {"gym": "dorat"}, list)[0])["gyms"] == []
 
     def test_starts_a_placement_from_the_newest_of_the_court_the_search_s_miss_and_the_clicks(self, place, monkeypatch):
         import os
 
+        from volleyball_stats import court
         from volleyball_stats.court import Calibration
 
         courts = place / "outputs" / "courts"
@@ -232,7 +238,7 @@ class TestApp:
         get = lambda: json.loads(app.handle("GET", "/app/court/start", "match=m", None, list)[0])
         assert get() == {}
         (folder / app.GUESS).write_text(json.dumps({"gym": "dorat", "clicks": {"corner_left_far": [1, 2]}}), encoding="utf-8")
-        assert get() == {"gym": "dorat", "clicks": {"corner_left_far": [1, 2]}}
+        assert get() == {"gym": "Dorat", "clicks": {"corner_left_far": [1, 2]}}
         # Placed by hand since: its own court, its gym the view it made.
         calibration = Calibration(np.diag([10.0, 10.0, 1.0]), clicks={"post_far": [5, -50]}, size=[1280, 720])
         calibration.save(folder / app.COURT)
@@ -240,14 +246,17 @@ class TestApp:
         Calibration(np.eye(3), size=[1280, 720]).save(courts / "dorat" / "other.json")
         os.utime(folder / app.GUESS, (1, 1))
         answer = get()
-        assert answer["gym"] == "dorat" and answer["clicks"]["corner_left_near"] is None and answer["clicks"]["corner_right_near"] == [90.0, 45.0]
+        assert answer["gym"] == "Dorat" and answer["clicks"]["corner_left_near"] is None and answer["clicks"]["corner_right_near"] == [90.0, 45.0]
         assert answer["clicks"]["post_far"] is None and answer["clicks"]["post_near"] is None
         # Clicks that did not fit, newer: they, with the gym given.
         (folder / app.CLICKS).write_text(json.dumps({"corner_left_far": [3, 4]}), encoding="utf-8")
         jobs_folder = app.jobs.folder(place / "outputs")
         jobs_folder.mkdir(parents=True, exist_ok=True)
         (jobs_folder / "m.json").write_text(json.dumps({"id": "m", "kind": "court", "steps": [{"name": "court", "args": ["fit", "--court", "dorat", "--out", "x"]}]}), encoding="utf-8")
-        assert get() == {"gym": "dorat", "clicks": {"corner_left_far": [3, 4]}}
+        assert get() == {"gym": "Dorat", "clicks": {"corner_left_far": [3, 4]}}
+        # The gym as it was named.
+        court.name(courts, "dorat", "DORAT")
+        assert get()["gym"] == "DORAT"
         assert app.handle("GET", "/app/court/start", "match=../x", None, list)[2] == 404
 
     def test_fits_a_clicked_court_with_its_cameras_lens(self, place, monkeypatch):
