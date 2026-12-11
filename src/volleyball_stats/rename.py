@@ -57,7 +57,7 @@ def rename_match(match: Path, new: str, data: Path | None = None) -> Path:
         raise ValueError(f"{target} or {folder} already exists")
     publish = match / matches.PUBLISH
     config = files.read_json(publish, {})
-    copies = [key for key in ("light", "av1", "small") if config.get(key)]
+    copies = [key for key in (*video_copies.COPIES, *video_copies.FORMER) if config.get(key)]
     missing = [config[key] for key in copies if not Path(config[key]).expanduser().exists()]
     if missing:
         raise ValueError(f"{', '.join(missing)} missing")

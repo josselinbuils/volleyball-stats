@@ -3,18 +3,18 @@ the long pauses cut, the close calls held) and cut by the automatic zoom.
 
     uv run python -m volleyball_stats.video_copies VIDEO MADE_JSON
 
-`light`, 1440p H.264, plays in browsers without AV1; `av1`, 1440p, plays in the others, smaller at the same quality;
-`small`, 720p H.264, plays while the player is small. Each frame is the source's at the map's time, its sound rebuilt
+`light`, 1440p, plays in full screen or wide; `small`, 720p, while the player is small: both H.264, which every device
+decodes, at FPS frames a second. Each frame is the source's at the map's time, its sound rebuilt
 piece by piece (`sound`), cut from the source where the automatic zoom looks
 then (`framing.camera`, given as `framing.camera_spans`), so a zoomed moment keeps the source's pixels: the page zoomed a
 1440p copy until 16 Nov. VMAF on 20 s of the Avia match zoomed 1.9x on average, against the 4K source cut the same way,
 on a 1920x1080 screen (docs/hosting.md): 88.7 against 76.9 for the 1440p copy zoomed in the browser, 88.8 against 69.8 on
 a 2560x1440 one; on 20 s of the whole picture 86.8 against 86.2. The copies come from one reading of the source: ffmpeg
 decodes it (on the GPU when it can), OpenCV cuts each frame at sub-pixel precision (bicubic: 2.6 points over bilinear,
-the area's 2.4 under on the whole picture), ffmpeg encodes the three (NVENC when it can, else x264 and SVT-AV1). On the
-RTX 5080, the three from 20 s of 4K in 12.4 s, against 5.0 for the former ones resized on the GPU. A copy only appears
+the area's 2.4 under on the whole picture), ffmpeg encodes them (NVENC when it can, else x264). A copy only appears
 once whole.
 ponytail: a frame read while the last one is encoded (a thread) would save the pipe's share of the time.
+ponytail: FPS whatever the source's rate; the source's own, up to 60, would show each frame of another camera's once.
 """
 
 import argparse
@@ -22,6 +22,7 @@ import json
 import subprocess
 import sys
 import tempfile
+from fractions import Fraction
 from pathlib import Path
 
 import cv2
@@ -29,22 +30,26 @@ import numpy as np
 
 from volleyball_stats import decode, files, framing, jobs, timeline
 
-H264 = ["-c:v", "libx264", "-preset", "slow", "-crf", "28", "-maxrate", "8M", "-bufsize", "16M"]
+# CRF 26 at 50 frames a second gives the pictures of 28 at 25, where the rest was measured: x264 lowers each picture's
+# quality as the rate rises (docs/hosting.md).
+H264 = ["-c:v", "libx264", "-preset", "slow", "-crf", "26", "-maxrate", "8M", "-bufsize", "16M"]
 NVENC = ["-preset", "p4", "-tune", "hq", "-rc", "vbr", "-b:v", "0"]
+# The owner's camera's: every frame of its video shows.
+FPS = 50
 # Every 2 s: the jumps between clips do not freeze.
-KEYFRAMES = ["-g", "50"]
-FPS = 25
+KEYFRAMES = ["-g", str(2 * FPS)]
 COPIES = {
     "light": ("_1440p", 1440, H264),
-    "av1": ("_av1", 1440, ["-c:v", "libsvtav1", "-preset", "6", "-crf", "40"]),
     "small": ("_720p", 720, H264),
 }
 # On an NVIDIA GPU: its codec and flags, at the CPU's quality.
 ON_GPU = {
     "light": ("h264", ["-c:v", "h264_nvenc", *NVENC, "-cq", "33", "-maxrate", "8M", "-bufsize", "16M"]),
-    "av1": ("av1", ["-c:v", "av1_nvenc", *NVENC, "-cq", "40"]),
     "small": ("h264", ["-c:v", "h264_nvenc", *NVENC, "-cq", "34", "-maxrate", "8M", "-bufsize", "16M"]),
 }
+# A copy made until 11 Dec (AV1, on a graphics card hardly smaller than `light`), which a match may still list: it goes
+# when its copies are made again.
+FORMER = ("av1",)
 TOLERANCE_S = 1.0
 # How long the source's last frame may be held when its decoder stops before the copy's end: further, the decoding failed.
 ENDED_S = 1.0
@@ -83,7 +88,7 @@ def writing(sound: Path | None, size: tuple[int, int], made: dict[str, Path]) ->
     """ffmpeg's command encoding the cut frames (raw YUV 4:2:0 of `size`, on its input) into the copies `made`, with
     `sound` (raw RATE stereo 16-bit) if any."""
     small = COPIES["small"][1]
-    graph = f"[0:v]split=3[light][av1][big];[big]scale=-2:{small}:flags=lanczos[small]"
+    graph = f"[0:v]split[light][big];[big]scale=-2:{small}:flags=lanczos[small]"
     heard = ["-f", "s16le", "-ar", str(RATE), "-ac", "2", "-i", str(sound)] if sound else []
     outputs = []
     for key in COPIES:
@@ -160,28 +165,30 @@ def duration(path: Path) -> float:
     return float(decode.probe(path, "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "csv=p=0", check=True))
 
 
-# Each file's height by its path, with the size and time it had: the Site tab asks it on every look.
-_heights: dict[str, tuple[tuple[int, int], int | None]] = {}
+# Each file's picture by its path, with the size and time it had: the Site tab asks it on every look.
+_pictures: dict[str, tuple[tuple[int, int], tuple[int, int] | None]] = {}
 
 
-def height(path: Path) -> int | None:
-    """The height of `path`'s picture, None if it is no video."""
+def picture(path: Path) -> tuple[int, int] | None:
+    """The height of `path`'s picture and its frames a second, None if it is no video."""
     stat = path.stat()
     stamp = (stat.st_size, stat.st_mtime_ns)
-    known = _heights.get(str(path))
+    known = _pictures.get(str(path))
     if known and known[0] == stamp:
         return known[1]
     try:
-        found = int(decode.probe(path, "-select_streams", "v:0", "-show_entries", "stream=height", "-of", "csv=p=0", check=True))
-    except (subprocess.CalledProcessError, ValueError):
+        high, rate = decode.probe(path, "-select_streams", "v:0", "-show_entries", "stream=height,avg_frame_rate", "-of", "csv=p=0", check=True).split(",")
+        found = (int(high), round(Fraction(rate)))
+    except (subprocess.CalledProcessError, ValueError, ZeroDivisionError):
         found = None
-    _heights[str(path)] = (stamp, found)
+    _pictures[str(path)] = (stamp, found)
     return found
 
 
 def current(key: str, path: Path) -> bool:
-    """Whether `path` is the `key` copy as made today: there, at its height (a copy made before 1440p is not)."""
-    return path.exists() and height(path) == COPIES[key][1]
+    """Whether `path` is the `key` copy as made today: there, at its height and at FPS (a copy made before 1440p, or at 25
+    frames a second, is not)."""
+    return path.exists() and picture(path) == (COPIES[key][1], FPS)
 
 
 def nearest(times: np.ndarray, at: np.ndarray) -> np.ndarray:
@@ -258,7 +265,7 @@ def encode(video: Path, made_by: dict, made: dict[str, Path], heard: Path | None
 
 
 def make(video: Path, made_by: dict, share: jobs.Share = jobs.quiet) -> dict[str, Path]:
-    """The three copies of `video` made along `made_by` (`timeline.cut`: their time map and camera; the whole video
+    """The copies of `video` made along `made_by` (`timeline.cut`: their time map and camera; the whole video
     without a map), the share done told as it goes; RuntimeError if ffmpeg fails or one comes out cut short."""
     made = paths(video)
     (video.parent / FOLDER).mkdir(exist_ok=True)

@@ -839,6 +839,12 @@
     "side": "Terrain à côté",
     "inset": "Terrain dans un coin"
   },
+  "videoQuality": {
+    "label": "Qualité",
+    "auto": "Auto",
+    "high": "Haute",
+    "low": "Basse"
+  },
   "sideFilter": "Côté",
   "bothSides": "Les deux côtés",
   "teamFilter": "Équipe",

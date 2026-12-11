@@ -770,17 +770,15 @@ class TestWriteSite:
         assert (site / "match.mp4").read_bytes() == b"not a video"
         assert not (site / "poster.webp").exists()
 
-    def test_offers_an_av1_and_a_small_copy_beside_the_video_all_keeping_their_dates(self, tmp_path):
-        video, av1, small = tmp_path / "match.mp4", tmp_path / "match_av1.mp4", tmp_path / "match_720p.mp4"
+    def test_offers_a_small_copy_beside_the_video_both_keeping_their_dates(self, tmp_path):
+        video, small = tmp_path / "match.mp4", tmp_path / "match_720p.mp4"
         video.write_bytes(b"h264")
-        av1.write_bytes(b"av1")
         small.write_bytes(b"720p")
         site = tmp_path / "site"
 
-        write_site({"fps": 25.0, "rallies": []}, None, video, site, copy=True, av1=av1, small=small)
+        write_site({"fps": 25.0, "rallies": []}, None, video, site, copy=True, small=small)
 
-        assert '"video":"match.mp4","av1":"match_av1.mp4","small":"match_720p.mp4"' in (site / "data.js").read_text(encoding="utf-8")
-        assert (site / "match_av1.mp4").read_bytes() == b"av1"
+        assert '"video":"match.mp4","small":"match_720p.mp4"' in (site / "data.js").read_text(encoding="utf-8")
         assert (site / "match_720p.mp4").read_bytes() == b"720p"
         assert (site / "match.mp4").stat().st_mtime == video.stat().st_mtime
         assert (site / "match.mp4").stat().st_ino == video.stat().st_ino
@@ -862,7 +860,7 @@ class TestPublish:
 
         publish(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json", "aspom", {"footage": "full", "light": "v_1080p.mp4", "link": None}, tmp_path / "hosted")
 
-        assert [{k: v for k, v in b.items() if k not in ("share", "made")} for b in built] == [{"light": Path("v_1080p.mp4"), "link": None, "feedback": None, "av1": None, "small": None}]
+        assert [{k: v for k, v in b.items() if k not in ("share", "made")} for b in built] == [{"light": Path("v_1080p.mp4"), "link": None, "feedback": None, "small": None}]
 
     def test_pictures_both_teams_of_the_club(self, tmp_path, monkeypatch):
         built = []

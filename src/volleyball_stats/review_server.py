@@ -1321,7 +1321,7 @@ class Review:
     def post_host_all(self, e: Edit, body: dict) -> Reply:
         if not (self.match / matches.PUBLISH).exists():
             return NOT_ONLINE
-        # As each match's own upload: the video copies missing or at a former height made first.
+        # As each match's own upload: the video copies missing, or at a former height or rate, made first.
         copies = [("copies", lambda m=m, v=v: matches.add_copies(m, v, self.shared)) for m, v, _, c in matches.online(self.match.parent) if c["video"] and v.exists() and matches.copies_missing(c)]
         self.run_steps([*copies, ("hostingAll", lambda: self.hosting(every=True, lang=app.language(body)))])
         return self.answered(e.log)

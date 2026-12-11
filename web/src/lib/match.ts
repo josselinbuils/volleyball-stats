@@ -163,8 +163,6 @@ export interface Data {
   name: string;
   /** The video's file, null when the page holds none. */
   video: string | null;
-  /** Its AV1 copy, lighter, played first where the browser can. */
-  av1?: string | null;
   /** Its 720p copy, played while the player is small. */
   small?: string | null;
   /** By file, where each copy holds its video: [time (s), share of the file] in order (web.frames_index). */
@@ -226,7 +224,6 @@ const data = window.MATCH;
 export const match = {
   name: data.name,
   video: data.video,
-  av1: data.av1 ?? null,
   small: data.small ?? null,
   videoPage: data.videoPage ?? null,
   feedback: data.feedback ?? null,

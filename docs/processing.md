@@ -250,7 +250,7 @@ is described in [The match page](match-page.md).
 - **Blurring** (`volleyball_stats.blur`) pixelates the tracked players' boxes, carried across
   tracking gaps. People never tracked, such as the bench or the public, stay visible. The blurred
   copy is kept beside the outputs.
-- **The hosted copies' options** (`--light-video`, `--av1-video`, `--small-video`, `--feedback`, `--video-page`) are in
+- **The hosted copies' options** (`--light-video`, `--small-video`, `--feedback`, `--video-page`) are in
   [hosting.md](hosting.md#the-video-and-its-password).
 - **`--pictures`** puts your team's players' pictures on their cards. Without it, the cards show a
   silhouette.

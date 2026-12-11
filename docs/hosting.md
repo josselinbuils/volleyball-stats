@@ -151,7 +151,7 @@ The app's "Site" tab (on the list, `#site`, `server.py`, `SiteTab.tsx` in `app.j
 
 - `outputs/hosted/` holds the hosted site: build each match into it without footage or pictures, list them (which names
   their folders), copy it over; nothing restarts.
-- With `outputs/matches/MATCH/publish.json` (`site`, `url`, `light`, `av1`, `small`, `club`, `upload` as
+- With `outputs/matches/MATCH/publish.json` (`site`, `url`, `light`, `small`, `club`, `upload` as
   `root@SERVER:…/site/`, `key`, `video`; a match's video copies, once made, in its
   `data/matches/MATCH/reencoded/`), the review's "Mettre en ligne" does all of it (`matches.host`, refusing to upload a
   video copy that opens without the password) and says when.
@@ -210,11 +210,15 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
 
 - A match's video goes in its `video/` folder (`--out outputs/hosted/MATCH/video --footage full --copy-video --club both
   --pictures`); the public build links to it with `--video-page video/`, whose dialog asks the password.
-- `--light-video`: a lighter H.264 copy on the same timeline (`ffmpeg -i VIDEO -vf scale=-2:1440:flags=lanczos,fps=25
-  -c:v libx264 -preset slow -crf 28 -maxrate 8M -bufsize 16M -g 50 -c:a aac -b:a 96k -movflags +faststart`).
-- `--av1-video`: an AV1 one the browsers that can play first (same with `-c:v libsvtav1 -preset 6 -crf 40 -g 50`; VMAF
-  90.7 at 541 kb/s against the H.264 copy's 89.0 at 1254 kb/s with `-g 250`, at 1080p).
-- Both at 1440p (14 Nov), for the automatic zoom, which then enlarged the picture 1.4x (median, up to 1.9x on the two
+- `--light-video`: a lighter H.264 copy on the same timeline (`ffmpeg -i VIDEO -vf scale=-2:1440:flags=lanczos,fps=50
+  -c:v libx264 -preset slow -crf 26 -maxrate 8M -bufsize 16M -g 100 -c:a aac -b:a 96k -movflags +faststart`).
+- No AV1 copy since 11 Dec (the owner's call; `--av1-video` until then, `-c:v libsvtav1 -preset 6 -crf 40`, played first
+  where the browser could). SVT-AV1 halves the H.264 copy (the tables below), but the PC makes the copies on its graphics
+  card, whose AV1 was 13% smaller than its H.264 for 1 VMAF point more (6.98 GB against 8.07 on the six matches online):
+  40% of what was hosted for that. SVT-AV1 on the PC's processor: not measured, 1 to 2 hours a match at 50 frames a
+  second by the three copies it made at 12.5 frames a second (14 Nov). A match made before lists its AV1 copy until its
+  copies are made again (`video_copies.FORMER`): it then goes from `reencoded/` and, with the upload, from the server.
+- The H.264 and AV1 copies at 1440p (14 Nov), for the automatic zoom, which then enlarged the picture 1.4x (median, up to 1.9x on the two
   matches). VMAF on 18 s of a rally of the Avia match against the 4K source, shown at 1920x1080, the copy enlarged to 4K
   then cropped as the browser does:
 
@@ -232,12 +236,13 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
   | H.264 720p CRF 28 (small) | 743 | 79.7 | 71.0 | 57.4 |
 
   Pixels beat bits: at the same size, 1440p CRF 40 beats 1080p CRF 34. About 3.7 GB a match instead of 2.3, the AV1
-  copy about +45% to encode. ponytail: HEVC would give Safari without AV1 the H.264 copy's quality at -37%, as a fourth
-  copy. A copy made at another height is made again on the match's next upload with its video (`video_copies.current`),
+  copy about +45% to encode. ponytail: an HEVC copy would give the devices that play it the H.264 one's quality at -37%.
+  A copy made at another height or rate is made again on the match's next upload with its video (`video_copies.current`),
   the former one removed from `reencoded/`; updating every match makes them first, as each match's upload does.
 - `--small-video`: a 720p H.264 one (same with `scale=1280:720`, -56% against 1080p, -78% against 1440p) the page plays while its player is
   small; the 1440p copy in full screen or over 1600 screen pixels wide (always for copies the page zooms, made before 16
-  Nov), the video carrying on where it stood.
+  Nov), the video carrying on where it stood; or the one the viewer picks ("Qualité", match-page.md). A 1440p copy the
+  device cannot play gives way to the 720p one.
 - Shorter than the match (16 Nov, the owner's calls; `timeline.py`): the rallies at their speed, the breaks within a set
   twice as fast (but 1 s after the rally and before the next serve, the sound sped up by ffmpeg's `atempo`, its pitch
   kept), the long pauses cut with a 0.3 s fade through black, picture and sound (timeouts, between sets, any break over
@@ -255,7 +260,7 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
 - Cut by the automatic zoom (16 Nov, the owner's call; `video_copies.make`): each frame of the copies is cut from the 4K
   source where the zoom looks then (`framing.camera`, every 0.1 s, close calls' bounces included, the same in video.js for the page to draw by), so a zoomed
   moment keeps the source's pixels instead of the page enlarging a 1440p copy. ffmpeg decodes the source (on the GPU when it
-  can) into raw frames, OpenCV cuts each one at sub-pixel precision (`warpAffine`, bicubic), ffmpeg encodes the three copies
+  can) into raw frames, OpenCV cuts each one at sub-pixel precision (`warpAffine`, bicubic), ffmpeg encodes the copies
   from them with the source's sound. The camera they were cut by is kept beside them in `copies_made.json`
   (with the time map, the 1440p copy's name and size; in `outputs/matches/MATCH/` for copies made before 6 Dec, which goes
   to the other machine: an upload refuses copies whose record is another's, `made_otherwise`): the hosted page draws by it (`match.zoomed`), even once the review's zoom has
@@ -275,18 +280,37 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
   (about 37 minutes a match of an hour): the 4K frames go through the CPU. Rejected: ffmpeg's `crop` changed every frame
   (`sendcmd`): stuck on the size change, and whole pixels only. ponytail: a thread reading the next frame while one is cut
   and encoded.
-- 25 frames a second kept (11 Dec, the owner's call). 50 measured on the RTX 5080 (10 Dec; two stretches of 3 minutes and
-  the whole Gradignan match), same CQs, a keyframe every 2 s still (`-g 100`):
+- 50 frames a second, the camera's (11 Dec, the owner's call; 25 before, every other frame), a keyframe every 2 s still
+  (`-g 100`). ponytail: 50 whatever the source's rate. Measured on the RTX 5080 at the same CQs (10 Dec; two stretches of
+  3 minutes and the whole Gradignan match; VMAF against the frames sent to the encoder, so above the other tables'):
 
-  | Copy | 25: Mb/s | 50: Mb/s | Size | VMAF, mean |
+  | Copy on the RTX 5080 | 25: Mb/s | 50: Mb/s | Size | VMAF, mean |
   |---|---|---|---|---|
   | H.264 1440p | 3.39 | 5.29 | +56% | -0.6 to -0.8 |
-  | AV1 1440p | 2.94 | 4.64 | +58% | -0.6 to -0.8 |
+  | AV1 1440p (made until 11 Dec) | 2.94 | 4.64 | +58% | -0.6 to -0.8 |
   | H.264 720p | 1.07 | 1.56 | +46% | 0.0 |
 
-  The match 1.84 to 2.90 GB, the six online 17.4 to 27.4 GB (the 720p copies alone: about +1.1 GB); 47-58 s a minute of copy
-  against 32-43. The 1440p H.264 copy goes to level 5.1 (5.0 today), which the page has no fallback for. Rejected: 50 at
-  today's size (CQ 36.4 / 44.9 / 37.5), VMAF 2.8 to 6 lower. Not tried: phones and TVs playing them, the CPU's encoders.
+  Without the AV1 copy, the six matches online go from 17.4 to about 16.3 GB, a match of 47.5 minutes from 2.90 to about
+  2.7 (by the measure's ratios); the three copies at 50 took 47-58 s a minute of copy against 32-43 at 25. The 1440p copy
+  goes to level 5.1 (5.0 before), the 720p one to 3.2: a device refusing the first plays the second. Rejected: 50 at the
+  former size (CQ 36.4 / 44.9 / 37.5), VMAF 2.8 to 6 lower. On the M4 Pro's x264 (11 Dec; 60 s of the Avia match, copy
+  530-590 s, same harness), CRF 28 kept at 50 loses 2.5 to 3.5 points (x264 lowers each picture's quality as the rate
+  rises): CRF 26 holds them.
+
+  | Copy on the M4 Pro | MB | VMAF, mean | 5% lowest |
+  |---|---|---|---|
+  | 1440p at 25, CRF 28 (before) | 30.6 | 89.4 | 83.8 |
+  | 1440p at 50, CRF 28 | 33.1 | 86.9 | 81.7 |
+  | 1440p at 50, CRF 26 | 46.5 | 89.2 | 85.6 |
+  | 1440p at 50, CRF 25 | 55.4 | 90.2 | 86.2 |
+  | 720p at 25, CRF 28 (before) | 9.3 | 76.6 | 68.0 |
+  | 720p at 50, CRF 28 | 9.8 | 73.1 | 68.3 |
+  | 720p at 50, CRF 26 | 12.9 | 76.5 | 72.3 |
+  | 720p at 50, CRF 25 | 15.1 | 78.1 | 74.0 |
+
+  There the two copies at 50 take 194 s a minute of copy against 233 for the three at 25, for 59.4 MB against 55.8
+  (SVT-AV1's copy 15.8 of them); the 1440p one 6.1 Mb/s on that stretch, 8.9 at most over a second. Not tried: phones and
+  TVs playing them, the two copies alone made on the PC.
 - Before 16 Nov, on an NVIDIA GPU the frames stayed there (`video_copies.ON_GPU`, `decode.scale_cuda`, `decode.nvenc`; 14 Nov): decoded,
   resized by `scale_cuda` (lanczos) and encoded by NVENC (`-preset p4 -tune hq -rc vbr -b:v 0`, H.264 at `-cq 33` for 1440p
   and `-cq 34` for 720p, AV1 at `-cq 40`), else as above, each copy on NVENC when it can there. Same harness:
@@ -310,8 +334,8 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
   29's 83.3 at 0.99 (720x1280), 85.3 at 1.49 against 84.5 at 1.64 (1920x1080), on 10 s of the Avia match; x264 took two
   cores from the drawing. Their source decoded on the GPU (`ball_path.decoder`, through yuv420p: the CPU's pixels): read 1.6x
   faster, three films at once 125 s against 133 (the drawing, on the CPU, takes the rest).
-- A keyframe every 2 s (`-g 50`) keeps the jumps between clips from freezing: 21 frames to decode a jump instead of 131
-  with `-g 250`, for +30% size in H.264, +60% in AV1.
+- A keyframe every 2 s keeps the jumps between clips from freezing: at 25 frames a second (`-g 50`), 21 frames to decode
+  a jump instead of 131 with `-g 250`, for +30% size in H.264, +60% in AV1.
 - An upload skips a copy not made again since the last one (rsync: same size and time; `web.linked` links the same file).
 - One password for every match's video, 10 characters at least (`matches.PASSWORD_MIN`, `VIDEO_MIN`): a shared link carries
   its unsalted SHA-256, which a short one gives away offline (one set shorter before 6 Dec still works). The service's nginx serves a `/volleyball/FOLDER/video/` file only with the

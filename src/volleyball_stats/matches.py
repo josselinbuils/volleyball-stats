@@ -665,7 +665,7 @@ def copies_gone(config: dict) -> list[str]:
 
 
 def copies_missing(config: dict) -> bool:
-    """Whether a copy of the video is gone, or made at a former height: the match's upload makes it again."""
+    """Whether a copy of the video is gone, or made at a former height or rate: the match's upload makes it again."""
     return bool(copies_gone(config)) or not all(video_copies.current(key, Path(config[key]).expanduser()) for key in video_copies.COPIES)
 
 
@@ -736,19 +736,19 @@ def review_map(match: Path) -> list:
 
 def add_copies(match: Path, video: Path, share: jobs.Share = jobs.quiet, remake: bool = False) -> dict:
     """The video's copies made as the review now has them (`review_cut`), if one is missing or former, or with `remake`
-    made otherwise, then listed (rename refuses a listed copy that is gone); a former one in the copies' folder removed. The
-    share made told as it goes."""
+    made otherwise, then listed (rename refuses a listed copy that is gone); a former one in the copies' folder removed,
+    as a copy no longer made (`video_copies.FORMER`). The share made told as it goes."""
     config = json.loads((match / PUBLISH).read_text(encoding="utf-8"))
     if not copies_missing(config) and not (remake and copies_stale(match, config)):
         return config
-    listed = {key: Path(path).expanduser() for key in video_copies.COPIES if (path := config.get(key))}
+    listed = {key: Path(path).expanduser() for key in (*video_copies.COPIES, *video_copies.FORMER) if (path := config.get(key))}
     cut = review_cut(match)
     made = video_copies.make(video, cut, share)
     for key, path in listed.items():
-        if path.resolve() != made[key].resolve() and path.parent.name == video_copies.FOLDER:
+        if (key not in made or path.resolve() != made[key].resolve()) and path.parent.name == video_copies.FOLDER:
             path.unlink(missing_ok=True)
     video_copies.record(match, made["light"], cut)
-    return update_publish(match, **{key: str(path.resolve()) for key, path in made.items()})
+    return update_publish(match, **{key: str(path.resolve()) for key, path in made.items()}, **{key: None for key in video_copies.FORMER if key in config})
 
 
 def key_command(service: PurePath, key: str) -> str:
@@ -815,7 +815,7 @@ def make_voice(match: Path) -> None:
 def host(match: Path, video: Path, court: Path, theme: str, config: dict) -> None:
     """The match's hosted pages rebuilt in `config`'s site folder (publish.json) and the site uploaded by rsync to
     `upload` with the ssh `key`: the public page, no footage nor pictures. With `video`, also its copy with both in video/
-    (the `light`, `av1` and `small` copies), once the copy at `url` turns a visitor without the password away, the
+    (the `light` and `small` copies), once the copy at `url` turns a visitor without the password away, the
     password opening it after; the commentary's voice made first. RuntimeError if not, or with no `video` chosen."""
     host_all([(match, video, court, config)], theme)
 
@@ -911,7 +911,7 @@ def made_from(match: Path, video: Path, court: Path, theme: str, config: dict) -
     data = page_data(match / "review") or {}
     data.pop("v", None)
     digest.update(json.dumps(data, sort_keys=True).encode())
-    for path in [video, *(Path(config[key]).expanduser() for key in ("light", "av1", "small") if config.get(key))]:
+    for path in [video, *(Path(config[key]).expanduser() for key in video_copies.COPIES if config.get(key))]:
         if path.exists():
             digest.update(f"{path}\0{path.stat().st_size}\0{path.stat().st_mtime_ns}".encode())
     if court.exists():
@@ -1063,7 +1063,7 @@ def upload_all(hosted: list[tuple[Path, Path, Path, dict]], theme: str, mirrored
         if c["video"]:
             adopt_films(match, folder / "video")
             path = lambda key: str(Path(c[key]).expanduser())  # noqa: E731
-            web.publish(match, video, court, theme, {"footage": "full", "club": "both", "pictures": True, "copy": True, "light": path("light"), "av1": path("av1"), "small": path("small"), "feedback": feedback}, folder / "video", part("video"), data)
+            web.publish(match, video, court, theme, {"footage": "full", "club": "both", "pictures": True, "copy": True, "light": path("light"), "small": path("small"), "feedback": feedback}, folder / "video", part("video"), data)
         else:
             shutil.rmtree(folder / "video", ignore_errors=True)
         public = {"footage": "none", "club": c.get("club", 1), "pictures": False, "feedback": feedback, **({"link": "video/"} if c["video"] else {})}
@@ -1220,7 +1220,7 @@ def main() -> None:
         found = [h for h in found if h[0].name not in newer]
         for name, other in newer.items():
             print(f"{name}: newer on the server, from {other}: left as it is online")
-        # As each match's own upload: the video copies missing or at a former height made first (hours for a match).
+        # As each match's own upload: the video copies missing, or at a former height or rate, made first (hours for a match).
         encode = [m.name for m, v, _, c in found if c["video"] and v.exists() and copies_missing(c)]
         # A first upload with the video takes the players' films and the highlights, those not made yet.
         from volleyball_stats import film

@@ -17,7 +17,8 @@ import { speaks } from '@/components/Watch/Commentary';
 import { setCommentary, useCommentary } from '@/lib/voice';
 import { WatchPanel } from '@/components/Watch/WatchPanel';
 import { LayoutMenu, type Layout } from '@/components/Watch/LayoutMenu';
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { QUALITIES, type Quality } from '@/components/Watch/helpers/quality';
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 /** Seconds the skip buttons move the video by. */
 const SKIP = 10;
@@ -43,7 +44,7 @@ const CHROMIUM = (navigator as Navigator & { userAgentData?: { brands: { brand: 
 
 /** The video's controls, its timeline limited to the set the page shows; `light` on a light background, `over` over the
  * picture (full screen). With `onDrawn`, the switch of what is drawn on the video; with `onLayout`, full screen offers its
- * layouts. */
+ * layouts; with `onQuality`, the pick of the copy that plays. */
 export function VideoControls({
   light = false,
   over = false,
@@ -51,6 +52,8 @@ export function VideoControls({
   onDrawn,
   layout,
   onLayout,
+  quality,
+  onQuality,
 }: {
   light?: boolean;
   over?: boolean;
@@ -58,6 +61,8 @@ export function VideoControls({
   onDrawn?: () => void;
   layout?: Layout;
   onLayout?: (next: Layout) => void;
+  quality?: Quality;
+  onQuality?: (next: Quality) => void;
 }) {
   const { t } = useTranslation();
   const { video, loop, setLoop, playlist } = usePlayer();
@@ -327,6 +332,19 @@ export function VideoControls({
         <ViewItem checked={loop} onChange={() => setLoop(!loop)} icon={Repeat1}>
           {t('loopVideo')}
         </ViewItem>
+        {onQuality && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup aria-label={t('videoQuality.label')}>
+              <DropdownMenuLabel aria-hidden>{t('videoQuality.label')}</DropdownMenuLabel>
+              {QUALITIES.map((value) => (
+                <DropdownMenuCheckboxItem key={value} checked={quality === value} onCheckedChange={() => onQuality(value)} onSelect={(e) => e.preventDefault()}>
+                  {t(`videoQuality.${value}`)}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuGroup>
+          </>
+        )}
       </ViewMenu>
       {state.full && layout && onLayout && <LayoutMenu layout={layout} onLayout={onLayout} className={cn(second)} />}
       {stepped && <span aria-hidden className="hidden max-sm:order-1 max-sm:block max-sm:basis-full" />}
@@ -344,7 +362,7 @@ export function VideoControls({
   );
 }
 
-/** The video's options, each named and ticked when on: what is drawn on it, slowing down, the loop. */
+/** The video's options, each named and ticked when on: what is drawn on it, slowing down, the loop, its quality. */
 function ViewMenu({ light, className, children }: { light: boolean; className?: string; children: ReactNode }) {
   const { t } = useTranslation();
   return (

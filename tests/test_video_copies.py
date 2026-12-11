@@ -17,19 +17,31 @@ def stream(path):
     return subprocess.run(run, capture_output=True, text=True, check=True, encoding="utf-8", errors="replace").stdout.strip()
 
 
-def test_makes_the_three_copies_on_the_sources_timeline_with_its_sound(tmp_path):
+def test_makes_the_copies_on_the_sources_timeline_with_its_sound(tmp_path):
     video = tmp_path / "m.mp4"
     clip(video)
 
     made = video_copies.make(video, {"map": [], "camera": []})
 
-    assert stream(made["light"]) == "h264,1440,25/1"
-    assert stream(made["av1"]) == "av1,1440,25/1"
-    assert stream(made["small"]) == "h264,720,25/1"
+    assert stream(made["light"]) == "h264,1440,50/1"
+    assert stream(made["small"]) == "h264,720,50/1"
+    assert all(video_copies.current(key, path) for key, path in made.items())
     assert all(video_copies.duration(path) == pytest.approx(2.0, abs=0.1) for path in made.values())
-    assert sorted(p.name for p in (tmp_path / "reencoded").iterdir()) == ["m_1440p.mp4", "m_720p.mp4", "m_av1.mp4"]
+    assert sorted(p.name for p in (tmp_path / "reencoded").iterdir()) == ["m_1440p.mp4", "m_720p.mp4"]
     sound = ["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_name", "-of", "csv=p=0", str(made["light"])]
     assert subprocess.run(sound, capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.strip() == "aac"
+
+
+def test_a_copy_at_a_former_height_or_rate_is_not_as_made_today(tmp_path):
+    def copy(name, size, rate):
+        path = tmp_path / name
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s={size}:r={rate}:d=0.2", "-c:v", "libx264", "-preset", "ultrafast", str(path)], check=True)
+        return path
+
+    assert video_copies.current("light", copy("now.mp4", "64x1440", 50))
+    assert not video_copies.current("light", copy("slower.mp4", "64x1440", 25))
+    assert not video_copies.current("light", copy("lower.mp4", "64x1080", 50))
+    assert not video_copies.current("light", tmp_path / "gone.mp4")
 
 
 def test_a_copy_cut_short_does_not_appear(tmp_path, monkeypatch):

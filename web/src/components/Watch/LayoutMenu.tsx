@@ -1,33 +1,16 @@
-import { useState } from 'react';
 import { Columns2, PanelsTopLeft, PictureInPicture2, RectangleHorizontal } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { VideoButton } from '@/components/VideoButton';
+import { useChoice } from '@/components/Watch/useChoice';
 
 /** What full screen shows: the video alone, the court's replay beside it, or the replay in its corner. */
 export const LAYOUTS = { video: RectangleHorizontal, side: Columns2, inset: PictureInPicture2 } as const;
 export type Layout = keyof typeof LAYOUTS;
-const KEY = 'fullLayout';
 
 /** The full-screen layout, kept in this browser. */
 export function useLayout(): [Layout, (next: Layout) => void] {
-  const [layout, setLayout] = useState<Layout>(() => {
-    try {
-      const saved = localStorage.getItem(KEY);
-      return saved && saved in LAYOUTS ? (saved as Layout) : 'video';
-    } catch {
-      return 'video';
-    }
-  });
-  const choose = (next: Layout) => {
-    setLayout(next);
-    try {
-      localStorage.setItem(KEY, next);
-    } catch {
-      // Kept for this page only.
-    }
-  };
-  return [layout, choose];
+  return useChoice('fullLayout', Object.keys(LAYOUTS) as Layout[], 'video');
 }
 
 /** The video bar's menu picking the full-screen layout. */

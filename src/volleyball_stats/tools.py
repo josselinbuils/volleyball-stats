@@ -21,7 +21,7 @@ DIR = Path.home() / ".local/share/volleyball-stats/ffmpeg"
 BIN = DIR / "bin"
 # Windows: Gyan's full build (its .7z through Windows' tar, its .zip where that tar cannot: Windows 10); macOS:
 # Martin Riedl's, ffmpeg and ffprobe apart; Linux: BtbN's, the last of a month (kept two years, a day's only 14 days).
-# All GPL (x264), with libx264 and libsvtav1, NVENC and CUDA on Windows and Linux, VideoToolbox on Apple chips.
+# All GPL (x264), with libx264, NVENC and CUDA on Windows and Linux, VideoToolbox on Apple chips.
 # ponytail: no Linux ARM build: BtbN's linuxarm64 untried, add it once run on one.
 GYAN = "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build"
 BTBN = "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-9.1.tar.xz"

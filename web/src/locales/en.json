@@ -839,6 +839,12 @@
     "side": "Court beside",
     "inset": "Court in a corner"
   },
+  "videoQuality": {
+    "label": "Quality",
+    "auto": "Auto",
+    "high": "High",
+    "low": "Low"
+  },
   "sideFilter": "Side",
   "bothSides": "Both sides",
   "teamFilter": "Team",

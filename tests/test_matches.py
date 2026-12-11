@@ -299,7 +299,7 @@ class TestHost:
 
     @staticmethod
     def copies(tmp_path):
-        made = {key: tmp_path / f"{key}.mp4" for key in ("light", "av1", "small")}
+        made = {key: tmp_path / f"{key}.mp4" for key in matches.video_copies.COPIES}
         for path in made.values():
             path.write_bytes(b"")
         return {key: str(path) for key, path in made.items()}
@@ -349,7 +349,7 @@ class TestHost:
 
         assert built == [] and ran == []
 
-    @pytest.mark.parametrize("missing", ["light", "av1", "small"])
+    @pytest.mark.parametrize("missing", ["light", "small"])
     def test_never_falls_back_on_the_source_when_a_copy_was_never_made(self, tmp_path, monkeypatch, missing):
         copies = self.copies(tmp_path)
         del copies[missing]
@@ -777,7 +777,7 @@ class TestAddCopies:
     def test_lists_them_once_made_as_the_review_has_them(self, tmp_path, monkeypatch):
         (tmp_path / matches.PUBLISH).write_text("{}", encoding="utf-8")
         monkeypatch.setattr(matches, "review_cut", lambda match: self.PLAN)
-        made = {key: tmp_path / f"{key}.mp4" for key in ("light", "av1", "small")}
+        made = {key: tmp_path / f"{key}.mp4" for key in matches.video_copies.COPIES}
         for path in made.values():
             path.write_bytes(b"")
         cut = []
@@ -791,18 +791,34 @@ class TestAddCopies:
     def test_removes_a_former_copy_of_the_copies_folder_only(self, tmp_path, monkeypatch):
         folder = tmp_path / matches.video_copies.FOLDER
         folder.mkdir()
-        former, elsewhere, kept = folder / "m_1080p.mp4", tmp_path / "mine_av1.mp4", folder / "m_720p.mp4"
+        former, elsewhere, kept = folder / "m_1080p.mp4", tmp_path / "mine_720p.mp4", folder / "m_720p.mp4"
         for path in (former, elsewhere, kept):
             path.write_bytes(b"")
-        (tmp_path / matches.PUBLISH).write_text(json.dumps({"light": str(former), "av1": str(elsewhere), "small": str(kept)}), encoding="utf-8")
+        (tmp_path / matches.PUBLISH).write_text(json.dumps({"light": str(former), "small": str(elsewhere)}), encoding="utf-8")
         monkeypatch.setattr(matches, "review_cut", lambda match: self.PLAN)
-        made = {"light": folder / "m_1440p.mp4", "av1": folder / "m_av1.mp4", "small": kept}
+        monkeypatch.setattr(matches.video_copies, "current", lambda key, path: False)
+        made = {"light": folder / "m_1440p.mp4", "small": kept}
         monkeypatch.setattr(matches.video_copies, "make", lambda video, plan, share: made["light"].write_bytes(b"") or made)
-        former.unlink()
 
         matches.add_copies(tmp_path, Path("m.mp4"))
 
-        assert elsewhere.exists() and kept.exists()
+        assert not former.exists() and elsewhere.exists() and kept.exists()
+
+    def test_a_copy_no_longer_made_goes_with_the_copies_made_again(self, tmp_path, monkeypatch):
+        folder = tmp_path / matches.video_copies.FOLDER
+        folder.mkdir()
+        made = {"light": folder / "m_1440p.mp4", "small": folder / "m_720p.mp4"}
+        gone = folder / "m_av1.mp4"
+        for path in (*made.values(), gone):
+            path.write_bytes(b"")
+        (tmp_path / matches.PUBLISH).write_text(json.dumps({**{key: str(path) for key, path in made.items()}, "av1": str(gone)}), encoding="utf-8")
+        monkeypatch.setattr(matches, "review_cut", lambda match: self.PLAN)
+        monkeypatch.setattr(matches.video_copies, "current", lambda key, path: False)
+        monkeypatch.setattr(matches.video_copies, "make", lambda video, plan, share: made)
+
+        config = matches.add_copies(tmp_path, Path("m.mp4"))
+
+        assert not gone.exists() and config["av1"] is None and all(path.exists() for path in made.values())
 
     def test_copies_made_otherwise_are_made_again_only_when_asked(self, tmp_path, monkeypatch):
         copies = {key: tmp_path / f"{key}.mp4" for key in matches.video_copies.COPIES}
@@ -860,16 +876,18 @@ class TestAddCopies:
         assert matches.copies_stale(tmp_path, config)
         assert not matches.copies_stale(tmp_path, {**config, "video": False})
 
-    def test_a_copy_at_a_former_height_is_missing(self, tmp_path, monkeypatch):
+    def test_a_copy_at_a_former_height_or_rate_is_missing(self, tmp_path, monkeypatch):
         copies = {key: tmp_path / f"{key}.mp4" for key in matches.video_copies.COPIES}
         for key, path in copies.items():
-            path.write_text(str(matches.video_copies.COPIES[key][1]), encoding="utf-8")
+            path.write_text(f"{matches.video_copies.COPIES[key][1]} {matches.video_copies.FPS}", encoding="utf-8")
         monkeypatch.setattr(matches.video_copies, "current", CURRENT)
-        monkeypatch.setattr(matches.video_copies, "height", lambda path: int(path.read_text(encoding="utf-8")))
+        monkeypatch.setattr(matches.video_copies, "picture", lambda path: tuple(map(int, path.read_text(encoding="utf-8").split())))
         config = {key: str(path) for key, path in copies.items()}
 
         assert not matches.copies_missing(config)
-        copies["av1"].write_text("1080", encoding="utf-8")
+        copies["light"].write_text("1080 50", encoding="utf-8")
+        assert matches.copies_missing(config)
+        copies["light"].write_text("1440 25", encoding="utf-8")
         assert matches.copies_missing(config)
 
 
@@ -1125,7 +1143,7 @@ class TestUpdateAll:
         for match, video in ((new, True), (bare, False)):
             match.mkdir(parents=True)
             (match / files.SOURCE).write_text(json.dumps({"video": str(tmp_path / "v.mp4"), "court": "c.json"}), encoding="utf-8")
-            (match / matches.PUBLISH).write_text(json.dumps({"site": str(tmp_path / "site"), "video": video, "light": "l", "av1": "a", "small": "s"}), encoding="utf-8")
+            (match / matches.PUBLISH).write_text(json.dumps({"site": str(tmp_path / "site"), "video": video, "light": "l", "small": "s"}), encoding="utf-8")
         (tmp_path / "v.mp4").write_bytes(b"v")
         done = []
         monkeypatch.setattr(matches, "online", lambda f: [])
@@ -1149,7 +1167,7 @@ class TestUpdateAll:
         new = folder / "new"
         new.mkdir(parents=True)
         (new / files.SOURCE).write_text(json.dumps({"video": str(tmp_path / "v.mp4"), "court": "c.json"}), encoding="utf-8")
-        (new / matches.PUBLISH).write_text(json.dumps({"site": str(tmp_path / "site"), "video": True, "light": "l", "av1": "a", "small": "s"}), encoding="utf-8")
+        (new / matches.PUBLISH).write_text(json.dumps({"site": str(tmp_path / "site"), "video": True, "light": "l", "small": "s"}), encoding="utf-8")
         (tmp_path / "v.mp4").write_bytes(b"v")
         done = []
 

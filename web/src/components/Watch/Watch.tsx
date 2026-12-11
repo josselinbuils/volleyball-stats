@@ -27,6 +27,8 @@ import { askVideo } from '@/components/VideoChoice';
 import { cameraAt, throughCut, zoomOn } from '@/components/Watch/helpers/zoom';
 import { useHandZoom } from '@/components/Watch/useHandZoom';
 import { useAutoHide } from '@/components/Watch/useAutoHide';
+import { useChoice } from '@/components/Watch/useChoice';
+import { copyFor, QUALITIES } from '@/components/Watch/helpers/quality';
 
 const UNZOOMED = { scale: 1, x: 0, y: 0 };
 // Whether the video shows the ball's trail, the score and the measured numbers, kept in this browser: shown unless turned off.
@@ -39,9 +41,6 @@ function savedDrawn(): boolean {
     return true;
   }
 }
-// What web.py's --av1-video takes: 1440p, 8-bit, level 5.0; a browser that cannot play it takes the H.264 copy.
-const AV1 = 'video/mp4; codecs="av01.0.12M.08"';
-const BIG = match.av1 && document.createElement('video').canPlayType(AV1) ? match.av1 : match.video;
 // Wider than this on the screen (in its pixels), the 720p copy would be stretched: the player takes the 1440p one.
 const WIDE_PX = 1600;
 // A playlist's clips loaded ahead of the one playing, one after another.
@@ -133,8 +132,8 @@ export function Watch() {
     document.addEventListener('fullscreenchange', sync);
     return () => document.removeEventListener('fullscreenchange', sync);
   }, []);
-  // The 720p copy while the player is small; the 1440p one in full screen or wide, or zoomed here (copies made before the
-  // zoom was cut in them).
+  // By itself, the 720p copy while the player is small, the 1440p one in full screen or wide; else the one picked.
+  const [quality, setQuality] = useChoice('videoQuality', QUALITIES, 'auto');
   const [wide, setWide] = useState(false);
   useEffect(() => {
     if (!(video instanceof HTMLVideoElement)) {
@@ -144,13 +143,15 @@ export function Watch() {
     observer.observe(video);
     return () => observer.disconnect();
   }, [video]);
-  // An AV1 copy the browser says it plays but cannot decode: the H.264 one takes over.
-  const [noAv1, setNoAv1] = useState(false);
-  const src = match.small && match.zoomed && !full && !wide ? match.small : noAv1 ? match.video : BIG;
-  const av1Failed = (element: HTMLVideoElement) => {
-    const failed = !!match.av1 && match.av1 !== match.video && element.getAttribute('src') === match.av1 && element.error?.code !== MediaError.MEDIA_ERR_NETWORK;
+  // A 1440p copy this device cannot play: the 720p one takes over, the only one left to pick, playing if that one was.
+  const [noBig, setNoBig] = useState(false);
+  const resumed = useRef(false);
+  const src = noBig ? match.small : copyFor(quality, match.video, match.small, !!match.zoomed, full || wide);
+  const bigFailed = (element: HTMLVideoElement, playing: boolean) => {
+    const failed = !!match.small && match.small !== match.video && element.getAttribute('src') === match.video && element.error?.code !== MediaError.MEDIA_ERR_NETWORK;
     if (failed) {
-      setNoAv1(true);
+      resumed.current = playing;
+      setNoBig(true);
     }
     return failed;
   };
@@ -204,17 +205,19 @@ export function Watch() {
     place.style.minHeight = courtFull ? `${place.offsetHeight}px` : '';
     target.appendChild(host);
   }, [courtFull, layout, host]);
-  // A copy taking over carries on where the video stands, playing if it was.
+  // A copy taking over carries on where the video stands, playing if it was, or if the one it replaces failed as it played.
   useEffect(() => {
     if (!(video instanceof HTMLVideoElement) || !src || video.getAttribute('src') === src) {
       return;
     }
     const { readyState, currentTime, paused } = video;
+    const playing = !paused || resumed.current;
+    resumed.current = false;
     video.src = src;
-    if (readyState > 0) {
+    if (readyState > 0 || playing) {
       video.preload = 'auto';
       video.currentTime = currentTime;
-      if (!paused) {
+      if (playing) {
         video.play().catch(() => {});
       }
     }
@@ -362,7 +365,7 @@ export function Watch() {
                     {drawn && video instanceof HTMLVideoElement && typeof ball === 'object' && <Overlay video={video} ball={ball} paint={paint} />}
                     <PlayCue />
                     {video instanceof HTMLVideoElement && <Loading video={video} />}
-                    {video instanceof HTMLVideoElement && <VideoError video={video} onFailed={av1Failed} />}
+                    {video instanceof HTMLVideoElement && <VideoError video={video} onFailed={bigFailed} />}
                   </div>
                   {/* Dark as the video around it, in a 16/10 box: centred beside the video, or that box in its corner. */}
                   {courtFull && (
@@ -380,7 +383,15 @@ export function Watch() {
                 {/* Full screen: over the picture's bottom, on a shade for the white to read. */}
                 <div ref={bar} className={cn(full && 'absolute inset-x-0 bottom-0 z-10', full && fade)}>
                   {full && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[calc(100%+3rem)] bg-linear-to-t from-black/75 to-transparent" />}
-                  <VideoControls over={full} drawn={drawn} onDrawn={ball === 'none' ? undefined : toggleDrawn} layout={layout} onLayout={setLayout} />
+                  <VideoControls
+                    over={full}
+                    drawn={drawn}
+                    onDrawn={ball === 'none' ? undefined : toggleDrawn}
+                    layout={layout}
+                    onLayout={setLayout}
+                    quality={quality}
+                    onQuality={match.small && !noBig ? setQuality : undefined}
+                  />
                 </div>
               </div>
             </div>

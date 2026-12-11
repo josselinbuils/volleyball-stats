@@ -76,7 +76,7 @@ def cuda(video: Path) -> bool:
 
 @functools.cache
 def nvenc(codec: str) -> bool:
-    """Whether ffmpeg encodes `codec` ("h264", "hevc", "av1") on an NVIDIA GPU here: listed is not enough, AV1 needs an RTX 40 or later."""
+    """Whether ffmpeg encodes `codec` ("h264", "hevc") on an NVIDIA GPU here: an encoder listed may not run on its card."""
     probe = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=256x256:d=0.1", "-frames:v", "1", "-c:v", f"{codec}_nvenc", "-f", "null", "-"]
     try:
         return subprocess.run(probe, capture_output=True).returncode == 0

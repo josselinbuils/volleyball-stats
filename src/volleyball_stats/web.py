@@ -1368,9 +1368,9 @@ def frames_index(path: Path) -> list[list[float]] | None:
     return None
 
 
-def write_site(data: dict, players: dict | None, video: Path | None, site: Path, copy: bool, av1: Path | None = None, ball: dict | None = None, small: Path | None = None, voice: dict | None = None, films: Path | None = None, pieces: list[list[float]] | None = None) -> None:
-    """The page, data.js, the positions' files, the touches' 3D places in ball3d.js, which the 3D view loads, the commentary's `voice` (`speech.voice_index`) and, unless `video` is None, the video, its `av1` copy the page
-    plays first where the browser can, its `small` copy it plays in a small player, its poster, a frame from the middle of the first rally, and
+def write_site(data: dict, players: dict | None, video: Path | None, site: Path, copy: bool, ball: dict | None = None, small: Path | None = None, voice: dict | None = None, films: Path | None = None, pieces: list[list[float]] | None = None) -> None:
+    """The page, data.js, the positions' files, the touches' 3D places in ball3d.js, which the 3D view loads, the commentary's `voice` (`speech.voice_index`) and, unless `video` is None, the video,
+    its `small` copy the page plays in a small player, its poster, a frame from the middle of the first rally, and
     `ball`: the ball's places and the automatic zoom's camera in video.js, which the page loads to draw on the video and
     zoom it (the source; the copies come cut by it). With `pieces` (`timeline.py`) the video plays the match shorter: the
     data, the ball and the positions on its time, `voice` already so."""
@@ -1383,11 +1383,9 @@ def write_site(data: dict, players: dict | None, video: Path | None, site: Path,
             old.unlink()
     first = data["rallies"][0] if data["rallies"] else {"start": 0, "end": 0}
     data = {**data, "video": video and video.name}
-    if video and av1:
-        data["av1"] = av1.name
     if video and small:
         data["small"] = small.name
-    index = {p.name: points for p in filter(None, (video, video and av1, video and small)) if (points := frames_index(p))}
+    index = {p.name: points for p in filter(None, (video, video and small)) if (points := frames_index(p))}
     if index:
         data["index"] = index
     middle = (first["start"] + first["end"]) / 2
@@ -1447,7 +1445,7 @@ def write_site(data: dict, players: dict | None, video: Path | None, site: Path,
     data["format"] = FORMAT
     write_data(site, data)
     # Copied with their dates: an upload skips the unchanged ones.
-    for kept in filter(None, (video, video and av1, video and small)):
+    for kept in filter(None, (video, video and small)):
         if copy:
             linked(kept, site / kept.name)
         else:
@@ -1538,7 +1536,6 @@ def build(
     light: Path | None = None,
     link: str | None = None,
     feedback: str | None = None,
-    av1: Path | None = None,
     small: Path | None = None,
     review: bool = False,
     share: jobs.Share = jobs.quiet,
@@ -1546,13 +1543,13 @@ def build(
 ) -> dict:
     """The match page in `site` with the `footage` FOOTAGE says (`club` the user's team) and the
     pictures of the `pictured` teams' players; `light` a lighter copy of `video` on its timeline for
-    the page to play with the full footage, `av1` an AV1 copy played first where the browser can, `small` a 720p one played in a small player, and `link`, on a page without footage, where the same
+    the page to play with the full footage, `small` a 720p one played in a small player, and `link`, on a page without footage, where the same
     page with it is (behind a password); `feedback` where viewers report what is wrong in a moment
     (none: they are not asked); `review` keeps the review's screens (review-app.js) beside it; `made` the match's data
-    (`computed`) when another page took it already; returns data.js's match. The share done told as it goes (`share`). ValueError for `light`, `av1` or `small` with a footage to blur (blurring
+    (`computed`) when another page took it already; returns data.js's match. The share done told as it goes (`share`). ValueError for `light` or `small` with a footage to blur (blurring
     works on the tracked video)."""
-    if (light or av1 or small) and footage != "full":
-        raise ValueError("--light-video, --av1-video and --small-video go with --footage full")
+    if (light or small) and footage != "full":
+        raise ValueError("--light-video and --small-video go with --footage full")
     # Its parts' shares of the time, measured on the second match (15 Nov): players.csv read for the samples, the rest of
     # the data, the pictures, the ball, the zoom's views, the files written.
     part = jobs.parts(share, {"rows": 3.6, "data": 3.5, "photos": 2.0 if pictures else 0.0, "ball": 1.5, "views": 1.7, "write": 4.1})
@@ -1614,7 +1611,7 @@ def build(
     # The commentary placed on the time the video plays, none of it over a cut, which fades the sound out.
     voice = voice_index(match, timeline.retimed(data, pieces), tuple(at + side * timeline.CUT_FADE_S for at in timeline.cuts(pieces) for side in (-1, 1))) if pieces else voice_index(match, data)
     # The films show every player unblurred: only beside the full footage.
-    write_site(data, players, None if blurred is None else light or footage_video(match, video, blurred), site, copy, av1, ball, small, voice, None if blurred else match / "films", pieces)
+    write_site(data, players, None if blurred is None else light or footage_video(match, video, blurred), site, copy, ball, small, voice, None if blurred else match / "films", pieces)
     part("write")(1.0)
     if not review:
         (site / "review-app.js").unlink(missing_ok=True)
@@ -1725,7 +1722,7 @@ def publish(match: Path, video: Path, court: Path, theme: str, given: dict, site
     club without one, or a court calibrated on another video."""
     path = match / "page.json"
     saved = json.loads(path.read_text(encoding="utf-8")) if path.exists() and site is None else {}
-    settings = {"footage": "none", "club": None, "pictures": False, "copy": False, "light": None, "av1": None, "small": None, "link": None, "feedback": None, **saved}
+    settings = {"footage": "none", "club": None, "pictures": False, "copy": False, "light": None, "small": None, "link": None, "feedback": None, **saved}
     settings.update({k: v for k, v in given.items() if v is not None})
     if settings["club"] is None and (settings["footage"] == "blur-opponents" or settings["pictures"]):
         raise ValueError("--footage blur-opponents and --pictures need --club 1, 2 or both")
@@ -1735,9 +1732,8 @@ def publish(match: Path, video: Path, court: Path, theme: str, given: dict, site
         path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
     pictured = ({1, 2} if settings["club"] == "both" else {settings["club"]}) if settings["pictures"] else set()
     light = Path(settings["light"]) if settings["light"] else None
-    av1 = Path(settings["av1"]) if settings["av1"] else None
     small = Path(settings["small"]) if settings["small"] else None
-    data = build(match, video, court, site or match / "site", settings["copy"], theme, settings["footage"], settings["club"], pictured, light=light, link=settings["link"], feedback=settings["feedback"], av1=av1, small=small, share=share, made=made)
+    data = build(match, video, court, site or match / "site", settings["copy"], theme, settings["footage"], settings["club"], pictured, light=light, link=settings["link"], feedback=settings["feedback"], small=small, share=share, made=made)
     return data, settings
 
 
@@ -1753,14 +1749,13 @@ def main() -> None:
     parser.add_argument("--pictures", action=argparse.BooleanOptionalAction, help="Your team's players' pictures on their cards (needs --club)")
     parser.add_argument("--copy-video", action=argparse.BooleanOptionalAction, help="Copy the video instead of symlinking it, for hosting")
     parser.add_argument("--light-video", type=Path, help="A lighter copy of --video on its timeline (e.g. 1440p) for the page to play with --footage full; the data still come from --video")
-    parser.add_argument("--av1-video", type=Path, help="An AV1 copy of --video on its timeline, 1440p 8-bit (level 5.0), that the page plays first where the browser can; the others play --light-video or --video")
     parser.add_argument("--small-video", type=Path, help="A 720p H.264 copy of --video on its timeline that the page plays while its player is small (not full screen, no zoom on the ball)")
     parser.add_argument("--feedback", help="Where viewers report what is wrong in a moment (e.g. /volleyball/feedback, the hosting's nginx keeps them); none asks nothing")
     parser.add_argument("--video-page", help="On a page without the video, a link to the same page with it, behind a password (e.g. video/)")
     parser.add_argument("--theme", default=CLUB, help=f"Club theme: {CLUB} (the app's), one of branding/NAME/brand.json ({', '.join(themes)}) or none (default: {CLUB})")
     args = parser.parse_args()
     try:
-        data, settings = publish(args.match, args.video, args.court, args.theme, {"footage": args.footage, "club": args.club, "pictures": args.pictures, "copy": args.copy_video, "light": args.light_video and str(args.light_video), "av1": args.av1_video and str(args.av1_video), "small": args.small_video and str(args.small_video), "link": args.video_page, "feedback": args.feedback}, args.out)
+        data, settings = publish(args.match, args.video, args.court, args.theme, {"footage": args.footage, "club": args.club, "pictures": args.pictures, "copy": args.copy_video, "light": args.light_video and str(args.light_video), "small": args.small_video and str(args.small_video), "link": args.video_page, "feedback": args.feedback}, args.out)
     except ValueError as error:
         parser.error(str(error))
     site = args.out or args.match / "site"

@@ -26,7 +26,7 @@ moments.
   rally before it held 3 s for it.
 - The video's bar: the timeline on its own row, as wide as the video; under it play, the time, 10 s back and forward, then
   the commentary, the sound, the options (⚙: "Vidéo augmentée", "Ralentir à chaque touche", "Rejouer
-  l'échange en boucle", each named and ticked) and full screen. "Ralentir à chaque touche" (kept in the browser) slows it to 0.5× around each touch only (`helpers/slow.ts` `SLOW_RATE`, the review's too). The video zooms by itself, always (no switch since 16 Nov: the owner's call), framing the
+  l'échange en boucle", each named and ticked; then "Qualité", where the page has the video's two copies) and full screen. "Qualité" (`helpers/quality.ts`, kept in the browser): "Auto" plays the 720p copy while the player is small and the 1440p one in full screen or over 1600 screen pixels wide, "Haute" and "Basse" always the one; a 1440p copy the device cannot play gives way to the 720p one, the choice gone. "Ralentir à chaque touche" (kept in the browser) slows it to 0.5× around each touch only (`helpers/slow.ts` `SLOW_RATE`, the review's too). The video zooms by itself, always (no switch since 16 Nov: the owner's call), framing the
   players as the review's (`framing.py`'s views: during an exchange one a second, of the players around it), widening only
   to keep the ball in, the view easing there by a spring (`framing.camera`); between rallies the whole picture, the
   server's view 3 s before the serve (`SERVE_LEAD_S`, 15 Nov; [benchmark](../benchmarks/framing/README.md)). The hosted
@@ -46,7 +46,7 @@ moments.
   (a point every 10 s, `web.frames_index`), beside the exact seconds where each copy stood: the playing copy's range
   around it ends at the lesser reading; the hidden copy's own downloads are told by growing while it stands there and
   starting, read back, at its keyframe (`seekBar.isDownload`). Against the bytes the network delivered (headless Chrome,
-  on the host and locally, 720p and AV1 copies, early and late in the match, plain play and jumps, playlists of rallies
+  on the host and locally, 720p and AV1 copies (the AV1 one made until 11 Dec), early and late in the match, plain play and jumps, playlists of rallies
   and of touches): each part within 1 s of what is loaded; loaded parts drawn late or short in 3-13% of samples, up to 5 s.
 - "Vidéo augmentée" (`Watch/Overlay.tsx`, `helpers/overlay.ts`; on unless turned off, kept in the browser) draws on the
   video what the pipeline knows, as the films show it: the ball's trail over its last 0.5 s, as long as the ball is
@@ -76,7 +76,7 @@ moments.
   without one (`Fault`, `callAt`). A canvas in the video's box, drawn by the zoom's loop for the frame
   on screen (`requestVideoFrameCallback`), so it moves with the zoom. `video.js` (`ball.js` until 16 Nov) holds the ball's place by each frame's
   real seconds (`web.ball_track`, `ball_path.frame_times`): the camera drops 5 to 10 frames a match, a frame's number then
-  runs up to 45 ms off the video, one to two balls for a fast one, and the hosted copies play 25 frames a second on the
+  runs up to 45 ms off the video, one to two balls for a fast one, and the hosted copies play 50 frames a second (25 until 11 Dec) on the
   source's timeline. A place every 0.08 s, and the frames between where a straight line would miss the ball by 0.004 of
   the picture's width, the corners at touches: on the Avia match a line between the 0.08 s places alone misses it by
   2.6 px in 4K at the median but 60 at the 99th percentile; the corners add 11% of places (`ball.js` 246 to 305 KB, 80

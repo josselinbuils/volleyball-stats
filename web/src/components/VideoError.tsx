@@ -23,9 +23,9 @@ function reload(element: HTMLVideoElement, playing: boolean) {
 }
 
 /** Over `video`, once it cannot load (a file gone, no network), says so in place of a black picture, with a retry, tried
- * once by itself; gone when another one loads. `onFailed` may take another copy instead (an AV1 one the browser cannot
- * decode): it says whether it did. */
-export function VideoError({ video, onFailed }: { video: HTMLVideoElement | RefObject<HTMLVideoElement | null> | null; onFailed?: (element: HTMLVideoElement) => boolean }) {
+ * once by itself; gone when another one loads. `onFailed`, told whether the video played, may take another copy instead
+ * (a 1440p one the device cannot decode): it says whether it did. */
+export function VideoError({ video, onFailed }: { video: HTMLVideoElement | RefObject<HTMLVideoElement | null> | null; onFailed?: (element: HTMLVideoElement, playing: boolean) => boolean }) {
   const { t } = useTranslation();
   const [failed, setFailed] = useState<HTMLVideoElement | null>(null);
   const failedRef = useRef(onFailed);
@@ -42,7 +42,7 @@ export function VideoError({ video, onFailed }: { video: HTMLVideoElement | RefO
     // An aborted load (another source set) is no failure.
     const check = () => {
       const broken = !!element.error && element.error.code !== MediaError.MEDIA_ERR_ABORTED;
-      if (broken && failedRef.current?.(element)) {
+      if (broken && failedRef.current?.(element, playing.current)) {
         return;
       }
       setFailed(broken ? element : null);
