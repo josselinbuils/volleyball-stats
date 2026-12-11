@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/Tip';
 import { Zoomable } from '@/components/Zoomable';
+import { useFullscreenElement } from '@/hooks/useFullscreen';
 import { seekLine } from '@/components/Watch/helpers/seekBar';
 import { clock } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -15,7 +16,7 @@ const SETTLE_MS = 200;
 /** The recording to watch before importing it: which team plays on which side, where the match starts and ends. It plays
  * the camera's own video, chapter after chapter, zoomed and full screen at will; a browser that cannot play it shows the
  * pictures of a slider instead. A slider, steps, and "start here" / "end here", full screen too; `at` follows a time typed in a field, the
- * kept span (`from`..`to`) shows on the slider. */
+ * kept span (`from`..`to`) shows on the slider, and its times in the buttons once full screen hides the fields. */
 export function RecordingPlayer({
   source,
   recording,
@@ -43,6 +44,8 @@ export function RecordingPlayer({
   const [muted, setMuted] = useState(true);
   const [ready, setReady] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
+  // Full screen (the player's: the only one while it shows), the fields with the start and end out of sight.
+  const full = useFullscreenElement() !== null;
   // Where to go once the chapter loaded, and whether to play on.
   const pending = useRef<number | null>(null);
 
@@ -111,12 +114,17 @@ export function RecordingPlayer({
             )}
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Button type="button" variant="outline" onClick={() => onPick('from', time)}>
-              {t('app.import.fromHere')}
-            </Button>
-            <Button type="button" variant="outline" onClick={() => onPick('to', time)}>
-              {t('app.import.toHere')}
-            </Button>
+            {(
+              [
+                ['from', from, 'fromHere'],
+                ['to', to, 'toHere'],
+              ] as const
+            ).map(([key, picked, label]) => (
+              <Button key={key} type="button" variant="outline" onClick={() => onPick(key, time)}>
+                {t(`app.import.${label}`)}
+                {full && picked !== null && <span className="text-muted-foreground tabular-nums">{clock(picked)}</span>}
+              </Button>
+            ))}
           </div>
         </>
       }
