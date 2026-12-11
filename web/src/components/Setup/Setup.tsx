@@ -8,6 +8,7 @@ import { useRunning } from '@/hooks/useRunning';
 import { ClubDialog } from '@/components/ClubDialog';
 import { Doctor, checkText } from './Doctor';
 import { FirstSteps } from './FirstSteps';
+import { FreeCards } from './FreeCards';
 import { FramingDialog } from './FramingDialog';
 import { GuideDialog } from './GuideDialog';
 import { GymsDialog } from './Gyms';
@@ -235,6 +236,7 @@ export function Setup({ first: given, onReview, reviewing }: { first?: FirstStat
       </div>
       {markError && <ErrorNote {...markError} />}
       {state && <UpdateLine learn={state.learn} onChange={refresh} />}
+      {state && <FreeCards cards={state.cards} onChange={refresh} />}
       {state && state.preparing.length > 0 && (
         <div className="grid gap-3">
           <h2 className="px-1 text-lg font-semibold">{t('app.preparing')}</h2>

@@ -1843,7 +1843,8 @@
     "cancel": "Annuler",
     "card": {
       "busy": "Ne retirez pas « {{card}} » pendant la copie.",
-      "free": "Vous pouvez retirer « {{card}} »."
+      "free": "Vous pouvez retirer « {{card}} ».",
+      "hide": "Masquer"
     },
     "state": {
       "importing": "Copie de la vidéo…",

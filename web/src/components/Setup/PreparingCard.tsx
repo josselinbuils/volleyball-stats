@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeftRight, Camera, CircleCheck, Crosshair, Play, RotateCcw, HardDriveDownload, Square, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, Camera, Crosshair, Play, RotateCcw, HardDriveDownload, Square, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { Button } from '@/components/ui/button';
@@ -113,10 +113,11 @@ export function PreparingCard({ item, onChange }: { item: Preparing; onChange: (
       ) : (
         <p className={(item.state === 'failed' && !stopped) || item.fitFailed || item.missed ? 'text-destructive' : undefined}>{status}</p>
       )}
-      {card && (
+      {/* Once free, it shows above the matches until taken out (`FreeCards`). */}
+      {card?.busy && (
         <p className="flex items-center gap-1.5 text-sm">
-          {card.busy ? <HardDriveDownload aria-hidden className="size-4 shrink-0" /> : <CircleCheck aria-hidden className="size-4 shrink-0 text-emerald-700 dark:text-emerald-400" />}
-          {t(card.busy ? 'app.card.busy' : 'app.card.free', { card: card.name })}
+          <HardDriveDownload aria-hidden className="size-4 shrink-0" />
+          {t('app.card.busy', { card: card.name })}
         </p>
       )}
       {item.state === 'failed' && (job?.why || job?.failed === 'import') && (

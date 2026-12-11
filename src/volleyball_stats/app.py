@@ -182,10 +182,11 @@ def restart_command(args: list[str]) -> list[str]:
 
 def windows_drives() -> list[tuple[str, str]]:
     """Windows' drives but C, each letter with its name (under WSL2, a card plugged in after WSL started has no /mnt/
-    folder yet): removable and local ones only, a network drive switched off would hold the list for its timeout."""
+    folder yet): removable and local ones only, a network drive switched off would hold the list for its timeout; a card
+    reader without its card (no size) is none."""
     try:
         listed = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-Command", "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-CimInstance Win32_LogicalDisk | Where-Object { $_.DriveType -in 2,3 } | ForEach-Object { $_.DeviceID + '|' + $_.VolumeName }"],
+            ["powershell.exe", "-NoProfile", "-Command", "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-CimInstance Win32_LogicalDisk | Where-Object { $_.DriveType -in 2,3 -and $_.Size } | ForEach-Object { $_.DeviceID + '|' + $_.VolumeName }"],
             capture_output=True, timeout=20, stdin=subprocess.DEVNULL, cwd="/mnt/c" if Path("/mnt/c").exists() else None,
         ).stdout.decode("utf-8", "replace")
     except (OSError, subprocess.SubprocessError):
@@ -1140,8 +1141,56 @@ def tasks(review: dict | None = None, match: str | None = None) -> list[dict]:
     return found
 
 
+# The cards and disks imports read (their name as `drive_of` gives it, a file read on it, the match): told they may be
+# taken out until they are.
+CARDS = "cards.json"
+# Windows' drives as `drive_of` names them (None before the first list), and when they were listed.
+_DRIVES: list = [0.0, None]
+_LISTING = threading.Lock()
+
+
+def list_drives() -> None:
+    try:
+        _DRIVES[:] = [time.time(), {f"{label} ({d}:)" if label else f"{d}:" for d, label in windows_drives()}]
+    finally:
+        _LISTING.release()
+
+
+def drives_in() -> set[str] | None:
+    """Windows' drives as `drive_of` names them, None until first listed: listed again aside after 15 s (PowerShell can take
+    a second, the app's state does not wait for it)."""
+    if time.time() - _DRIVES[0] > 15 and _LISTING.acquire(blocking=False):
+        threading.Thread(target=list_drives, daemon=True).start()
+    return _DRIVES[1]
+
+
+def free_cards() -> list[str]:
+    """The cards or disks an import is done with that are still in: to be told they may be taken out, until they are or the
+    owner hides it. One an import still reads is told on its match's card; one gone is forgotten."""
+    kept = files.read_json(OUTPUTS / CARDS, [])
+    if not kept:
+        return []
+    busy = {j.get("card") for j in jobs.state(OUTPUTS) if j["running"] and j["kind"] == "import" and j.get("step") in (None, "import")}
+    windows = doctor.system() in ("wsl", "windows")
+    drives = drives_in() if windows else None
+    if windows and drives is None:
+        # Kept as they were until Windows' drives are first listed.
+        return sorted({c["name"] for c in kept} - busy)
+    still = [c for c in kept if c["name"] in busy or (c["name"] in drives if windows else Path(c["source"]).exists())]
+    if still != kept:
+        files.write_text(OUTPUTS / CARDS, json.dumps(still, indent=2, ensure_ascii=False) + "\n")
+    return sorted({c["name"] for c in still} - busy)
+
+
+def card_read(name: str, source: Path, match: str) -> None:
+    """The card or disk `name` read by the import of `match` from `source`."""
+    _DRIVES[:] = [0.0, None]
+    kept = [c for c in files.read_json(OUTPUTS / CARDS, []) if c["name"] != name]
+    files.write_text(OUTPUTS / CARDS, json.dumps([*kept, {"name": name, "source": str(source), "match": match}], indent=2, ensure_ascii=False) + "\n")
+
+
 def state(listed: list[dict]) -> dict:
-    return {"preparing": preparing(listed), "models": models_state(), "backup": server.warning(OUTPUTS), "learn": learn_state(listed), "first": first_steps.state(OUTPUTS, listed)}
+    return {"preparing": preparing(listed), "cards": free_cards(), "models": models_state(), "backup": server.warning(OUTPUTS), "learn": learn_state(listed), "first": first_steps.state(OUTPUTS, listed)}
 
 
 def handle(
@@ -1272,6 +1321,9 @@ def handle(
         if route == "first":
             first_steps.mark(OUTPUTS, str(body.get("seen")), body.get("value", True) is not False)
             return reply(first_steps.state(OUTPUTS, listed()))
+        if route == "card/hide":
+            files.write_text(OUTPUTS / CARDS, json.dumps([c for c in files.read_json(OUTPUTS / CARDS, []) if c["name"] != str(body["name"])], indent=2, ensure_ascii=False) + "\n")
+            return reply({"cards": free_cards()})
         if route == "mount":
             return reply({"path": str(mount(str(body["drive"])))})
         if route == "pick":
@@ -1282,6 +1334,8 @@ def handle(
             name, day, steps, total = import_steps(body)
             source = paths_of(body["source"])
             card = drive_of(source[0] if isinstance(source, list) else source)
+            if card:
+                card_read(card, source[0] if isinstance(source, list) else source, name)
             jobs.start(OUTPUTS, name, "import", steps, total=total, **({"card": card} if card else {}), teams=[{"name": t["name"].strip(), "colour": t.get("colour")} for t in body["teams"]], date=day)
             return reply({"match": name})
         if route == "court/auto":

@@ -83,7 +83,7 @@ export interface Preparing {
   seconds?: number | null;
   slow?: boolean;
   laptop?: boolean;
-  /** The card or disk the video was imported from, `busy` while the copy still reads it. */
+  /** The card or disk the video was imported from, `busy` while the copy still reads it (then told by `FreeCards`). */
   card?: { name: string; busy: boolean };
   /** A stopped analysis: the share of its tracking kept, from which it starts again (0 for none); `seconds` then for the rest. */
   resume?: number;
@@ -91,6 +91,8 @@ export interface Preparing {
 
 export interface AppState {
   preparing: Preparing[];
+  /** The cards and disks an import is done with, still in: free to take out. */
+  cards: string[];
   models: Job | null;
   /** What is wrong with the copies on the server (server.warning), null when they are fine. */
   backup: { kind: 'off' | 'failed' | 'old' | 'differ'; error?: string; at?: string | null; problems?: string[] } | null;
