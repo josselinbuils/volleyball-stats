@@ -44,7 +44,7 @@ export function Pictures({
   onAllMarked?: (noPlayer: boolean) => void;
   onGone?: (gone: 'other' | 'noPlayer' | null) => void;
   onUnsaid?: (count: number) => void;
-  onError: () => void;
+  onError: (thrown: unknown) => void;
   ref?: Ref<Discard>;
 }) {
   const { t } = useTranslation();
@@ -84,9 +84,9 @@ export function Pictures({
       if (now) {
         onAllMarked?.([...next.values()].every((who) => who === 'not_player'));
       }
-    } catch {
+    } catch (thrown) {
       back();
-      onError();
+      onError(thrown);
     }
   };
   // `act` says what the click did, for the measures (`review_time.py`).

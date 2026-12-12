@@ -84,7 +84,7 @@ export function Names({
   onFilm: (name: string) => void;
   onNamed: (saved: Map<string, Given>) => void;
   onSaved: (saved: Saved) => void;
-  onError: () => void;
+  onError: (thrown: unknown) => void;
 }) {
   const { t } = useTranslation();
   const [saved, setSaved] = useState<Map<string, Given>>(() => new Map(players.map((p) => [keyOf(p), { name: p.name ?? '', jersey: p.jersey === null ? '' : String(p.jersey) }])));
@@ -184,8 +184,8 @@ export function Names({
       setSaved(next);
       onNamed(next);
       onSaved(result);
-    } catch {
-      onError();
+    } catch (thrown) {
+      onError(thrown);
     } finally {
       if (sending.current.get(key) === said) {
         sending.current.delete(key);
@@ -310,7 +310,7 @@ function NameCard({
   players: Named[];
   nameOf: (team: Group, identity: number) => string | null;
   onSaved: (saved: Saved) => void;
-  onError: () => void;
+  onError: (thrown: unknown) => void;
   /** The card's picture is out of date: the new one is being made. */
   stalePhoto: boolean;
   /** How many of its pictures are marked as someone else without saying who. */

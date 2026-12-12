@@ -7,7 +7,7 @@ import { post } from '@/lib/review';
 import { Tip } from '@/components/Tip';
 
 /** A team's name and colour, saved to teams.json; the pages are rebuilt with them, then reloaded. */
-export function TeamEditor({ g, onError }: { g: Group; onError: () => void }) {
+export function TeamEditor({ g, onError }: { g: Group; onError: (thrown: unknown) => void }) {
   const { t } = useTranslation();
   const team = teams?.[g - 1];
   const [name, setName] = useState(team?.name ?? '');
@@ -27,9 +27,9 @@ export function TeamEditor({ g, onError }: { g: Group; onError: () => void }) {
       } else {
         location.reload();
       }
-    } catch {
+    } catch (thrown) {
       setSaving(false);
-      onError();
+      onError(thrown);
     }
   };
 

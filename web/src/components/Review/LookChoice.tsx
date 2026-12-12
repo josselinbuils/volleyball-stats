@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 
 /** The player's 3D figure, a man's or a woman's, and their hair colour over the one guessed, or bald: each saved at once by their
  * name (their next matches take it too), the page's figure following. */
-export function LookChoice({ player, onError }: { player: Named; onError: () => void }) {
+export function LookChoice({ player, onError }: { player: Named; onError: (thrown: unknown) => void }) {
   const { t } = useTranslation();
   const person = Object.values(match.people).find((x) => x.team === player.team && x.number === player.identity);
   // Without a look, the figure's own: a man's, short black hair (scene.ts).
@@ -25,9 +25,9 @@ export function LookChoice({ player, onError }: { player: Named; onError: () => 
     try {
       await post('look', { team: player.team, identity: player.identity, field, value });
       person.look = { ...person.look, [field]: value };
-    } catch {
+    } catch (thrown) {
       setLook(before);
-      onError();
+      onError(thrown);
     } finally {
       setSaving(null);
     }

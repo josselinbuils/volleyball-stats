@@ -11,7 +11,21 @@ import { post, review, type Named } from '@/lib/review';
  * swaps it in place (`onPicked`), its look following, else rebuilds the pages and the review reloads. While `stale` (an apply came
  * since), the picture shows as out of date, or a placeholder for none, and none can be picked. `info` and `actions` (buttons)
  * go beside the picture, before its own button. */
-export function PhotoPicker({ player, stale, info, actions, onPicked, onError }: { player: Named; stale: boolean; info?: ReactNode; actions?: ReactNode; onPicked: () => void; onError: () => void }) {
+export function PhotoPicker({
+  player,
+  stale,
+  info,
+  actions,
+  onPicked,
+  onError,
+}: {
+  player: Named;
+  stale: boolean;
+  info?: ReactNode;
+  actions?: ReactNode;
+  onPicked: () => void;
+  onError: (thrown: unknown) => void;
+}) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -37,9 +51,9 @@ export function PhotoPicker({ player, stale, info, actions, onPicked, onError }:
       setOpen(false);
       setSaving(false);
       onPicked();
-    } catch {
+    } catch (thrown) {
       setSaving(false);
-      onError();
+      onError(thrown);
     }
   };
 

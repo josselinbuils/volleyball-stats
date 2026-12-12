@@ -74,13 +74,8 @@ import { covered, keyName, typing } from '@/lib/keys';
 import { cn } from '@/lib/utils';
 
 /** One answer per key: X not a player, C cut, S don't know. */
-const KEYS: Record<string, string> = { x: 'not_player', c: 'cut', s: 'skip' };
 const NOTICE_MS = 4000;
 const ELSEWHERE_EVERY_MS = 60_000;
-const MERGE_KEYS: Record<string, string> = { '1': 'same', '2': 'different', s: 'skip' };
-const TOUCH_KEYS: Record<string, string> = { '1': 'proposed', x: 'nobody', p: 'not_play', s: 'skip' };
-const RALLY_KEYS: Record<string, string> = { '1': 'rally', p: 'not_play', s: 'skip' };
-const REPORT_KEYS: Record<string, string> = { s: 'skip' };
 type Tab = 'questions' | 'names' | 'match' | 'rules';
 // The tab survives the reload that applies the answers.
 /** The page's rallies, by the key the review checks them by. */
@@ -502,16 +497,44 @@ export function Review({
     }
   };
 
+  // The answers' buttons, first to last: the keys 1, 2, 3… answer them.
+  const skip = { icon: <HelpCircle aria-hidden />, label: t('review.skip'), choice: 'skip' };
+  const notPlay = { icon: <CirclePause aria-hidden />, label: t('review.notPlay'), choice: 'not_play' };
+  const choices: { icon: React.ReactNode; label: string; choice: string }[] = !question
+    ? []
+    : question.kind === 'rally'
+      ? [{ icon: <Check aria-hidden />, label: t('review.isRally'), choice: 'rally' }, notPlay, skip]
+      : question.kind === 'touch'
+        ? [
+            ...(question.proposed != null
+              ? [
+                  {
+                    icon: <Check aria-hidden />,
+                    label: t('review.touchProposed', { name: nameOf(question.team, question.proposed) ?? t('player', { n: question.proposed }) }),
+                    choice: `player:${question.team}:${question.proposed}`,
+                  },
+                ]
+              : []),
+            { icon: <CircleOff aria-hidden />, label: t(question.reason === 'ace' ? 'review.aceNobody' : 'review.nobody'), choice: 'nobody' },
+            notPlay,
+            skip,
+          ]
+        : question.kind === 'piece'
+          ? [{ icon: <UserX aria-hidden />, label: t('review.notPlayer'), choice: 'not_player' }, { icon: <Scissors aria-hidden />, label: t('review.cut'), choice: 'cut' }, skip]
+          : [{ icon: <Check aria-hidden />, label: t('review.same'), choice: 'same' }, { icon: <Users aria-hidden />, label: t('review.different'), choice: 'different' }, skip];
   useKeydown((event) => {
     // A dialog over the question (which copy, a confirmation) takes the keys: none answers behind it. A key held answers once.
-    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || !question || busy || conflict || tab !== 'questions' || typing(event.target) || covered()) {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || !question || busy || conflict || tab !== 'questions' || covered()) {
       return;
     }
-    const key = { piece: KEYS, merge: MERGE_KEYS, touch: TOUCH_KEYS, rally: RALLY_KEYS, report: REPORT_KEYS }[question.kind][keyName(event)];
-    const choice = key === 'proposed' ? question.proposed != null && `player:${question.team}:${question.proposed}` : key;
-    if (choice) {
+    // The question's player field has the focus from the start: its keys are its own once something is typed there.
+    if (typing(event.target) && !(event.target as HTMLElement).matches('[data-answers] input:placeholder-shown')) {
+      return;
+    }
+    const picked = choices[Number(keyName(event)) - 1];
+    if (picked) {
       event.preventDefault();
-      void answer(choice);
+      void answer(picked.choice);
     }
   });
 
@@ -552,7 +575,7 @@ export function Review({
   const first = useWhoFirst(question);
   // Above the video, or in full screen atop the answers.
   const who = question && (question.kind === 'piece' || question.kind === 'touch') && (
-    <label className={cn('grid gap-1 text-sm font-medium', !full && 'max-w-md')}>
+    <label data-answers className={cn('grid gap-1 text-sm font-medium', !full && 'max-w-md')}>
       {t('review.whoIs')}
       <PlayerSelect
         key={question.id}
@@ -583,53 +606,14 @@ export function Review({
   const answerRow = cn('flex flex-wrap gap-2 *:grow', stacked && 'lg:grid lg:grid-cols-1');
   // The answers' buttons.
   const answers = question && (
-    <>
-      {question.kind === 'rally' ? (
-        <div className={answerRow}>
-          <AnswerButton icon={<Check aria-hidden />} label={t('review.isRally')} hint="1" choice={'rally'} answering={answering} onAnswer={(c) => void answer(c)} />
-          <AnswerButton icon={<CirclePause aria-hidden />} label={t('review.notPlay')} hint="P" choice={'not_play'} answering={answering} onAnswer={(c) => void answer(c)} />
-          <AnswerButton icon={<HelpCircle aria-hidden />} label={t('review.skip')} hint="S" choice={'skip'} answering={answering} onAnswer={(c) => void answer(c)} />
-        </div>
-      ) : question.kind === 'touch' ? (
-        <div className={answerRow}>
-          {question.proposed != null && (
-            <AnswerButton
-              icon={<Check aria-hidden />}
-              label={t('review.touchProposed', { name: nameOf(question.team, question.proposed) ?? t('player', { n: question.proposed }) })}
-              hint="1"
-              choice={`player:${question.team}:${question.proposed}`}
-              answering={answering}
-              onAnswer={(c) => void answer(c)}
-            />
-          )}
-          <AnswerButton
-            icon={<CircleOff aria-hidden />}
-            label={t(question.reason === 'ace' ? 'review.aceNobody' : 'review.nobody')}
-            hint="X"
-            choice={'nobody'}
-            answering={answering}
-            onAnswer={(c) => void answer(c)}
-          />
-          <AnswerButton icon={<CirclePause aria-hidden />} label={t('review.notPlay')} hint="P" choice={'not_play'} answering={answering} onAnswer={(c) => void answer(c)} />
-          <AnswerButton icon={<HelpCircle aria-hidden />} label={t('review.skip')} hint="S" choice={'skip'} answering={answering} onAnswer={(c) => void answer(c)} />
-        </div>
-      ) : question.kind === 'piece' ? (
-        <div className="grid gap-3">
-          <div className={answerRow}>
-            <AnswerButton icon={<UserX aria-hidden />} label={t('review.notPlayer')} hint="X" choice={'not_player'} answering={answering} onAnswer={(c) => void answer(c)} />
-            <AnswerButton icon={<Scissors aria-hidden />} label={t('review.cut')} hint="C" choice={'cut'} answering={answering} onAnswer={(c) => void answer(c)} />
-            <AnswerButton icon={<HelpCircle aria-hidden />} label={t('review.skip')} hint="S" choice={'skip'} answering={answering} onAnswer={(c) => void answer(c)} />
-          </div>
-          <p className="m-0 text-[13px] text-muted-foreground">{t('review.cutNote')}</p>
-        </div>
-      ) : (
-        <div className={answerRow}>
-          <AnswerButton icon={<Check aria-hidden />} label={t('review.same')} hint="1" choice={'same'} answering={answering} onAnswer={(c) => void answer(c)} />
-          <AnswerButton icon={<Users aria-hidden />} label={t('review.different')} hint="2" choice={'different'} answering={answering} onAnswer={(c) => void answer(c)} />
-          <AnswerButton icon={<HelpCircle aria-hidden />} label={t('review.skip')} hint="S" choice={'skip'} answering={answering} onAnswer={(c) => void answer(c)} />
-        </div>
-      )}
-    </>
+    <div className="grid gap-3">
+      <div className={answerRow}>
+        {choices.map((c, k) => (
+          <AnswerButton key={c.choice} {...c} hint={String(k + 1)} answering={answering} onAnswer={(choice) => void answer(choice)} />
+        ))}
+      </div>
+      {question.kind === 'piece' && <p className="m-0 text-[13px] text-muted-foreground">{t('review.cutNote')}</p>}
+    </div>
   );
   // A merge's two players' pictures.
   const pictures =
@@ -637,7 +621,15 @@ export function Review({
       <>
         {question.choices.map((c) => (
           <div key={c.identity} className="grid gap-2 rounded-lg border bg-card p-3">
-            <Pictures crops={c.crops} pieces={c.pieces} owner={{ team: question.team, identity: c.identity }} players={current} nameOf={nameOf} onSaved={onSaved} onError={() => setError(true)} />
+            <Pictures
+              crops={c.crops}
+              pieces={c.pieces}
+              owner={{ team: question.team, identity: c.identity }}
+              players={current}
+              nameOf={nameOf}
+              onSaved={onSaved}
+              onError={(thrown) => setError(why(thrown))}
+            />
             <p className="m-0 text-sm font-medium">{nameOf(question.team, c.identity) ?? t('player', { n: c.identity })}</p>
           </div>
         ))}
@@ -873,7 +865,7 @@ export function Review({
             onFilm={(name) => void reload('film', { name })}
             onNamed={setGiven}
             onSaved={onSaved}
-            onError={() => setError(true)}
+            onError={(thrown) => setError(why(thrown))}
           />
         ) : tab === 'match' ? (
           <MatchTab
@@ -989,8 +981,10 @@ function AnswerButton({
         {answering === choice ? <LoaderCircle aria-hidden className="animate-spin" /> : icon}
         {label}
       </span>
-      {/* Hidden while a field holds the focus: the key would be typed there. */}
-      <kbd className="rounded border px-1.5 text-xs text-muted-foreground [body:has(:is(input:not([type=checkbox],[type=radio]),textarea,select):focus)_&]:invisible">{hint}</kbd>
+      {/* Hidden while a key would be typed in a field: not the question's own one, still empty. */}
+      <kbd className="rounded border px-1.5 text-xs text-muted-foreground max-sm:hidden pointer-coarse:hidden [body:has(:is(input:not([type=checkbox],[type=radio],[data-answers]_*:placeholder-shown),textarea,select):focus)_&]:invisible">
+        {hint}
+      </kbd>
     </Button>
   );
 }

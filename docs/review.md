@@ -152,6 +152,8 @@ here changes there too.
   phone, seen before answering).
   In full screen, the column's head counts the questions left and undoes the last answer.
   The question is repeated over the video, in the Match tab's caption (dragged elsewhere, it stays there in both tabs).
+  The keys 1, 2, 3… answer the buttons, first to last, in the player field too until something is typed there (a jersey
+  number is searched with `#` first).
 - Every player field and list of the review ranks the same way: a whole number typed lists first the card with that
   number and the jersey with it ("2": Joueur 2, #2, before 12); arrows scroll the list and Enter takes the one they reach.
   A piece question's "C'est…" field lists the players looking most like the piece first with their chance
