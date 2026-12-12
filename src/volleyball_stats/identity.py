@@ -528,11 +528,11 @@ class Refs:
 def not_players(segments: list[Segment], refs: Refs, answers: dict, names: list[tuple[dict, str]]) -> set[int]:
     """The segments the "not_player" answers drop: each one's, and (`WHOLE_TRACK`) the rest of its track between the
     owner's cuts, but those an answer ties to a player (a group of "same", a "team", a name, a picture left unmarked on a
-    card). A referee's track came back as a card after each apply, its pictures marked one by one (Gradignan, 9 Dec: 25 of
+    card), and likewise the other pieces of a card discarded whole ("card": True). A referee's track came back as a card after each apply, its pictures marked one by one (Gradignan, 9 Dec: 25 of
     41 pictures said no player on 3 tracks)."""
-    said = {k for ref in answers.get("not_player", []) for k in refs(ref)}
-    if not WHOLE_TRACK:
-        return said
+    said = {k for ref in answers.get("not_player", []) if not ref.get("card") for k in refs(ref)}
+    # The other pieces of a card discarded whole: each alone, not its track.
+    card = {k for ref in answers.get("not_player", []) if ref.get("card") for k in refs(ref)}
     # A piece a named player's card held last run stays theirs: a track often switches from one person to another.
     named = {refs.before[k] for ks in name_pins(segments, names, refs.before).values() for k in ks if refs.before[k] is not None}
     tied = [ref for group_ in answers.get("same", []) for ref in group_] + list(answers.get("team", [])) + [ref for ref, _ in names]
@@ -543,7 +543,8 @@ def not_players(segments: list[Segment], refs: Refs, answers: dict, names: list[
         cuts.setdefault(c["track"], []).append(c["frame"])
     span = lambda s: sum(f <= s.start for f in cuts.get(s.track, ()))  # noqa: E731
     gone = {(segments[k].track, span(segments[k])) for k in said}
-    return said | {k for k, s in enumerate(segments) if (s.track, span(s)) in gone and k not in kept and refs.before[k] not in named}
+    also = card | {k for k, s in enumerate(segments) if WHOLE_TRACK and (s.track, span(s)) in gone}
+    return said | {k for k in also if k not in kept and refs.before[k] not in named}
 
 
 class Previous:

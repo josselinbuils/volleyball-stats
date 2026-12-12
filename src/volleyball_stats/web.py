@@ -23,6 +23,7 @@ import argparse
 import base64
 from copy import deepcopy
 import csv
+import functools
 import hashlib
 import html
 import json
@@ -1368,6 +1369,22 @@ def frames_index(path: Path) -> list[list[float]] | None:
     return None
 
 
+@functools.cache
+def built(template: Path) -> dict[str, tuple[bytes, int]]:
+    """The files of a page's build, `template`, with their dates, read once: a build made while the app runs waits for its
+    restart, its server's code and its page's always the same version's."""
+    return {p.relative_to(template).as_posix(): (p.read_bytes(), p.stat().st_mtime_ns) for p in template.rglob("*") if p.is_file()}
+
+
+def lay(template: Path, folder: Path) -> None:
+    """`template`'s files (`built`) in `folder`, over those there."""
+    for name, (content, date) in built(template).items():
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+        os.utime(path, ns=(date, date))
+
+
 def write_site(data: dict, players: dict | None, video: Path | None, site: Path, copy: bool, ball: dict | None = None, small: Path | None = None, voice: dict | None = None, films: Path | None = None, pieces: list[list[float]] | None = None) -> None:
     """The page, data.js, the positions' files, the touches' 3D places in ball3d.js, which the 3D view loads, the commentary's `voice` (`speech.voice_index`) and, unless `video` is None, the video,
     its `small` copy the page plays in a small player, its poster, a frame from the middle of the first rally, and
@@ -1376,7 +1393,7 @@ def write_site(data: dict, players: dict | None, video: Path | None, site: Path,
     data, the ball and the positions on its time, `voice` already so."""
     site.mkdir(parents=True, exist_ok=True)
     shutil.rmtree(site / "assets", ignore_errors=True)
-    shutil.copytree(TEMPLATE, site, dirs_exist_ok=True)
+    lay(TEMPLATE, site)
     # A previous build's footage goes, whatever the case of its name: the page may now hold none.
     for old in site.iterdir():
         if old.name == "poster.webp" or old.suffix.lower() in VIDEOS:
@@ -1474,7 +1491,7 @@ def write_data(site: Path, data: dict) -> None:
     # Its date kept when it stays: an upload skips it.
     if not (site / "data.js").exists() or (site / "data.js").read_text(encoding="utf-8") != text:
         (site / "data.js").write_text(text, encoding="utf-8")
-    page = (TEMPLATE / "index.html").read_text(encoding="utf-8").replace('src="data.js"', f'src="data.js?v={data["v"]}"')
+    page = built(TEMPLATE)["index.html"][0].decode("utf-8").replace('src="data.js"', f'src="data.js?v={data["v"]}"')
     if data.get("videoPage"):
         # Its head goes there before anything shows when the browser holds the videos' key.
         page = page.replace("<html ", f'<html data-video-page="{html.escape(data["videoPage"])}" ', 1)
@@ -1496,7 +1513,7 @@ def renew_code(site: Path) -> None:
     data = page_data(site)
     data.pop("v", None)
     shutil.rmtree(site / "assets", ignore_errors=True)
-    shutil.copytree(TEMPLATE, site, dirs_exist_ok=True)
+    lay(TEMPLATE, site)
     write_data(site, data)
     (site / "review-app.js").unlink(missing_ok=True)
 

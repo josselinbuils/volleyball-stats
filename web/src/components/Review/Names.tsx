@@ -1,15 +1,14 @@
 import { filmKey } from '@/lib/films';
 import { useEffect, useRef, useState } from 'react';
-import { Check, Clapperboard, Sparkles, UserX } from 'lucide-react';
+import { Check, Clapperboard, Sparkles, Undo2, UserX } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Swatch } from '@/components/Swatch';
 import { clock } from '@/lib/format';
 import { GROUPS, groupName, hasTeams, teamColor, teamRing, type Group } from '@/lib/match';
 import { allMarked, post, type Named, type Saved, type Suggestion } from '@/lib/review';
-import { Pictures } from '@/components/Review/Pictures';
+import { Pictures, type Discard } from '@/components/Review/Pictures';
 import { More } from '@/components/Review/More';
 import { PhotoPicker } from '@/components/Review/PhotoPicker';
 import { LookChoice } from '@/components/Review/LookChoice';
@@ -48,8 +47,8 @@ function focusCard(from: Element | null, step: number) {
   }
 }
 
-/** The players of both teams to name, those without a name when the page loaded first, then longest
- * on court first, each unnamed one showing the name proposed, given by the next apply unless changed (`decided`: the
+/** The players of both teams to name, those without a name when the tab opened first, then longest
+ * on court first (a card keeps its place once named), each unnamed one showing the name proposed, given by the next apply unless changed (`decided`: the
  * cards whose name was edited or saved since the page came, `onDecided` told of each); each name is saved as it is typed,
  * `onNamed` given the names and numbers saved by `team:identity`, `onSaved` what the server tells
  * after each name or picture saved. A player whose film is out of date (`staleFilms`, by key: `filmKey`) can
@@ -96,6 +95,7 @@ export function Names({
         ]),
       ),
   );
+  const [order] = useState(() => new Map(unnamedFirst(players).map((p, k) => [keyOf(p), k])));
   // The names removed in this session, by `team:name`.
   const [absent, setAbsent] = useState<Set<string>>(() => new Set());
   // The keyboard: arrows (or J/K) between cards and pictures, Space marks a picture, N names.
@@ -189,31 +189,26 @@ export function Names({
     <div className="grid gap-6">
       {photos.error && <ErrorNote {...explain(t, photos.error, 'review.photosFailed')} />}
       {GROUPS.map((g) => {
-        const mine = unnamedFirst(players.filter((p) => p.team === g));
+        const mine = players.filter((p) => p.team === g).sort((a, b) => order.get(keyOf(a))! - order.get(keyOf(b))!);
+        // A card whose pictures are all someone else's needs no name, and holds none.
+        const toName = mine.filter((p) => !allMarked(p));
         if (!mine.length) {
           return null;
         }
         // A name proposed counts: the next apply gives it.
-        const count = mine.filter((p) => saved.get(keyOf(p))?.name.trim() || proposed(p, saved.get(keyOf(p))!, given.get(keyOf(p))!)).length;
-        // A card whose pictures are all someone else's needs no name.
-        const total = mine.filter((p) => !allMarked(p)).length;
+        const count = toName.filter((p) => saved.get(keyOf(p))?.name.trim() || proposed(p, saved.get(keyOf(p))!, given.get(keyOf(p))!)).length;
+        const total = toName.length;
         return (
-          <section key={g} className="grid gap-3">
-            {hasTeams ? (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
-                <h2 className="sr-only">{groupName(t, g)}</h2>
-                <TeamEditor g={g} onError={onError} />
-                <span className="text-sm text-muted-foreground">{t('review.namedCount', { count, total })}</span>
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1">
-                <h2 className="flex items-center gap-x-2 text-lg font-semibold">
-                  <Swatch color={teamColor(g)} ring={teamRing(g)} />
-                  {groupName(t, g)}
-                </h2>
-                <span className="text-sm text-muted-foreground">{t('review.namedCount', { count, total })}</span>
-              </div>
-            )}
+          <section key={g} className="grid gap-3 not-first:mt-8">
+            {/* A band in the team's colour: where one team ends and the next starts shows while scrolling. */}
+            <div
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-3 py-2.5"
+              style={{ background: teamColor(g), color: `var(--team${g}-text)`, boxShadow: `inset 0 0 0 1.5px ${teamRing(g)}` }}
+            >
+              <h2 className={cn('text-lg font-semibold', hasTeams && 'sr-only')}>{groupName(t, g)}</h2>
+              {hasTeams && <TeamEditor g={g} onError={onError} />}
+              <span className="text-sm">{t('review.namedCount', { count, total })}</span>
+            </div>
             <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
               {mine.map((p) => (
                 <NameCard
@@ -224,9 +219,10 @@ export function Names({
                   roster={offered(g)}
                   otherTeam={groupName(t, (3 - g) as Group)}
                   saved={saved.get(keyOf(p))!}
+                  untouched={!decided.has(keyOf(p))}
                   film={((key) => (key ? () => onFilm(key) : undefined))(filmKey(staleFilms, saved.get(keyOf(p))!.name.trim(), p.team))}
                   busy={busy}
-                  others={mine.filter((o) => o !== p).map((o) => ({ identity: o.identity, name: fold(given.get(keyOf(o))!.name), jersey: given.get(keyOf(o))!.jersey }))}
+                  others={toName.filter((o) => o !== p).map((o) => ({ identity: o.identity, name: fold(given.get(keyOf(o))!.name), jersey: given.get(keyOf(o))!.jersey }))}
                   absent={[...absent].flatMap((a) => (a.startsWith(`${g}:`) ? [a.slice(2)] : []))}
                   onEdit={(value) => edit(p, value)}
                   onSave={(value) => save(p, value)}
@@ -252,6 +248,7 @@ function NameCard({
   roster,
   otherTeam,
   saved,
+  untouched,
   film,
   busy,
   others,
@@ -270,6 +267,8 @@ function NameCard({
   roster: (Suggestion & { other: boolean })[];
   otherTeam: string;
   saved: Given;
+  /** Its name neither edited nor saved since the page came. */
+  untouched: boolean;
   /** Makes the player's film, out of date. */
   film?: () => void;
   busy: boolean;
@@ -302,8 +301,17 @@ function NameCard({
   const [making, setMaking] = useState(false);
   // A picture picked: the look guessed from it shown.
   const [picked, setPicked] = useState(0);
-  // Every picture someone else's: the card stands for no one, its name and the rest of it gone.
-  const [gone, setGone] = useState(false);
+  // Every picture someone else's, or no player's: the card stands for no one, its name and the rest of it gone.
+  const [gone, setGone] = useState<'other' | 'noPlayer' | null>(null);
+  const pictures = useRef<Discard>(null);
+  // The name a discard took off, given back by its undo.
+  const [takenOff, setTakenOff] = useState<Given | null>(null);
+  // The field left without an edit saves nothing: the name proposed stays proposed.
+  const leave = (next: Given) => {
+    if (!(proposal && untouched)) {
+      void onSave(next);
+    }
+  };
   const meta = (
     <p className="m-0 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
       <span className={cn('font-medium text-foreground', gone && 'line-through')}>{numberOf(t, p.identity, value.jersey)}</span>
@@ -315,7 +323,7 @@ function NameCard({
           {t('review.saved')}
         </span>
       )}
-      {proposal && (
+      {proposal && !gone && (
         <span className="ml-auto inline-flex items-center gap-1">
           <Sparkles aria-hidden className="size-3.5" />
           {t('review.proposed')}
@@ -338,10 +346,11 @@ function NameCard({
       {gone && (
         <p role="status" className="m-0 flex items-center gap-2 text-sm font-medium text-destructive">
           <UserX aria-hidden className="size-4 shrink-0" />
-          {t('review.gone')}
+          {t(gone === 'noPlayer' ? 'review.goneNoPlayer' : 'review.gone')}
         </p>
       )}
       <Pictures
+        ref={pictures}
         crops={p.crops}
         pieces={p.pieces}
         owner={p}
@@ -350,8 +359,10 @@ function NameCard({
         hinted
         onSaved={onSaved}
         // Every picture someone else's: the name given or proposed is not this player's, nor offered again in the match.
-        onAllMarked={() => {
-          if (value.name.trim()) {
+        // No player's: the name proposed says nothing of the match's players, only a name given leaves the card.
+        onAllMarked={(noPlayer) => {
+          if (value.name.trim() && !(noPlayer && proposal)) {
+            setTakenOff(noPlayer ? value : null);
             const next = { name: '', jersey: '' };
             onEdit(next);
             void onSave(next);
@@ -363,7 +374,27 @@ function NameCard({
       {gone ? (
         <div className="grid gap-2">
           {meta}
-          <div className="flex">{more}</div>
+          <div className="flex flex-wrap gap-2">
+            {more}
+            {gone === 'noPlayer' && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="bg-card"
+                onClick={() => {
+                  pictures.current?.restore();
+                  if (takenOff) {
+                    onEdit(takenOff);
+                    void onSave(takenOff);
+                    setTakenOff(null);
+                  }
+                }}
+              >
+                <Undo2 aria-hidden />
+                {t('review.restore')}
+              </Button>
+            )}
+          </div>
         </div>
       ) : (
         <PhotoPicker
@@ -373,6 +404,10 @@ function NameCard({
           actions={
             <>
               {more}
+              <Button variant="outline" size="sm" className="bg-card" onClick={() => pictures.current?.discard()}>
+                <UserX aria-hidden />
+                {t('review.discard')}
+              </Button>
               {film && (
                 <Button
                   variant="outline"
@@ -421,7 +456,7 @@ function NameCard({
                   if (next.jersey !== value.jersey) {
                     onEdit(next);
                   }
-                  void onSave(next);
+                  leave(next);
                 }}
               />
             </label>
@@ -435,7 +470,7 @@ function NameCard({
                 autoComplete="off"
                 value={value.jersey}
                 onChange={(event) => onEdit({ ...value, jersey: event.target.value.replace(/\D/g, '') })}
-                onBlur={() => void onSave(value)}
+                onBlur={() => leave(value)}
               />
             </label>
           </form>

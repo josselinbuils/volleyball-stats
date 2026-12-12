@@ -189,6 +189,9 @@ answers naming a player scored by the identity alone:
 | the whole track | 261 | 32 | 62 | 1107 | 121 | 255 |
 | the whole track, named cards kept (kept) | 264 | 33 | 58 | 1136 | 126 | 220 |
 
+A whole card said no player (12 Dec): all its pieces are dropped, each alone, not their whole tracks. Gradignan 2 of 7 Dec
+rerun with its one such card (8 pictures, 122 pieces): the same 372 of 416 named players right and the same 164 corrections.
+
 A track often switches people: without the guard 10 and 22 min of named players' time went with it.
 
 ## Failures

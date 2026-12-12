@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { UserX, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import type { Group } from '@/lib/match';
@@ -7,10 +7,17 @@ import { likeliest, marked, pieceKey, post, type Named, type Piece, type Saved }
 import { PlayerSelect } from '@/components/Review/PlayerSelect';
 import { Tip } from '@/components/Tip';
 
+/** Every picture of a card said to be no player, or its marks as they were before. */
+export interface Discard {
+  discard: () => void;
+  restore: () => void;
+}
+
 /** The pictures of `owner`, an identity; clicking one marks it as someone else than the others, and
  * a list under it says who, among `players` (`nameOf` their names). Saved at once and applied with
- * the answers; `onSaved` gets what the server tells after saving, `onAllMarked` once every picture is marked, `onGone`
- * whether every one is, at each click. `hinted`: what a click does is said above them. */
+ * the answers; `onSaved` gets what the server tells after saving, `onAllMarked` once every picture is marked (`noPlayer`: all
+ * said to be no player), `onGone` what they say then ('other': someone else's, 'noPlayer'), null while one is left, at
+ * each click. `hinted`: what a click does is said above them. `ref`: marks them all at once. */
 export function Pictures({
   crops,
   pieces,
@@ -22,6 +29,7 @@ export function Pictures({
   onAllMarked,
   onGone,
   onError,
+  ref,
 }: {
   crops: string[];
   pieces: Piece[];
@@ -30,9 +38,10 @@ export function Pictures({
   nameOf: (team: Group, identity: number) => string | null;
   hinted?: boolean;
   onSaved: (saved: Saved) => void;
-  onAllMarked?: () => void;
-  onGone?: (gone: boolean) => void;
+  onAllMarked?: (noPlayer: boolean) => void;
+  onGone?: (gone: 'other' | 'noPlayer' | null) => void;
   onError: () => void;
+  ref?: Ref<Discard>;
 }) {
   const { t } = useTranslation();
   const [odd, setOdd] = useState(() => new Map(pieces.map(pieceKey).flatMap((k) => (marked.has(k) ? [[k, marked.get(k) ?? null] as const] : []))));
@@ -69,7 +78,7 @@ export function Pictures({
       confirmed.current = next;
       onSaved(saved);
       if (now) {
-        onAllMarked?.();
+        onAllMarked?.([...next.values()].every((who) => who === 'not_player'));
       }
     } catch {
       back();
@@ -84,7 +93,27 @@ export function Pictures({
     setOdd(next);
     queue.current = queue.current.then(() => send(act));
   };
-  const gone = pieces.length > 0 && pieces.every((p) => odd.has(pieceKey(p)));
+  // The marks a discard replaced, for its undo: none once the page came again.
+  const replaced = useRef<Map<string, string | null>>(new Map());
+  useImperativeHandle(ref, () => ({
+    discard: () => {
+      replaced.current = latest.current;
+      save((next) => pieces.forEach((p) => next.set(pieceKey(p), 'not_player')), { act: 'discard' });
+    },
+    restore: () => {
+      const before = replaced.current;
+      replaced.current = new Map();
+      save(
+        (next) => {
+          next.clear();
+          before.forEach((who, k) => next.set(k, who));
+        },
+        { act: 'unmark' },
+      );
+    },
+  }));
+  const all = pieces.length > 0 && pieces.every((p) => odd.has(pieceKey(p)));
+  const gone = !all ? null : pieces.every((p) => odd.get(pieceKey(p)) === 'not_player') ? 'noPlayer' : 'other';
   useEffect(() => onGone?.(gone), [gone, onGone]);
   // Who each picture likely shows, first in its list: without, the list keeps its order.
   const [likely, setLikely] = useState<Record<string, [string, number][]>>({});
@@ -129,24 +158,41 @@ export function Pictures({
           const isOdd = odd.has(key);
           return (
             <div key={src} className="grid shrink-0 content-start gap-1">
-              <Tip label={t('review.oddMark')}>
-                <button
-                  ref={(b) => {
-                    if (b) {
-                      buttons.current.set(key, b);
-                    }
-                  }}
-                  data-picture
-                  type="button"
-                  aria-pressed={isOdd}
-                  aria-label={t('review.oddMark')}
-                  onClick={() => toggle(pieces[k])}
-                  className={cn('relative rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50', isOdd && 'ring-2 ring-destructive')}
-                >
-                  <img src={src} alt="" loading="lazy" className={cn('h-64 max-w-none rounded-md bg-muted sm:h-80', isOdd && 'opacity-40')} />
-                  {isOdd && <X aria-hidden className="absolute inset-0 m-auto size-10 text-destructive" />}
-                </button>
-              </Tip>
+              <div className="relative">
+                <Tip label={t('review.oddMark')}>
+                  <button
+                    ref={(b) => {
+                      if (b) {
+                        buttons.current.set(key, b);
+                      }
+                    }}
+                    data-picture
+                    type="button"
+                    aria-pressed={isOdd}
+                    aria-label={t('review.oddMark')}
+                    onClick={() => toggle(pieces[k])}
+                    className={cn('relative rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50', isOdd && 'ring-2 ring-destructive')}
+                  >
+                    <img src={src} alt="" loading="lazy" className={cn('h-64 max-w-none rounded-md bg-muted sm:h-80', isOdd && 'opacity-40')} />
+                    {isOdd && <X aria-hidden className="absolute inset-0 m-auto size-10 text-destructive" />}
+                  </button>
+                </Tip>
+                {!isOdd && (
+                  <Tip label={t('review.discard')}>
+                    <button
+                      type="button"
+                      aria-label={t('review.discard')}
+                      onClick={() => {
+                        buttons.current.get(key)?.focus();
+                        save((next) => next.set(key, 'not_player'), { act: 'mark' });
+                      }}
+                      className="absolute top-1.5 right-1.5 grid size-8 place-items-center rounded-md bg-black/60 text-white outline-none hover:bg-black/80 focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:size-10"
+                    >
+                      <UserX aria-hidden className="size-4" />
+                    </button>
+                  </Tip>
+                )}
+              </div>
               {isOdd && (
                 <PlayerSelect
                   players={players}

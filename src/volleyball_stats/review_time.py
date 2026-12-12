@@ -20,9 +20,9 @@ INPUTS = ("key", "mouse", "touch")
 # The page's clock is the machine's or a phone's on the local network: one further off than this is not trusted.
 CLOCK_OFF_S = 3600.0
 MAX_EVENTS = 500
-# What a save tells of the click that made it (the page's): a picture marked, unmarked, the player picked or cleared; a name
+# What a save tells of the click that made it (the page's): a picture marked, unmarked, the player picked or cleared, a whole card discarded; a name
 # kept as proposed, a suggestion taken, another typed, one cleared.
-SAVE_ACTS = ("mark", "unmark", "pick", "clear")
+SAVE_ACTS = ("mark", "unmark", "pick", "clear", "discard")
 NAME_HOWS = ("proposed", "suggested", "typed", "cleared")
 # Why a touch question is asked (`review_questions.doubtful`, an ace's receiver): its answers kept the proposal how often.
 TOUCH_REASONS = ("unknown", "brief", "twice", "check", "close", "ace")

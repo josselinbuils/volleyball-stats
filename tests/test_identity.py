@@ -482,3 +482,6 @@ def test_a_piece_said_no_player_takes_its_track_but_what_answers_or_a_name_tie_t
     names = [({"track": 9, "frame": 5}, "Léa")]
     assert not_players(segments, Refs(segments, before), answers, names) == {0, 1, 4}
     assert not_players(segments, Refs(segments, before), {}, names) == set()
+    # The other pieces of a card discarded whole go alone, but those tied to a player.
+    answers = {**answers, "not_player": [{"track": 8, "frame": f, "card": True} for f in (5, 25, 35)]}
+    assert not_players(segments, Refs(segments, before), answers, names) == {0}

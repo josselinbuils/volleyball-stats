@@ -371,6 +371,20 @@ class TestMarkOdd:
         assert mark_odd([], [self.a, self.b], [], card=card)[0]["scattered"] == [card]
         assert "scattered" not in mark_odd([], [self.a], [self.b], card=card)[0]
 
+    def test_a_card_said_no_player_takes_its_other_pieces_with_it_until_unmarked(self):
+        other = {"track": 5, "frame": 50}
+        no = ["not_player", "not_player"]
+
+        log = mark_odd([], [self.a, self.b], [], no, card=[self.a, self.b, other])
+
+        assert log[0]["not_player"] == [self.a, self.b, {**other, "card": True}] and "scattered" not in log[0]
+        # One of its pictures is someone else: its other pieces may be a player's.
+        mixed = mark_odd([], [self.a, self.b], [], ["not_player", None], card=[self.a, self.b, other])[0]
+        assert mixed["not_player"] == [self.a] and mixed["scattered"] == [[self.a, self.b, other]]
+        # One of its pictures marked elsewhere: the rest of the card stays no player.
+        assert mark_odd(log, [self.b], [self.c])[0]["not_player"] == [self.a, {**other, "card": True}]
+        assert mark_odd(log, [], [self.a, self.b]) == []
+
     def test_a_card_of_no_one_stays_so_when_one_of_its_pictures_is_marked_elsewhere(self):
         card = [self.a, self.b, {"track": 5, "frame": 50}]
         log = mark_odd([], [self.a, self.b], [], card=card)

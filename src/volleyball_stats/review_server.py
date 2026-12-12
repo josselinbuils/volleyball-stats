@@ -222,7 +222,7 @@ def list_page(path: str, out: Path, theme: str) -> tuple[bytes, str] | None:
         # must be read, the first time. Then the server's (`/matches/remote.json`): a second, or ssh's timeout.
         with LIST_LOCK:
             shutil.rmtree(site, ignore_errors=True)
-            shutil.copytree(matches.TEMPLATE, site)
+            web.lay(matches.TEMPLATE, site)
             club = web.club_page(theme, site)
             if club:
                 club.pop("sponsors")
@@ -1650,6 +1650,9 @@ def serve(out: Path, theme: str, port: int, browser: bool, roster: Path, match: 
     """The list of the matches of `out`, and `match`'s review if given, until the process stops."""
     # The footage shows real people: this machine only, unless the app opens it to the local network.
     server = Server(out, theme, port, roster)
+    # The pages this server's code goes with, whatever is built while it runs.
+    for template in (web.TEMPLATE, matches.TEMPLATE):
+        web.built(template)
     if match:
         server.review = read_review(match, theme, port, roster, server.open)
         server.review.start()

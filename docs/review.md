@@ -177,6 +177,12 @@ here changes there too.
   25 of 41 pictures said no player were on 3 tracks). Replayed on the final answers: touches right 264 -> 264 and
   1136 -> 1136 (Blanquefort: one gained, one lost as the clusters moved); without the named cards' guard, 264 -> 261 and
   1136 -> 1107, 10 and 22 min of named players gone.
+- The button in a picture's corner marks it "Pas un joueur" in one click, without the list.
+- "Pas un joueur" on a Names card marks all its pictures so at once (`Pictures`' `discard`), "Rétablir" puts them and its
+  name back. Every picture said no player, the card's other pieces are no player either (`odd_entry`'s "card" ones), each
+  alone, not its track, but those tied to a player as above. A name only proposed stays offered on the other cards.
+- The cards keep the order they had when the tab opened, and leaving a proposed name's field as it is saves nothing: a
+  click in one sent its card to the bottom (12 Dec).
 - Nobody comes in or goes out during a rally, nor in a short break between two with the same six: once all six named
   players of a team are seen in one, a piece no named player holds takes the one off court while it is on
   (`identity.fill_in`, each apply), and is no longer asked. A card made of other players' pieces empties by itself (17 Nov).

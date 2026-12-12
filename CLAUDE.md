@@ -27,6 +27,9 @@ Action 3, 4K 50 fps; their processing PC: RTX 5080 under WSL2.
   no `Co-Authored-By`, no `Claude-Session`, no "Generated with" line.
 - A release (the Installers workflow's) waits for the owner: ask first.
 - A fix or feature done: commit it, push it to `main` and restart the review without asking: `uv run stats stop` (it refuses while an apply runs: wait and retry), then start it again on what was open (`curl -s 127.0.0.1:8765/current` names the match, null for the list). A restart is `uv run stats server [NAME]` (the name `/current` gives), with `--with-window` when the running one has it (`ps -o args= -p "$(lsof -ti tcp:8765 -sTCP:LISTEN)"`: started by `stats`, it stops once its window closes): the page is already open. One with `--with-app` (the Mac app's): stop it only, the app starts it again. Only a first start opens it. Start it with the Bash tool's `run_in_background`, in any shell: `[ -n "$ZSH_VERSION" ] && setopt no_bg_nice; uv run stats server` (zsh lowers background jobs' priority, which the jobs it starts would inherit; it refuses to start so). Then check it runs at nice 0: `ps -o ni= -p "$(lsof -ti tcp:8765 -sTCP:LISTEN)"`.
+- The owner may be using the app on 8765 while you work: it keeps the pages and the code of its start (`web.built`, 12 Dec: a
+  build reached it before its server's code, "Chargement impossible"), but the jobs it starts run what is on disk. Code a job
+  would run is left working at each step, or edited in a git worktree; after a restart, load the list and the review once.
 - A test or check done, clean what it made (the owner's rule, 4 Dec: 34 GB of test folders were left on D:): its files
   and folders anywhere (scratchpad, `/tmp`, Windows' `%TEMP%`, D:, test copies of the code or of matches), its test
   servers, background shells and browser tabs; only the review server on 8765 stays. Keep only what the owner asked for.

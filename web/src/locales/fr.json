@@ -289,6 +289,8 @@
     "oddHint": "Une image montre quelqu'un d'autre ? Cliquez dessus, puis dites qui c'est si vous le savez.",
     "oddWho": "Qui est-ce ?",
     "gone": "Retiré : toutes ses images montrent quelqu'un d'autre",
+    "goneNoPlayer": "Retiré : pas un joueur",
+    "discard": "Pas un joueur",
     "goneHint": "Une image est bien ce joueur ? Cliquez dessus.",
     "more": "Autres actions",
     "moreHint": "Ces images ressemblent à {{name}}. Cliquez sur celles qui montrent quelqu'un d'autre, puis validez : les autres seront {{name}}.",

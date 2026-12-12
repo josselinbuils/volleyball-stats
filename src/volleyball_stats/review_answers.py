@@ -222,18 +222,24 @@ def piece_key(ref: Ref) -> str:
 def odd_entry(entry_id: str, odd: list[Ref], rest: list[Ref], to: list[Ref | str | None], card: list[Ref] | None = None) -> dict:
     """An answer marking the `odd` pictures of a player against the `rest`, with whom each one is
     (`to`, see `mark_odd`). Every picture marked, the `card`'s pieces (all those of the identity shown) are no one in
-    particular ("scattered"): each joins the player it is near or none, never a card of its own again."""
+    particular ("scattered"): each joins the player it is near or none, never a card of its own again. Every picture said
+    to be no player, they are no player either ("card" on those: the piece goes alone, `identity.not_players`)."""
     same = [[t, o] for o, t in zip(odd, to) if isinstance(t, dict)]
     gone = [o for o, t in zip(odd, to) if t == "not_player"]
+    card = card if card and not rest else None
+    if card and len(gone) == len(odd):
+        shown = {piece_key(o) for o in odd}
+        gone, card = gone + [{**r, "card": True} for r in card if piece_key(r) not in shown], None
     return {
         "id": entry_id, "choice": "odd", "odd": odd, "to": to, "rest": rest, "different": [[o, r] for o in odd for r in rest],
-        **({"same": same} if same else {}), **({"not_player": gone} if gone else {}), **({"scattered": [card]} if card and not rest else {}), "applied": False,
+        **({"same": same} if same else {}), **({"not_player": gone} if gone else {}), **({"scattered": [card]} if card else {}), "applied": False,
     }
 
 
 def card_of(entry: dict) -> list[Ref] | None:
     """The pieces of the card an answer marked every picture of (`odd_entry`), else None."""
-    return next(iter(entry.get("scattered") or []), None)
+    said = [{k: v for k, v in r.items() if k != "card"} for r in entry.get("not_player") or [] if r.get("card")]
+    return next(iter(entry.get("scattered") or []), None) or said or None
 
 
 def mark_odd(log: list[dict], odd: list[Ref], rest: list[Ref], to: list[Ref | str | None] | None = None, keep: frozenset[str] = frozenset(), card: list[Ref] | None = None) -> list[dict]:

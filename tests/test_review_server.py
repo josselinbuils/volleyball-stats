@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from volleyball_stats import app, files, presence, review_server
+from volleyball_stats import app, files, matches, presence, review_server
 from volleyball_stats.review_server import list_page, match_list, openable, range_of, with_review
 
 
@@ -228,6 +228,20 @@ class TestMatchList:
         for name in ("running", "nothing", "../done"):
             with pytest.raises(LookupError):
                 openable(tmp_path, name)
+
+    def test_a_build_made_while_the_app_runs_waits_for_its_restart(self, tmp_path, monkeypatch):
+        build = tmp_path / "build"
+        (build / "assets").mkdir(parents=True)
+        (build / "matches.html").write_text("old", encoding="utf-8")
+        (build / "app.js").write_text("old", encoding="utf-8")
+        monkeypatch.setattr(matches, "TEMPLATE", build)
+        assert list_page("/matches/", tmp_path, "none")[0] == b"old"
+
+        (build / "matches.html").write_text("new", encoding="utf-8")
+        (build / "app.js").write_text("new", encoding="utf-8")
+
+        assert list_page("/matches/", tmp_path, "none")[0] == b"old"
+        assert list_page("/matches/app.js", tmp_path, "none")[0] == b"old"
 
     def test_the_page_lists_them_for_the_review_and_serves_only_its_own_files(self, tmp_path):
         self.folder(tmp_path, "m", "2026-10-29")
