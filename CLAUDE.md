@@ -59,6 +59,8 @@ Action 3, 4K 50 fps; their processing PC: RTX 5080 under WSL2.
 ## Conventions
 
 - Web commands need Node 22 (`web/.nvmrc`): `nvm use` first.
+- The shadcn skill is pinned in `skills-lock.json`, its files ignored: `npx skills install` restores it on a machine. Its
+  commands run from `web/` (`components.json` is there).
 - Format web files with `npx prettier --single-quote --print-width 200` (no config file: the
   defaults restyle everything). Some files already differ; only format the ones you touch.
 - Spacing in `web/`: the design system's values only, and coherent: mirror what the neighbouring elements use.

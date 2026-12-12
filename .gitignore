@@ -14,6 +14,8 @@ branding/*/sponsors/
 .coverage
 htmlcov/
 .claude/settings.local.json
+.claude/skills/
+.agents/
 .install.json
 .update_unsynced
 packaging/*/dist/
