@@ -104,6 +104,9 @@ def rename_match(match: Path, new: str, data: Path | None = None) -> Path:
         for player in saved["players"]:
             if old in player.get("vectors", {}):
                 player["vectors"][new] = player["vectors"].pop(old)
+            if old in player.get("removed", []):
+                # Where the app's "Équipes" took them out.
+                player["removed"] = [new if m == old else m for m in player["removed"]]
         files.write_text(roster, json.dumps(saved, ensure_ascii=False) + "\n")
     # The learned attribution's caches (benchmarks/attribution/ranker.py): the poses, about a second a touch to recompute, and the ball's widths.
     for kept in ("wrists", "widths"):

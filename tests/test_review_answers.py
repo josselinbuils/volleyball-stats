@@ -255,6 +255,26 @@ class TestRoster:
         assert [s["name"] for s in suggest(np.array([0.1, 0.9]), roster, "ASPOM")] == ["Léa", "Julie"]
         assert suggest(self.a, roster, "Other club") == []
 
+    def test_a_number_typed_stays_until_a_later_match_and_one_removed_until_another(self, tmp_path):
+        path = tmp_path / "roster.json"
+        path.write_text(json.dumps({"players": [{"name": "Julie", "team": "ASPOM", "jersey": 9, "vectors": {}, "edited": "2026-12-05T10:00:00", "jerseyHand": "2026-12-05", "removed": ["2026-12-01-a"]}]}), encoding="utf-8")
+        for match, jersey, out in (("2026-12-01-a", 9, True), ("2026-12-10-b", 7, False)):
+            remember(path, match, {(1, 1): {"name": "Julie", "jersey": 7}}, {(1, 1): self.a}, ["ASPOM", None])
+            player = load_roster(path)[0]
+            assert (player["jersey"], "removed" in player) == (jersey, out)
+
+    def test_a_card_lists_the_players_of_the_club_s_other_teams_last(self):
+        known = [{"name": n, "team": t, "jersey": 1, "vectors": {}} for n, t in (("Julie", "ASPOM 3"), ("Léa", "ASPOM 2"), ("Julie", "ASPOM 2"), ("Zoé", "Bègles 1"), ("Max", "Rivals"), ("Joueur 4", "ASPOM 2"))]
+
+        names = review_answers.typed_names(known, ["ASPOM 3", "Others"], [], ["ASPOM 3", "Bègles 1"])
+
+        assert names == [[{"name": "Julie", "jersey": 1}, {"name": "Léa", "jersey": None, "team": "ASPOM 2"}, {"name": "Zoé", "jersey": None, "team": "Bègles 1"}], []]
+
+    def test_a_player_of_no_match_is_proposed_by_their_number_alone(self):
+        roster = [{"name": "Julie", "team": "ASPOM", "jersey": 7, "vectors": {}}]
+
+        assert review_answers.propose({(1, 1): self.a, (1, 2): self.a}, {(1, 1): 7}, roster, ["ASPOM", None])[1, 1]["name"] == "Julie"
+
     def test_a_match_applied_again_replaces_what_it_taught(self, tmp_path):
         path = tmp_path / "roster.json"
         remember(path, "m1", {(1, 1): {"name": "Julie", "jersey": 7}}, {(1, 1): self.a}, ["ASPOM", None])

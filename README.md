@@ -125,6 +125,8 @@ lens calibration.
 4. **Reanalyse:** your answers teach the analysis. When matches wait for it (new answers, or a new version of the code),
    "Reanalyse" on the list runs them again, all at once; its "Progress" tab shows what the answers taught.
 
+The list's "Teams" tab keeps each team's players, with their picture and number: add, change or remove them there.
+
 "Club" sets your club's name, logo, colours, teams and sponsors, the same on every page. The match page is in
 `outputs/matches/MATCH/site/index.html`. The app's Site tab zips the pages for any host ("Export the site"), or uploads
 them to your own server ([setting one up](docs/hosting.md#your-own-server)), the review's "Put online" then. When a new version is out,

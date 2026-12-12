@@ -27,10 +27,11 @@ import urllib.error
 import urllib.request
 import webbrowser
 from collections.abc import Callable
+from contextlib import nullcontext
 from pathlib import Path, PureWindowsPath
 from urllib.parse import parse_qs
 
-from volleyball_stats import awake, backup, club_settings, doctor, estimate, feedback, files, first_steps, git_check, jobs, netlify, presence, procs, resume, server, shortcut, sync, updates
+from volleyball_stats import awake, backup, club_settings, doctor, estimate, feedback, files, first_steps, git_check, jobs, netlify, presence, procs, resume, roster, server, shortcut, sync, updates
 
 DATA = Path("data/matches")
 OUTPUTS = Path("outputs")
@@ -1159,10 +1160,12 @@ def handle(
     club_changed=lambda: None,
     open_match: str | None = None,
     review=lambda: None,
+    naming=nullcontext,
+    offered=lambda: None,
 ) -> tuple[bytes, str, int] | None:
     """The response to an /app/ request; None when `path` is not one. `listed` gives the review's list of the matches,
     `busy` whether the server is applying answers (no update then), `club_changed` is told the club changed, `open_match`
-    the match whose review is open (it cannot be restored under it), `review` its run for the tasks (`tasks`)."""
+    the match whose review is open (it cannot be restored under it), `review` its run for the tasks (`tasks`), `naming` holds it while names change, `offered` gives the names it lists."""
     if not path.startswith("/app/"):
         return None
     reply = lambda data, status=200: (json.dumps(data, ensure_ascii=False).encode(), "application/json", status)  # noqa: E731
@@ -1245,6 +1248,14 @@ def handle(
                 if not found:
                     return reply({"error": "missing"}, 404)
                 return found.read_bytes(), {".png": "image/png", ".webp": "image/webp"}.get(found.suffix.lower(), "image/jpeg"), 200
+            if route == "teams":
+                return reply(roster.state(OUTPUTS))
+            if route == "teams/picture":
+                q = parse_qs(query)
+                found = roster.picture(OUTPUTS, q["file"][0], q.get("match", [None])[0])
+                if not found:
+                    return reply({"error": "missing"}, 404)
+                return found.read_bytes(), {".png": "image/png", ".webp": "image/webp"}.get(found.suffix.lower(), "image/jpeg"), 200
             if route == "court/start":
                 name = parse_qs(query)["match"][0]
                 if "/" in name or ".." in name:
@@ -1323,6 +1334,19 @@ def handle(
             club_changed()
             shortcut.refresh()
             return reply({"club": club_settings.read()})
+        if route in ("teams/add", "teams/remove", "teams/player", "teams/player/remove"):
+            team, renamed = str(body["team"]), []
+            with naming():
+                if route == "teams/add":
+                    roster.add_team(OUTPUTS, team)
+                elif route == "teams/remove":
+                    roster.remove_team(OUTPUTS, team)
+                elif route == "teams/player":
+                    renamed = roster.save_player(OUTPUTS, team, body.get("name"), body["to"], body.get("merge") is True)
+                else:
+                    roster.remove_player(OUTPUTS, team, str(body["name"]))
+            # `here`: the match open shows a name changed.
+            return reply({**roster.state(OUTPUTS), "roster": offered(), "here": open_match in renamed})
         if route == "server":
             server.save(OUTPUTS, body)
             return reply(server_state())
@@ -1453,6 +1477,8 @@ def handle(
             return reply({})
     except jobs.Running:
         return reply({"error": "running"}, 409)
+    except roster.Exists as error:
+        return reply({"error": "exists", "name": str(error)}, 409)
     except FileExistsError as error:
         return reply({"error": "exists", "match": str(error)}, 409)
     except (RuntimeError, OSError) as error:

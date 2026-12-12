@@ -85,26 +85,60 @@ class TestRemote:
 
 class TestMerged:
     @staticmethod
-    def player(name, team, jersey, **vectors):
-        return {"name": name, "team": team, "jersey": jersey, "vectors": vectors}
+    def player(name, team, jersey, edits=None, **vectors):
+        return {"name": name, "team": team, "jersey": jersey, "vectors": vectors, **(edits or {})}
+
+    @staticmethod
+    def merged(mine, theirs, ours=lambda match: True, teams=({}, {})):
+        return sync.merged({"players": mine, "teams": teams[0]}, {"players": theirs, "teams": teams[1]}, ours)
 
     def test_each_match_from_the_machine_whose_copy_is_not_behind(self):
         mine = [self.player("Ana", "A", None, m1=[1], m2=[2])]
         theirs = [self.player("Ana", "A", 7, m1=[9], m2=[8]), self.player("Bob", "A", None, m2=[5], m3=[6])]
 
-        out = sync.merged(mine, theirs, lambda match: match == "m1")
+        out = self.merged(mine, theirs, lambda match: match == "m1")
 
-        assert out == [self.player("Ana", "A", 7, m1=[1], m2=[8]), self.player("Bob", "A", None, m2=[5], m3=[6])]
+        assert out == {"players": [self.player("Ana", "A", 7, m1=[1], m2=[8]), self.player("Bob", "A", None, m2=[5], m3=[6])]}
 
     def test_a_match_only_here_stays(self):
-        out = sync.merged([self.player("Ana", "A", 4, m1=[1])], [], lambda match: False)
+        out = self.merged([self.player("Ana", "A", 4, m1=[1])], [], lambda match: False)
 
-        assert out == [self.player("Ana", "A", 4, m1=[1])]
+        assert out["players"] == [self.player("Ana", "A", 4, m1=[1])]
 
     def test_a_player_renamed_on_the_holding_machine_leaves_the_old_name(self):
-        out = sync.merged([self.player("Anna", "A", None, m1=[1])], [self.player("Ana", "A", None, m1=[1])], lambda match: True)
+        out = self.merged([self.player("Anna", "A", None, m1=[1])], [self.player("Ana", "A", None, m1=[1])])
 
-        assert [p["name"] for p in out] == ["Anna"]
+        assert [p["name"] for p in out["players"]] == ["Anna"]
+
+    def test_an_edit_made_here_or_there_is_kept_whoever_holds_the_matches(self):
+        edited = self.player("Anna", "A", 4, {"edited": "2026-12-12T10:00:00", "was": ["Ana"], "picture": "p.jpg", "jerseyHand": "2026-12-12"}, **{"2026-12-01-a": [1]})
+        new = self.player("Cleo", "A", None, {"edited": "2026-12-12T11:00:00"})
+        old = [self.player("Ana", "A", 7, **{"2026-12-01-a": [1], "2026-12-08-b": [2]})]
+        want = [{**edited, "vectors": old[0]["vectors"]}, new]
+
+        assert self.merged([edited, new], old)["players"] == want
+        assert self.merged(old, [edited, new])["players"] == want
+        assert self.merged(old, [edited, new], lambda match: False)["players"] == want
+
+    def test_the_number_of_a_match_played_since_it_was_typed(self):
+        typed = self.player("Ana", "A", 4, {"edited": "2026-12-01T10:00:00", "jerseyHand": "2026-12-01"})
+        later, before = self.player("Ana", "A", 7, **{"2026-12-10-a": [1]}), self.player("Ana", "A", 7, **{"2026-11-10-a": [1]})
+
+        assert self.merged([typed], [later])["players"][0]["jersey"] == 7
+        assert self.merged([before], [typed])["players"][0]["jersey"] == 4
+
+    def test_a_player_removed_stays_out_until_another_match_names_them(self):
+        gone = self.player("Ana", "A", 7, {"edited": "2026-12-12T10:00:00", "removed": ["m1"]}, m1=[1])
+
+        assert self.merged([self.player("Ana", "A", 7, m1=[1])], [gone])["players"][0]["removed"] == ["m1"]
+        assert "removed" not in self.merged([gone], [self.player("Ana", "A", 7, m1=[1], m2=[1])])["players"][0]
+
+    def test_a_team_removed_or_renamed_since_does_not_come_back(self):
+        added, removed = {"edited": "2026-12-12T10:00:00"}, {"edited": "2026-12-12T12:00:00", "removed": True}
+        ana = self.player("Ana", "A", 7, {"edited": "2026-12-12T11:00:00"})
+
+        assert self.merged([], [ana], teams=({"A": removed}, {"A": added})) == {"players": [], "teams": {"A": removed}}
+        assert self.merged([], [ana], teams=({}, {"A": added})) == {"players": [ana], "teams": {"A": added}}
 
 
 class TestRelativeCopies:

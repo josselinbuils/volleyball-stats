@@ -334,7 +334,7 @@ class TestTeamRename:
         from volleyball_stats import review_server as rs
 
         r = rs.Review.__new__(rs.Review)
-        r.match, r.progress = tmp_path / "old", None
+        r.match, r.progress, r.roster = tmp_path / "old", None, tmp_path / "roster.json"
         r.stopped, r.later, r.wake = threading.Event(), threading.Event(), threading.Event()
         r.side = [threading.Thread(target=r.stopped.wait, daemon=True)]
         r.side[0].start()

@@ -122,6 +122,8 @@ export interface Named {
 export interface Suggestion {
   name: string;
   jersey: number | null;
+  /** Their team, for a player of the club's other teams. */
+  team?: string;
 }
 
 /** An answer joining two names in one player: a piece of track (its clip and pictures), or

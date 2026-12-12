@@ -1,12 +1,12 @@
 import { filmKey } from '@/lib/films';
 import { useEffect, useRef, useState } from 'react';
-import { Check, Clapperboard, Sparkles, TriangleAlert, Undo2, UserX } from 'lucide-react';
+import { Check, Clapperboard, Sparkles, TriangleAlert, Undo2, Users, UserX } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { clock } from '@/lib/format';
-import { GROUPS, groupName, hasTeams, type Group } from '@/lib/match';
+import { GROUPS, groupName, hasTeams, teams, type Group } from '@/lib/match';
 import { allMarked, post, unsaidOf, type Named, type Saved, type Suggestion } from '@/lib/review';
 import { Pictures, type Discard } from '@/components/Review/Pictures';
 import { More } from '@/components/Review/More';
@@ -19,6 +19,7 @@ import { covered, typing } from '@/lib/keys';
 import { NameField } from '@/components/Review/NameField';
 import { goneName, offeredNames, unnamedFirst } from '@/components/Review/helpers/players';
 import { TeamEditor } from '@/components/Review/TeamEditor';
+import { TeamsPanel } from '@/components/Teams/TeamsPanel';
 
 interface Given {
   name: string;
@@ -60,7 +61,7 @@ function focusUnsaid(g: Group) {
 /** The players of both teams to name, those without a name when the tab opened first, then longest
  * on court first (a card keeps its place once named), each unnamed one showing the name proposed, given by the next apply unless changed (`decided`: the
  * cards whose name was edited or saved since the page came, `onDecided` told of each); each name is saved as it is typed,
- * `onNamed` given the names and numbers saved by `team:identity`, `onSaved` what the server tells
+ * `onNamed` given the names and numbers saved by `team:identity`, `onRoster` the names its cards list once the teams' players changed, `onSaved` what the server tells
  * after each name or picture saved. A player whose film is out of date (`staleFilms`, by key: `filmKey`) can
  * have it made alone (`onFilm`). */
 export function Names({
@@ -74,6 +75,7 @@ export function Names({
   onNamed,
   onSaved,
   onError,
+  onRoster,
 }: {
   players: Named[];
   roster: [Suggestion[], Suggestion[]];
@@ -85,6 +87,7 @@ export function Names({
   onNamed: (saved: Map<string, Given>) => void;
   onSaved: (saved: Saved) => void;
   onError: (thrown: unknown) => void;
+  onRoster: (roster: [Suggestion[], Suggestion[]]) => void;
 }) {
   const { t } = useTranslation();
   const [saved, setSaved] = useState<Map<string, Given>>(() => new Map(players.map((p) => [keyOf(p), { name: p.name ?? '', jersey: p.jersey === null ? '' : String(p.jersey) }])));
@@ -200,8 +203,12 @@ export function Names({
   // How many pictures of each card are marked without saying who they show.
   const [unsaid, setUnsaid] = useState(() => new Map(players.map((p) => [keyOf(p), unsaidOf(p.pieces)])));
 
+  // The team whose players show beside the cards.
+  const [seen, setSeen] = useState<string | null>(null);
+
   return (
     <div className="grid gap-6">
+      {seen && <TeamsPanel team={seen} onRoster={onRoster} onClose={() => setSeen(null)} />}
       {photos.error && <ErrorNote {...explain(t, photos.error, 'review.photosFailed')} />}
       {GROUPS.map((g) => {
         const mine = players.filter((p) => p.team === g).sort((a, b) => order.get(keyOf(a))! - order.get(keyOf(b))!);
@@ -222,6 +229,12 @@ export function Names({
               <h2 className={cn('text-lg font-semibold', hasTeams && 'sr-only')}>{groupName(t, g)}</h2>
               {hasTeams && <TeamEditor g={g} onError={onError} />}
               <span className="text-sm text-muted-foreground">{t('review.namedCount', { count, total })}</span>
+              {teams?.[g - 1]?.name && (
+                <Button variant="outline" size="sm" onClick={() => setSeen(teams![g - 1]!.name)}>
+                  <Users aria-hidden />
+                  {t('squads.open')}
+                </Button>
+              )}
               {toSay > 0 && (
                 // The focus stays on the card it last reached: the next click goes on from there.
                 <button
@@ -488,7 +501,7 @@ function NameCard({
                 label={t('review.name')}
                 className={INPUT}
                 value={value.name}
-                names={roster.filter((r) => r.other || !absent.includes(fold(r.name))).map((r) => ({ name: r.name, hint: r.other ? otherTeam : undefined }))}
+                names={roster.filter((r) => r.other || !absent.includes(fold(r.name))).map((r) => ({ name: r.name, hint: r.other ? otherTeam : r.team }))}
                 onChange={(name) => onEdit({ name, jersey: value.jersey })}
                 onPick={(name) => pick(roster.find((r) => r.name === name)!)}
                 // The name stays as typed; one of the list brings its jersey number when none is typed.

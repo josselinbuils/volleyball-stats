@@ -14,7 +14,7 @@ const LOCALES = `${SRC}/locales`;
 const EXTENSIONS = ['', '.ts', '.tsx', '/index.ts', '/index.tsx'];
 // The app's own modules, by their path under src/: only review-app.js and app.js load them.
 const LOCAL = [
-  /^components\/(Review|Setup|Progress)\//,
+  /^components\/(Review|Setup|Progress|Teams)\//,
   /^components\/(AppList|AppMatches|SiteTab|Tasks|Behind|ReportsNotice|Update|ExportSite|VideoPassword|NetlifyCard)\.tsx$/,
   /^(reviewApp|appPanel)\.tsx$/,
   /^lib\/(review|reports|tasks|openMatch|remoteMatches|sheet|pageErrors|keys|sticky)\.ts$/,

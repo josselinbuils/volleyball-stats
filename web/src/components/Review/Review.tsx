@@ -100,7 +100,7 @@ export function Review({
   timeouts: savedTimeouts,
   questions: initial,
   players,
-  roster,
+  roster: listed,
   conflicts,
   hosted,
   fetched,
@@ -179,6 +179,8 @@ export function Review({
   const [busy, setBusy] = useState<Action | 'update' | null>(updating ? 'update' : running ? (ACTIONS.find((a) => a === running) ?? 'apply') : null);
   const [showOther, setShowOther] = useState(false);
   // A save that failed: true, or the server's reason when it refused (an undo after a restart).
+  // The names the cards list: the teams' panel changes them.
+  const [roster, setRoster] = useState(listed);
   const [error, setError] = useState<boolean | (Explained & { stale?: boolean; network?: boolean })>(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   useEffect(() => {
@@ -858,6 +860,7 @@ export function Review({
               return g ? { ...p, name: g.name.trim() || null, jersey: g.jersey === '' ? null : Number(g.jersey) } : p;
             })}
             roster={roster}
+            onRoster={setRoster}
             staleFilms={films.players.stale}
             busy={busy !== null}
             decided={decided}

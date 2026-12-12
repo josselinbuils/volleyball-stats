@@ -21,7 +21,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
-from volleyball_stats import backup, files, jobs, matches, transfer, video_copies
+from volleyball_stats import backup, files, jobs, matches, roster, transfer, video_copies
 
 # Per machine, not copied: the server's version this machine's copy started from, and its files' signature then.
 STATE = backup.STATE
@@ -577,35 +577,76 @@ def relative_copies(match: Path) -> None:
         files.write_text(path, json.dumps(config, indent=1, ensure_ascii=False) + "\n")
 
 
-def merged(mine: list[dict], theirs: list[dict], ours: Callable[[str], bool]) -> list[dict]:
+def merged(mine: dict, theirs: dict, ours: Callable[[str], bool]) -> dict:
     """One roster from two: each match's players and embeddings from this machine's roster where `ours(match)`, else
-    from the server's when it has that match; a jersey number from this machine's first."""
-    here = {m for p in mine for m in p["vectors"]}
-    there = {m for p in theirs for m in p["vectors"]}
+    from the server's when it has that match; what the app's "Équipes" says of a player or a team from the last edited."""
+    teams = {}
+    for side in (theirs, mine):
+        for name, team in side.get("teams", {}).items():
+            if name not in teams or team["edited"] >= teams[name]["edited"]:
+                teams[name] = team
+    us, them = renamed_there(mine["players"], theirs["players"]), renamed_there(theirs["players"], mine["players"])
+    here = {m for p in us.values() for m in p["vectors"]}
+    there = {m for p in them.values() for m in p["vectors"]}
     out: dict[tuple, dict] = {}
-    jerseys = {(p.get("team"), p["name"].casefold()): p.get("jersey") for p in theirs}
-    jerseys.update({(p.get("team"), p["name"].casefold()): p.get("jersey") for p in mine if p.get("jersey") is not None})
+
+    def player(key: tuple) -> dict:
+        if key not in out:
+            sides = [p for p in (us.get(key), them.get(key)) if p]
+            last = max(sides, key=lambda p: p.get("edited", ""))
+            out[key] = {"name": last["name"], "team": last.get("team"), "jersey": jersey(sides), "vectors": {}, **{f: last[f] for f in roster.BY_HAND if f in last}}
+        return out[key]
+
     for match in sorted(here | there):
-        for p in mine if (ours(match) and match in here) or match not in there else theirs:
-            if match not in p["vectors"]:
-                continue
-            key = (p.get("team"), p["name"].casefold())
-            player = out.setdefault(key, {**{k: v for k, v in p.items() if k != "vectors"}, "jersey": jerseys.get(key), "vectors": {}})
-            player["vectors"][match] = p["vectors"][match]
-    return list(out.values())
+        for key, p in (us if (ours(match) and match in here) or match not in there else them).items():
+            if match in p["vectors"]:
+                player(key)["vectors"][match] = p["vectors"][match]
+    for key, p in [*us.items(), *them.items()]:
+        left = teams.get(p.get("team"), {})
+        # A team renamed on the other machine took its players without a match along (`roster.team_renamed`).
+        if p.get("edited") and not (left.get("removed") and "removed" not in p and left["edited"] > p["edited"]):
+            player(key)
+    for p in out.values():
+        # Named since in another match: back.
+        if set(p["vectors"]) - set(p.get("removed", p["vectors"])):
+            del p["removed"]
+    return {"players": list(out.values()), **({"teams": teams} if teams else {})}
+
+
+def renamed_there(players: list[dict], others: list[dict]) -> dict[tuple, dict]:
+    """`players` by team and name, those `others` renamed since under their new name."""
+    theirs = {roster.key(p.get("team"), p["name"]) for p in others}
+    new = {roster.key(p.get("team"), was): p for p in others for was in p.get("was", []) if roster.key(p.get("team"), was) not in theirs}
+    out: dict[tuple, dict] = {}
+    for p in players:
+        key = roster.key(p.get("team"), p["name"])
+        if key in new and new[key]["edited"] > p.get("edited", ""):
+            p = {**p, "name": new[key]["name"]}
+            key = roster.key(p.get("team"), p["name"])
+        if key in out:
+            kept = max(out[key], p, key=lambda p: p.get("edited", ""))
+            p = {**kept, "vectors": {**p["vectors"], **out[key]["vectors"]}}
+        out[key] = p
+    return out
+
+
+def jersey(sides: list[dict]) -> int | None:
+    """A player's number of two rosters, this machine's first: the one there is; one typed, unless the other played since."""
+    worn = [p for p in sides if p.get("jersey") is not None or p.get("jerseyHand")]
+    if any(p.get("jerseyHand") for p in worn):
+        worn.sort(key=lambda p: max(p.get("jerseyHand", ""), *(m[:10] for m in p["vectors"]), ""), reverse=True)
+    return worn[0].get("jersey") if worn else None
 
 
 def merge_roster(folder: Path, config: dict, pulled: str | None = None, claims: dict | None = None) -> None:
     """outputs/roster.json joined with the server's newest: each match's names from this machine where its copy is not
     behind the server's, the match just `pulled` from the server's."""
-    path = folder.parent / "roster.json"
     host, ssh = backup.connection(config)
     command = f"f=$(ls -1d {backup.ROOT}/*/roster.json 2>/dev/null | grep -E '/[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}(T[0-9]{{2}})?/roster.json$' | tail -1); if [ -n \"$f\" ]; then cat \"$f\"; else echo '{{\"players\": []}}'; fi"
     run = subprocess.run([*ssh, host, command], capture_output=True, text=True, timeout=60, encoding="utf-8", errors="replace")
     if run.returncode:
         raise RuntimeError(run.stderr.strip() or f"ssh: {run.returncode}")
-    theirs = json.loads(run.stdout)["players"]
-    mine = json.loads(path.read_text(encoding="utf-8"))["players"] if path.exists() else []
+    theirs = json.loads(run.stdout)
     claims = claims if claims is not None else remote(config, "list")["matches"]
 
     def ours(match: str) -> bool:
@@ -613,9 +654,8 @@ def merge_roster(folder: Path, config: dict, pulled: str | None = None, claims: 
             return False
         return (folder / match).exists() and local(folder / match)["version"] >= claims.get(match, {}).get("version", 0)
 
-    out = merged(mine, theirs, ours)
-    if out != mine:
-        files.write_text(path, json.dumps({"players": out}, ensure_ascii=False) + "\n")
+    with roster.changing(folder.parent / roster.FILE) as mine:
+        mine.update(merged(mine, theirs, ours))
 
 
 def main() -> None:

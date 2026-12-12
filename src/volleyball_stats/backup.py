@@ -41,7 +41,7 @@ SKIP = ("backup-*", "review", "site", "photo_moments", ".*.tmp", ".~tmp~", "phot
 # What sits beside the matches in the outputs folder, copied with each match and on its own (`backup_shared`).
 # "learned": the models trained on the reviewed matches (`playing.WEIGHTS`, `gesture.WEIGHTS`, 345 MB each: a machine with no card gets them made).
 # The videos' password (`matches.PASSWORD`): either machine uploads a match with its video.
-SHARED = ("courts", "court", "roster.json", "lens.json", "lenses", "club", "feedback", "learned", matches.PASSWORD)
+SHARED = ("courts", "court", "roster.json", "players", "lens.json", "lenses", "club", "feedback", "learned", matches.PASSWORD)
 REMOTE = Path(__file__).with_name("backup_remote.py")
 # How this machine's last copies went.
 STATE_FILE = "backup_state.json"

@@ -132,6 +132,9 @@ l'application montre le placement et les réglages, « Tester le cadrage » le v
    nouvelle version du code), « Réanalyser » dans la liste les relance tous d'un coup ; l'onglet « Progrès » montre
    ce que les réponses ont appris.
 
+L'onglet « Équipes » de la liste garde les joueurs de chaque équipe, avec leur photo et leur numéro : ajoutez-les,
+modifiez-les ou retirez-les là.
+
 « Club » règle le nom du club, son logo, ses couleurs, ses équipes et ses partenaires, les mêmes sur chaque page. La
 page du match est dans `outputs/matches/MATCH/site/index.html`. L'onglet « Site » de l'application zippe les pages
 pour n'importe quel hébergeur (« Exporter le site »), ou les envoie sur votre propre serveur

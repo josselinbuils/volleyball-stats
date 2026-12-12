@@ -224,7 +224,7 @@ which the page then shows instead of the match number.
   ones come (`pictures.kept_photos`, `photo_shown.json`), marked as being updated meanwhile; each apply is counted in the app's log.
 - Applying also updates the roster (`--roster`, `outputs/roster.json` by default, outside the
   repository since it names people): each named player's appearance over their last 5 matches. Its players follow a team's name
-  however it changes.
+  however it changes. The app's "Équipes" tab edits it ([review.md](review.md)).
 - "Noms" offers both teams' names: one of the other team moves the card there on "Apply".
 - The next matches suggest names from it, to confirm with a click. On two clips of the same club,
   the right name came first for 7 of 12 players, and among the 3 shown for 9.

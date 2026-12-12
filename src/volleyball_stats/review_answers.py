@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from volleyball_stats import files, identity, jerseys, likeness, pictures, timeouts, web
+from volleyball_stats import files, identity, jerseys, likeness, pictures, roster as rosters, timeouts, web
 from volleyball_stats.teams import clock, match_end, parse_colour, seconds
 
 if TYPE_CHECKING:
@@ -450,7 +450,7 @@ def prototypes(vectors: dict[tuple[int, int, int], np.ndarray], table: list[tupl
 
 
 def load_roster(path: Path) -> list[dict]:
-    return json.loads(path.read_text(encoding="utf-8"))["players"] if path.exists() else []
+    return rosters.read(path)["players"]
 
 
 def card_numbers(table: list[tuple[int, int, int, int, int]], read: dict[tuple[int, int], int] | None, pictures: dict[tuple[int, int], Counter] | None = None) -> dict[tuple[int, int], int]:
@@ -488,7 +488,7 @@ def suggest(vector: np.ndarray | None, roster: list[dict], team: str | None, unl
         return []
     scored = []
     for player in roster:
-        if team and player.get("team") and player["team"] != team or player["name"] in unless:
+        if team and player.get("team") and player["team"] != team or player["name"] in unless or not player["vectors"]:
             continue
         mean = np.mean(list(player["vectors"].values()), axis=0)
         scored.append((float(mean @ vector) / max(float(np.linalg.norm(mean)), 1e-9), player))
@@ -497,7 +497,7 @@ def suggest(vector: np.ndarray | None, roster: list[dict], team: str | None, unl
 
 def propose(cards: dict[tuple[int, int], np.ndarray | None], read: dict[tuple[int, int], int], roster: list[dict], teams: list[str | None], taken: set[tuple[int, str]] = frozenset(), unless: dict[tuple[int, int], set[str]] | None = None) -> dict[tuple[int, int], dict]:
     """A name and jersey number for each card of `cards` (team, identity: its vector), each roster player on one card at
-    most: the one of its team wearing the number `read` on it first, then the most alike pairs left, but a player who
+    most: the one of its team wearing the number `read` on it first, then the most alike pairs left (a player of no match yet, typed in the app's "Équipes", by their number only), but a player who
     last wore another number than the one read, nor a roster's "Joueur N"; a card left with a number read is "Joueur N", one left of a team the roster
     knows only by such names (none, or opponents never named) is "Joueur" and its card's number, as it shows (the owner typed
     it on every opponent's card, 9 Dec). Not the names `taken` in its team, nor those in its `unless`. No floor on the likeness: the wrong ones (0.81-0.89) sit among the right ones
@@ -510,12 +510,14 @@ def propose(cards: dict[tuple[int, int], np.ndarray | None], read: dict[tuple[in
         team = teams[card[0] - 1]
         for k, player in enumerate(roster):
             # A "Joueur N" is another player in each match (likeness.NUMBERED): never proposed by looks.
-            if vector is None or mean[k] is None or team and player.get("team") and player["team"] != team or likeness.NUMBERED.fullmatch(player["name"]):
+            if vector is None or team and player.get("team") and player["team"] != team or likeness.NUMBERED.fullmatch(player["name"]):
                 continue
             if (card[0], player["name"].casefold()) in taken or player["name"] in unless.get(card, ()):
                 continue
-            like = float(mean[k] @ vector)
             worn = card in read and player.get("jersey") == read[card]
+            if mean[k] is None and not worn:
+                continue
+            like = float(mean[k] @ vector) if mean[k] is not None else 0.0
             # Another number read than the one last worn: often a jersey changed hands (no team jerseys).
             other = card in read and player.get("jersey") is not None and not worn
             if not other:
@@ -544,59 +546,65 @@ def propose(cards: dict[tuple[int, int], np.ndarray | None], read: dict[tuple[in
 
 def remember(path: Path, match: str, names: dict[tuple[int, int], dict], vectors: dict[tuple[int, int], np.ndarray], teams: list[str | None]) -> None:
     """The roster with this match's named players (`names` by (team, identity)) in place of the
-    ones it held for it: their name, latest jersey number and embedding."""
-    roster = load_roster(path)
-    for player in roster:
-        player["vectors"].pop(match, None)
-    by_key = {(p.get("team"), p["name"].casefold()): p for p in roster}
-    for (team, number), given in names.items():
-        if not given.get("name") or (team, number) not in vectors:
-            continue
-        name = given["name"].strip()
-        player = by_key.get((teams[team - 1], name.casefold()))
-        if player is None:
-            player = by_key[teams[team - 1], name.casefold()] = {"name": name, "team": teams[team - 1], "jersey": None, "vectors": {}}
-            roster.append(player)
-        player["name"] = name
-        player["jersey"] = given["jersey"] if given.get("jersey") is not None else player["jersey"]
-        player["vectors"][match] = [round(float(x), 4) for x in vectors[team, number]]
-        while len(player["vectors"]) > ROSTER_MATCHES:
-            player["vectors"].pop(next(iter(player["vectors"])))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    files.write_text(path, json.dumps({"players": [p for p in roster if p["vectors"]]}, ensure_ascii=False) + "\n")
+    ones it held for it: their name, latest jersey number (but one typed in the app's "Équipes" since the match) and
+    embedding. A player removed there and named in a match since is back."""
+    with rosters.changing(path) as data:
+        roster = data["players"]
+        for player in roster:
+            player["vectors"].pop(match, None)
+        by_key = {rosters.key(p.get("team"), p["name"]): p for p in roster}
+        for (team, number), given in names.items():
+            if not given.get("name") or (team, number) not in vectors:
+                continue
+            name = given["name"].strip()
+            player = by_key.get(rosters.key(teams[team - 1], name))
+            if player is None:
+                player = by_key[rosters.key(teams[team - 1], name)] = {"name": name, "team": teams[team - 1], "jersey": None, "vectors": {}}
+                roster.append(player)
+            player["name"] = name
+            if given.get("jersey") is not None and not (player.get("jerseyHand") and match[:10] <= player["jerseyHand"]):
+                player["jersey"] = given["jersey"]
+            if match not in player.get("removed", [match]):
+                del player["removed"]
+            player["vectors"][match] = [round(float(x), 4) for x in vectors[team, number]]
+            while len(player["vectors"]) > ROSTER_MATCHES:
+                player["vectors"].pop(next(iter(player["vectors"])))
 
 
 def follow_teams(path: Path, outputs: Path) -> None:
     """The roster with each player's vector of a match under the name that match's teams.json now
     gives their team, however it changed (the review, a rename, by hand), joined to the player of
     that name it may hold there. A name given in both teams of a match says neither: it stays."""
-    roster = load_roster(path)
-    by_key = {(p.get("team"), p["name"].casefold()): p for p in roster}
-    changed = False
-    for name in sorted({m for p in roster for m in p["vectors"]}):
-        folder = outputs / name
-        if not (folder / "teams.json").exists() or not (folder / "identities.csv").exists():
-            continue
-        teams = [t.get("name") for t in json.loads((folder / "teams.json").read_text(encoding="utf-8"))["teams"]]
-        sides: dict[str, set[int]] = {}
-        for (team, _), given in identity.named(identity.read_identities(folder / "identities.csv"), identity.read_names(folder)).items():
-            if given.get("name"):
-                sides.setdefault(given["name"].strip().casefold(), set()).add(team)
-        for player in list(roster):
-            found = sides.get(player["name"].casefold(), set())
-            if name not in player["vectors"] or len(found) != 1:
+    with rosters.changing(path) as data:
+        roster = data["players"]
+        by_key = {rosters.key(p.get("team"), p["name"]): p for p in roster}
+        for name in sorted({m for p in roster for m in p["vectors"]}):
+            folder = outputs / name
+            if not (folder / "teams.json").exists() or not (folder / "identities.csv").exists():
                 continue
-            team = teams[next(iter(found)) - 1]
-            if team == player.get("team"):
-                continue
-            moved = by_key.get((team, player["name"].casefold()))
-            if moved is None:
-                moved = by_key[team, player["name"].casefold()] = {**player, "team": team, "vectors": {}}
-                roster.append(moved)
-            moved["vectors"][name] = player["vectors"].pop(name)
-            changed = True
-    if changed:
-        files.write_text(path, json.dumps({"players": [p for p in roster if p["vectors"]]}, ensure_ascii=False) + "\n")
+            teams = [t.get("name") for t in json.loads((folder / "teams.json").read_text(encoding="utf-8"))["teams"]]
+            sides: dict[str, set[int]] = {}
+            for (team, _), given in identity.named(identity.read_identities(folder / "identities.csv"), identity.read_names(folder)).items():
+                if given.get("name"):
+                    sides.setdefault(given["name"].strip().casefold(), set()).add(team)
+            for player in list(roster):
+                found = sides.get(player["name"].casefold(), set())
+                if name not in player["vectors"] or len(found) != 1:
+                    continue
+                team = teams[next(iter(found)) - 1]
+                if team == player.get("team"):
+                    continue
+                moved = by_key.get(rosters.key(team, player["name"]))
+                if moved is None:
+                    moved = by_key[rosters.key(team, player["name"])] = {**player, "team": team, "vectors": {}}
+                    roster.append(moved)
+                moved["vectors"][name] = player["vectors"].pop(name)
+                if not player["vectors"] and "removed" not in player:
+                    # Its team had another name: the edits made under it go along.
+                    for field in rosters.BY_HAND:
+                        if field in player:
+                            moved.setdefault(field, player.pop(field))
+                            player.pop(field, None)
 
 
 def set_name(match: Path, questions: "Questions", team: int, number: int, given: str | None, jersey: int | None) -> None:
@@ -658,14 +666,24 @@ def not_proposed(roster: list[dict], teams: list[str | None], present: dict[int,
     }
 
 
-def typed_names(known: list[dict], teams: list, absent: list[tuple[int, str]]) -> list[list[dict]]:
+def typed_names(known: list[dict], teams: list, absent: list[tuple[int, str]], club: list[str] = ()) -> list[list[dict]]:
     """The roster's players each team's name field lists, all of them for an unnamed team; not those absent from its side in
-    this match (a player listed after their card became another player's, 5 Dec): typed in full, a name is still given."""
+    this match (a player listed after their card became another player's, 5 Dec): typed in full, a name is still given.
+    Then the players of the club's teams not in the match, with their `team`: one may play with another."""
     gone = {(t, n.casefold()) for t, n in absent}
-    return [
+    out = [
         [{"name": p["name"], "jersey": p.get("jersey")} for p in known if (not team or not p.get("team") or p["team"] == team) and (g, p["name"].casefold()) not in gone]
         for g, team in enumerate(teams, 1)
     ]
+    listed = {p["name"].casefold() for side in out for p in side}
+    for g, team in enumerate(teams, 1):
+        others = {}
+        for p in known:
+            if team and p.get("team") not in teams and rosters.same_club(p.get("team"), team, list(club)) and p["name"].casefold() not in listed and (g, p["name"].casefold()) not in gone and not likeness.NUMBERED.fullmatch(p["name"]):
+                # No jersey number: the one worn with their own team.
+                others.setdefault(p["name"].casefold(), {"name": p["name"], "jersey": None, "team": p["team"]})
+        out[g - 1] += others.values()
+    return out
 
 
 def name_absent(match: Path, table: list, team: int, name: str | None, removed: str | None) -> None:

@@ -27,7 +27,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 import cv2
 
-from volleyball_stats import app, applog, awake, decode, feedback, film, files, first_steps, git_check, hosted, identity, jobs, matches, netlify, network, pictures, presence, rename, review_time, sync, timeouts, web
+from volleyball_stats import app, applog, awake, decode, feedback, film, files, first_steps, git_check, hosted, identity, jobs, matches, netlify, network, pictures, presence, rename, review_time, roster as rosters, sync, timeouts, web
 from volleyball_stats.review import APPLIED, STALE_PHOTOS, TIMINGS, TOOK, applied_too, commented, due, eta, locked, pinned, read_comments, undo, undo_lost, unlocked, waiting, write_comments
 from volleyball_stats.review_answers import (
     ROSTER,
@@ -80,7 +80,7 @@ READERS = 2
 # are at most MAX_BODY bytes.
 UNDOS, MAX_BODY = 100, 1 << 20
 CHANGES = ("/answer", "/odd", "/more", "/repin", "/forget", "/cut", "/separate")
-# The club carries its pictures.
+# The club carries its pictures, a player theirs.
 CLUB_BODY = 16 << 20
 # Where the review's copy of the match page keeps the reports of what is wrong in a moment.
 FEEDBACK = "feedback.log"
@@ -533,7 +533,7 @@ class Review:
 
     def app_context(self) -> dict:
         """What the app's requests (`app.handle`) know of the match open."""
-        return {"busy": lambda: bool(self.progress), "club_changed": self.club_changed, "open_match": self.match.name, "review": self.review_task}
+        return {"busy": lambda: bool(self.progress), "club_changed": self.club_changed, "open_match": self.match.name, "review": self.review_task, "naming": self.naming, "offered": self.offered}
 
     def where(self, ref: dict):
         return identity.lookup(self.questions.table, ref["track"], ref["frame"])
@@ -867,15 +867,41 @@ class Review:
             with self.lock:
                 self.questions.load()
 
+    def known(self) -> list[dict]:
+        """The players the review offers (`roster.active`)."""
+        data = rosters.read(self.roster)
+        return rosters.active(data["players"], rosters.club_teams(data))
+
+    def offered(self) -> list[list[dict]]:
+        """The names each team's cards list."""
+        return typed_names(self.known(), self.team_names(), read_absent(self.match), rosters.club_teams(rosters.read(self.roster)))
+
+    @contextmanager
+    def naming(self):
+        """The app's "Équipes" changes the roster and the matches' names, this one's among them: none during a run."""
+        if self.updating():
+            raise RuntimeError("busy")
+        try:
+            with self.free():
+                before = self.page_mark()
+                yield
+                if self.page_mark() != before:
+                    # Undo leaves the names as they now are.
+                    for change in self.history:
+                        change["names"] = None
+                    self.page_changed()
+                    self.page_seen = self.page_mark()
+        except Busy:
+            raise RuntimeError("busy") from None
+
     def review_data(self) -> dict:
         """What review.js gives the page."""
         match, questions = self.match, self.questions
         log = load_log(self.answers)
         found, _ = questions.build({entry["id"] for entry in log})
         follow_teams(self.roster, match.parent)
-        known, teams = load_roster(self.roster), self.team_names()
-        players = questions.players(known, teams)
-        names = typed_names(known, teams, read_absent(match))
+        names = self.offered()
+        players = questions.players(self.known(), self.team_names())
         # Each marked piece, with the player it was said to be, numbered as now; not those now there.
         odd, done = {}, settled(log, self.where)
         for entry in log:
@@ -1100,8 +1126,10 @@ class Review:
         return reply(self.waiting(e.log))
 
     def post_team(self, e: Edit, body: dict) -> Reply:
-        match = self.match
+        match, before = self.match, self.team_names()
         set_team(match, int(body["team"]), body.get("name"), body.get("colour"))
+        for old, name in zip(before, self.team_names()):
+            rosters.team_renamed(self.roster, match.parent.parent, old, name)
         # Its name follows its teams, the folders and the video with it: the review opens again on them.
         new = rename.target_name(match)
         if new and new != match.name and not self.progress and not (match.parent / new).exists() and not any(j["running"] for j in jobs.state(app.OUTPUTS)):
@@ -1606,7 +1634,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.ours() or not known or self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
             return FORBIDDEN
         size = int(self.headers.get("Content-Length", 0))
-        if not 0 <= size <= (CLUB_BODY if path == "/app/club" else MAX_BODY):
+        if not 0 <= size <= (CLUB_BODY if path in ("/app/club", "/app/teams/player") else MAX_BODY):
             return reply({"error": "body too large"}, 413)
         raw = self.rfile.read(size)
         if review and path == "/feedback":
