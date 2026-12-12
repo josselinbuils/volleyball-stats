@@ -5,7 +5,7 @@ A match's apply fills an entry (`review_answers.remember`): its name, team, last
 The user's edits add, each with the time of the last one (`edited`):
     jerseyHand  the day the number was typed: only a later match's replaces it
     picture     the one chosen, a file of outputs/players/; else the last match's
-    removed     the player out of the team, and the matches naming them there then: one named in another match is back
+    removed     the player out of the team until added again, whatever a later match names (the matches naming them there then)
     apart       not the player of the same name in the club's other teams
     home        their own team among the club's they play in (`home`)
     was         the names it had, for another machine's older roster (`sync.merged`)
@@ -156,10 +156,7 @@ def people(outputs: Path, data: dict) -> tuple[list[dict], dict[tuple, list[tupl
     known = {}
     for p in data["players"]:
         k = key(p.get("team"), p["name"])
-        if not p.get("team") or likeness.NUMBERED.fullmatch(p["name"]) or ("removed" in p and not {m for m, _ in seen.get(k, [])} - set(p["removed"])):
-            known[k] = None
-        else:
-            known[k] = {f: v for f, v in p.items() if f != "removed"}
+        known[k] = dict(p) if p.get("team") and not likeness.NUMBERED.fullmatch(p["name"]) and "removed" not in p else None
     for k, cards in seen.items():
         if k not in known:
             known[k] = {"name": cards[0][1]["name"], "team": cards[0][1]["team"], "jersey": next((c["jersey"] for _, c in cards if c["jersey"] is not None), None), "vectors": {}}
@@ -254,7 +251,9 @@ def stored(outputs: Path, value) -> str | None:
 def save_player(outputs: Path, team: str, name: str | None, to: dict, merge: bool = False) -> list[str]:
     """The player `name` of `team` (None: a new one) as `to` says: name, jersey (worn in `team`), teams (those of the club
     they play in), home (their own among these; left out, unchanged), picture (`stored`; left out, unchanged) and apart.
-    Exists for a name one of their teams has, unless `merge`: the two are then one. Returns the matches whose names changed."""
+    Out of a team whose matches name them, the one named there is someone else, who stays; so is a new player's namesake
+    in a team not given. Exists for a name one of their teams has, unless `merge`: the two are then one. Returns the
+    matches whose names changed."""
     new, teams, apart = str(to["name"]).strip(), list(dict.fromkeys(to.get("teams") or [team])), bool(to.get("apart"))
     jersey = None if to.get("jersey") in (None, "") else int(to["jersey"])
     if not new or likeness.NUMBERED.fullmatch(new) or (jersey is not None and not 0 <= jersey <= 99):
@@ -266,6 +265,9 @@ def save_player(outputs: Path, team: str, name: str | None, to: dict, merge: boo
         found, seen = people(outputs, data)
         at = {key(p["team"], p["name"]): p for p in found}
         mine = at[key(team, name)] if name is not None else None
+        if mine is None and len(teams) == 1 and any(key(None, p["name"]) == key(None, new) and p["team"] != team and same_club(p["team"], team, club) for p in found):
+            # Added without their namesake's team: someone else.
+            apart = True
         # The entries of this person, by team.
         group = {p["team"]: p for p in (linked(mine, found, club) if mine and not apart else [mine] if mine else [])}
         if apart:
@@ -277,8 +279,11 @@ def save_player(outputs: Path, team: str, name: str | None, to: dict, merge: boo
         file = stored(outputs, to["picture"]) if "picture" in to else (mine or {}).get("picture")
         theirs = to["home"] if "home" in to else next((p["home"] for p in group.values() if p.get("home")), None)
         theirs = theirs if theirs in teams and len(teams) > 1 else None
-        changed = rename_in(outputs, list(group), mine["name"], new) if mine and mine["name"] != new else []
         when, entries = now(), {key(p.get("team"), p["name"]): p for p in data["players"]}
+        strangers = [t for t in group if t not in teams and matches_naming(group[t], seen)]
+        for t in strangers:
+            entry_of(data, group.pop(t)).update(apart=True, edited=when)
+        changed = rename_in(outputs, list(group), mine["name"], new) if mine and mine["name"] != new else []
         for t in dict.fromkeys([*group, *teams]):
             old, entry = entries.get(key(t, mine["name"])) if t in group else None, entries.get(key(t, new))
             if entry is None:
@@ -302,31 +307,36 @@ def save_player(outputs: Path, team: str, name: str | None, to: dict, merge: boo
             entry.pop("removed", None)
             if t not in teams:
                 entry["removed"] = matches_naming(entry, seen)
-        if not apart:
-            # Said the same person: so are the namesakes set apart.
+        if not apart and len(teams) == 1:
+            # Said the same person, no team picked: so are the namesakes set apart before.
             for p in data["players"]:
-                if p.get("apart") and key(None, p["name"]) == key(None, new) and same_club(p.get("team"), team, club):
+                if p.get("apart") and p["team"] not in strangers and key(None, p["name"]) == key(None, new) and same_club(p.get("team"), team, club):
                     del p["apart"]
                     p["edited"] = when
         return changed
 
 
+def entry_of(data: dict, player: dict) -> dict:
+    """The roster's entry of a player `people` gave, added for one only a match not applied names."""
+    found = next((p for p in data["players"] if key(p.get("team"), p["name"]) == key(player["team"], player["name"])), None)
+    if found is None:
+        data["players"].append(player)
+    return found or player
+
+
 def matches_naming(entry: dict, seen: dict[tuple, list[tuple[str, dict]]]) -> list[str]:
-    """The matches naming a player in their team: what `removed` keeps of one who leaves it, back once named in another."""
+    """The matches naming a player in their team: what `removed` keeps of one who leaves it."""
     return sorted({m for m, _ in seen.get(key(entry["team"], entry["name"]), [])} | set(entry["vectors"]))
 
 
 def remove_player(outputs: Path, team: str, name: str) -> None:
-    """The player out of the team: the matches naming them keep their name, the review no longer offers it."""
+    """The player out of the team, until added again: the matches naming them keep their name, the review no longer offers it."""
     with changing(outputs / FILE) as data:
         found, seen = people(outputs, data)
         mine = next((p for p in found if key(p["team"], p["name"]) == key(team, name)), None)
         if mine is None:
             raise LookupError("player")
-        entry = next((p for p in data["players"] if key(p.get("team"), p["name"]) == key(team, name)), None)
-        if entry is None:
-            entry = mine
-            data["players"].append(entry)
+        entry = entry_of(data, mine)
         entry.update(edited=now(), removed=matches_naming(entry, seen))
 
 

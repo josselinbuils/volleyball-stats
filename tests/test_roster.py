@@ -129,6 +129,15 @@ def test_a_player_lent_to_another_team_is_offered_there_by_their_looks(outputs):
         roster.save_player(outputs, "ASPOM 3", "Bob", to("Bob", 4, teams=["ASPOM 3", "Rivals"]))
 
 
+def test_a_player_added_is_their_namesake_of_another_team_only_when_said(outputs):
+    roster.save_player(outputs, "ASPOM 3", None, to("Cleo", 9))
+    assert (one(outputs, "ASPOM 3", "Cleo")["also"], one(outputs, "ASPOM 2", "Cleo")["also"]) == ([], [])
+
+    roster.remove_player(outputs, "ASPOM 3", "Cleo")
+    roster.save_player(outputs, "ASPOM 3", None, to("Cleo", 9, teams=["ASPOM 3", "ASPOM 2"]))
+    assert (names(outputs, "ASPOM 3"), one(outputs, "ASPOM 2", "Cleo")["also"]) == (["Ana", "Bob"], ["ASPOM 3"])
+
+
 def test_a_name_taken_asks_before_making_two_players_one(outputs):
     with pytest.raises(roster.Exists):
         roster.save_player(outputs, "ASPOM 3", "Bob", to("Ana", 4))
@@ -138,7 +147,7 @@ def test_a_name_taken_asks_before_making_two_players_one(outputs):
     assert names(outputs, "ASPOM 2") == ["Ana"] and given(outputs, "2026-11-08-b") == ["Ana", "Ana"]
 
 
-def test_a_player_removed_is_back_once_another_match_names_them(outputs):
+def test_a_player_removed_stays_out_until_added_again(outputs):
     roster.remove_player(outputs, "ASPOM 3", "Bob")
     roster.remove_player(outputs, "ASPOM 2", "Cleo")
     assert names(outputs, "ASPOM 3") == ["Ana"] and names(outputs, "ASPOM 2") == ["Ana"]
@@ -146,7 +155,21 @@ def test_a_player_removed_is_back_once_another_match_names_them(outputs):
     assert "Bob" not in [p["name"] for p in roster.active(roster.read(outputs / roster.FILE)["players"], [])]
 
     match(outputs, "2026-11-15-c", ["ASPOM 3", "Others"], {(1, 1): ("Bob", 5)})
+    assert names(outputs, "ASPOM 3") == ["Ana"]
+    roster.save_player(outputs, "ASPOM 3", None, to("Bob", 5))
     assert names(outputs, "ASPOM 3") == ["Ana", "Bob"]
+
+
+def test_out_of_a_team_whose_matches_name_them_the_one_there_is_someone_else(outputs):
+    roster.save_player(outputs, "ASPOM 3", "Ana", to("Anna", 7, teams=["ASPOM 3"]))
+
+    assert names(outputs, "ASPOM 2") == ["Ana", "Cleo"] and given(outputs, "2026-11-08-b") == ["Ana", "Cleo"]
+    assert (one(outputs, "ASPOM 2", "Ana")["also"], one(outputs, "ASPOM 3", "Anna")["also"]) == ([], [])
+    # Named alike again, they stay two until said one.
+    roster.save_player(outputs, "ASPOM 3", "Anna", to("Ana", 7, teams=["ASPOM 3"], apart=True))
+    assert (one(outputs, "ASPOM 3", "Ana")["also"], one(outputs, "ASPOM 3", "Ana")["namesakes"]) == ([], ["ASPOM 2"])
+    roster.save_player(outputs, "ASPOM 3", "Ana", to("Ana", 7, teams=["ASPOM 3"]))
+    assert one(outputs, "ASPOM 3", "Ana")["also"] == ["ASPOM 2"]
 
 
 def test_a_picture_chosen_from_a_match_or_sent(outputs):

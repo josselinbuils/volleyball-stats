@@ -127,11 +127,11 @@ class TestMerged:
         assert self.merged([typed], [later])["players"][0]["jersey"] == 7
         assert self.merged([before], [typed])["players"][0]["jersey"] == 4
 
-    def test_a_player_removed_stays_out_until_another_match_names_them(self):
+    def test_a_player_removed_stays_out_whatever_the_other_machine_s_matches(self):
         gone = self.player("Ana", "A", 7, {"edited": "2026-12-12T10:00:00", "removed": ["m1"]}, m1=[1])
 
         assert self.merged([self.player("Ana", "A", 7, m1=[1])], [gone])["players"][0]["removed"] == ["m1"]
-        assert "removed" not in self.merged([gone], [self.player("Ana", "A", 7, m1=[1], m2=[1])])["players"][0]
+        assert self.merged([gone], [self.player("Ana", "A", 7, m1=[1], m2=[1])])["players"][0]["removed"] == ["m1"]
 
     def test_a_team_removed_or_renamed_since_does_not_come_back(self):
         added, removed = {"edited": "2026-12-12T10:00:00"}, {"edited": "2026-12-12T12:00:00", "removed": True}

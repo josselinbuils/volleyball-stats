@@ -547,7 +547,7 @@ def propose(cards: dict[tuple[int, int], np.ndarray | None], read: dict[tuple[in
 def remember(path: Path, match: str, names: dict[tuple[int, int], dict], vectors: dict[tuple[int, int], np.ndarray], teams: list[str | None]) -> None:
     """The roster with this match's named players (`names` by (team, identity)) in place of the
     ones it held for it: their name, latest jersey number (but one typed in the app's "Équipes" since the match) and
-    embedding. A player removed there and named in a match since is back."""
+    embedding. A player removed there stays so."""
     with rosters.changing(path) as data:
         roster = data["players"]
         for player in roster:
@@ -564,8 +564,6 @@ def remember(path: Path, match: str, names: dict[tuple[int, int], dict], vectors
             player["name"] = name
             if given.get("jersey") is not None and not (player.get("jerseyHand") and match[:10] <= player["jerseyHand"]):
                 player["jersey"] = given["jersey"]
-            if match not in player.get("removed", [match]):
-                del player["removed"]
             player["vectors"][match] = [round(float(x), 4) for x in vectors[team, number]]
             while len(player["vectors"]) > ROSTER_MATCHES:
                 player["vectors"].pop(next(iter(player["vectors"])))

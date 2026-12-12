@@ -255,10 +255,10 @@ class TestRoster:
         assert [s["name"] for s in suggest(np.array([0.1, 0.9]), roster, "ASPOM")] == ["Léa", "Julie"]
         assert suggest(self.a, roster, "Other club") == []
 
-    def test_a_number_typed_stays_until_a_later_match_and_one_removed_until_another(self, tmp_path):
+    def test_a_number_typed_stays_until_a_later_match_and_one_removed_stays_out(self, tmp_path):
         path = tmp_path / "roster.json"
         path.write_text(json.dumps({"players": [{"name": "Julie", "team": "ASPOM", "jersey": 9, "vectors": {}, "edited": "2026-12-05T10:00:00", "jerseyHand": "2026-12-05", "removed": ["2026-12-01-a"]}]}), encoding="utf-8")
-        for match, jersey, out in (("2026-12-01-a", 9, True), ("2026-12-10-b", 7, False)):
+        for match, jersey, out in (("2026-12-01-a", 9, True), ("2026-12-10-b", 7, True)):
             remember(path, match, {(1, 1): {"name": "Julie", "jersey": 7}}, {(1, 1): self.a}, ["ASPOM", None])
             player = load_roster(path)[0]
             assert (player["jersey"], "removed" in player) == (jersey, out)

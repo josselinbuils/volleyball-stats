@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
-import { ImagePlus, Trash2, UserX } from 'lucide-react';
+import { ImagePlus, UserX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ask } from '@/components/ask';
 import { ErrorNote } from '@/components/ErrorNote';
@@ -29,14 +29,15 @@ export function PlayerDialog({ team, others, player, onClose, onEdited }: { team
   const [also, setAlso] = useState(player?.also ?? []);
   const [home, setHome] = useState(player?.home ?? null);
   const homeId = useId();
-  // Undefined unchanged, null the last match's.
-  const [picture, setPicture] = useState<SquadPicture | string | null | undefined>(undefined);
+  // The one picked or imported here: undefined, unchanged.
+  const [picture, setPicture] = useState<SquadPicture | string | undefined>(undefined);
   const same = [...(player?.also ?? []), ...(player?.namesakes ?? [])];
   const [apart, setApart] = useState(!!player && !player.also.length && player.namesakes.length > 0);
   const [running, run] = useRunning<'save' | 'remove'>();
   const [error, setError] = useState<Explained | null>(null);
-  const shown = picture === undefined ? (player?.picture ?? null) : (picture ?? player?.choices[0] ?? null);
-  const chosen = picture === undefined ? !!player?.chosen : picture !== null;
+  const shown = picture ?? player?.picture ?? null;
+  // Not a match's own: its matches' pictures are all to pick again.
+  const chosen = picture !== undefined || !!player?.chosen;
   // Those the tab lists, among their teams.
   const theirTeams = [team, ...others.filter((o) => also.includes(o))];
   const several = theirTeams.length > 1 && !apart;
@@ -117,7 +118,7 @@ export function PlayerDialog({ team, others, player, onClose, onEdited }: { team
             </div>
           </div>
           <div className="grid gap-2">
-            {player && player.choices.length > 1 && (
+            {player && player.choices.length > (chosen ? 0 : 1) && (
               <div className="grid grid-cols-5 gap-1.5">
                 {player.choices.map((c, k) => (
                   <button
@@ -132,31 +133,23 @@ export function PlayerDialog({ team, others, player, onClose, onEdited }: { team
                 ))}
               </div>
             )}
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 font-medium focus-within:ring-3 focus-within:ring-ring/50 hover:bg-muted">
-                <ImagePlus aria-hidden className="size-4" />
-                {t('squads.picture')}
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  className="sr-only"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = '';
-                    if (file) {
-                      setError(null);
-                      shrink(file, PICTURE_PX).then(setPicture, () => setError({ text: t('app.club.unreadable'), detail: null, log: false }));
-                    }
-                  }}
-                />
-              </label>
-              {chosen && (
-                <Button type="button" variant="ghost" size="sm" onClick={() => setPicture(null)}>
-                  <Trash2 aria-hidden />
-                  {t('squads.removePicture')}
-                </Button>
-              )}
-            </div>
+            <label className="inline-flex h-8 w-fit cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 font-medium focus-within:ring-3 focus-within:ring-ring/50 hover:bg-muted">
+              <ImagePlus aria-hidden className="size-4" />
+              {t('squads.picture')}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="sr-only"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) {
+                    setError(null);
+                    shrink(file, PICTURE_PX).then(setPicture, () => setError({ text: t('app.club.unreadable'), detail: null, log: false }));
+                  }
+                }}
+              />
+            </label>
           </div>
           {others.length > 0 && !apart && (
             <fieldset className="grid gap-1.5">
@@ -185,11 +178,14 @@ export function PlayerDialog({ team, others, player, onClose, onEdited }: { team
               </RadioGroup>
             </div>
           )}
-          {same.length > 0 && (
-            <label className="flex items-center gap-2">
-              <Checkbox checked={apart} onCheckedChange={(checked) => setApart(checked === true)} />
-              {t('squads.apart', { teams: same.join(', ') })}
-            </label>
+          {player && same.length > 0 && (
+            <div className="flex items-center gap-2">
+              <label className="flex items-center gap-2">
+                <Checkbox checked={apart} onCheckedChange={(checked) => setApart(checked === true)} />
+                {t('squads.apart', { teams: same.join(', '), name: player.name })}
+              </label>
+              <Hint label={t('squads.apartHint')} />
+            </div>
           )}
           {error && <ErrorNote {...error} />}
           <div className="flex flex-wrap justify-between gap-2">

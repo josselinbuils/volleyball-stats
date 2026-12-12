@@ -606,10 +606,6 @@ def merged(mine: dict, theirs: dict, ours: Callable[[str], bool]) -> dict:
         # A team renamed on the other machine took its players without a match along (`roster.team_renamed`).
         if p.get("edited") and not (left.get("removed") and "removed" not in p and left["edited"] > p["edited"]):
             player(key)
-    for p in out.values():
-        # Named since in another match: back.
-        if set(p["vectors"]) - set(p.get("removed", p["vectors"])):
-            del p["removed"]
     return {"players": list(out.values()), **({"teams": teams} if teams else {})}
 
 
