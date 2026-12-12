@@ -78,6 +78,7 @@ function saveFlag(key: string, on: boolean) {
 /** The video looping over `clip`, the player outlined in yellow, which stands out from both jerseys and the floor, and zoomed on them unless the whole frame is asked for;
  * its progress bar moves it (drag, click or arrows; where a pixel of it spans more than a frame, a small drag pauses it and moves it frame by frame); with `showTime` the match time under it, `marks` (times) drawn on that bar, `onTime` told where it stands.
  * `free`: the match plays on from the clip (its `at`) with its sound, whole, no loop, the arrow keys moving it; the bar spans FREE_SPAN around where the video stands, the rallies in yellow. `caption`: over the video where the user dragged it (CAPTION_KEY), in its team's colour. Zooming by hand overrides the automatic zoom until the next rally.
+ * `pageKeys`: Space and the arrows work from anywhere on the page, always in free play.
  * `touches`: the ball's touches (times, sorted), which a button beside the speeds slows the video down at.
  * `spans`: in free play, the rallies drawn on the bar, as they stand with the corrections (the page's by default).
  * `caption`: its parts, shown with " · " between them.
@@ -95,6 +96,7 @@ export function ClipVideo({
   marks = [],
   showTime = false,
   free = false,
+  pageKeys = free,
   onTime,
   caption,
   autoPlay = true,
@@ -113,6 +115,7 @@ export function ClipVideo({
   marks?: number[];
   showTime?: boolean;
   free?: boolean;
+  pageKeys?: boolean;
   onTime?: (time: number) => void;
   caption?: { team?: Group; parts: string[]; key?: string } | null;
   autoPlay?: boolean;
@@ -369,7 +372,7 @@ export function ClipVideo({
   };
   // Fields and menus keep their arrows, and the bar when focused handles its own (it prevents the default).
   useEffect(() => {
-    if (!free) {
+    if (!pageKeys) {
       return;
     }
     const onKey = (event: KeyboardEvent) => {
@@ -390,7 +393,7 @@ export function ClipVideo({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [free]);
+  }, [pageKeys]);
   // A key released anywhere, or the window left, ends an arrow held (the bar's own included).
   useEffect(() => {
     const onUp = (event: KeyboardEvent) => {
@@ -705,7 +708,7 @@ export function ClipVideo({
           <div className="flex flex-wrap items-center gap-x-1">
             <VideoButton
               label={t(paused ? 'review.playVideo' : 'review.pauseVideo')}
-              tip={free ? t('review.withKey', { label: t(paused ? 'review.playVideo' : 'review.pauseVideo'), key: t('review.spaceKey') }) : undefined}
+              tip={pageKeys ? t('review.withKey', { label: t(paused ? 'review.playVideo' : 'review.pauseVideo'), key: t('review.spaceKey') }) : undefined}
               onClick={playPause}
             >
               {paused ? <Play aria-hidden className="fill-current" /> : <Pause aria-hidden className="fill-current" />}

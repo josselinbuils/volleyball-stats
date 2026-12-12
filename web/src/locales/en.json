@@ -588,6 +588,7 @@
       "unknown": "No player recognised",
       "twice": "The same player twice in a row",
       "close": "Two players as near the ball",
+      "check": "Random check",
       "brief": "On the court only a few seconds of the set",
       "ace": "Ace"
     },

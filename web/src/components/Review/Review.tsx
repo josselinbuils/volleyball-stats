@@ -70,11 +70,14 @@ import { did } from '@/components/Review/helpers/did';
 import { useReviewTime } from '@/components/Review/hooks/useReviewTime';
 import { rallyAt } from '@/components/Review/helpers/beat';
 import { runGoing, useRunProgress } from '@/components/Review/hooks/useRunProgress';
-import { covered, keyName, typing } from '@/lib/keys';
+import { covered, keyName, pressable, typing } from '@/lib/keys';
 import { cn } from '@/lib/utils';
 
-/** One answer per key: X not a player, C cut, S don't know. */
+/** A key's name on what it does, none where there is no keyboard. */
+const KBD = 'rounded border px-1.5 font-sans text-xs text-muted-foreground max-sm:hidden pointer-coarse:hidden';
 const NOTICE_MS = 4000;
+/** An answer given by its key shows its button picked at least this long, the save often too fast to see it. */
+const PICKED_MS = 250;
 const ELSEWHERE_EVERY_MS = 60_000;
 type Tab = 'questions' | 'names' | 'match' | 'rules';
 // The tab survives the reload that applies the answers.
@@ -364,7 +367,7 @@ export function Review({
   // The answer being sent: its button shows a loader, and no other answer goes until it is saved.
   const [answering, setAnswering] = useState<string | null>(null);
   const sending = useRef(false);
-  const answer = async (choice: string, extra: object = {}) => {
+  const answer = async (choice: string, extra: object = {}, byKey = false) => {
     if (!question || sending.current) {
       return;
     }
@@ -376,10 +379,12 @@ export function Review({
     }
     sending.current = true;
     setAnswering(choice);
+    const seen = byKey && new Promise((resolve) => setTimeout(resolve, PICKED_MS));
     try {
       // For the review's time log only (`review_time.save_event`): why a touch is asked and whether its proposal was kept.
       const proposal = question.kind === 'touch' ? { reason: question.reason, proposed: question.proposed == null ? null : `player:${question.team}:${question.proposed}` } : {};
       const saved = await post('answer', { id: question.id, choice, ...extra, ...proposal, ...(choice === 'cut' ? { at } : {}) });
+      await seen;
       if (saved.cancelled) {
         return;
       }
@@ -524,25 +529,41 @@ export function Review({
         : question.kind === 'piece'
           ? [{ icon: <UserX aria-hidden />, label: t('review.notPlayer'), choice: 'not_player' }, { icon: <Scissors aria-hidden />, label: t('review.cut'), choice: 'cut' }, skip]
           : [{ icon: <Check aria-hidden />, label: t('review.same'), choice: 'same' }, { icon: <Users aria-hidden />, label: t('review.different'), choice: 'different' }, skip];
+  const block = useRef<HTMLDivElement>(null);
+  const whoField = useRef<HTMLLabelElement>(null);
   useKeydown((event) => {
     // A dialog over the question (which copy, a confirmation) takes the keys: none answers behind it. A key held answers once.
     if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || !question || busy || conflict || tab !== 'questions' || covered()) {
       return;
     }
-    // The question's player field has the focus from the start: its keys are its own once something is typed there.
-    if (typing(event.target) && !(event.target as HTMLElement).matches('[data-answers] input:placeholder-shown')) {
+    if (typing(event.target)) {
       return;
     }
     const picked = choices[Number(keyName(event)) - 1];
     if (picked) {
       event.preventDefault();
-      void answer(picked.choice);
+      void answer(picked.choice, {}, true);
+      return;
+    }
+    // A letter goes to the player field, typed there by the browser once focused; Enter goes there too, but from a button it presses.
+    const field = whoField.current?.control;
+    if (field && (/^\p{L}$/u.test(event.key) || (event.key === 'Enter' && !pressable(event.target)))) {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+      }
+      field.focus();
     }
   });
+  // A button clicked for the last question keeps no focus: Enter would press it again for this one.
+  const asking = question?.id;
+  useEffect(() => {
+    if (document.activeElement instanceof HTMLButtonElement && block.current?.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
+  }, [asking]);
 
   const matchDone = matchFinished(keys, checked, reports.length);
   // The question fills the screen, no card: the video as high as the screen, the question and its answers right beside it.
-  const block = useRef<HTMLDivElement>(null);
   const [full, toggleFull] = useFullscreen(block);
   // The app restarting: said by the badge, its saves sent again once it is back; gone for good, said here.
   const down = useAppDown(() => {
@@ -577,25 +598,29 @@ export function Review({
   const first = useWhoFirst(question);
   // Above the video, or in full screen atop the answers.
   const who = question && (question.kind === 'piece' || question.kind === 'touch') && (
-    <label data-answers className={cn('grid gap-1 text-sm font-medium', !full && 'max-w-md')}>
+    <label ref={whoField} className={cn('grid gap-1 text-sm font-medium', !full && 'max-w-md')}>
       {t('review.whoIs')}
-      <PlayerSelect
-        key={question.id}
-        // Both teams: the touch's team, or for an ace the side the ball lands on, is only a guess.
-        players={current}
-        nameOf={nameOf}
-        likely={first.likely}
-        chances={first.chances}
-        value=""
-        empty={t('review.pickPlayer')}
-        label={t('review.whoIs')}
-        className="h-9 w-full text-[15px] font-normal"
-        autoFocus
-        openOnFocus={false}
-        // Escape leaves the field: the answers' keys work from there.
-        onDone={() => (document.activeElement as HTMLElement | null)?.blur()}
-        onChange={(who) => who && void answer(`player:${who}`)}
-      />
+      {/* Not focused from the start: the answers' keys work until the field is picked. */}
+      <span className="group relative block">
+        <PlayerSelect
+          key={question.id}
+          // Both teams: the touch's team, or for an ace the side the ball lands on, is only a guess.
+          players={current}
+          nameOf={nameOf}
+          likely={first.likely}
+          chances={first.chances}
+          value=""
+          empty={t('review.pickPlayer')}
+          label={t('review.whoIs')}
+          className="h-9 w-full text-[15px] font-normal"
+          // Escape leaves the field: the answers' keys work from there.
+          onDone={() => (document.activeElement as HTMLElement | null)?.blur()}
+          onChange={(who) => who && void answer(`player:${who}`)}
+        />
+        <kbd aria-hidden className={cn(KBD, 'pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 group-focus-within:hidden')}>
+          ↵
+        </kbd>
+      </span>
     </label>
   );
   const note = question && <p className="text-[13px] text-muted-foreground">{t(question.reason === 'ace' ? 'review.aceNote' : `review.${question.kind}Note`)}</p>;
@@ -659,6 +684,7 @@ export function Review({
       width={width}
       height={height}
       timeRef={clipTime}
+      pageKeys
       caption={asked}
       extra={
         document.fullscreenEnabled && (
@@ -962,7 +988,7 @@ export function Review({
   );
 }
 
-/** An answer's button: a loader in place of its icon while it is sent, every answer waiting meanwhile. */
+/** An answer's button: while it is sent, picked out with a loader in place of its icon, every answer waiting meanwhile. */
 function AnswerButton({
   icon,
   label,
@@ -978,16 +1004,15 @@ function AnswerButton({
   answering: string | null;
   onAnswer: (choice: string) => void;
 }) {
+  const picked = answering === choice;
   return (
-    <Button variant="outline" className="justify-between bg-card" disabled={answering !== null} onClick={() => onAnswer(choice)}>
+    <Button variant={picked ? 'default' : 'outline'} className={cn('justify-between', picked ? 'disabled:opacity-100' : 'bg-card')} disabled={answering !== null} onClick={() => onAnswer(choice)}>
       <span className="inline-flex items-center gap-2">
-        {answering === choice ? <LoaderCircle aria-hidden className="animate-spin" /> : icon}
+        {picked ? <LoaderCircle aria-hidden className="animate-spin" /> : icon}
         {label}
       </span>
-      {/* Hidden while a key would be typed in a field: not the question's own one, still empty. */}
-      <kbd className="rounded border px-1.5 text-xs text-muted-foreground max-sm:hidden pointer-coarse:hidden [body:has(:is(input:not([type=checkbox],[type=radio],[data-answers]_*:placeholder-shown),textarea,select):focus)_&]:invisible">
-        {hint}
-      </kbd>
+      {/* Hidden while a field holds the focus: the key would be typed there. */}
+      <kbd className={cn(KBD, picked && 'text-current', '[body:has(:is(input:not([type=checkbox],[type=radio]),textarea,select):focus)_&]:invisible')}>{hint}</kbd>
     </Button>
   );
 }

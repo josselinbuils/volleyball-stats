@@ -588,6 +588,7 @@
       "unknown": "Aucun joueur reconnu",
       "twice": "Le même joueur deux fois de suite",
       "close": "Deux joueurs aussi près du ballon",
+      "check": "Vérification au hasard",
       "brief": "Présent quelques secondes dans le set",
       "ace": "Ace"
     },
