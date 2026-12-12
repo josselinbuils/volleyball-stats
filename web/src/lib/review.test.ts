@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { allMarked, lookAlikes, marked, onServerBusy, post, serverBusy } from '@/lib/review';
+import { allMarked, lookAlikes, marked, onServerBusy, post, serverBusy, unsaidOf } from '@/lib/review';
 
 // review.ts reads window.REVIEW on import.
 vi.hoisted(() => {
@@ -23,6 +23,13 @@ describe('allMarked', () => {
 
   it('never holds for a player without pictures', () => {
     expect(allMarked({ pieces: [] })).toBe(false);
+  });
+
+  it('counts the pictures marked without saying who', () => {
+    marked.set('1:10', null);
+    expect(unsaidOf(pieces)).toBe(1);
+    marked.set('1:10', 'not_player').set('2:20', '1:3');
+    expect(unsaidOf(pieces)).toBe(0);
   });
 });
 

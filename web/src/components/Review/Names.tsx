@@ -1,13 +1,13 @@
 import { filmKey } from '@/lib/films';
 import { useEffect, useRef, useState } from 'react';
-import { Check, Clapperboard, Sparkles, Undo2, UserX } from 'lucide-react';
+import { Check, Clapperboard, Sparkles, TriangleAlert, Undo2, UserX } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { clock } from '@/lib/format';
 import { GROUPS, groupName, hasTeams, teamColor, teamRing, type Group } from '@/lib/match';
-import { allMarked, post, type Named, type Saved, type Suggestion } from '@/lib/review';
+import { allMarked, post, unsaidOf, type Named, type Saved, type Suggestion } from '@/lib/review';
 import { Pictures, type Discard } from '@/components/Review/Pictures';
 import { More } from '@/components/Review/More';
 import { PhotoPicker } from '@/components/Review/PhotoPicker';
@@ -45,6 +45,16 @@ function focusCard(from: Element | null, step: number) {
     (card.querySelector<HTMLElement>('[data-picture]') ?? card).focus();
     card.scrollIntoView({ block: 'nearest' });
   }
+}
+
+/** Focuses the next of team `g`'s cards with a picture marked and no one said, after the one last reached, on that picture. */
+function focusUnsaid(g: Group) {
+  const cards = [...document.querySelectorAll<HTMLElement>(`[data-unsaid="${g}"]`)];
+  const at = cards.findIndex((c) => c.contains(document.activeElement));
+  const card = cards[(at + 1) % cards.length];
+  const picture = card?.querySelector<HTMLElement>('[data-wanted]');
+  picture?.focus({ preventScroll: true });
+  picture?.scrollIntoView({ block: 'center', inline: 'nearest' });
 }
 
 /** The players of both teams to name, those without a name when the tab opened first, then longest
@@ -113,7 +123,10 @@ export function Names({
         event.preventDefault();
         const pictures = [...card.querySelectorAll<HTMLElement>('[data-picture]')];
         const at = pictures.indexOf(document.activeElement as HTMLElement);
-        pictures[Math.max(0, Math.min(pictures.length - 1, at + (key === 'arrowright' ? 1 : -1)))]?.focus();
+        const picture = pictures[Math.max(0, Math.min(pictures.length - 1, at + (key === 'arrowright' ? 1 : -1)))];
+        // Shown whole: the focus alone leaves a picture cut by the strip's edge, or by the screen's.
+        picture?.focus({ preventScroll: true });
+        picture?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       } else if (key === 'n' && card) {
         event.preventDefault();
         card.querySelector<HTMLInputElement>('input[data-name]')?.focus();
@@ -184,6 +197,8 @@ export function Names({
     setGiven((g) => new Map(g).set(keyOf(p), value));
   };
   const photos = usePhotos();
+  // How many pictures of each card are marked without saying who they show.
+  const [unsaid, setUnsaid] = useState(() => new Map(players.map((p) => [keyOf(p), unsaidOf(p.pieces)])));
 
   return (
     <div className="grid gap-6">
@@ -198,6 +213,7 @@ export function Names({
         // A name proposed counts: the next apply gives it.
         const count = toName.filter((p) => saved.get(keyOf(p))?.name.trim() || proposed(p, saved.get(keyOf(p))!, given.get(keyOf(p))!)).length;
         const total = toName.length;
+        const toSay = mine.reduce((sum, p) => sum + (unsaid.get(keyOf(p)) ?? 0), 0);
         return (
           <section key={g} className="grid gap-3 not-first:mt-8">
             {/* A band in the team's colour: where one team ends and the next starts shows while scrolling. */}
@@ -208,6 +224,18 @@ export function Names({
               <h2 className={cn('text-lg font-semibold', hasTeams && 'sr-only')}>{groupName(t, g)}</h2>
               {hasTeams && <TeamEditor g={g} onError={onError} />}
               <span className="text-sm">{t('review.namedCount', { count, total })}</span>
+              {toSay > 0 && (
+                // The focus stays on the card it last reached: the next click goes on from there.
+                <button
+                  type="button"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => focusUnsaid(g)}
+                  className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-warning px-2.5 py-0.5 text-sm font-medium text-black outline-none hover:brightness-110 focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  <TriangleAlert aria-hidden className="size-4" />
+                  {t('review.unsaid', { count: toSay })}
+                </button>
+              )}
             </div>
             <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
               {mine.map((p) => (
@@ -231,6 +259,8 @@ export function Names({
                   onSaved={onSaved}
                   onError={onError}
                   stalePhoto={photos.pending}
+                  unsaid={unsaid.get(keyOf(p)) ?? 0}
+                  onUnsaid={(n) => setUnsaid((known) => (known.get(keyOf(p)) === n ? known : new Map(known).set(keyOf(p), n)))}
                 />
               ))}
             </div>
@@ -260,6 +290,8 @@ function NameCard({
   onSaved,
   onError,
   stalePhoto,
+  unsaid,
+  onUnsaid,
 }: {
   player: Named;
   g: Group;
@@ -283,6 +315,9 @@ function NameCard({
   onError: () => void;
   /** The card's picture is out of date: the new one is being made. */
   stalePhoto: boolean;
+  /** How many of its pictures are marked as someone else without saying who. */
+  unsaid: number;
+  onUnsaid: (count: number) => void;
 }) {
   const { t } = useTranslation();
   const taken = new Set([...others.map((o) => o.name).filter(Boolean), ...absent]);
@@ -336,17 +371,25 @@ function NameCard({
   return (
     <div
       data-card
+      data-unsaid={unsaid ? g : undefined}
       tabIndex={-1}
       className={cn(
         'grid grid-cols-[minmax(0,1fr)] content-start gap-2.5 rounded-lg border bg-card p-3 outline-none focus-within:ring-2 focus-within:ring-ring/60',
         // Not stretched to the row's height: nothing below its pictures.
         gone && 'self-start border-dashed border-destructive/60 bg-destructive/5',
+        unsaid > 0 && 'border-solid border-warning bg-warning/10',
       )}
     >
       {gone && (
         <p role="status" className="m-0 flex items-center gap-2 text-sm font-medium text-destructive">
           <UserX aria-hidden className="size-4 shrink-0" />
           {t(gone === 'noPlayer' ? 'review.goneNoPlayer' : 'review.gone')}
+        </p>
+      )}
+      {unsaid > 0 && (
+        <p role="status" className="m-0 flex items-center gap-2 text-sm font-medium">
+          <TriangleAlert aria-hidden className="size-4 shrink-0 text-warning" />
+          {t('review.unsaidCard', { count: unsaid })}
         </p>
       )}
       <Pictures
@@ -369,6 +412,7 @@ function NameCard({
           }
         }}
         onGone={setGone}
+        onUnsaid={onUnsaid}
         onError={onError}
       />
       {gone ? (

@@ -478,5 +478,8 @@ export const pieceKey = (p: Piece) => `${p.track}:${p.frame}`;
  * to date by every picture strip. */
 export const marked = new Map(Object.entries(review?.odd ?? {}));
 
+/** How many of `pieces` are marked as someone else without saying who. */
+export const unsaidOf = (pieces: Piece[], marks: Map<string, string | null> = marked) => pieces.filter((piece) => marks.get(pieceKey(piece)) === null).length;
+
 /** Whether every picture of a player is marked as someone else: no one left to propose. */
 export const allMarked = (p: { pieces: Piece[] }) => p.pieces.length > 0 && p.pieces.every((piece) => marked.has(pieceKey(piece)));

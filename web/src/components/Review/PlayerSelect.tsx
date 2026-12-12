@@ -25,6 +25,7 @@ export function PlayerSelect({
   autoFocus = false,
   openOnFocus = true,
   tall = false,
+  wanted = false,
   onDone,
   value,
   empty,
@@ -45,6 +46,8 @@ export function PlayerSelect({
   openOnFocus?: boolean;
   /** A taller field, its player's picture big enough to tell them. */
   tall?: boolean;
+  /** Still to answer: its field stands out. */
+  wanted?: boolean;
   /** Called once a player is picked or the typing given up, to move the focus back. */
   onDone?: () => void;
   value: string;
@@ -182,7 +185,7 @@ export function PlayerSelect({
               setText(current);
             }
           }}
-          className={cn(FIELD, picture && (tall ? 'pl-10' : 'pl-8'))}
+          className={cn(FIELD, wanted && 'border-warning bg-warning/15 dark:bg-warning/15', picture && (tall ? 'pl-10' : 'pl-8'))}
         />
       </span>
       {open && place && found.length > 0 && <OptionList id={list} label={label} place={place} options={found} active={active} onPick={pick} onActive={setActive} />}

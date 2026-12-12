@@ -3,7 +3,7 @@ import { UserX, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import type { Group } from '@/lib/match';
-import { likeliest, marked, pieceKey, post, type Named, type Piece, type Saved } from '@/lib/review';
+import { likeliest, marked, pieceKey, post, unsaidOf, type Named, type Piece, type Saved } from '@/lib/review';
 import { PlayerSelect } from '@/components/Review/PlayerSelect';
 import { InVideo } from '@/components/Review/InVideo';
 import { Tip } from '@/components/Tip';
@@ -18,7 +18,7 @@ export interface Discard {
  * a list under it says who, among `players` (`nameOf` their names). Saved at once and applied with
  * the answers; `onSaved` gets what the server tells after saving, `onAllMarked` once every picture is marked (`noPlayer`: all
  * said to be no player), `onGone` what they say then ('other': someone else's, 'noPlayer'), null while one is left, at
- * each click. `hinted`: what a click does is said above them. `ref`: marks them all at once. */
+ * each click, `onUnsaid` how many are marked without saying who they show. `hinted`: what a click does is said above them. `ref`: marks them all at once. */
 export function Pictures({
   crops,
   pieces,
@@ -29,6 +29,7 @@ export function Pictures({
   onSaved,
   onAllMarked,
   onGone,
+  onUnsaid,
   onError,
   ref,
 }: {
@@ -41,6 +42,7 @@ export function Pictures({
   onSaved: (saved: Saved) => void;
   onAllMarked?: (noPlayer: boolean) => void;
   onGone?: (gone: 'other' | 'noPlayer' | null) => void;
+  onUnsaid?: (count: number) => void;
   onError: () => void;
   ref?: Ref<Discard>;
 }) {
@@ -116,6 +118,8 @@ export function Pictures({
   const all = pieces.length > 0 && pieces.every((p) => odd.has(pieceKey(p)));
   const gone = !all ? null : pieces.every((p) => odd.get(pieceKey(p)) === 'not_player') ? 'noPlayer' : 'other';
   useEffect(() => onGone?.(gone), [gone, onGone]);
+  const unsaid = unsaidOf(pieces, odd);
+  useEffect(() => onUnsaid?.(unsaid), [unsaid, onUnsaid]);
   // Who each picture likely shows, first in its list: without, the list keeps its order.
   const [likely, setLikely] = useState<Record<string, [string, number][]>>({});
   const keys = pieces.map(pieceKey).join(',');
@@ -157,6 +161,7 @@ export function Pictures({
         {crops.map((src, k) => {
           const key = pieceKey(pieces[k]);
           const isOdd = odd.has(key);
+          const wanted = isOdd && !odd.get(key);
           return (
             <div key={src} className="grid shrink-0 content-start gap-1">
               <div className="relative">
@@ -168,11 +173,16 @@ export function Pictures({
                       }
                     }}
                     data-picture
+                    data-wanted={wanted || undefined}
                     type="button"
                     aria-pressed={isOdd}
                     aria-label={t('review.oddMark')}
                     onClick={() => toggle(pieces[k])}
-                    className={cn('relative rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50', isOdd && 'ring-2 ring-destructive')}
+                    className={cn(
+                      'relative scroll-mx-1 scroll-my-2 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                      isOdd && 'ring-2 ring-destructive',
+                      wanted && 'ring-warning',
+                    )}
                   >
                     <img src={src} alt="" loading="lazy" className={cn('h-64 max-w-none min-w-20 rounded-md bg-muted object-contain sm:h-80', isOdd && 'opacity-40')} />
                     {isOdd && <X aria-hidden className="absolute inset-0 m-auto size-10 text-destructive" />}
@@ -205,9 +215,10 @@ export function Pictures({
                   notPlayer
                   autoFocus={typing === key}
                   tall
+                  wanted={wanted}
                   onDone={() => buttons.current.get(key)?.focus()}
                   value={odd.get(key) ?? ''}
-                  empty={t('review.other')}
+                  empty={t('review.oddWho')}
                   label={t('review.oddWho')}
                   className="w-0 min-w-full"
                   onChange={(who) => save((next) => next.set(key, who || null), picked(key, who))}

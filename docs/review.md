@@ -171,6 +171,8 @@ here changes there too.
   the apply. Replayed on 2026-12-03 (the first round's 5 cards of no one): the cards left unnamed after the apply 5 -> 1,
   their touches given to the right player 62 -> 81 of 110, wrong 0 -> 0, asked 2 -> 27
   (`benchmarks/identity/README.md`, "Cards of no one").
+- A picture marked as someone else without saying who (nor "Pas un joueur") turns its card and its field orange, with how
+  many are left to say; the team's band counts them all, a click goes to the next. Only a reminder: an apply still takes them.
 - A picture (or a piece) said "Pas un joueur" takes its whole track out (`identity.not_players`, between the owner's cuts),
   but the pieces an answer ties to a player (a "same", a team, a name, a picture left unmarked on a card) and those a named
   card held: before (9 Dec), only its piece left, and a referee's track came back as a card after each apply (Gradignan:
