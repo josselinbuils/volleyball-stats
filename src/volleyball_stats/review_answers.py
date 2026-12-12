@@ -24,6 +24,9 @@ if TYPE_CHECKING:
 
 
 KINDS = ("same", "different", "not_player", "cut", "team", "touch", "rally", "receiver", "partner", "action", "winner", "added", "end", "join", "split", "pinned", "locked", "redo", "referee", "wrong", "scattered")
+# What a picture marked as someone else is said to be when no player: no player, or someone the user does not know (as one
+# left unsaid, but answered: the page asks it no more).
+SAID = ("not_player", "unknown")
 ROSTER = Path("outputs/roster.json")
 # The names removed in the review, by team: players absent from the match, never proposed nor suggested again in it.
 ABSENT = "absent_names.json"
@@ -246,7 +249,7 @@ def mark_odd(log: list[dict], odd: list[Ref], rest: list[Ref], to: list[Ref | st
     """`log` with one identity's pictures marked: the `odd` pieces show other people than the
     `rest`, each a different player from each of them, and the player of `to`'s piece when given
     (`to` aligned with `odd`; that player first, so the piece takes their team), or no player
-    ("not_player"). Kept with every picture odd too, for their players and the marks; replaces the
+    ("not_player"), or someone not known ("unknown", as None). Kept with every picture odd too, for their players and the marks; replaces the
     earlier marks of these pictures, also those made among other pictures (before an apply changed
     them), and removes them when none is odd; but the earlier marks of `keep`'s pieces. Every picture odd, the `card`'s
     pieces go with them (`odd_entry`)."""
@@ -279,7 +282,7 @@ def settled(log: list[dict], where) -> set[str]:
         among = {where(r) for r in e.get("rest", [])}
         for o, t in zip(e.get("odd", []), e.get("to") or [None] * len(e.get("odd", []))):
             now = where(o)
-            if now is not None and (now == where(t) if isinstance(t, dict) else t is None and among and now not in among):
+            if now is not None and (now == where(t) if isinstance(t, dict) else t in (None, "unknown") and among and now not in among):
                 out.add(piece_key(o))
     return out
 

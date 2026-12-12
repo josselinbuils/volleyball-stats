@@ -216,23 +216,24 @@ export function Names({
         const toSay = mine.reduce((sum, p) => sum + (unsaid.get(keyOf(p)) ?? 0), 0);
         return (
           <section key={g} className="grid gap-3 not-first:mt-8">
-            {/* A band in the team's colour: where one team ends and the next starts shows while scrolling. */}
+            {/* A band edged and lightly tinted in the team's colour: where one team ends and the next starts shows while scrolling. */}
             <div
-              className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-3 py-2.5"
-              style={{ background: teamColor(g), color: `var(--team${g}-text)`, boxShadow: `inset 0 0 0 1.5px ${teamRing(g)}` }}
+              className="relative flex flex-wrap items-center gap-x-3 gap-y-1 overflow-hidden rounded-xl border py-3 pr-3 pl-5 shadow-xs"
+              style={{ background: `color-mix(in srgb, ${teamColor(g)} 8%, var(--card))` }}
             >
+              <span aria-hidden className="absolute inset-y-0 left-0 w-2" style={{ background: teamColor(g), boxShadow: `inset 0 0 0 1px ${teamRing(g)}` }} />
               <h2 className={cn('text-lg font-semibold', hasTeams && 'sr-only')}>{groupName(t, g)}</h2>
               {hasTeams && <TeamEditor g={g} onError={onError} />}
-              <span className="text-sm">{t('review.namedCount', { count, total })}</span>
+              <span className="text-sm text-muted-foreground">{t('review.namedCount', { count, total })}</span>
               {toSay > 0 && (
                 // The focus stays on the card it last reached: the next click goes on from there.
                 <button
                   type="button"
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => focusUnsaid(g)}
-                  className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-warning px-2.5 py-0.5 text-sm font-medium text-black outline-none hover:brightness-110 focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-warning bg-warning/15 px-2.5 py-0.5 text-sm font-medium outline-none hover:bg-warning/25 focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
-                  <TriangleAlert aria-hidden className="size-4" />
+                  <TriangleAlert aria-hidden className="size-4 text-warning" />
                   {t('review.unsaid', { count: toSay })}
                 </button>
               )}

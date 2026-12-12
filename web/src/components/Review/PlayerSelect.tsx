@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { CircleQuestionMark, UserX, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { GROUPS, groupName, match, type Group } from '@/lib/match';
@@ -11,9 +12,9 @@ const FIELD =
   'size-full min-w-0 rounded-md border border-input bg-transparent px-1.5 shadow-xs outline-none dark:bg-input/30 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
 
 /** A field picking one of both teams' players as `playerOptions` gives them, by name (`nameOf`)
- * when they have one or jersey number, or "not a player" if `notPlayer`: a list under it shows the players its text
+ * when they have one or jersey number, or "not a player" if `notPlayer` and "I don't know" if `unknown`: a list under it shows the players its text
  * matches, the first one highlighted; Enter or a click picks the highlighted one, the arrows move
- * it. A named player shows their picture, in the list and in the field. `value` and `onChange` hold `team:identity`, 'not_player', or '' for `empty` (an emptied
+ * it. A named player shows their picture, in the list and in the field. `value` and `onChange` hold `team:identity`, 'not_player', 'unknown', or '' for `empty` (an emptied
  * field). */
 export function PlayerSelect({
   players,
@@ -22,6 +23,7 @@ export function PlayerSelect({
   likely = [],
   chances,
   notPlayer = false,
+  unknown = false,
   autoFocus = false,
   openOnFocus = true,
   tall = false,
@@ -41,6 +43,7 @@ export function PlayerSelect({
   /** Each player's chance ("TEAM:IDENTITY": 0 to 1) to be the one, shown beside them from 1%. */
   chances?: Record<string, number>;
   notPlayer?: boolean;
+  unknown?: boolean;
   autoFocus?: boolean;
   /** Whether the list opens with the focus, or only once typing starts (the field focused first). */
   openOnFocus?: boolean;
@@ -66,8 +69,9 @@ export function PlayerSelect({
     const k = likely.indexOf(key);
     return k < 0 ? likely.length : k;
   };
-  const entries: { key: string; label: string; picture?: string; jersey?: number | null; aside?: string }[] = [
-    ...(notPlayer ? [{ key: 'not_player', label: t('review.notPlayer') }] : []),
+  const entries: { key: string; label: string; picture?: string; icon?: LucideIcon; jersey?: number | null; aside?: string }[] = [
+    ...(notPlayer ? [{ key: 'not_player', label: t('review.notPlayer'), icon: UserX }] : []),
+    ...(unknown ? [{ key: 'unknown', label: t('review.skip'), icon: CircleQuestionMark }] : []),
     ...GROUPS.flatMap((g) =>
       options
         .filter((p) => p.team === g)

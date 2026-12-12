@@ -6,6 +6,7 @@ import type { Group } from '@/lib/match';
 import { likeliest, marked, pieceKey, post, unsaidOf, type Named, type Piece, type Saved } from '@/lib/review';
 import { PlayerSelect } from '@/components/Review/PlayerSelect';
 import { InVideo } from '@/components/Review/InVideo';
+import { PictureAction, PictureBar } from '@/components/Review/PictureBar';
 import { Tip } from '@/components/Tip';
 
 /** Every picture of a card said to be no player, or its marks as they were before. */
@@ -66,7 +67,7 @@ export function Pictures({
     const out = pieces.filter((p) => next.has(pieceKey(p)));
     const to = out.map((p) => {
       const who = next.get(pieceKey(p));
-      return who === 'not_player' ? who : who ? { team: Number(who.split(':')[0]), identity: Number(who.split(':')[1]) } : null;
+      return who === 'not_player' || who === 'unknown' ? who : who ? { team: Number(who.split(':')[0]), identity: Number(who.split(':')[1]) } : null;
     });
     try {
       const saved = await post('odd', { odd: out, rest: pieces.filter((p) => !next.has(pieceKey(p))), to, owner: { team: owner.team, identity: owner.identity }, ...act });
@@ -164,7 +165,7 @@ export function Pictures({
           const wanted = isOdd && !odd.get(key);
           return (
             <div key={src} className="grid shrink-0 content-start gap-1">
-              <div className="relative">
+              <div className={cn('rounded-md has-[[data-picture]:focus-visible]:ring-3 has-[[data-picture]:focus-visible]:ring-ring/50', isOdd && 'ring-2 ring-destructive', wanted && 'ring-warning')}>
                 <Tip label={t('review.oddMark')}>
                   <button
                     ref={(b) => {
@@ -178,32 +179,27 @@ export function Pictures({
                     aria-pressed={isOdd}
                     aria-label={t('review.oddMark')}
                     onClick={() => toggle(pieces[k])}
-                    className={cn(
-                      'relative scroll-mx-1 scroll-my-2 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                      isOdd && 'ring-2 ring-destructive',
-                      wanted && 'ring-warning',
-                    )}
+                    // Its toolbar, under it, comes in view with it.
+                    className="relative block scroll-mx-1 scroll-mt-2 scroll-mb-14 outline-none pointer-coarse:scroll-mb-16"
                   >
-                    <img src={src} alt="" loading="lazy" className={cn('h-64 max-w-none min-w-20 rounded-md bg-muted object-contain sm:h-80', isOdd && 'opacity-40')} />
+                    <img src={src} alt="" loading="lazy" className={cn('h-64 max-w-none min-w-20 rounded-t-md bg-muted object-contain sm:h-80', isOdd && 'opacity-40')} />
                     {isOdd && <X aria-hidden className="absolute inset-0 m-auto size-10 text-destructive" />}
                   </button>
                 </Tip>
-                {!isOdd && (
-                  <Tip label={t('review.discard')}>
-                    <button
-                      type="button"
-                      aria-label={t('review.discard')}
+                <PictureBar>
+                  {!isOdd && (
+                    <PictureAction
+                      label={t('review.discard')}
                       onClick={() => {
                         buttons.current.get(key)?.focus();
                         save((next) => next.set(key, 'not_player'), { act: 'mark' });
                       }}
-                      className="absolute top-1.5 right-1.5 grid size-8 place-items-center rounded-md bg-black/60 text-white outline-none hover:bg-black/80 focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:size-10"
                     >
-                      <UserX aria-hidden className="size-4" />
-                    </button>
-                  </Tip>
-                )}
-                <InVideo piece={pieces[k]} />
+                      <UserX aria-hidden />
+                    </PictureAction>
+                  )}
+                  <InVideo piece={pieces[k]} />
+                </PictureBar>
               </div>
               {isOdd && (
                 <PlayerSelect
@@ -213,6 +209,7 @@ export function Pictures({
                   likely={likely[key]?.map(([who]) => who)}
                   chances={likely[key] && Object.fromEntries(likely[key])}
                   notPlayer
+                  unknown
                   autoFocus={typing === key}
                   tall
                   wanted={wanted}

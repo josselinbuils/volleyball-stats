@@ -5,12 +5,12 @@ import { Button } from '@/components/ui/button';
 import { ClipVideo } from '@/components/Review/ClipVideo';
 import { frameTime } from '@/components/Review/helpers/scrub';
 import { ErrorNote } from '@/components/ErrorNote';
-import { Tip } from '@/components/Tip';
+import { PictureAction } from '@/components/Review/PictureBar';
 import { refusal, type Explained } from '@/lib/errors';
 import { match } from '@/lib/match';
 import { pieceClip, review, type Clip, type Piece } from '@/lib/review';
 
-/** A button in the corner of a picture (its parent, relative) opening the match's video paused on the frame the picture
+/** An action of a picture's toolbar (`PictureBar`) opening the match's video paused on the frame the picture
  * comes from, the player outlined. None without the video. */
 export function InVideo({ piece }: { piece: Piece }) {
   const { t } = useTranslation();
@@ -20,16 +20,9 @@ export function InVideo({ piece }: { piece: Piece }) {
   }
   return (
     <>
-      <Tip label={t('review.inVideo')}>
-        <button
-          type="button"
-          aria-label={t('review.inVideo')}
-          onClick={() => setOpen(true)}
-          className="absolute right-1.5 bottom-1.5 grid size-8 place-items-center rounded-md bg-black/60 text-white outline-none hover:bg-black/80 focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:size-10"
-        >
-          <Play aria-hidden className="size-4 fill-current" />
-        </button>
-      </Tip>
+      <PictureAction label={t('review.inVideo')} onClick={() => setOpen(true)}>
+        <Play aria-hidden className="fill-current" />
+      </PictureAction>
       {open && <Player piece={piece} width={review.width} height={review.height} onClose={() => setOpen(false)} />}
     </>
   );

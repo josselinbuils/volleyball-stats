@@ -171,7 +171,7 @@ here changes there too.
   the apply. Replayed on 2026-12-03 (the first round's 5 cards of no one): the cards left unnamed after the apply 5 -> 1,
   their touches given to the right player 62 -> 81 of 110, wrong 0 -> 0, asked 2 -> 27
   (`benchmarks/identity/README.md`, "Cards of no one").
-- A picture marked as someone else without saying who (nor "Pas un joueur") turns its card and its field orange, with how
+- A picture marked as someone else without saying who (nor "Pas un joueur", nor "Je ne sais pas") turns its card and its field orange, with how
   many are left to say; the team's band counts them all, a click goes to the next. Only a reminder: an apply still takes them.
 - A picture (or a piece) said "Pas un joueur" takes its whole track out (`identity.not_players`, between the owner's cuts),
   but the pieces an answer ties to a player (a "same", a team, a name, a picture left unmarked on a card) and those a named
@@ -179,8 +179,8 @@ here changes there too.
   25 of 41 pictures said no player were on 3 tracks). Replayed on the final answers: touches right 264 -> 264 and
   1136 -> 1136 (Blanquefort: one gained, one lost as the clusters moved); without the named cards' guard, 264 -> 261 and
   1136 -> 1107, 10 and 22 min of named players gone.
-- The button in a picture's corner marks it "Pas un joueur" in one click, without the list.
-- The play button in a picture's corner (the look-alikes' too) opens the video in a dialog, paused on that frame, the player outlined
+- The toolbar under a picture: a button marks it "Pas un joueur" in one click, without the list.
+- Its play button (the look-alikes' pictures have it too) opens the video in a dialog, paused on that frame, the player outlined
   (`/piece`, `InVideo.tsx`): the match plays on from there, whole, with the Match tab's controls.
 - "Pas un joueur" on a Names card marks all its pictures so at once (`Pictures`' `discard`), "Rétablir" puts them and its
   name back. Every picture said no player, the card's other pieces are no player either (`odd_entry`'s "card" ones), each

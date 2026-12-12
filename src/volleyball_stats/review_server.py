@@ -31,6 +31,7 @@ from volleyball_stats import app, applog, awake, decode, feedback, film, files, 
 from volleyball_stats.review import APPLIED, STALE_PHOTOS, TIMINGS, TOOK, applied_too, commented, due, eta, locked, pinned, read_comments, undo, undo_lost, unlocked, waiting, write_comments
 from volleyball_stats.review_answers import (
     ROSTER,
+    SAID,
     checked,
     compared,
     constraints,
@@ -881,7 +882,7 @@ class Review:
             for o, t in zip(entry.get("odd", []), entry.get("to") or [None] * len(entry.get("odd", []))):
                 if piece_key(o) in done:
                     continue
-                who = t if t == "not_player" else t and identity.lookup(questions.table, t["track"], t["frame"])
+                who = t if t in SAID else t and identity.lookup(questions.table, t["track"], t["frame"])
                 odd[piece_key(o)] = who if isinstance(who, str) or who is None else f"{who[0]}:{who[1]}"
         conflicts = questions.conflicts(log, identity.read_names(match))
         publish = match / matches.PUBLISH
@@ -1235,7 +1236,7 @@ class Review:
     def post_odd(self, e: Edit, body: dict) -> None:
         questions = self.questions
         refs = [[{"track": int(r["track"]), "frame": int(r["frame"])} for r in body[k]] for k in ("odd", "rest")]
-        to = [t if t == "not_player" else t and questions.ref(int(t["team"]), int(t["identity"])) for t in body.get("to") or [None] * len(refs[0])]
+        to = [t if t in SAID else t and questions.ref(int(t["team"]), int(t["identity"])) for t in body.get("to") or [None] * len(refs[0])]
         owner = (int(body["owner"]["team"]), int(body["owner"]["identity"])) if body.get("owner") else None
         # Every picture marked: the card is no one's, its other pieces leave with them (`odd_entry`).
         card = [{"track": k, "frame": (a + b) // 2} for k, a, b, t, n in questions.table if (t, n) == owner] if owner and refs[0] and not refs[1] else None

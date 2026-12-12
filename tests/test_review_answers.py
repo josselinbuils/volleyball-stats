@@ -365,6 +365,15 @@ class TestMarkOdd:
 
         assert entry["odd"] == [self.a, self.b] and entry["same"] == [[paul, self.a]] and entry["different"] == []
 
+    def test_a_picture_of_someone_not_known_counts_as_one_left_unsaid(self):
+        card = [self.a, self.b, {"track": 5, "frame": 50}]
+
+        known, unsaid = (mark_odd([], [self.a, self.b], [], [who, "not_player"], card=card)[0] for who in ("unknown", None))
+
+        assert known == {**unsaid, "to": ["unknown", "not_player"]}
+        # Kept through a mark of another picture of the card.
+        assert mark_odd([known], [self.b], [self.c])[0]["to"] == ["unknown"]
+
     def test_every_picture_marked_the_cards_other_pieces_go_too(self):
         card = [self.a, self.b, {"track": 5, "frame": 50}]
 
@@ -429,6 +438,7 @@ class TestSettled:
         assert settled(log, lambda r: where[r["track"]]) == {"2:20", "3:30"}
         where[2] = (1, 7)
         assert settled(log, lambda r: where[r["track"]]) == {"3:30"}
+        assert settled(mark_odd([], [self.c], [self.a], ["unknown"]), lambda r: where[r["track"]]) == {"3:30"}
 
 
 class TestReanchor:

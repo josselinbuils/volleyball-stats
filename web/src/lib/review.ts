@@ -192,7 +192,7 @@ interface ReviewData {
   /** The roster's players of each team, for typing a name. */
   roster: [Suggestion[], Suggestion[]];
   /** The pieces marked as showing someone else than their identity's other pictures, by `track:frame`,
-   * with the player they were said to be (`team:identity`), if any. */
+   * with the player they were said to be (`team:identity`, 'not_player', 'unknown'), if any. */
   odd: Record<string, string | null>;
   conflicts: Conflict[];
   /** Each player's (`team:identity`) card picture first, then the other moments to pick for it. */

@@ -28,7 +28,7 @@ describe('allMarked', () => {
   it('counts the pictures marked without saying who', () => {
     marked.set('1:10', null);
     expect(unsaidOf(pieces)).toBe(1);
-    marked.set('1:10', 'not_player').set('2:20', '1:3');
+    marked.set('1:10', 'unknown').set('2:20', '1:3');
     expect(unsaidOf(pieces)).toBe(0);
   });
 });

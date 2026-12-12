@@ -1,11 +1,14 @@
 import { useEffect, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export interface Option {
   key: string;
   label: string;
   picture?: string;
+  /** In the place of a picture it has none of. */
+  icon?: LucideIcon;
   /** Shown after the label, fainter. */
   hint?: string;
   /** Shown at the row's end, fainter: a number, aligned with the other rows'. */
@@ -82,7 +85,9 @@ export function OptionList({
             (o.picture ? (
               <img src={o.picture} alt="" loading="lazy" className="h-16 w-12 shrink-0 rounded-sm bg-muted object-cover object-top" />
             ) : (
-              <span aria-hidden className="h-16 w-12 shrink-0 rounded-sm bg-muted" />
+              <span aria-hidden className="grid h-16 w-12 shrink-0 place-items-center rounded-sm bg-muted text-muted-foreground">
+                {o.icon && <o.icon className="size-5" />}
+              </span>
             ))}
           {o.label}
           {o.hint && <span className="text-muted-foreground">{o.hint}</span>}
