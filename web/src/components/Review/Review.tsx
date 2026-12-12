@@ -78,6 +78,9 @@ const KBD = 'rounded border px-1.5 font-sans text-xs text-muted-foreground max-s
 const NOTICE_MS = 4000;
 /** An answer given by its key shows its button picked at least this long, the save often too fast to see it. */
 const PICKED_MS = 250;
+
+/** An answer's key while a field holds the focus, hidden: it would be typed there. */
+const KEY_OFF = '[body:has(:is(input:not([type=checkbox],[type=radio]),textarea,select):focus)_&]:invisible';
 const ELSEWHERE_EVERY_MS = 60_000;
 type Tab = 'questions' | 'names' | 'match' | 'rules';
 // The tab survives the reload that applies the answers.
@@ -659,6 +662,16 @@ export function Review({
     ) : (
       crops
     );
+  // Over the video, under the question: the player proposed (the only answer that changes from one question to the next), then
+  // the answer given, seen a moment without looking at the buttons. Not on a phone: the buttons are right under its small video.
+  const shownAnswer = choices.find((c) => c.choice === answering) ?? (question?.kind === 'touch' && question.proposed != null ? choices[0] : undefined);
+  const picked = shownAnswer?.choice === answering;
+  const under = shownAnswer && (
+    <span className={cn('inline-flex items-center gap-2 rounded-md px-2 py-0.5 max-sm:hidden', picked && 'bg-primary text-primary-foreground')}>
+      <kbd className={cn(KBD, KEY_OFF, 'border-current text-current')}>{choices.indexOf(shownAnswer) + 1}</kbd>
+      {shownAnswer.label}
+    </span>
+  );
   // The question, atop the card and over the video: the eyes stay on it.
   const asked = question && {
     team: question.kind !== 'rally' && question.reason !== 'ace' ? question.team : undefined,
@@ -680,7 +693,7 @@ export function Review({
       height={height}
       timeRef={clipTime}
       pageKeys
-      caption={asked}
+      caption={asked && { ...asked, under }}
       extra={
         document.fullscreenEnabled && (
           <VideoButton label={t(full ? 'review.exitFullScreen' : 'review.fullScreen')} onClick={toggleFull}>
@@ -998,8 +1011,7 @@ function AnswerButton({
         {picked ? <LoaderCircle aria-hidden className="animate-spin" /> : icon}
         {label}
       </span>
-      {/* Hidden while a field holds the focus: the key would be typed there. */}
-      <kbd className={cn(KBD, picked && 'text-current', '[body:has(:is(input:not([type=checkbox],[type=radio]),textarea,select):focus)_&]:invisible')}>{hint}</kbd>
+      <kbd className={cn(KBD, KEY_OFF, picked && 'text-current')}>{hint}</kbd>
     </Button>
   );
 }

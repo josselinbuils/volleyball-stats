@@ -81,7 +81,7 @@ function saveFlag(key: string, on: boolean) {
  * `pageKeys`: Space and the arrows work from anywhere on the page, always in free play.
  * `touches`: the ball's touches (times, sorted), which a button beside the speeds slows the video down at.
  * `spans`: in free play, the rallies drawn on the bar, as they stand with the corrections (the page's by default).
- * `caption`: its parts, shown with " · " between them.
+ * `caption`: its parts, shown with " · " between them, and `under` on a line of its own.
  * `captionEdit`: what a click on the caption opens under it, the video paused, until `close` is called or the caption changes;
  *   `part` is the one clicked.
  * `captionAction`: a button beside the caption, on its side with more room.
@@ -117,7 +117,7 @@ export function ClipVideo({
   free?: boolean;
   pageKeys?: boolean;
   onTime?: (time: number) => void;
-  caption?: { team?: Group; parts: string[]; key?: string } | null;
+  caption?: { team?: Group; parts: string[]; key?: string; under?: ReactNode } | null;
   autoPlay?: boolean;
   touches?: number[];
   spans?: { start: number; end: number }[];
@@ -629,18 +629,21 @@ export function ClipVideo({
                       // Kept for this page only.
                     }
                   }}
-                  className="flex max-w-full cursor-grab touch-none items-center gap-2 rounded-2xl bg-black/60 px-3 py-1.5 text-sm font-medium text-white backdrop-blur-sm select-none active:cursor-grabbing"
+                  className="flex max-w-full cursor-grab touch-none flex-col items-center gap-1 rounded-2xl bg-black/60 px-3 py-1.5 text-sm font-medium text-white backdrop-blur-sm select-none active:cursor-grabbing"
                 >
-                  {caption.team && <Swatch color={teamColor(caption.team)} ring={teamRing(caption.team)} />}
-                  {/* A question, without a key, whole on a phone too. */}
-                  <span className={cn(caption.key ? 'truncate' : 'text-center text-balance')}>
-                    {caption.parts.map((part, i) => (
-                      <span key={i} data-part={i}>
-                        {i > 0 && ' · '}
-                        {part}
-                      </span>
-                    ))}
+                  <span className="flex max-w-full min-w-0 items-center gap-2">
+                    {caption.team && <Swatch color={teamColor(caption.team)} ring={teamRing(caption.team)} />}
+                    {/* A question, without a key, whole on a phone too. */}
+                    <span className={cn(caption.key ? 'truncate' : 'text-center text-balance')}>
+                      {caption.parts.map((part, i) => (
+                        <span key={i} data-part={i}>
+                          {i > 0 && ' · '}
+                          {part}
+                        </span>
+                      ))}
+                    </span>
                   </span>
+                  {caption.under}
                 </span>
               </Tip>
               {/* On the caption's side with more room: it stays on the video. */}

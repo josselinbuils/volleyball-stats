@@ -174,7 +174,9 @@ here changes there too.
   Out of full screen too, a question's name field, outlined pictures and answers sit in a column beside the video
   (the owner, 12 Dec: no answers under the video; on a phone the pictures under the video, seen before answering).
   In full screen, the column's head counts the questions left and undoes the last answer.
-  The question is repeated over the video, in the Match tab's caption (dragged elsewhere, it stays there in both tabs).
+  The question is repeated over the video, in the Match tab's caption (dragged elsewhere, it stays there in both tabs), with
+  the player proposed and its key under it, then the answer given; the other answers, the same each time, stay out of the picture, and
+  a phone, its buttons right under the video, shows the question alone.
   The keys 1, 2, 3… answer the buttons, first to last (the button shows picked a moment before the next question), until the player field is picked: by a click, Enter, or a letter, typed
   there. In the field every key is typed, a jersey number too; Escape leaves it (and only then the full screen; in Safari,
   Firefox or from another device of the local network, where the browser keeps that key, both at once). Space plays or pauses the video, ← → move it.
