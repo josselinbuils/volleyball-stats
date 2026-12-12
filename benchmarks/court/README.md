@@ -217,7 +217,7 @@ the clicks: the synthetic `side_club` 120 px, 6° and ×1.1 rows above stay refu
 
 ## Earlier attempt: line detection without clicks
 
-Commit bb61b49 tried to find the court from nothing: top-hat threshold, `HoughLinesP` segments
+Commit 9052c77 tried to find the court from nothing: top-hat threshold, `HoughLinesP` segments
 merged into lines, the two longest near-horizontal lines with floor colour between them taken as
 the sidelines, the crossing lines assigned to the court's five transverse lines by the best
 homography. It picked wrong sidelines on `side_club` (median 12 m) and the apron edge instead of

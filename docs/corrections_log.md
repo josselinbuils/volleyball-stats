@@ -33,7 +33,7 @@ A pipeline run writes nothing outside its `--out` (checked by a file snapshot be
 `score real` gives the real folders as they are: it matches `learn.json`'s 7 Nov numbers on the second match; on the first, 10 touches
 left the reviewed page since and the names moved (880/945 found, 686/770 players).
 
-## Baseline: today's code, run `baseline` (11 Nov, commit ed91e85)
+## Baseline: today's code, run `baseline` (11 Nov, commit af9165e)
 
 | | First match | Second match |
 | --- | --- | --- |
@@ -497,8 +497,8 @@ type and player too; the box-based jumps (the best jumper near the net in a gap:
 ## The fourth match (20 Nov): a second match nothing was tuned on
 
 `2026-11-16-eysines-3-vs-aspom-2`, 181 rallies all checked, 1,414 touches up to the rallies' ends (`bench.py freeze`, 20 Nov).
-Today's code (b1b31c7), the play model and the learned order both held out (the match's own `play.npz`, made on 17 Nov by the
-weights of 15 Nov trained on the other three; the order of before its answers, `8b317f3^`; run `m4-heldout`, 10 min):
+Today's code (3f6f2a4), the play model and the learned order both held out (the match's own `play.npz`, made on 17 Nov by the
+weights of 15 Nov trained on the other three; the order of before its answers, `d5dc92f^`; run `m4-heldout`, 10 min):
 **433 corrections, 2.39 a rally** (2.18, 2.34, 2.92 on the first three): to add 134, remove 48, types 140, players 101, winners
 10; 34 rallies at zero. Touches found 1,280 of 1,414, kept 1,250 of 1,298, types 1,140 of 1,280, named players 1,051 of 1,152,
 winners 169 of 179.

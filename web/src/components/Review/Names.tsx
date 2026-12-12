@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { clock } from '@/lib/format';
-import { GROUPS, groupName, hasTeams, teamColor, teamRing, type Group } from '@/lib/match';
+import { GROUPS, groupName, hasTeams, type Group } from '@/lib/match';
 import { allMarked, post, unsaidOf, type Named, type Saved, type Suggestion } from '@/lib/review';
 import { Pictures, type Discard } from '@/components/Review/Pictures';
 import { More } from '@/components/Review/More';
@@ -215,13 +215,10 @@ export function Names({
         const total = toName.length;
         const toSay = mine.reduce((sum, p) => sum + (unsaid.get(keyOf(p)) ?? 0), 0);
         return (
-          <section key={g} className="grid gap-3 not-first:mt-8">
-            {/* A band edged and lightly tinted in the team's colour: where one team ends and the next starts shows while scrolling. */}
-            <div
-              className="relative flex flex-wrap items-center gap-x-3 gap-y-1 overflow-hidden rounded-xl border py-3 pr-3 pl-5 shadow-xs"
-              style={{ background: `color-mix(in srgb, ${teamColor(g)} 8%, var(--card))` }}
-            >
-              <span aria-hidden className="absolute inset-y-0 left-0 w-2" style={{ background: teamColor(g), boxShadow: `inset 0 0 0 1px ${teamRing(g)}` }} />
+          // What the keyboard reaches stops under the bar, two rows on a phone.
+          <section key={g} className="grid gap-3 not-first:mt-10 [&_:is([data-card],button,input)]:scroll-mt-18 max-sm:[&_:is([data-card],button,input)]:scroll-mt-26">
+            {/* It stays on top while its cards scroll, until the next team's takes its place. */}
+            <div className="sticky top-0 z-30 -mx-4 flex flex-wrap items-center gap-x-3 gap-y-1 bg-background/95 px-4 py-2.5 shadow-[0_1px_0_var(--border)] backdrop-blur-sm">
               <h2 className={cn('text-lg font-semibold', hasTeams && 'sr-only')}>{groupName(t, g)}</h2>
               {hasTeams && <TeamEditor g={g} onError={onError} />}
               <span className="text-sm text-muted-foreground">{t('review.namedCount', { count, total })}</span>

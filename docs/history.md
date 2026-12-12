@@ -355,7 +355,7 @@ The gym, measured through the camera: the handball court 39.4 m by 20 against th
 Later: a hall per gym (every match shows this one); the near goal; a sharper replay choice from the viewers' reports. The voice is the
 browser's: not heard in the checks, which run without sound.
 
-Tried and removed (owner's call, not useful enough; code in `3377048`): the score of each six and a serve map by zone.
+Tried and removed (owner's call, not useful enough; code in `fcff97e`): the score of each six and a serve map by zone.
 From them: lineups from the positions, smoothed over 2 rallies each side, gave the first match 4 and 3 sixes whose
 scores add up to the given sets; on clips with unreviewed names 4 and 7 sixes for 15 rallies.
 

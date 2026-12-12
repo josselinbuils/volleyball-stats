@@ -165,7 +165,13 @@ export function Pictures({
           const wanted = isOdd && !odd.get(key);
           return (
             <div key={src} className="grid shrink-0 content-start gap-1">
-              <div className={cn('rounded-md has-[[data-picture]:focus-visible]:ring-3 has-[[data-picture]:focus-visible]:ring-ring/50', isOdd && 'ring-2 ring-destructive', wanted && 'ring-warning')}>
+              <div
+                className={cn(
+                  'relative rounded-md has-[[data-picture]:focus-visible]:ring-3 has-[[data-picture]:focus-visible]:ring-ring/50',
+                  isOdd && 'ring-2 ring-destructive',
+                  wanted && 'ring-warning',
+                )}
+              >
                 <Tip label={t('review.oddMark')}>
                   <button
                     ref={(b) => {
@@ -179,10 +185,9 @@ export function Pictures({
                     aria-pressed={isOdd}
                     aria-label={t('review.oddMark')}
                     onClick={() => toggle(pieces[k])}
-                    // Its toolbar, under it, comes in view with it.
-                    className="relative block scroll-mx-1 scroll-mt-2 scroll-mb-14 outline-none pointer-coarse:scroll-mb-16"
+                    className="relative block scroll-mx-1 scroll-my-2 outline-none"
                   >
-                    <img src={src} alt="" loading="lazy" className={cn('h-64 max-w-none min-w-20 rounded-t-md bg-muted object-contain sm:h-80', isOdd && 'opacity-40')} />
+                    <img src={src} alt="" loading="lazy" className={cn('h-64 max-w-none min-w-20 rounded-md bg-muted object-contain sm:h-80', isOdd && 'opacity-40')} />
                     {isOdd && <X aria-hidden className="absolute inset-0 m-auto size-10 text-destructive" />}
                   </button>
                 </Tip>

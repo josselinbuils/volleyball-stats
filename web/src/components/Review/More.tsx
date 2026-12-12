@@ -99,10 +99,13 @@ export function More({ player, label, onSaved }: { player: Named; label: string;
               {pieces.map((p) => {
                 const isOdd = odd.has(pieceKey(p));
                 return (
-                  <div key={pieceKey(p)} className={cn('rounded-md has-[[aria-pressed]:focus-visible]:ring-3 has-[[aria-pressed]:focus-visible]:ring-ring/50', isOdd && 'ring-2 ring-destructive')}>
+                  <div
+                    key={pieceKey(p)}
+                    className={cn('relative rounded-md has-[[aria-pressed]:focus-visible]:ring-3 has-[[aria-pressed]:focus-visible]:ring-ring/50', isOdd && 'ring-2 ring-destructive')}
+                  >
                     <Tip label={t('review.oddMark')}>
                       <button type="button" aria-pressed={isOdd} aria-label={t('review.oddMark')} onClick={() => toggle(p)} className="relative block outline-none">
-                        <img src={p.crop} alt="" loading="lazy" className={cn('h-52 max-w-none min-w-20 rounded-t-md bg-muted object-contain sm:h-64', isOdd && 'opacity-40')} />
+                        <img src={p.crop} alt="" loading="lazy" className={cn('h-52 max-w-none min-w-20 rounded-md bg-muted object-contain sm:h-64', isOdd && 'opacity-40')} />
                         {isOdd && <X aria-hidden className="absolute inset-0 m-auto size-10 text-destructive" />}
                       </button>
                     </Tip>

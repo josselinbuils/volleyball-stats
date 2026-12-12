@@ -341,10 +341,10 @@ Checked on the PC natively on 28 Nov, in a sandboxed profile, with `setup.exe` v
 - `uv run pytest -q` natively: 1198 passed, 53 skipped.
 - The update with a library changing: numpy swapped under the running server went through. But every update failed
   with os error 32, the code rewritten: `uv sync` installed the project again, and Windows refuses to replace the
-  `stats.exe` the server runs from. Fixed (`43251fe`): the update syncs the libraries only (`--no-install-project`), the
+  `stats.exe` the server runs from. Fixed (`0aff367`): the update syncs the libraries only (`--no-install-project`), the
   restart runs `--no-sync` on Windows, and the next start's `uv run` installs the project. Tried: "Mettre à jour" with
   numpy changing gave 200, and the server came back in 1 s.
-- `start.ps1`, switched on (`43251fe`): the shortcut (`VERSION` 7) and `install.ps1` open the app through it. A normal
+- `start.ps1`, switched on (`0aff367`): the shortcut (`VERSION` 7) and `install.ps1` open the app through it. A normal
   start, quitting and the update's restart show no message. A broken start (a syntax error in `app.py`) shows the log's
   last lines, and "Recommencer" starts it once fixed. A start while the app runs said it had stopped on an error (the
   running launcher holds `start.log`). Fixed: that start writes its own log. Not tried: an analysis outliving the
