@@ -626,15 +626,10 @@ export function Review({
   const note = question && <p className="text-[13px] text-muted-foreground">{t(question.reason === 'ace' ? 'review.aceNote' : `review.${question.kind}Note`)}</p>;
   // As tall as the column's width allows, up to a third of the screen in full screen: what tells the player.
   const crops = question && question.crops.length > 0 && <PictureRow crops={question.crops} max={full ? '45vh' : '20rem'} label={t('review.outlined')} />;
-  // Beside the video: who, the pictures; the answers under the video then, else beside it (in full screen too).
-  const side = Boolean(who || crops || question?.kind === 'merge');
-  const stacked = full || !side;
-  // The answers at their labels' width, wrapping; one under the other in a column beside the video.
-  const answerRow = cn('flex flex-wrap gap-2 *:grow', stacked && 'lg:grid lg:grid-cols-1');
-  // The answers' buttons.
+  // The answers' buttons at their labels' width, wrapping; one under the other in the column beside the video.
   const answers = question && (
     <div className="grid gap-3">
-      <div className={answerRow}>
+      <div className="flex flex-wrap gap-2 *:grow lg:grid lg:grid-cols-1">
         {choices.map((c, k) => (
           <AnswerButton key={c.choice} {...c} hint={String(k + 1)} answering={answering} onAnswer={(choice) => void answer(choice)} />
         ))}
@@ -945,12 +940,6 @@ export function Review({
                         {shows}
                       </div>
                     )}
-                    {!full && side && (
-                      <div className="grid gap-3 max-lg:order-4">
-                        {answers}
-                        {note}
-                      </div>
-                    )}
                   </div>
                   {/* Its scroll would cut the fields' focus ring: room for it, the column where it was. */}
                   <div className={cn('grid content-start gap-3', full ? 'lg:-m-1 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:p-1' : 'max-lg:contents')}>
@@ -958,12 +947,10 @@ export function Review({
                     {full && shows}
                     {who && <div className="grid max-lg:order-1">{who}</div>}
                     {pictures && <div className="grid gap-3 max-lg:order-3">{pictures}</div>}
-                    {(full || !side) && (
-                      <div className="grid gap-3 max-lg:order-4">
-                        {answers}
-                        {note}
-                      </div>
-                    )}
+                    <div className="grid gap-3 max-lg:order-4">
+                      {answers}
+                      {note}
+                    </div>
                   </div>
                 </CardContent>
               </Card>

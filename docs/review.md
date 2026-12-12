@@ -169,8 +169,8 @@ here changes there too.
   (`hooks/useFullscreen.ts`, shared; the status badge and an error follow it there). In both tabs the video's column
   takes its width (`--video-w`, set by `ClipVideo` on the full-screen block): the Match tab's timeline and rally bar
   are as wide as the video, the column beside starts where it ends, the whole centred.
-  Out of full screen too, a question's outlined pictures sit beside the video under the answers (under the video on a
-  phone, seen before answering).
+  Out of full screen too, a question's name field, outlined pictures and answers sit in a column beside the video
+  (the owner, 12 Dec: no answers under the video; on a phone the pictures under the video, seen before answering).
   In full screen, the column's head counts the questions left and undoes the last answer.
   The question is repeated over the video, in the Match tab's caption (dragged elsewhere, it stays there in both tabs).
   The keys 1, 2, 3… answer the buttons, first to last (the button shows picked a moment before the next question), until the player field is picked: by a click, Enter, or a letter, typed
