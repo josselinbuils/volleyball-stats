@@ -178,6 +178,8 @@ here changes there too.
   1136 -> 1136 (Blanquefort: one gained, one lost as the clusters moved); without the named cards' guard, 264 -> 261 and
   1136 -> 1107, 10 and 22 min of named players gone.
 - The button in a picture's corner marks it "Pas un joueur" in one click, without the list.
+- The play button in a picture's corner (the look-alikes' too) opens the video in a dialog, paused on that frame, the player outlined
+  (`/piece`, `InVideo.tsx`): the match plays on from there, whole, with the Match tab's controls.
 - "Pas un joueur" on a Names card marks all its pictures so at once (`Pictures`' `discard`), "Rétablir" puts them and its
   name back. Every picture said no player, the card's other pieces are no player either (`odd_entry`'s "card" ones), each
   alone, not its track, but those tied to a player as above. A name only proposed stays offered on the other cards.

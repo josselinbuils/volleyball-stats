@@ -77,7 +77,7 @@ function saveFlag(key: string, on: boolean) {
 
 /** The video looping over `clip`, the player outlined in yellow, which stands out from both jerseys and the floor, and zoomed on them unless the whole frame is asked for;
  * its progress bar moves it (drag, click or arrows; where a pixel of it spans more than a frame, a small drag pauses it and moves it frame by frame); with `showTime` the match time under it, `marks` (times) drawn on that bar, `onTime` told where it stands.
- * `free`: the match plays on from the clip with its sound, no loop, the arrow keys moving it; the bar spans FREE_SPAN around where the video stands, the rallies in yellow. `caption`: over the video where the user dragged it (CAPTION_KEY), in its team's colour. Zooming by hand overrides the automatic zoom until the next rally.
+ * `free`: the match plays on from the clip (its `at`) with its sound, whole, no loop, the arrow keys moving it; the bar spans FREE_SPAN around where the video stands, the rallies in yellow. `caption`: over the video where the user dragged it (CAPTION_KEY), in its team's colour. Zooming by hand overrides the automatic zoom until the next rally.
  * `touches`: the ball's touches (times, sorted), which a button beside the speeds slows the video down at.
  * `spans`: in free play, the rallies drawn on the bar, as they stand with the corrections (the page's by default).
  * `caption`: its parts, shown with " · " between them.
@@ -126,11 +126,11 @@ export function ClipVideo({
   const { t, i18n } = useTranslation();
   const video = useRef<HTMLVideoElement>(null);
   const bar = useRef<HTMLDivElement>(null);
-  const [time, setTime] = useState(clip.start);
-  const [zoom, setZoom] = useState(true);
+  const [time, setTime] = useState(clip.at ?? clip.start);
+  const [zoom, setZoom] = useState(!free);
   const [speed, setSpeed] = useState(picked);
-  const [anchor, setAnchor] = useState(clip.start);
-  const anchored = useRef(clip.start);
+  const [anchor, setAnchor] = useState(clip.at ?? clip.start);
+  const anchored = useRef(clip.at ?? clip.start);
   const dragging = useRef(false);
   // Where a drag on the bar goes frame by frame from, the bar stretched around it while it lasts (see helpers/scrub):
   // the press's x in the bar, its time, the bar's seconds a pixel and width; the frames it moved.
@@ -214,7 +214,7 @@ export function ClipVideo({
     if (!v) {
       return;
     }
-    v.currentTime = Math.max(0, clip.start - around);
+    v.currentTime = clip.at ?? Math.max(0, clip.start - around);
     if (autoPlay) {
       void v.play().catch(() => {});
     }
@@ -374,7 +374,7 @@ export function ClipVideo({
     }
     const onKey = (event: KeyboardEvent) => {
       const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-      const ours = !event.defaultPrevented && !typing(event.target) && !covered() && !event.ctrlKey && !event.metaKey && !event.altKey;
+      const ours = !event.defaultPrevented && !typing(event.target) && !covered(frame.current) && !event.ctrlKey && !event.metaKey && !event.altKey;
       // Space plays or pauses, wherever the focus is but in a field: a button focused is not pressed again.
       if (event.key === ' ' && video.current && ours) {
         event.preventDefault();
@@ -728,8 +728,8 @@ export function ClipVideo({
                     )}
                   </>
                 )}
-                {/* No outline, nothing to zoom on. */}
-                {clip.boxes.length > 0 && (
+                {/* No outline, nothing to zoom on; in free play the buttons before it zoom. */}
+                {!free && clip.boxes.length > 0 && (
                   <VideoButton
                     label={t(zoom ? 'review.zoomOut' : 'review.zoomIn')}
                     onClick={() => {

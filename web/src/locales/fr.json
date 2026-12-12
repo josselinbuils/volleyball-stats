@@ -291,6 +291,7 @@
     "gone": "Retiré : toutes ses images montrent quelqu'un d'autre",
     "goneNoPlayer": "Retiré : pas un joueur",
     "discard": "Pas un joueur",
+    "inVideo": "Voir dans la vidéo",
     "goneHint": "Une image est bien ce joueur ? Cliquez dessus.",
     "more": "Autres actions",
     "moreHint": "Ces images ressemblent à {{name}}. Cliquez sur celles qui montrent quelqu'un d'autre, puis validez : les autres seront {{name}}.",

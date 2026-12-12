@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import type { Group } from '@/lib/match';
 import { likeliest, marked, pieceKey, post, type Named, type Piece, type Saved } from '@/lib/review';
 import { PlayerSelect } from '@/components/Review/PlayerSelect';
+import { InVideo } from '@/components/Review/InVideo';
 import { Tip } from '@/components/Tip';
 
 /** Every picture of a card said to be no player, or its marks as they were before. */
@@ -173,7 +174,7 @@ export function Pictures({
                     onClick={() => toggle(pieces[k])}
                     className={cn('relative rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50', isOdd && 'ring-2 ring-destructive')}
                   >
-                    <img src={src} alt="" loading="lazy" className={cn('h-64 max-w-none rounded-md bg-muted sm:h-80', isOdd && 'opacity-40')} />
+                    <img src={src} alt="" loading="lazy" className={cn('h-64 max-w-none min-w-20 rounded-md bg-muted object-contain sm:h-80', isOdd && 'opacity-40')} />
                     {isOdd && <X aria-hidden className="absolute inset-0 m-auto size-10 text-destructive" />}
                   </button>
                 </Tip>
@@ -192,6 +193,7 @@ export function Pictures({
                     </button>
                   </Tip>
                 )}
+                <InVideo piece={pieces[k]} />
               </div>
               {isOdd && (
                 <PlayerSelect

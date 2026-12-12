@@ -291,6 +291,7 @@
     "gone": "Removed: every picture shows someone else",
     "goneNoPlayer": "Removed: not a player",
     "discard": "Not a player",
+    "inVideo": "See it in the video",
     "goneHint": "One picture is this player? Click it.",
     "more": "More actions",
     "moreHint": "These pictures look like {{name}}. Click those showing someone else, then confirm: the others will be {{name}}.",

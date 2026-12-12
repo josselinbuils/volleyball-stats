@@ -9,6 +9,8 @@ import type { Look } from '@/lib/looks';
 export interface Clip {
   start: number;
   end: number;
+  /** Where it opens, its start without. */
+  at?: number;
   /** Seconds played before and after it, AROUND without. */
   around?: number;
   /** The playback rate inside it, at most, the context around played at the speed picked. */
@@ -437,6 +439,15 @@ export async function lookAlikes(team: Group, identity: number): Promise<Found[]
     throw new Error(`more: ${response.status}`);
   }
   return (await response.json()) as Found[];
+}
+
+/** The piece of track holding `piece`, as a clip: its player's outline all along. */
+export async function pieceClip(piece: Piece): Promise<Clip> {
+  const response = await tracked('loading', fetch(`piece?track=${piece.track}&frame=${piece.frame}`));
+  if (!response.ok) {
+    throw new Error(`piece: ${response.status}`);
+  }
+  return (await response.json()) as Clip;
 }
 
 /** The named players ("TEAM:IDENTITY") nearest the ball at `frame`, nearest first: who likely made a touch of `type`

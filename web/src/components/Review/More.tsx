@@ -8,6 +8,7 @@ import { refusal, type Explained } from '@/lib/errors';
 import { ofName } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { lookAlikes, pieceKey, post, type Found, type Named, type Saved } from '@/lib/review';
+import { InVideo } from '@/components/Review/InVideo';
 import { Tip } from '@/components/Tip';
 
 /** A button opening the pieces that look most like `player` (`label` naming them), a batch at a
@@ -97,18 +98,21 @@ export function More({ player, label, onSaved }: { player: Named; label: string;
               {pieces.map((p) => {
                 const isOdd = odd.has(pieceKey(p));
                 return (
-                  <Tip key={pieceKey(p)} label={t('review.oddMark')}>
-                    <button
-                      type="button"
-                      aria-pressed={isOdd}
-                      aria-label={t('review.oddMark')}
-                      onClick={() => toggle(p)}
-                      className={cn('relative rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50', isOdd && 'ring-2 ring-destructive')}
-                    >
-                      <img src={p.crop} alt="" loading="lazy" className={cn('h-52 max-w-none rounded-md bg-muted sm:h-64', isOdd && 'opacity-40')} />
-                      {isOdd && <X aria-hidden className="absolute inset-0 m-auto size-10 text-destructive" />}
-                    </button>
-                  </Tip>
+                  <div key={pieceKey(p)} className="relative">
+                    <Tip label={t('review.oddMark')}>
+                      <button
+                        type="button"
+                        aria-pressed={isOdd}
+                        aria-label={t('review.oddMark')}
+                        onClick={() => toggle(p)}
+                        className={cn('relative rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50', isOdd && 'ring-2 ring-destructive')}
+                      >
+                        <img src={p.crop} alt="" loading="lazy" className={cn('h-52 max-w-none min-w-20 rounded-md bg-muted object-contain sm:h-64', isOdd && 'opacity-40')} />
+                        {isOdd && <X aria-hidden className="absolute inset-0 m-auto size-10 text-destructive" />}
+                      </button>
+                    </Tip>
+                    <InVideo piece={p} />
+                  </div>
                 );
               })}
             </div>

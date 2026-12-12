@@ -449,6 +449,7 @@ class Review:
             "/sync": lambda q: reply(self.elsewhere or None),
             "/more": self.get_more,
             "/likely": self.get_likely,
+            "/piece": self.get_piece,
             "/nearest": lambda q: reply(self.questions.nearest(int(q["f"][0]), q["type"][0])),
             "/crop": self.get_crop,
             "/review": lambda q: Reply(with_review((self.site / "index.html").read_text(encoding="utf-8")).encode(), "text/html; charset=utf-8"),
@@ -967,6 +968,13 @@ class Review:
         refs = [dict(zip(("track", "frame"), map(int, k.split(":")))) for k in q.get("p", [""])[0].split(",") if k]
         with self.free():
             return reply({f"{r['track']}:{r['frame']}": self.questions.likely(r, owner) for r in refs})
+
+    def get_piece(self, q: dict) -> Reply:
+        """The clip of the piece holding a picture ("track", "frame"), to see it in the video."""
+        questions = self.questions
+        with self.free():
+            piece = questions.segment_of({"track": int(q["track"][0]), "frame": int(q["frame"][0])})
+            return reply(questions.clip(*piece)) if piece else reply({"error": "no such piece"}, 404)
 
     def get_crop(self, q: dict) -> Reply:
         body = self.picture(int(q["f"][0]), tuple(int(v) for v in q["b"][0].split(",")), card="card" in q)
