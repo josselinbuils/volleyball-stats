@@ -54,7 +54,7 @@ import { MatchTab } from '@/components/Review/MatchTab';
 import { JobProgress } from '@/components/JobProgress';
 import { Tasks } from '@/components/Tasks';
 import { startUpdate, UpdateProgress, type Due } from '@/components/Update';
-import { matchFinished, pageSpans, unwarnedReports } from '@/components/Review/helpers/report';
+import { firstStep, matchFinished, pageSpans, unwarnedReports } from '@/components/Review/helpers/report';
 import { ACTIONS, ReviewHeader, type Action } from '@/components/Review/ReviewHeader';
 import { ReviewTabs } from '@/components/Review/ReviewTabs';
 import { Rules } from '@/components/Review/Rules';
@@ -210,7 +210,6 @@ export function Review({
     const timer = window.setTimeout(() => setNotice(null), NOTICE_MS);
     return () => window.clearTimeout(timer);
   }, [notice]);
-  const [tab, setTab] = useState<Tab>(() => (Object.keys(HASHES) as Tab[]).find((k) => HASHES[k] && HASHES[k] === location.hash) ?? 'names');
   const [given, setGiven] = useState(() => new Map(players.map((p) => [`${p.team}:${p.identity}`, { name: p.name ?? '', jersey: p.jersey === null ? '' : String(p.jersey) }])));
   // A player whose pictures are all someone else's needs no name.
   const toName = players.filter((p) => !allMarked(p));
@@ -239,6 +238,13 @@ export function Review({
   const open = questions.filter((q) => q.kind !== 'report' && !(q.kind === 'merge' && (q.choices.some(allMarked) || sameName(at(q, 0), at(q, 1), nameOf))));
   const question = open[0];
   const reports = unwarnedReports(questions.filter((q) => q.kind === 'report'));
+  const matchDone = matchFinished(keys, checked, reports.length);
+  // Opened on the first step with something left (the owner, 12 Dec), a tab's own address first; without players, no tabs.
+  const [tab, setTab] = useState<Tab>(
+    () =>
+      (Object.keys(HASHES) as Tab[]).find((k) => HASHES[k] && HASHES[k] === location.hash) ??
+      (players.length > 0 ? firstStep({ names: named < toName.length, questions: open.length > 0, match: !matchDone }) : 'names'),
+  );
   // The viewers' reports this page loaded, by key: those come since are offered to show.
   const shownReports = useMemo(() => new Set(initial.filter((q) => q.kind === 'report').flatMap((q) => q.id.replace(/^report:/, '').split('+'))), [initial]);
   const reported = useReviewReports(shownReports);
@@ -566,7 +572,6 @@ export function Review({
     }
   }, [asking]);
 
-  const matchDone = matchFinished(keys, checked, reports.length);
   // The question fills the screen, no card: the video as high as the screen, the question and its answers right beside it.
   const [full, toggleFull] = useFullscreen(block);
   // The app restarting: said by the badge, its saves sent again once it is back; gone for good, said here.

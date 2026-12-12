@@ -136,7 +136,8 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   them in every team they play in. A player removed keeps their name in their matches and stays out, whatever a later
   match names, until added again (the owner, 12 Dec: some only come to help; before, back at their next match, or at a
   sync with a machine holding another of their matches). A team unticked in "Joue aussi en" whose matches name them
-  keeps the one named there, as someone else (`roster.py`).
+  keeps the one named there, as someone else; so is a player added under a name another team has, unless that team is
+  ticked (`roster.py`).
 - The list's "Progrès" tab (`Progress/Progress.tsx`, in `app.js`: never hosted) shows every run's scores on the answers of
   all the matches measured so far (`review.pooled_runs`) and what the last update changed on the same matches and the
   same answers (each run's `before`: the matches its update analysed again as it found them, `learn.json`'s `before`
@@ -224,6 +225,8 @@ here changes there too.
 - "Pas un joueur" on a Names card marks all its pictures so at once (`Pictures`' `discard`), "Rétablir" puts them and its
   name back. Every picture said no player, the card's other pieces are no player either (`odd_entry`'s "card" ones), each
   alone, not its track, but those tied to a player as above. A name only proposed stays offered on the other cards.
+- A review opens on the first step with something left among "Noms", "Questions" and "Match", on "Noms" when none has
+  (`firstStep`; the owner, 12 Dec); a tab's own address (`#match`) first.
 - A click on a Names card's picture lists its other moments to pick one (`PhotoPicker.tsx`, `/photo`; the owner, 12 Dec:
   no button for it).
 - The cards keep the order they had when the tab opened, and leaving a proposed name's field as it is saves nothing: a

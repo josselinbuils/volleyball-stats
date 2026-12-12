@@ -373,6 +373,11 @@ export function matchFinished(keys: number[], checked: number[], reports: number
   return reports === 0 && keys.length > 0 && keys.every((key) => done.has(key));
 }
 
+/** The step a review opens on: the first with something `left` to do, in their order, the names when none has. */
+export function firstStep(left: { names: boolean; questions: boolean; match: boolean }): 'names' | 'questions' | 'match' {
+  return left.names ? 'names' : left.questions ? 'questions' : left.match ? 'match' : 'names';
+}
+
 type Touch = ReportChanges['touches'][number];
 type AddedTouch = NonNullable<ReportChanges['added']>[number];
 

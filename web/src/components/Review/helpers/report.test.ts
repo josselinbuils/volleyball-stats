@@ -15,6 +15,7 @@ import {
   keptPlace,
   liveReports,
   unwarnedReports,
+  firstStep,
   matchFinished,
   nextServer,
   nextTouch,
@@ -425,6 +426,15 @@ describe('runningScores', () => {
 
     expect(scores).toEqual([[1, 0], null, [1, 1], [1, 1], [0, 1]]);
     expect(offGiven([1, 1, 1, 1, 2], scores, ['1-1', '1-0', null])).toEqual(new Map([[4, '1-0']]));
+  });
+});
+
+describe('firstStep', () => {
+  it('is the first step with something left, the names when all are done', () => {
+    expect(firstStep({ names: true, questions: true, match: true })).toBe('names');
+    expect(firstStep({ names: false, questions: true, match: true })).toBe('questions');
+    expect(firstStep({ names: false, questions: false, match: true })).toBe('match');
+    expect(firstStep({ names: false, questions: false, match: false })).toBe('names');
   });
 });
 
