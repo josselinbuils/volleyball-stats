@@ -170,7 +170,8 @@ export function MatchTab({
           ref={block}
           className={cn(
             'grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]',
-            full && 'h-screen overflow-y-auto overscroll-contain bg-background p-4 lg:grid-cols-[minmax(0,var(--video-w,1fr))_minmax(20rem,26rem)] lg:grid-rows-[minmax(0,1fr)_auto] lg:justify-center',
+            full &&
+              'fixed inset-0 z-40 h-screen overflow-y-auto overscroll-contain bg-background p-4 lg:grid-cols-[minmax(0,var(--video-w,1fr))_minmax(20rem,26rem)] lg:grid-rows-[minmax(0,1fr)_auto] lg:justify-center',
           )}
         >
           <div className={cn('grid min-w-0 gap-4', full && 'max-lg:mx-auto max-lg:w-full max-lg:max-w-[calc((100vh-11rem)*16/9)] lg:h-full lg:grid-rows-[minmax(0,1fr)_auto] lg:self-stretch')}>

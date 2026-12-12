@@ -539,8 +539,8 @@ export function ClipVideo({
       return;
     }
     const fit = new ResizeObserver(() => {
-      const full = document.fullscreenElement;
-      if (full instanceof HTMLElement && full.contains(box)) {
+      const full = box.closest<HTMLElement>('[data-full]');
+      if (full) {
         const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
         full.style.setProperty('--video-w', `${Math.max(0, ((box.clientHeight - BAR_REM * rem) * 16) / 9)}px`);
       }
@@ -555,10 +555,10 @@ export function ClipVideo({
   return (
     // In full screen, the room left holds the video whole with its bar (BAR_REM high) under it, no wider: the buttons stay
     // near it.
-    <div ref={room} className="min-h-0 lg:[:fullscreen_&]:@container-size">
+    <div ref={room} className="min-h-0 lg:[[data-full]_&]:@container-size">
       {/* One black block, the controls under the picture. */}
       <div
-        className="overflow-hidden rounded-lg bg-black text-white lg:[:fullscreen_&]:mx-auto lg:[:fullscreen_&]:w-[min(100cqw,calc((100cqh-var(--bar))*16/9))]"
+        className="overflow-hidden rounded-lg bg-black text-white lg:[[data-full]_&]:mx-auto lg:[[data-full]_&]:w-[min(100cqw,calc((100cqh-var(--bar))*16/9))]"
         style={{ '--bar': `${BAR_REM}rem` } as CSSProperties}
       >
         <div ref={frame} className="relative aspect-video overflow-hidden">

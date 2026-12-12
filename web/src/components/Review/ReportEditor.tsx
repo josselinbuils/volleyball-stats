@@ -1037,7 +1037,7 @@ export function ReportEditor({
     <>
       {/* Beside the video and the rally's section under it; in full screen, the window's height: the
        * buttons under the list cover none of it. */}
-      <div className="relative lg:row-span-2 lg:self-stretch lg:[:fullscreen_&]:sticky lg:[:fullscreen_&]:top-0 lg:[:fullscreen_&]:h-[calc(100vh-(--spacing(8)))] lg:[:fullscreen_&]:self-start">
+      <div className="relative lg:row-span-2 lg:self-stretch lg:[[data-full]_&]:sticky lg:[[data-full]_&]:top-0 lg:[[data-full]_&]:h-[calc(100vh-(--spacing(8)))] lg:[[data-full]_&]:self-start">
         <div className="flex max-h-[70vh] flex-col gap-2 lg:absolute lg:inset-0 lg:max-h-none">
           <div className="flex shrink-0 flex-wrap gap-2">
             <Tip label={t('review.withKey', { label: t('review.reportAdd', { time: clock(now) }), key: ADD_KEY.toUpperCase() })}>

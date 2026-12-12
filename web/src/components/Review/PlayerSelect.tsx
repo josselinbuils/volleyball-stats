@@ -13,7 +13,7 @@ const FIELD =
 
 /** A field picking one of both teams' players as `playerOptions` gives them, by name (`nameOf`)
  * when they have one or jersey number, or "not a player" if `notPlayer` and "I don't know" if `unknown`: a list under it shows the players its text
- * matches, the first one highlighted; Enter or a click picks the highlighted one, the arrows move
+ * matches, the first one highlighted; Enter or a click picks the highlighted one, nothing typed too, the arrows move
  * it. A named player shows their picture, in the list and in the field. `value` and `onChange` hold `team:identity`, 'not_player', 'unknown', or '' for `empty` (an emptied
  * field). */
 export function PlayerSelect({
@@ -94,7 +94,7 @@ export function PlayerSelect({
   const [text, setText] = useState(current);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  // Whether the arrows moved the highlight since the field's text last changed: Enter then picks it, even in an empty field.
+  // Whether the arrows moved the highlight since the field's text last changed: Enter then picks it, even in a field emptied of its player.
   const [moved, setMoved] = useState(false);
   const place = useFieldPlace(field, open);
   // A player given meanwhile (a guess come late) leaves what is being typed.
@@ -162,13 +162,16 @@ export function PlayerSelect({
               setMoved(true);
             } else if (e.key === 'Enter') {
               e.preventDefault();
-              if (open && moved && found[active]) {
-                pick(found[active].key);
-              } else if (!text.trim()) {
+              // The press that opened the list, held: it picks nothing.
+              if (e.repeat) {
+                return;
+              }
+              if (!open) {
+                setOpen(true);
+              } else if (!text.trim() && !moved && shown) {
+                // A field emptied of its player, the list untouched: it is cleared.
                 setOpen(false);
-                if (shown) {
-                  onChange('');
-                }
+                onChange('');
               } else if (found[active]) {
                 pick(found[active].key);
               }

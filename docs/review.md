@@ -178,8 +178,9 @@ here changes there too.
   the player proposed and its key under it, then the answer given; the other answers, the same each time, stay out of the picture, and
   a phone, its buttons right under the video, shows the question alone.
   The keys 1, 2, 3… answer the buttons, first to last (the button shows picked a moment before the next question), until the player field is picked: by a click, Enter, or a letter, typed
-  there. In the field every key is typed, a jersey number too; Escape leaves it (and only then the full screen; in Safari,
-  Firefox or from another device of the local network, where the browser keeps that key, both at once). Space plays or pauses the video, ← → move it.
+  there. In the field every key is typed, a jersey number too; Enter twice picks the first one of the list. Escape leaves it, and only then
+  the full screen: Brave (the owner's browser), Safari, Firefox and a page over http leave the full screen at that key without
+  telling the page, so the question keeps the whole window and takes the full screen back (`useFullscreen`: a blink). Space plays or pauses the video, ← → move it.
 - Every player field and list of the review ranks the same way: a whole number typed lists first the card with that
   number and the jersey with it ("2": Joueur 2, #2, before 12); arrows scroll the list and Enter takes the one they reach.
   A piece question's "C'est…" field lists the players looking most like the piece first with their chance

@@ -931,7 +931,7 @@ export function Review({
             running={busy !== null}
           />
         ) : (
-          <div ref={block} className={cn(full && 'flex h-screen flex-col gap-4 overflow-y-auto overscroll-contain bg-background p-4')}>
+          <div ref={block} className={cn(full && 'fixed inset-0 z-40 flex h-screen flex-col gap-4 overflow-y-auto overscroll-contain bg-background p-4')}>
             {full && failed}
             {question ? (
               <Card className={cn(full && 'gap-4 rounded-none! border-b-0! bg-transparent py-0 shadow-none! ring-0 max-lg:shrink-0 lg:min-h-0 lg:flex-1')}>
