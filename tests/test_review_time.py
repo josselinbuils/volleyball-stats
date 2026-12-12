@@ -75,3 +75,17 @@ def test_a_page_error_lands_in_the_app_log(capsys):
     assert review_server.page_error({"kind": "error", "text": "x is undefined", "detail": "at a\nat b", "page": "/review"}).status == 204
     err = capsys.readouterr().err
     assert "page error on /review: x is undefined" in err and "\n  at a\n  at b" in err
+
+
+def test_each_match_s_time_by_tab_leaves_out_the_waits_and_the_matches_not_reviewed(tmp_path):
+    for name, beats in (("2026-12-03-a-vs-b", [("names", False), ("names", False), ("match", False), ("match", True), ("rules", False)]), ("2026-12-07-c-vs-d", [("questions", False)]), ("2026-12-09-e-vs-f", [("rules", False)])):
+        (tmp_path / name).mkdir()
+        for tab, busy in beats:
+            review_time.note(tmp_path / name, review_time.beat({"s": 10, "tab": tab, "busy": busy}))
+    (tmp_path / "2026-12-10-g-vs-h").mkdir()
+    (tmp_path / "notes.txt").write_text("x")
+    assert review_time.by_match(tmp_path) == [
+        {"match": "2026-12-07-c-vs-d", "by": {"names": 0, "questions": 10, "match": 0}},
+        {"match": "2026-12-03-a-vs-b", "by": {"names": 20, "questions": 0, "match": 10}},
+    ]
+    assert review_time.by_match(tmp_path / "missing") == []

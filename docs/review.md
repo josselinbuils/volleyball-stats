@@ -45,6 +45,8 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   `helpers/beat.ts`), with its tab and, on the Match tab, the rally its video is on; every save is noted too (its
   rallies checked, how many corrections it holds by kind). One line each in `outputs/matches/MATCH/review_time.jsonl`
   (`review_time.py`), backed up with the match; `uv run python benchmarks/review_time/summary.py` sums it per match.
+  The Progrès tab tells it (the owner, 12 Dec): "Temps de relecture", a row per reviewed match with the time worked in
+  the Noms, Questions and Match tabs and their total (`review_time.by_match`; a run waited on and the Règles tab left out).
   What was done is noted with the beats (`helpers/did.ts`, `/did`): each fix on the Match tab (its kind, the key, mouse or
   touch it came by, the seconds since the fix or pause before it; since 6 Dec its touch's frame and the value before and
   after, an added touch's guessed type as before), the video's plays, pauses, seeks (a burst of frame steps one) and the

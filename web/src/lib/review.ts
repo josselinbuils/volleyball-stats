@@ -246,6 +246,9 @@ export type Training = {
   kept: boolean;
 };
 
+/** The seconds a match's review (`match`, its folder) was worked in each tab, a run waited on left out. */
+export type ReviewTime = { match: string; by: Record<'names' | 'questions' | 'match', number> };
+
 /** By kind of film: how many there should be, how many are missing or out of date. */
 /** By kind, how many films the match should have and the names of those missing or out of date. */
 export type FilmCounts = Record<'players' | 'highlights', { total: number; stale: string[] }>;

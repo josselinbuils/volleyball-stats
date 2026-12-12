@@ -2,12 +2,13 @@ import { Fragment, useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, LoaderCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { compared } from '@/components/Progress/helpers/comparison';
+import { ReviewTimes } from '@/components/Progress/ReviewTimes';
 import { MODELS, Trainings } from '@/components/Progress/Trainings';
 import { ErrorNote } from '@/components/ErrorNote';
 import { Hint } from '@/components/Tip';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat } from '@/lib/format';
-import type { Comparison, LearnRun, Training } from '@/lib/review';
+import type { Comparison, LearnRun, ReviewTime, Training } from '@/lib/review';
 import { cn } from '@/lib/utils';
 
 // learn.json's measures, by step, with their label key: each a share of answers or labels right.
@@ -55,11 +56,11 @@ const W = 240;
 const H = 56;
 const PAD = 6;
 
-/** The Progrès tab of the list of the matches (app.js): the measures of every update and the trainings' verdicts, loaded
- * from the app's server; `known`: the teams as the list writes them. */
+/** The Progrès tab of the list of the matches (app.js): the measures of every update, the trainings' verdicts and the time
+ * of each match's review, loaded from the app's server; `known`: the teams as the list writes them. */
 export function ProgressTab({ known }: { known?: string[] }) {
   const { t } = useTranslation();
-  const [found, setFound] = useState<{ runs: LearnRun[]; trainings: Training[] } | 'failed' | null>(null);
+  const [found, setFound] = useState<{ runs: LearnRun[]; trainings: Training[]; reviews: ReviewTime[] } | 'failed' | null>(null);
   useEffect(() => {
     fetch('/app/learning')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
@@ -77,21 +78,35 @@ export function ProgressTab({ known }: { known?: string[] }) {
       </p>
     );
   }
-  return <Progress runs={found.runs} trainings={found.trainings} known={known} />;
+  return <Progress runs={found.runs} trainings={found.trainings} reviews={found.reviews} known={known} />;
 }
 
-/** The last update against the results it replaced, each model's last training on a match no weights had seen, then in a
- * history each step's share right on the answers of all the matches over the updates (learn.json, each counting every
- * match so far): the last one, what the last update changed in it and a curve of every one, a table of all of them, and
- * every training. */
-export function Progress({ runs, trainings, known }: { runs: LearnRun[]; trainings: Training[]; known?: string[] }) {
+/** The last update against the results it replaced, each model's last training on a match no weights had seen, the time
+ * each match's review took, then in a history each step's share right on the answers of all the matches over the updates
+ * (learn.json, each counting every match so far): the last one, what the last update changed in it and a curve of every
+ * one, a table of all of them, and every training. */
+export function Progress({ runs, trainings, reviews = [], known }: { runs: LearnRun[]; trainings: Training[]; reviews?: ReviewTime[]; known?: string[] }) {
   const { t } = useTranslation();
   const f = useFormat();
   // learn.json's local time, yyyy-mm-dd hh:mm.
   const when = (run: LearnRun) => f.when(run.time.replace(' ', 'T'));
 
+  const times = reviews.length > 0 && (
+    <section className="grid gap-3 rounded-lg border bg-card p-4">
+      <h2 className="m-0 flex items-center gap-2 text-base font-semibold">
+        {t('progress.reviewTime')}
+        <Hint label={t('progress.reviewTimeHint')} />
+      </h2>
+      <ReviewTimes rows={reviews} known={known} />
+    </section>
+  );
   if (!runs.length) {
-    return <p className="m-0 rounded-lg border bg-card px-4 py-3 text-muted-foreground">{t('progress.none')}</p>;
+    return (
+      <div className="grid gap-6">
+        <p className="m-0 rounded-lg border bg-card px-4 py-3 text-muted-foreground">{t('progress.none')}</p>
+        {times}
+      </div>
+    );
   }
   const last = runs[runs.length - 1];
   const comparison = last.before && { before: last.before, after: last.scores };
@@ -115,6 +130,7 @@ export function Progress({ runs, trainings, known }: { runs: LearnRun[]; trainin
           <Trainings rows={latest} known={known} />
         </section>
       )}
+      {times}
       <details open={!comparison}>
         <summary className="cursor-pointer px-1 font-medium">{t('progress.history')}</summary>
         <div className="mt-3 grid gap-6">

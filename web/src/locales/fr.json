@@ -754,7 +754,7 @@
   },
   "progress": {
     "tab": "Progrès",
-    "intro": "Ce que vos réponses ont appris à l'analyse, mesuré à chaque mise à jour.",
+    "intro": "Ce que vos réponses ont appris à l'analyse, mesuré à chaque mise à jour, et le temps de vos relectures.",
     "loading": "Chargement des mesures…",
     "failed": "Les mesures ne se sont pas chargées.",
     "matches": "Tous les matchs comptés : {{count}}.",
@@ -802,6 +802,9 @@
     "trainings": "Les modèles sur un match jamais vu",
     "trainingsHint": "Chaque modèle est noté sur le dernier match relu, qu'aucun n'a vu. Le nouveau ne remplace celui en place que s'il n'y fait pas nettement moins bien ; celui d'avant revient si celui en place y a nettement perdu.",
     "trainingsAll": "Tous les entraînements",
+    "reviewTime": "Temps de relecture",
+    "reviewTimeHint": "Seul compte le temps passé à agir ou à regarder la vidéo.",
+    "total": "Total",
     "model": {
       "order": "Qui a touché le ballon",
       "play": "Phases de jeu",

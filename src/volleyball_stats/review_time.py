@@ -13,6 +13,8 @@ from pathlib import Path
 
 FILE = "review_time.jsonl"
 TABS = ("names", "questions", "match", "rules")
+# The tabs the review is worked in: the Progrès tab tells the time spent in each.
+WORKED = ("names", "questions", "match")
 # A beat covers at most this long: a page asleep (a laptop closed) sends a late one that counts no more.
 BEAT_MAX_S = 30.0
 ACTS = ("fix", "video")
@@ -150,3 +152,13 @@ def totals(events: list[dict]) -> dict:
             by[key] = by.get(key, 0.0) + e["beat"]
             days.add(time.strftime("%Y-%m-%d", time.localtime(e["t"])))
     return {"seconds": round(sum(by.values())), "by": {k: round(v) for k, v in sorted(by.items())}, "days": sorted(days)}
+
+
+def by_match(matches: Path) -> list[dict]:
+    """Each reviewed match's seconds worked by tab (`WORKED`: a run waited on is none), the newest first."""
+    found = []
+    for match in sorted(matches.iterdir(), reverse=True) if matches.is_dir() else []:
+        by = totals(read(match))["by"]
+        if any(by.get(tab) for tab in WORKED):
+            found.append({"match": match.name, "by": {tab: by.get(tab, 0) for tab in WORKED}})
+    return found

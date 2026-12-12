@@ -1103,11 +1103,11 @@ def learn_state(listed: list[dict]) -> dict:
 
 
 def learning() -> dict:
-    """The Progrès tab: every update's scores on all the matches' answers with what it changed, and what each training
-    scored on a match no weights had seen."""
-    from volleyball_stats import review, trainings
+    """The Progrès tab: every update's scores on all the matches' answers with what it changed, what each training
+    scored on a match no weights had seen, and the time each match's review took by tab."""
+    from volleyball_stats import review, review_time, trainings
 
-    return {"runs": review.pooled_runs(MATCHES), "trainings": trainings.history(OUTPUTS)}
+    return {"runs": review.pooled_runs(MATCHES), "trainings": trainings.history(OUTPUTS), "reviews": review_time.by_match(MATCHES)}
 
 
 # A job ended this long ago still shows, for the pill on every page to tell how it ended.
