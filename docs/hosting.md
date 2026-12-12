@@ -389,6 +389,7 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
   the speed (3.3 s), still and pushing in on it, with the page's "Dedans" / "Dehors" card (`Maker.call_card`).
 - Only behind the page's password (the owner's rule): `web.copy_films` puts them only beside a page with the video, and
   `matches.host` refuses to upload a video outside a `video/` folder or a film that opens without the password.
+  The club's teams and their players' pictures (`teams/video/`, the list's Équipes tab, docs/match-page.md) are behind it too.
 - Files in `outputs/matches/MATCH/films/`, in the backup (a pull brings them; the tracking they stand on is stamped by its
   files' sizes and times to the second, `film.tracking_stamp`, so a pulled match's films stay made); a film of a name no longer on the page (a
   renamed player's) is deleted at the next page build (`web.copy_films`).

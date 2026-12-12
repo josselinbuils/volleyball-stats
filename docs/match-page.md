@@ -164,8 +164,15 @@ starts (`helpers/motion.ts`'s `beats`), in a loop. The coach's
 "what cost the most points" cards open them from their last row (`DrillsButton`'s `row`), "Mon match" from a button; written by Claude, checked by the owner (6 Dec).
 
 The list's Saison tab shows only with the video password's key (`Matches.tsx`: a stored key, checked with a request to up to
-3 matches' `video/`, `keyOpens`; a refused key hides it). Without it, a lock "Saison" button in the list's header asks the
-password (`SeasonUnlock`), kept for the whole site as a match page keeps it, and opens the tab. Its "Ma saison" card, for the player picked (remembered by name
+3 matches' `video/`, `keyOpens`; a refused key hides it). Without it, a lock button in the list's header, named after what
+it opens ("Saison · Équipes"), asks the
+password (`ListUnlock`), kept for the whole site as a match page keeps it, and opens the tab. So does the list's Équipes
+tab (the owner, 12 Dec: online too, logged in only, edited in the app only): the club's teams as the app's "Équipes" has
+them, a chip per team, a card per player (picture, name, number, other teams; `OnlineTeams.tsx`, the card shared with the
+app's, `SquadCard.tsx`), from `teams/video/teams.json` and its `players/` pictures, named by their content
+(`matches.write_teams`). That folder goes up with a video's upload, as it stands in the app then, and only to a server
+guarding it (`protected`; `docs/nginx.conf` guards any folder's `video/`); none in an export nor on a host without a
+server. Tried on a local server with nginx's rule, not on the owner's. Its "Ma saison" card, for the player picked (remembered by name
 or jersey, `lib/mySeason.ts`, from "Mon match" too): their match pages' strengths added up over the season (2 at most), a tile per rating and per measure (points per set, the four
 ratings, serve and attack speed, jump), its last value, the change from the match before, a line through the matches
 (a dot's match and value on hover or focus), the speeds' record; then at most two goals to aim at (`goals`): the thing to

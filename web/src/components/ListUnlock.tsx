@@ -7,9 +7,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input';
 import { fingerprint, keyOpens, setVideoKey } from '@/lib/videoPassword';
 
-/** On the list, for a viewer without the videos' password: a button asking it, which the season needs (the owner's rule).
- * The key is kept for the whole site, as a match page keeps it; `onOpen` hears it opened the videos of `folders`. */
-export function SeasonUnlock({ folders, onOpen }: { folders: string[]; onOpen: () => void }) {
+/** On the list, for a viewer without the videos' password: a button asking it, named after what it opens (`label`: the
+ * season, the teams; the owner's rule). The key is kept for the whole site, as a match page keeps it; `onOpen` hears it
+ * opened the videos of `folders`. */
+export function ListUnlock({ label, folders, onOpen }: { label: string; folders: string[]; onOpen: () => void }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState('');
@@ -42,7 +43,7 @@ export function SeasonUnlock({ folders, onOpen }: { folders: string[]; onOpen: (
     <>
       <Button variant="outline" size="sm" className="shrink-0 bg-card" onClick={() => setOpen(true)}>
         <Lock aria-hidden data-icon="inline-start" />
-        {t('season.title')}
+        {label}
       </Button>
       <Dialog
         open={open}
@@ -54,7 +55,7 @@ export function SeasonUnlock({ folders, onOpen }: { folders: string[]; onOpen: (
         <DialogContent className="sm:max-w-sm">
           <form onSubmit={(e) => void enter(e)} className="grid gap-4">
             <DialogHeader>
-              <DialogTitle>{t('season.title')}</DialogTitle>
+              <DialogTitle>{label}</DialogTitle>
               <DialogDescription>{t('season.unlock')}</DialogDescription>
             </DialogHeader>
             <label className="grid gap-1 text-sm font-medium">

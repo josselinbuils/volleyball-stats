@@ -122,7 +122,8 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   promises a gain on a match not filmed yet: a loss shows and is undone at the next match.
   The match stays as reviewed (`review_answers.reviewed`), and the review asks only what teaches the next matches: who made a
   touch, a piece or two players whose answer may mend a touch the training reads (`review_questions.untaught`).
-- The list's "Équipes" tab (`Teams/Teams.tsx`, in `app.js`: never hosted, `#equipes`) shows the players of the club's
+- The list's "Équipes" tab (`Teams/Teams.tsx`, in `app.js`: never hosted, `#equipes`; online a copy to read only, behind
+  the videos' password, docs/match-page.md) shows the players of the club's
   teams, those of its dialog only (the owner, 12 Dec; none: "Ajoutez vos équipes dans « Club »"): picture, name, jersey
   number and the club's other teams they play in. The players are edited there: one added or removed, a name (changed in
   every match), a number (kept until a later match shows another), a picture (a match's or one uploaded,
@@ -302,7 +303,7 @@ the card before, with the other matches' reports, 140 px in all).
   its French name's letter (S service, R réception, P passe, A attaque, L relance, C contre, D défense, F faute de jeu, M balle manquée); V
   validates the rally on the video, N adds a touch at its moment, Enter opens the named touch's player field and
   its list as in the questions (the video stopped; from a button it presses it), Delete or Backspace removes it, Up and Down stop the video on the touch before or after, T goes to the next
-  rally to check. A held key acts once. A player picked in a touch's field leaves it, for the keys to work again; a touch added focuses
+  rally to check, Z switches the automatic zoom (the owner, 12 Dec). A held key acts once. A player picked in a touch's field leaves it, for the keys to work again; a touch added focuses
   nothing, for them to work on it (the owner, 12 Dec: its player field took every key as a name; Enter was J).
 - A player field lists first the players with touches in the touch's set, its team's first, most touches first: those
   likely on court; then everyone, as before. A touch added lists first its team's players nearest the ball there.

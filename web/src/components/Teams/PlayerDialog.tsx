@@ -3,9 +3,9 @@ import { ImagePlus, UserX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ask } from '@/components/ask';
 import { ErrorNote } from '@/components/ErrorNote';
-import { Face } from '@/components/Teams/Face';
+import { Face } from '@/components/SquadCard';
 import { Hint } from '@/components/Tip';
-import { type Edited, type SquadPicture, type SquadPlayer } from '@/components/Teams/helpers/squads';
+import { pictureUrl, type Edited, type SquadPicture, type SquadPlayer } from '@/components/Teams/helpers/squads';
 import { shrink } from '@/components/helpers/club';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -104,7 +104,7 @@ export function PlayerDialog({ team, others, player, onClose, onEdited }: { team
         <form onSubmit={submit} className="grid grid-cols-1 gap-4">
           <div className="flex gap-4">
             <div className="w-28 shrink-0 self-start overflow-hidden rounded-lg">
-              <Face picture={shown} />
+              <Face src={shown && pictureUrl(shown)} />
             </div>
             <div className="grid min-w-0 flex-1 content-start gap-3">
               <label className="grid gap-1 font-medium">
@@ -128,7 +128,7 @@ export function PlayerDialog({ team, others, player, onClose, onEdited }: { team
                     onClick={() => setPicture(c)}
                     className={cn('overflow-hidden rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50', isShown(c) ? 'ring-2 ring-primary' : 'opacity-90 hover:opacity-100')}
                   >
-                    <Face picture={c} alt={t('review.photoN', { n: k + 1 })} />
+                    <Face src={pictureUrl(c)} alt={t('review.photoN', { n: k + 1 })} />
                   </button>
                 ))}
               </div>

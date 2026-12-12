@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Keyboard } from 'lucide-react';
 import { VideoButton } from '@/components/VideoButton';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { AUTO_ZOOM_KEY } from '@/components/Review/ClipVideo';
 import { NEXT_KEY } from '@/components/Review/MatchTimeline';
 import { ADD_KEY, TYPE_KEYS, VALIDATE_KEY } from '@/components/Review/ReportEditor';
 
@@ -55,6 +56,7 @@ export function Shortcuts() {
                 ['← →', t('review.shortcutStep')],
                 ['↑ ↓', t('review.shortcutTouches')],
                 [NEXT_KEY.toUpperCase(), t('review.nextToCheck')],
+                [AUTO_ZOOM_KEY.toUpperCase(), t('review.autoZoom')],
               ]}
             />
             <Section

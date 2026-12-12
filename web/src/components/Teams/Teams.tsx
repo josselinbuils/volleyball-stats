@@ -3,14 +3,13 @@ import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Chips } from '@/components/Chips';
 import { ErrorNote } from '@/components/ErrorNote';
-import { Face } from '@/components/Teams/Face';
+import { SQUAD_CARD, SQUAD_GRID, SquadCard } from '@/components/SquadCard';
 import { PlayerDialog } from '@/components/Teams/PlayerDialog';
-import { otherTeams, shownTeams, type Edited, type Squad, type SquadPlayer } from '@/components/Teams/helpers/squads';
+import { otherTeams, pictureUrl, shownTeams, type Edited, type Squad, type SquadPlayer } from '@/components/Teams/helpers/squads';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { call } from '@/lib/app';
-
-const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3';
+import { cn } from '@/lib/utils';
 
 /** The club's teams (those of its dialog) and their players (picture, name, jersey number), one team at a time: a player
  * added, changed or removed. `first` opens on that team, another's too; `onEdited` is told of each change. */
@@ -33,7 +32,7 @@ export function Teams({ first, onEdited }: { first?: string; onEdited?: (edited:
 
   if (squads === null) {
     return (
-      <div role="status" aria-label={t('squads.loading')} className={GRID}>
+      <div role="status" aria-label={t('squads.loading')} className={SQUAD_GRID}>
         {Array.from({ length: 6 }, (_, k) => (
           <Skeleton key={k} className="aspect-[3/5] rounded-lg" />
         ))}
@@ -62,23 +61,16 @@ export function Teams({ first, onEdited }: { first?: string; onEdited?: (edited:
   return (
     <div className="grid gap-4">
       <Chips label={t('squads.pick')} value={squad.name} onChange={setPicked} options={shown.map((s) => ({ value: s.name, label: s.name }))} />
-      <div className={GRID}>
+      <div className={SQUAD_GRID}>
         {squad.players.map((p) => (
           <button
             key={p.name}
             type="button"
             aria-label={t('squads.edit', { name: p.name })}
             onClick={() => setOpen(p)}
-            className="grid content-start overflow-hidden rounded-lg border bg-card text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+            className={cn(SQUAD_CARD, 'text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50')}
           >
-            <Face picture={p.picture} />
-            <span className="grid gap-0.5 p-2.5">
-              <span className="flex items-baseline gap-2">
-                <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{p.name}</span>
-                {p.jersey !== null && <span className="text-sm text-muted-foreground tabular-nums">#{p.jersey}</span>}
-              </span>
-              {p.also.length > 0 && <span className="text-sm text-muted-foreground">{t('squads.also', { teams: p.also.join(', ') })}</span>}
-            </span>
+            <SquadCard src={p.picture && pictureUrl(p.picture)} name={p.name} jersey={p.jersey} also={p.also} />
           </button>
         ))}
         <button

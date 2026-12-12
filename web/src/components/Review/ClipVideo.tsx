@@ -7,7 +7,8 @@ import { VideoButton } from '@/components/VideoButton';
 import { Swatch } from '@/components/Swatch';
 import { clock } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { covered, typing } from '@/lib/keys';
+import { useKeydown } from '@/hooks/useKeydown';
+import { covered, keyName, typing } from '@/lib/keys';
 import { match, rallies, teamColor, teamRing, type Group } from '@/lib/match';
 import type { Clip } from '@/lib/review';
 import { autoView, boxAt, exchangeAt, panView, viewAt, zoomView, type View } from '@/components/Review/helpers/box';
@@ -39,6 +40,8 @@ const THUMB_PX = 8;
 const MUTED_KEY = 'review.muted';
 /** Whether the automatic zoom is on, kept in this browser. */
 const AUTO_KEY = 'review.autoZoom';
+/** The key switching the automatic zoom, in free play. */
+export const AUTO_ZOOM_KEY = 'z';
 /** Whether the video slows down at each touch, kept in this browser. */
 const SLOW_KEY = 'review.slowTouches';
 /** A press on the caption moving this far drags it: no click. */
@@ -530,6 +533,13 @@ export function ClipVideo({
     }
   };
   const autoShown = auto && !pinched;
+  useKeydown((event) => {
+    const ours = !event.defaultPrevented && !event.repeat && !typing(event.target) && !covered(frame.current) && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
+    if (views && ours && keyName(event) === AUTO_ZOOM_KEY) {
+      event.preventDefault();
+      toggleAuto();
+    }
+  });
   // In full screen, the video's width once its height fills its room, on the full-screen block (--video-w): the column
   // holding it takes that width and what is beside it starts where it ends.
   const room = useRef<HTMLDivElement>(null);
@@ -729,7 +739,7 @@ export function ClipVideo({
                       <ZoomOut aria-hidden />
                     </VideoButton>
                     {views && (
-                      <VideoButton label={t('review.autoZoom')} pressed={autoShown} onClick={toggleAuto}>
+                      <VideoButton label={t('review.autoZoom')} tip={t('review.withKey', { label: t('review.autoZoom'), key: AUTO_ZOOM_KEY.toUpperCase() })} pressed={autoShown} onClick={toggleAuto}>
                         <ScanSearch aria-hidden />
                       </VideoButton>
                     )}

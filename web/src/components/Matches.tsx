@@ -9,8 +9,9 @@ import { ClubBar } from '@/components/ClubBar';
 import { DrillList } from '@/components/Drills/Drills';
 import { Game } from '@/components/Game/Game';
 import { InstallButton } from '@/components/InstallButton';
+import { ListUnlock } from '@/components/ListUnlock';
+import { OnlineTeams } from '@/components/OnlineTeams';
 import { Season } from '@/components/Season/Season';
-import { SeasonUnlock } from '@/components/Season/SeasonUnlock';
 import { seasonTeams } from '@/components/Season/helpers/season';
 import { folderTeams, setScores } from '@/components/helpers/listed';
 import { Swatch } from '@/components/Swatch';
@@ -51,6 +52,8 @@ export interface ListedMatch {
 export interface MatchList {
   matches: ListedMatch[];
   club: Club | null;
+  /** Online: the site holds the club's teams, behind the videos' password (matches.write_teams). */
+  teams?: boolean;
   /** Listed by the review server: the app's script (app.js) shows the list, a card opening the match's review there. */
   review?: boolean;
   /** The review server's: the guided first run (`FirstState`), shown with the list. */
@@ -256,8 +259,8 @@ function TeamMatches({ matches, club }: { matches: ListedMatch[]; club?: string[
   );
 }
 
-/** Whether this browser holds the videos' password, which the season needs (the owner's rule): at once from its key, then
- * as the server tells (`keyOpens`). */
+/** Whether this browser holds the videos' password, which the season and the teams need (the owner's rule): at once from
+ * its key, then as the server tells (`keyOpens`). */
 function useVideoKey(matches: ListedMatch[]): [boolean, (open: boolean) => void] {
   const [open, setOpen] = useState(hasVideoKey);
   useEffect(() => {
@@ -273,15 +276,16 @@ function useVideoKey(matches: ListedMatch[]): [boolean, (open: boolean) => void]
   return [open, setOpen];
 }
 
-/** The online list of the match pages, newest first, each a card linking to it, and the season's tab when there is one
- * and the viewer holds the videos' password, else a button asking it. */
-export function Matches({ matches, club }: MatchList) {
+/** The online list of the match pages, newest first, each a card linking to it, and the season's and the teams' tabs when
+ * there are some and the viewer holds the videos' password, else a button asking it. */
+export function Matches({ matches, club, teams = false }: MatchList) {
   const { t } = useTranslation();
   const [open, setOpen] = useVideoKey(matches);
   const season = seasonTeams(matches, club?.teams).length > 0;
-  const tabs: ListTab<'matches' | 'season' | 'learn'>[] = [
+  const tabs: ListTab<'matches' | 'season' | 'teams' | 'learn'>[] = [
     { id: 'matches', hash: '', label: t('matches.title') },
     ...(open && season ? [{ id: 'season' as const, hash: '#saison', label: t('season.title') }] : []),
+    ...(open && teams ? [{ id: 'teams' as const, hash: '#equipes', label: t('squads.title') }] : []),
     { id: 'learn', hash: '#apprendre', label: t('learn.tab') },
   ];
   // The tab's old address, from links shared before.
@@ -289,19 +293,21 @@ export function Matches({ matches, club }: MatchList) {
     history.replaceState(null, '', '#apprendre');
   }
   const [picked, setTab] = useListTab(tabs);
-  // A key the server turned down takes the season away.
+  // A key the server turned down takes the season and the teams away.
   const tab = tabs.some((t) => t.id === picked) ? picked : 'matches';
   // From the disk, no server checks a password.
-  const unlock = season && !open && location.protocol !== 'file:' && (
-    <SeasonUnlock
+  const unlock = (season || teams) && !open && location.protocol !== 'file:' && (
+    <ListUnlock
+      label={[season && t('season.title'), teams && t('squads.title')].filter(Boolean).join(' · ')}
       folders={matches.map((m) => m.path)}
       onOpen={() => {
         setOpen(true);
-        setTab('season');
-        history.replaceState(null, '', '#saison');
+        setTab(season ? 'season' : 'teams');
+        history.replaceState(null, '', season ? '#saison' : '#equipes');
       }}
     />
   );
+  const intro = { season: 'season.intro', learn: 'learn.intro', matches: 'matches.intro', teams: null }[tab];
   return (
     <ListPage
       club={club}
@@ -313,9 +319,11 @@ export function Matches({ matches, club }: MatchList) {
       }
     >
       <ListTabs tabs={tabs} value={tab} onChange={setTab} />
-      <p className="px-1 text-muted-foreground">{t({ season: 'season.intro', learn: 'learn.intro', matches: 'matches.intro' }[tab])}</p>
+      {intro && <p className="px-1 text-muted-foreground">{t(intro)}</p>}
       {tab === 'season' ? (
         <Season matches={matches} club={club?.teams} />
+      ) : tab === 'teams' ? (
+        <OnlineTeams onRefused={() => setOpen(false)} />
       ) : tab === 'learn' ? (
         <Game>
           <DrillList />

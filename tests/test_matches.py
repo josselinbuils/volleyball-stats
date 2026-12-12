@@ -170,6 +170,38 @@ class TestBuild:
         assert (tmp_path / "one" / "data.js").exists() and (tmp_path / "two" / "data.js").exists()
 
 
+class TestTeams:
+    def test_the_club_s_teams_and_their_pictures_sit_in_a_folder_the_password_guards(self, tmp_path, monkeypatch):
+        from volleyball_stats import roster
+
+        site, outputs = tmp_path / "site", tmp_path / "outputs"
+        (outputs / roster.PICTURES).mkdir(parents=True)
+        (outputs / roster.PICTURES / "player-1.webp").write_bytes(b"one")
+        ana = {"name": "Ana", "jersey": 7, "also": ["A 2"], "picture": {"file": "player-1.webp"}, "choices": []}
+        teams = [{"name": "A 1", "club": True, "players": [ana, {"name": "Bob", "jersey": None, "also": [], "picture": None}]}, {"name": "A 2", "club": True, "players": []}, {"name": "B", "club": False, "players": [ana]}]
+        monkeypatch.setattr(roster, "state", lambda outputs: {"teams": teams})
+
+        matches.write_teams(site, outputs)
+
+        folder = site / "teams" / "video"
+        (picture,) = (folder / "players").iterdir()
+        told = json.loads((folder / "teams.json").read_text(encoding="utf-8"))
+        assert told == {"teams": [{"name": "A 1", "players": [{"name": "Ana", "jersey": 7, "also": ["A 2"], "picture": f"players/{picture.name}"}, {"name": "Bob", "jersey": None, "also": [], "picture": None}]}]}
+        assert picture.read_bytes() == b"one" and "ana" not in picture.name.lower() and matches.unguarded_footage(site) == []
+        (site / "m").mkdir()
+        (site / "m" / "data.js").write_text('window.MATCH = {"name": "m", "rallies": []};\n', encoding="utf-8")
+        build(site, "none")
+        assert '"teams":true' in (site / "matches.js").read_text(encoding="utf-8")
+
+        # A picture changed is another file, the old one gone; no team, no folder, and the list no longer says them.
+        (outputs / roster.PICTURES / "player-1.webp").write_bytes(b"two")
+        matches.write_teams(site, outputs)
+        assert [p.read_bytes() for p in (folder / "players").iterdir()] == [b"two"]
+        matches.write_teams(site, None)
+        build(site, "none")
+        assert not (site / "teams").exists() and '"teams":true' not in (site / "matches.js").read_text(encoding="utf-8")
+
+
 class TestShare:
     def page(self, folder, **extra):
         folder.mkdir(parents=True)
@@ -285,6 +317,7 @@ class TestHost:
         monkeypatch.setattr(matches, "make_voice", lambda match: built.append(("voice", match)))
         monkeypatch.setattr(matches.web, "publish", lambda *args: built.append((args[4]["footage"], args[4].get("link"), args[5])) or args[5].mkdir(parents=True, exist_ok=True) or ({}, {}))
         monkeypatch.setattr(sync, "bring_password", lambda outputs, config: None)
+        monkeypatch.setattr(matches, "write_teams", lambda site, outputs: None)
         monkeypatch.setattr(matches.web, "computed", lambda *args: ({}, None))
         monkeypatch.setattr(matches, "build", lambda site, theme, url, retired=None: [{"name": "first", "path": "2026-10-29-a-vs-b/"}])
         monkeypatch.setattr(matches.subprocess, "run", lambda command, **kwargs: ran.append(command) or matches.subprocess.CompletedProcess(command, 0, ""))
@@ -399,6 +432,7 @@ class TestHostAll:
             hosted.append((match, tmp_path / f"{name}.mp4", Path("court.json"), config))
         monkeypatch.setattr(matches, "video_key", lambda outputs: "abc")
         monkeypatch.setattr(sync, "bring_password", lambda outputs, config: None)
+        monkeypatch.setattr(matches, "write_teams", lambda site, outputs: None)
         monkeypatch.setattr(matches, "head_commit", lambda: "c0ffee")
         monkeypatch.setattr(matches, "ensure_review_page", lambda *args: None)
         monkeypatch.setattr(matches, "make_voice", lambda match: built.append(("voice", match.name)))
@@ -435,6 +469,19 @@ class TestHostAll:
         assert built == [("voice", "first"), ("first", "full", site / "first" / "video"), ("first", "none", site / "first"), ("voice", "second"), ("second", "none", site / "second")]
         assert [command[0] for command in ran] == ["rsync", "ssh", "rsync", "rsync"] and "--delay-updates" in ran[3]
         assert "--include=/first/**.mp4" in ran[3] and "--include=/second/**.mp4" in ran[3]
+
+    def test_the_club_s_teams_go_up_with_a_video_only_to_a_server_guarding_their_folder(self, tmp_path, monkeypatch):
+        hosted, _, _, site = self.matches_of(tmp_path, monkeypatch)
+        written = []
+        monkeypatch.setattr(matches, "write_teams", lambda site, outputs: written.append((site, outputs)))
+
+        matches.host_all(hosted, "aspom")
+        monkeypatch.setattr(matches, "protected", lambda url: "/teams/" not in url)
+        matches.host_all(hosted, "aspom")
+        # Without a video in the upload, no password is the server's: the teams stay as they are.
+        matches.host_all(hosted[1:], "aspom")
+
+        assert written == [(site, tmp_path), (site, None)]
 
     def test_the_newer_password_is_brought_from_the_server_before_its_key_is_read(self, tmp_path, monkeypatch):
         hosted, _, _, _ = self.matches_of(tmp_path, monkeypatch)

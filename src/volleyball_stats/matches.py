@@ -46,8 +46,11 @@ from volleyball_stats.web import CLUB, club_page
 
 TEMPLATE = Path(__file__).with_name("matches_site")
 APP_JS = "app.js"
+# The club's teams for the list's "Équipes" tab (`write_teams`), in a video/ folder: the videos' password guards it as a
+# match's (docs/nginx.conf).
+TEAMS = "teams"
 # The list's own folders, which no match folder may take.
-RESERVED = ("assets", "club")
+RESERVED = ("assets", "club", TEAMS)
 # The site's code, every page's in one folder named by content (`share_code`): an upload sends a new build once, whatever the
 # number of matches. A file no page names any more goes RETIRED_DAYS after, a page open from before still finding it; the
 # days in RETIRED, beside them. CODE says what code the site runs: an older app does not put its own back (`newer_code`).
@@ -314,7 +317,8 @@ def build(site: Path, theme: str = CLUB, url: str | None = None, retired: list[s
     club = club_page(theme, site)
     if club:
         club.pop("sponsors")
-    text = json.dumps({"matches": matches, "club": club}, separators=(",", ":"), ensure_ascii=False)
+    teams = (site / TEAMS / "video" / "teams.json").exists()
+    text = json.dumps({"matches": matches, "club": club, **({"teams": True} if teams else {})}, separators=(",", ":"), ensure_ascii=False)
     # Loaded with its hash in its URL, as data.js: a CDN caching it by URL serves each list its own.
     v = hashlib.sha256(text.encode()).hexdigest()[:10]
     (site / "matches.js").write_text(f"window.MATCHES = {text};\n", encoding="utf-8")
@@ -337,6 +341,38 @@ def build(site: Path, theme: str = CLUB, url: str | None = None, retired: list[s
     (retired if retired is not None else []).extend(retire_code(site))
     compress(site)
     return matches
+
+
+def write_teams(site: Path, outputs: Path | None) -> None:
+    """SITE/teams/video/: the club's teams as the app's "Équipes" lists them (teams.json) with their players' pictures,
+    for the viewers holding the videos' password; none without `outputs` or a team with players. A file unchanged keeps
+    its date."""
+    from volleyball_stats import roster
+
+    folder = site / TEAMS / "video"
+    teams = [t for t in roster.state(outputs)["teams"] if t["club"] and t["players"]] if outputs else []
+    if not teams:
+        shutil.rmtree(site / TEAMS, ignore_errors=True)
+        return
+    (folder / "players").mkdir(parents=True, exist_ok=True)
+    kept, listed = set(), []
+    for team in teams:
+        players = []
+        for p in team["players"]:
+            source = roster.picture(outputs, p["picture"]["file"], p["picture"].get("match")) if p["picture"] else None
+            file = None
+            if source and source.is_file():
+                data = source.read_bytes()
+                # By its content: no name in an address, and a picture changed is another file.
+                file = f"players/{hashlib.sha256(data).hexdigest()[:12]}{source.suffix.lower()}"
+                _save_if_changed(folder / file, data)
+                kept.add(folder / file)
+            players.append({"name": p["name"], "jersey": p["jersey"], "also": p["also"], "picture": file})
+        listed.append({"name": team["name"], "players": players})
+    for old in (folder / "players").iterdir():
+        if old not in kept:
+            old.unlink()
+    _save_if_changed(folder / "teams.json", (json.dumps({"teams": listed}, separators=(",", ":"), ensure_ascii=False) + "\n").encode())
 
 
 def share_code(site: Path) -> None:
@@ -1094,6 +1130,9 @@ def upload_all(hosted: list[tuple[Path, Path, Path, dict]], theme: str, mirrored
         page = data.parent
         if (page.parent if page.name == "video" else page) not in done and page_format(page) == web.FORMAT:
             web.renew_code(page)
+    if key:
+        # With a video's upload only: the password is the server's then. A server not guarding their folder gets none.
+        write_teams(site, files.root(shown[0]) if protected(f"{config['url'].rstrip('/')}/{TEAMS}/video/") else None)
     retired: list[str] = []
     paths = {m["name"]: m["path"] for m in build(site, theme, config["url"], retired)}
     # What the server says of its code until the upload has put this one in: the Site tab's code stays late if it fails.
