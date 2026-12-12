@@ -1,4 +1,6 @@
+import os
 import subprocess
+import threading
 from pathlib import Path
 
 import cv2
@@ -133,6 +135,28 @@ class TestFrames:
         assert decode.timestamps(irregular)[20] - decode.timestamps(irregular)[19] > 0.3
         expected = self.expected(irregular)
         assert like_opencv(frame_at(irregular, 30), expected[30])
+
+    def test_a_video_s_times_are_read_once_and_outlive_the_system_s_temporary_folder(self, tmp_path, monkeypatch):
+        path, kept = self.video(tmp_path), tmp_path / "times"
+        monkeypatch.setenv(decode.TIMES_ENV, str(kept))
+        read = []
+        whole = decode.listed_times
+        monkeypatch.setattr(decode, "listed_times", lambda video: read.append(video) or whole(video))
+        kept.mkdir()
+        (kept / "old.npy").write_bytes(b"")
+        os.utime(kept / "old.npy", (0, 0))
+
+        readers = [threading.Thread(target=decode.timestamps, args=(path,)) for _ in range(4)]
+        for reader in readers:
+            reader.start()
+        for reader in readers:
+            reader.join()
+        # As the next start of the app.
+        decode.timestamps.cache_clear()
+
+        assert len(decode.timestamps(path)) == 12 and read == [path]
+        assert len(list(kept.glob("*.npy"))) == 1 and not (kept / "old.npy").exists()
+        assert decode.TIMES.is_relative_to(Path.home())
 
     def test_from_a_frame_of_a_video_cut_without_re_encoding_gives_that_of_a_decoding_from_the_start(self, tmp_path):
         source, cut = tmp_path / "source.mp4", tmp_path / "cut.mp4"

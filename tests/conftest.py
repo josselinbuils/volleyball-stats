@@ -4,7 +4,7 @@ import threading
 
 import pytest
 
-from volleyball_stats import git_check, jobs
+from volleyball_stats import decode, git_check, jobs
 
 # The commands the tests start (`python -m volleyball_stats.X`) fetch no git remote.
 os.environ[git_check.CHECKED_ENV] = "1"
@@ -23,9 +23,10 @@ def stages_end():
 
 @pytest.fixture(autouse=True)
 def own_temp(tmp_path_factory, monkeypatch):
-    """What a test puts in the system's temporary folder (`decode.timestamps`' cache, the commands it starts) goes in a
-    folder of its own, removed with the test's when it passes: the suite leaves nothing in /tmp or %TEMP%."""
+    """What a test puts in the system's temporary folder (the commands it starts) and `decode.timestamps`' cache go in a
+    folder of their own, removed with the test's when it passes: the suite leaves nothing in /tmp or %TEMP%."""
     folder = str(tmp_path_factory.mktemp("temp"))
     monkeypatch.setattr(tempfile, "tempdir", folder)
+    monkeypatch.setenv(decode.TIMES_ENV, folder)
     for name in ("TMPDIR", "TEMP", "TMP"):
         monkeypatch.setenv(name, folder)

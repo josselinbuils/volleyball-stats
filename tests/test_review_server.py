@@ -236,7 +236,9 @@ class TestMatchList:
 
         assert b"matches.js" in html and kind.startswith("text/html")
         body, _ = list_page("/matches/matches.js", tmp_path, "none")
-        assert b'"review": true' in body and b'"path": "m"' in body
+        assert b'"review": true' in body
+        listed = json.loads(list_page("/matches/listed.json", tmp_path, "none")[0])
+        assert [m["path"] for m in listed["matches"]] == ["m"] and "first" in listed
         assert list_page("/matches/../../secret", tmp_path, "none") is None
         assert list_page("/matches/nothing.js", tmp_path, "none") is None
         assert list_page("/matches/scene3d.js", tmp_path, "none") is None
@@ -251,6 +253,13 @@ class TestMatchList:
         for path in (f"/matches/{tmp_path.parent}/secret.js", f"/matches//{tmp_path.parent}/secret.js", "/matches/%2E%2E/%2E%2E/secret.js", "/matches/..%5C..%5Csecret.js"):
             assert list_page(path, tmp_path, "none") is None
         assert list_page(f"/matches/{tmp_path / 'm'}/data.js", tmp_path, "none") is None
+
+    def test_the_page_shows_without_waiting_for_its_matches(self, tmp_path, monkeypatch):
+        self.folder(tmp_path, "m", "2026-10-29")
+        monkeypatch.setattr("volleyball_stats.review_server.match_list", lambda out: pytest.fail("the page waits for them"))
+
+        assert list_page("/matches/", tmp_path, "none")
+        assert list_page("/matches/matches.js", tmp_path, "none")
 
     def test_its_files_never_go_missing_while_another_load_makes_its_folder_again(self, tmp_path):
         self.folder(tmp_path, "m", "2026-10-29")

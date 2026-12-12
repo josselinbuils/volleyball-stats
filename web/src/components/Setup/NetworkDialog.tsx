@@ -13,6 +13,8 @@ interface Network {
   always: boolean;
   /** The address to open on another device; null where the network does not reach it yet. */
   url: string | null;
+  /** The same by the machine's name, which stays when its address changes; null where nothing answers to it. */
+  named: string | null;
   /** WSL's networking mode under Windows ("mirrored" once set up), null elsewhere. */
   wsl: string | null;
 }
@@ -115,6 +117,12 @@ export function NetworkDialog({ onClose }: { onClose: () => void }) {
               {network.lan && network.url && (
                 <p className="m-0 grid gap-1">
                   {t('app.network.openOn')}
+                  {network.named && (
+                    <>
+                      <code className="w-fit rounded-md bg-muted px-2 py-1 font-mono text-sm select-all">{network.named}</code>
+                      {t('app.network.orElse')}
+                    </>
+                  )}
                   <code className="w-fit rounded-md bg-muted px-2 py-1 font-mono text-sm select-all">{network.url}</code>
                 </p>
               )}

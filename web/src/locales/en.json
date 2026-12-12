@@ -2174,6 +2174,7 @@
       "off": "Turn off",
       "always": "At every start",
       "openOn": "On the other device, open:",
+      "orElse": "or else:",
       "windows": "Windows must first let the network reach the app (once, with an administrator's approval).",
       "setUp": "Set up Windows",
       "restart": "Done: restart the computer to finish."

@@ -218,17 +218,19 @@ def list_page(path: str, out: Path, theme: str) -> tuple[bytes, str] | None:
     """The response to `path` under /matches/, the hosted list's page for the matches of `out`; None when there is no such file."""
     site = out / ".review_matches"
     if path == "/matches/":
-        # The server's matches come after (`/matches/remote.json`): reaching it takes a second, or ssh's timeout.
-        listed = match_list(out)
-        first = first_steps.state(out.parent, listed)
+        # The matches come after (`/matches/listed.json`), the page showing its loader meanwhile: minutes when their videos
+        # must be read, the first time. Then the server's (`/matches/remote.json`): a second, or ssh's timeout.
         with LIST_LOCK:
             shutil.rmtree(site, ignore_errors=True)
             shutil.copytree(matches.TEMPLATE, site)
             club = web.club_page(theme, site)
             if club:
                 club.pop("sponsors")
-            (site / "matches.js").write_text(f"window.MATCHES = {json.dumps({'matches': listed, 'club': club, 'review': True, 'first': first}, ensure_ascii=False)};\n", encoding="utf-8")
+            (site / "matches.js").write_text(f"window.MATCHES = {json.dumps({'matches': [], 'club': club, 'review': True}, ensure_ascii=False)};\n", encoding="utf-8")
             return (site / "matches.html").read_bytes(), "text/html; charset=utf-8"
+    if path == "/matches/listed.json":
+        listed = match_list(out)
+        return json.dumps({"matches": listed, "first": first_steps.state(out.parent, listed)}, ensure_ascii=False).encode(), "application/json"
     if path == "/matches/remote.json":
         found = on_server(out, match_list(out)) if sync.active(out.parent) else []
         return json.dumps(found, ensure_ascii=False).encode(), "application/json"

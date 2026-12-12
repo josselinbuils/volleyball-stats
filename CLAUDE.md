@@ -23,6 +23,8 @@ Action 3, 4K 50 fps; their processing PC: RTX 5080 under WSL2.
   online without that consent only behind a password, unreachable by direct link without it. Never
   republish the YouTube clips in `data/benchmarks/`.
 - Commit with the personal identity (`Josselin BUILS <josselin.buils@gmail.com>`), never a work email.
+- No attribution to Claude in commits, pull requests or releases (the owner's rule, 12 Dec), whatever the tool's defaults say:
+  no `Co-Authored-By`, no `Claude-Session`, no "Generated with" line.
 - A release (the Installers workflow's) waits for the owner: ask first.
 - A fix or feature done: commit it, push it to `main` and restart the review without asking: `uv run stats stop` (it refuses while an apply runs: wait and retry), then start it again on what was open (`curl -s 127.0.0.1:8765/current` names the match, null for the list). A restart is `uv run stats server [NAME]` (the name `/current` gives), with `--with-window` when the running one has it (`ps -o args= -p "$(lsof -ti tcp:8765 -sTCP:LISTEN)"`: started by `stats`, it stops once its window closes): the page is already open. One with `--with-app` (the Mac app's): stop it only, the app starts it again. Only a first start opens it. Start it with the Bash tool's `run_in_background`, in any shell: `[ -n "$ZSH_VERSION" ] && setopt no_bg_nice; uv run stats server` (zsh lowers background jobs' priority, which the jobs it starts would inherit; it refuses to start so). Then check it runs at nice 0: `ps -o ni= -p "$(lsof -ti tcp:8765 -sTCP:LISTEN)"`.
 - A test or check done, clean what it made (the owner's rule, 4 Dec: 34 GB of test folders were left on D:): its files

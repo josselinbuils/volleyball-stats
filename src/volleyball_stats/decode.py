@@ -12,6 +12,7 @@ A frame is reached by its timestamp, the camera's being slightly irregular. Open
 from the average frame rate: on the first ASPOM match it gives the frame before from frame 142115 on.
 """
 
+import contextlib
 import functools
 import os
 import queue
@@ -19,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from collections.abc import Iterable, Iterator
 from fractions import Fraction
 from pathlib import Path
@@ -27,6 +29,14 @@ import cv2
 import numpy as np
 
 from volleyball_stats import files
+
+# Where `timestamps` keeps each video's: never the system's temporary folder, emptied as the machine starts (12 Dec: every
+# match's whole video read again, 1 min 30 before the list showed). Another folder when TIMES_ENV names one (the tests').
+TIMES, TIMES_ENV = Path.home() / ".local/share/volleyball-stats/frame_times", "VOLLEYBALL_FRAME_TIMES"
+# A video's times unused that long go (2 MB a match; listed again if it comes back).
+TIMES_KEPT_S = 180 * 86400
+# One listing at a time in this process: several requests at once wait for the first one's, kept.
+_listing = threading.Lock()
 
 # YOLO reads the players at 1280 px wide; WASB's 512x288 is resized from these frames.
 WIDTH = 1280
@@ -145,10 +155,33 @@ def timestamps(video: Path) -> np.ndarray:
     reads the whole file. Frames before the start (a cut without re-encoding keeps the lead-in its first frame needs) are
     no frames: ffmpeg drops them."""
     stat = video.stat()
-    kept = Path(tempfile.gettempdir()) / f"volleyball_stats_frame_times_{stat.st_size}_{stat.st_mtime_ns}.npy"
-    if kept.exists():
-        return np.load(kept)
+    kept = Path(os.environ.get(TIMES_ENV) or TIMES) / f"{stat.st_size}_{stat.st_mtime_ns}.npy"
+    with _listing:
+        if kept.exists():
+            # Used now: `forget_times` counts from it.
+            os.utime(kept)
+            return np.load(kept)
+        found = listed_times(video)
+        if len(found):
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            forget_times(kept.parent)
+            # Under another name first: several processes may list them at once.
+            partial = kept.with_name(f"{kept.stem}_{os.getpid()}.npy")
+            np.save(partial, found)
+            files.replace(partial, kept)
+    return found
 
+
+def forget_times(folder: Path) -> None:
+    """The times of `folder` no video used for TIMES_KEPT_S removed."""
+    for path in folder.glob("*.npy"):
+        with contextlib.suppress(OSError):
+            if time.time() - path.stat().st_mtime > TIMES_KEPT_S:
+                path.unlink()
+
+
+def listed_times(video: Path) -> np.ndarray:
+    """`timestamps` read from `video` itself, whole."""
     base = probe(video, "-select_streams", "v:0", "-show_entries", "stream=time_base", "-of", "csv=p=0")
     # Not a video: it has no frame.
     if not base:
@@ -157,12 +190,7 @@ def timestamps(video: Path) -> np.ndarray:
     start = float(probe(video, "-show_entries", "format=start_time", "-of", "csv=p=0"))
     ticks = np.sort(np.array(probe(video, "-select_streams", "v:0", "-show_entries", "packet=pts", "-of", "csv=p=0").replace(",", "").split(), dtype=np.int64))
     found = ticks * float(base) - start
-    found = found[found > -1e-6]
-    # Under another name first: several readers may list them at once.
-    partial = kept.with_name(f"{kept.stem}_{os.getpid()}_{threading.get_ident()}.npy")
-    np.save(partial, found)
-    files.replace(partial, kept)
-    return found
+    return found[found > -1e-6]
 
 
 # Windows' pipe of Popen (a few KB) moves 4K frames five times slower than WSL2's, one of a MB faster than it.

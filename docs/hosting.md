@@ -502,7 +502,9 @@ match (the owner's rule, 8 Nov: no machine holds one).
   test review on a copy sent itself as the PC's newest, and the PC then "changed on both sides" against itself. A folder
   moved takes the state.
 - The list of matches offers those only on the server ("À télécharger"), asked once the page shows
-  (`/matches/remote.json`: the ssh round trip takes a second).
+  (`/matches/remote.json`: the ssh round trip takes a second). The matches here too come after the page
+  (`/matches/listed.json`, `AppList`, a loader meanwhile): reading them may take minutes when their videos' frame times are
+  not kept yet (`decode.TIMES`; in `/tmp` until 12 Dec, emptied at each WSL start: the page stayed blank 1 min 30).
 - A pull also brings the courts, lens, club and sponsors this machine lacks, and the roster is joined, each match's names
   from this machine where its copy is not behind the server's.
 - By hand: `uv run python -m volleyball_stats.sync list | pull NAME... | pull --all | push outputs/matches/MATCH` (`pull --all`

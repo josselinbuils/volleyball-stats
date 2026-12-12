@@ -2174,6 +2174,7 @@
       "off": "Désactiver",
       "always": "À chaque démarrage",
       "openOn": "Sur l'autre appareil, ouvrez :",
+      "orElse": "ou, à défaut :",
       "windows": "Windows doit d'abord laisser l'app joignable depuis le réseau (une fois, avec l'accord d'un administrateur).",
       "setUp": "Configurer Windows",
       "restart": "C'est fait : redémarrez l'ordinateur pour terminer."

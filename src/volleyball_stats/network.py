@@ -11,8 +11,10 @@ from __future__ import annotations
 import ipaddress
 import json
 import os
+import re
 import socket
 import subprocess
+import sys
 from pathlib import Path
 
 from volleyball_stats import files
@@ -24,6 +26,8 @@ SESSION = "VOLLEYBALL_STATS_LAN"
 # WSL's own firewall (Hyper-V's) knows its virtual machine by this id.
 WSL_VM = "{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}"
 RULE = "volleyball-stats-review"
+# What answers to a machine's `.local` name on Linux, while it runs.
+AVAHI = Path("/run/avahi-daemon/socket")
 
 
 def always(outputs: Path) -> bool:
@@ -86,6 +90,15 @@ def address() -> str | None:
     except OSError:
         return None
     return None if found.startswith("127.") else found
+
+
+def local_name() -> str | None:
+    """This machine's name on the local network ("pc-de-josselin.local"), which stays when its address changes: Windows
+    and macOS answer to it by themselves, Linux with Avahi. None where nothing would answer."""
+    name = socket.gethostname().lower().removesuffix(".local")
+    if not re.fullmatch(r"[a-z0-9-]+", name) or (sys.platform == "linux" and not in_wsl() and not AVAHI.exists()):
+        return None
+    return f"{name}.local"
 
 
 def in_wsl() -> bool:
@@ -166,13 +179,16 @@ def configure_windows(port: int) -> None:
 
 
 def state(outputs: Path, port: int) -> dict:
-    """What the app's "Réseau local" shows: whether it is on, the address to type elsewhere, and under WSL whether
+    """What the app's "Réseau local" shows: whether it is on, the address to type elsewhere (by name too), and under WSL whether
     Windows still has to be set up (`windows`: "mirrored" when done, else the mode WSL is in)."""
     found = address()
     mode = wsl_mode()
+    reached = bool(found) and mode in (None, "mirrored")
+    name = local_name() if reached else None
     return {
         "lan": shared(outputs),
         "always": always(outputs),
-        "url": f"http://{found}:{port}/" if found and (mode in (None, "mirrored")) else None,
+        "url": f"http://{found}:{port}/" if reached else None,
+        "named": f"http://{name}:{port}/" if name else None,
         "wsl": mode,
     }
