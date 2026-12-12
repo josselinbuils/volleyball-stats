@@ -46,6 +46,10 @@ The pipeline's weak spots and what is left to do, most useful first.
    (the owner, 28 Nov).
 4b. The next "Apprendre" cuts again the play frames and gesture clips of the four first matches, their videos re-encoded on 4 Dec
    (78 GB in `outputs/cache/`, stamped by the videos' size and time): about 1-2 h on the 5080, its bar counting the clips.
+4c. The trainings are told from the weights in place on a match none saw, the ones of before back when they lose
+   (12 Dec, docs/review.md "Applying and learning"): tried on the Mac whole for the learned order only, the play and gesture
+   ones cut short; what to look at after the next "Apprendre" on the PC: [corrections_log.md](corrections_log.md),
+   "To do on the PC (hand-over, 12 Dec)".
 5. Ideas, not planned: the blockers' jumps on the page (measured, `benchmarks/jumps/ground_truth/blocks.csv`); in the 3D
    looks, the shoes' colour, leggings, long sleeves, glasses (the parsing model's unused classes); the limits of the 3D ball
    and TV mode (history, "The page").

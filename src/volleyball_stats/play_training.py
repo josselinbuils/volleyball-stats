@@ -6,7 +6,9 @@ their checked rallies, written beside the matches (`outputs/learned/play/`) wher
 "Apprendre de mes réponses" runs it on a match whose every rally is checked (`learn.train_play`), when the checked rallies
 of such matches changed since the last training (`due`). The new weights replace the old ones only when the same training
 without the newest of these matches places that match's rallies better than the pipeline does with no model (`check`),
-as the learned order is kept only when it gains on the rule held out. It runs on any machine: fast on an NVIDIA card (half an hour),
+as the learned order is kept only when it gains on the rule held out, and not clearly worse than the weights in place
+when they never saw that match; the ones of before come back when those in place clearly lose to them there
+(`trainings.settle`). It runs on any machine: fast on an NVIDIA card (half an hour),
 hours on a Mac or a processor alone. Each match's frames at the model's size are kept in `outputs/cache/play/` (9 to 15 GB
 a match, made again when missing: safe to delete).
 """
@@ -23,7 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
-from volleyball_stats import files, jobs, playing, review_answers, web
+from volleyball_stats import files, jobs, playing, review_answers, trainings, web
 
 # Its weights are CC BY-NC 4.0.
 BASE = "MCG-NJU/videomae-base-finetuned-kinetics"
@@ -45,8 +47,13 @@ PLAY_AFTER_S, DEAD_AFTER_S, EDGE_S = 0.5, 3.0, 0.25
 # the cache's folder of the weights trained to be checked.
 REFUSED, HELD = "refused.json", "held"
 # The parts of a training's work, measured once on the PC (frames cached, four matches): the frames, the model trained
-# without the match held out, its P(play) there, the windows with no model (the audio read), the training on all.
-PARTS = {"frames": 1, "held": 30, "predict": 3, "windows": 1, "train": 30}
+# without the match held out, its P(play) there, that of the weights in place and of the ones kept aside
+# (`trainings.KNOWN`, when they never saw it), the windows with no model (the audio read), the training on all.
+PARTS = {"frames": 1, "held": 30, "predict": 3, "current": 3, "previous": 3, "windows": 1, "train": 30}
+# Its name in the trainings' history, and the sure clips two weights are told apart by (`trainings.worse`'s block): 10 s
+# of them. ponytail: a rally's end misplaced spoils some seconds of clips in a row, counted here as one or two mistakes;
+# the clips by rally if 10 s proves too coarse.
+NAME, BLOCK = "play", 10 * playing.FPS
 
 Span = tuple[float, float, float]
 
@@ -121,13 +128,19 @@ def held_out(found: list[tuple[Path, Path]], folder: Path) -> tuple[Path, Path] 
     return ([f for f in found if before.get(f[0].name) != now[f[0].name]] or found)[-1]
 
 
-def placed(windows: list[tuple[int, int]], fps: float, label: np.ndarray, sure: np.ndarray) -> int:
-    """The sure clips (`labels`) whose middle `windows` (frames at `fps`) hold when they are play and do not when not."""
+def places(windows: list[tuple[int, int]], fps: float, label: np.ndarray, sure: np.ndarray) -> np.ndarray:
+    """Whether each sure clip (`labels`) is placed right, in time order: `windows` (frames at `fps`) hold its middle when
+    it is play and do not when not."""
     middle = (np.arange(len(label)) + playing.T / 2) / playing.FPS
     inside = np.zeros(len(middle), bool)
     for start, end in windows:
         inside |= (middle >= start / fps) & (middle <= end / fps)
-    return int((sure & (inside == (label == 1))).sum())
+    return (inside == (label == 1))[sure]
+
+
+def placed(windows: list[tuple[int, int]], fps: float, label: np.ndarray, sure: np.ndarray) -> int:
+    """The sure clips placed right (`places`)."""
+    return int(places(windows, fps, label, sure).sum())
 
 
 def no_model(match: Path, video: Path, share: jobs.Share = jobs.quiet) -> tuple[list[tuple[int, int]], float]:
@@ -145,20 +158,34 @@ def no_model(match: Path, video: Path, share: jobs.Share = jobs.quiet) -> tuple[
     return pipeline.rally_windows(track, whistles, fps, net_x, calibration, rows and [(r.frame, *r.court) for r in rows])[0], fps
 
 
-def check(found: list[tuple[Path, Path]], held: tuple[Path, Path], outputs: Path, steps: int, on: str, part: Callable[[str], jobs.Share], told=print) -> dict:
+def check(
+    found: list[tuple[Path, Path]], held: tuple[Path, Path], outputs: Path, steps: int, on: str, part: Callable[[str], jobs.Share], told=print, known: dict[str, Path] | None = None
+) -> tuple[dict, dict[str, np.ndarray]]:
     """The sure clips of `held` the windows place right (`placed`) with a model trained on the other matches of `found`
-    (P(play) moving the pipeline's windows: `playing.moved`, `added`) and with none, and their count."""
+    (`model`; P(play) moving the pipeline's windows: `playing.moved`, `added`), with the weights of each folder of
+    `known` (under its name, left out when they cannot be read) and with none, and their count; then which ones
+    (`places`), the trained model's as `new`."""
     folder = outputs / CACHE / HELD
     train([f for f in found if f != held], outputs, steps, on, told, folder, part("held"))
     store = frames(held[1], outputs / CACHE, held[0].name)
-    told(f"P(play) on {held[0].name}")
-    starts, p = playing.clips_p(store, folder, on=on, seen=jobs.every(len(store), part("predict")), total=len(store))
+
+    def given(weights: Path, name: str) -> tuple[np.ndarray, np.ndarray]:
+        told(f"P(play) on {held[0].name}: {name}")
+        starts, p = playing.clips_p(store, weights, on=on, seen=jobs.every(len(store), part(name)), total=len(store))
+        return (np.array(starts) + playing.T / 2) / playing.FPS, np.array(p)
+
+    by = {"model": given(folder, "predict")}
+    for name, weights in (known or {}).items():
+        try:
+            by[name] = given(weights, name)
+        except Exception as error:  # noqa: BLE001 (transformers and torch raise their own)
+            told(f"{name} weights not read ({type(error).__name__}: {error}): not compared, never a stopped training")
     shutil.rmtree(folder, ignore_errors=True)
-    times = (np.array(starts) + playing.T / 2) / playing.FPS
     windows, fps = no_model(*held, part("windows"))
-    moved = playing.added(playing.moved(windows, fps, times, np.array(p)), fps, times, np.array(p))
     label, sure = labels(spans(held[0]), len(store))
-    return {"held": held[0].name, "model": placed(moved, fps, label, sure), "none": placed(windows, fps, label, sure), "of": int(sure.sum())}
+    right = {name: places(playing.added(playing.moved(windows, fps, times, p), fps, times, p), fps, label, sure) for name, (times, p) in by.items()}
+    checked = {"held": held[0].name, **{name: int(hits.sum()) for name, hits in right.items()}, "none": placed(windows, fps, label, sure), "of": int(sure.sum())}
+    return checked, {"new": right.pop("model"), **right}
 
 
 def frames(video: Path, cache: Path, name: str) -> np.ndarray:
@@ -190,11 +217,11 @@ def base(size: tuple[int, int]):
 
 def train(
     found: list[tuple[Path, Path]], outputs: Path, steps: int = STEPS, on: str | None = None, told=print, folder: Path | None = None, share: jobs.Share = jobs.quiet,
-    checked: dict | None = None,
+    checked: dict | None = None, aside: Path | None = None,
 ) -> None:
     """The model fine-tuned on the matches of `found` (folder, video), its weights put in `folder` (`outputs`' learned
-    folder by default) once done, with what they were trained on and the `checked` scores; the share of its steps done
-    told to `share`."""
+    folder by default) once done, with what they were trained on and the `checked` scores, the ones they replace kept
+    in `aside` first; the share of its steps done told to `share`."""
     import torch
 
     on = on or playing.device()
@@ -260,6 +287,8 @@ def train(
     model.save_pretrained(made)
     folder = folder or outputs / playing.WEIGHTS
     folder.mkdir(parents=True, exist_ok=True)
+    if aside:
+        trainings.keep([folder / name for name in ("config.json", playing.MODEL, TRAINED)], aside)
     # The weights last: their time says which ones a match's P(play) was made with.
     os.replace(made / "config.json", folder / "config.json")
     os.replace(made / playing.MODEL, folder / playing.MODEL)
@@ -286,9 +315,12 @@ def main() -> None:
 
 def learn(found: list[tuple[Path, Path]], outputs: Path, weights: Path, steps: int = STEPS) -> bool:
     """The weights in `weights` trained on the matches of `found`, when the check passes (`check`, none under two
-    matches); else they stay and the matches are written as refused (`due` skips them). Whether they were trained."""
+    matches) and they do not clearly lose to the ones in place on the match held out (`trainings.settle`, which puts
+    the ones of before back when those in place lose to them); else they stay and the matches are written as refused
+    (`due` skips them). Whether they were trained."""
     on, held = playing.device(), held_out(found, weights)
-    part = jobs.parts(jobs.tell, PARTS if held else {k: PARTS[k] for k in ("frames", "train")})
+    known = trainings.known(outputs, NAME, weights, trained, held[0].name) if held else {}
+    part = jobs.parts(jobs.tell, {k: v for k, v in PARTS.items() if k in known or k not in trainings.KNOWN} if held else {k: PARTS[k] for k in ("frames", "train")})
     # The frames of a match gone from this machine (deleted, renamed by an older version): 10-15 GB each.
     for kept in (outputs / CACHE).glob("*") if (outputs / CACHE).is_dir() else ():
         if kept.suffix in (".u8", ".json") and not (outputs / "matches" / kept.stem).is_dir():
@@ -299,15 +331,20 @@ def learn(found: list[tuple[Path, Path]], outputs: Path, weights: Path, steps: i
         part("frames")((k + 1) / len(found))
     checked = None
     if held:
-        checked = check(found, held, outputs, steps, on, part)
-        print(f"{held[0].name} held out: {checked['model'] / checked['of']:.2%} of its time placed right with a model trained without it, {checked['none'] / checked['of']:.2%} with none", flush=True)
-        if checked["model"] <= checked["none"]:
+        checked, right = check(found, held, outputs, steps, on, part, known=known)
+        print(
+            f"{held[0].name} held out: {checked['model'] / checked['of']:.2%} of its time placed right with a model trained without it, {checked['none'] / checked['of']:.2%} with none"
+            + "".join(f", {checked[name] / checked['of']:.2%} with the {name} weights" for name in trainings.KNOWN if name in checked),
+            flush=True,
+        )
+        if not trainings.settle(outputs, NAME, weights, checked["held"], checked["none"], right, checked["model"] > checked["none"], BLOCK, lambda line: print(line, flush=True)):
             weights.mkdir(parents=True, exist_ok=True)
             files.write_text(weights / REFUSED, json.dumps({"matches": signature(found), **checked}, indent=1) + "\n")
-            print("The play model's weights stay as they were: trained without it, it would not place that match's rallies better than no model.", flush=True)
+            print("The play model's weights are not replaced: trained without it, it would not place that match's rallies better than no model, or clearly worse than them.", flush=True)
             return False
-    train(found, outputs, steps, on, folder=weights, share=part("train"), checked=checked)
+    train(found, outputs, steps, on, folder=weights, share=part("train"), checked=checked, aside=trainings.previous(outputs, NAME) if checked and "current" in checked else None)
     return True
+
 
 if __name__ == "__main__":
     main()

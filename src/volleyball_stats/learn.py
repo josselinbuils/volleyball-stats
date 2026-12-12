@@ -219,7 +219,8 @@ def answered(outputs: Path) -> list[str]:
 def train(outputs: Path, share: jobs.Share = jobs.quiet) -> None:
     """The learned order of who touched the ball (ranker.py) trained again on the answers of every
     reviewed match of `outputs` and the school clips' labels, kept only if it gains on the rule on the matches'
-    touches held out set by set; each match's held-out scores in its ranker.json for `scores`. Its share is what the
+    touches held out set by set, and does not clearly lose to the order in place on the newest match new to it
+    (`trainings.settle`); each match's held-out scores in its ranker.json for `scores`. Its share is what the
     script tells (`jobs.follow`): the touches read, then the fits."""
     jobs.follow([sys.executable, str(ROOT / "benchmarks/attribution/ranker.py"), *answered(outputs), "--write", str(outputs.parent / ranker.LEARNED), "--if-better", "--summaries"], share, cwd=ROOT, stdin=subprocess.DEVNULL)
 
@@ -232,9 +233,9 @@ def play_due(match: Path) -> bool:
 
 
 def train_play(match: Path, share: jobs.Share = jobs.quiet) -> None:
-    """The play model trained again on every match fully checked (`play_training`, checked held out before its weights
-    replace the old ones), in its own process: the review's server keeps no model in memory. Its share is what it
-    tells (`jobs.follow`)."""
+    """The play model trained again on every match fully checked (`play_training`, checked held out, against no model
+    and the weights in place, before its weights replace the old ones), in its own process: the review's server keeps
+    no model in memory. Its share is what it tells (`jobs.follow`)."""
     jobs.follow([sys.executable, "-m", "volleyball_stats.play_training", str(match)], share, cwd=ROOT, stdin=subprocess.DEVNULL)
 
 
@@ -247,7 +248,8 @@ def gesture_due(match: Path) -> bool:
 
 def train_gesture(match: Path, share: jobs.Share = jobs.quiet) -> None:
     """The gesture model trained again on every match fully checked (`gesture_training`, kept only when it types the
-    touches of each match it did not see better than the rules), in its own process as the play model's."""
+    touches of each match it did not see better than the rules, and the newest not clearly worse than the weights in
+    place), in its own process as the play model's."""
     jobs.follow([sys.executable, "-m", "volleyball_stats.gesture_training", str(match)], share, cwd=ROOT, stdin=subprocess.DEVNULL)
 
 

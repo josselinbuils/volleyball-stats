@@ -797,7 +797,26 @@
     "history": "History",
     "table": "Every measure",
     "measureColumn": "Measure",
-    "verdictSoon": "The comparison comes with the next update."
+    "verdictNone": "Nothing to compare until a match is reanalysed.",
+    "trainings": "The models on a match never seen",
+    "trainingsHint": "Each model is scored on the last match reviewed, which none has seen. The new one replaces the one in place only if it does not do clearly worse there; the one before comes back if the one in place clearly lost there.",
+    "trainingsAll": "Every training",
+    "model": {
+      "order": "Who touched the ball",
+      "play": "Phases of play",
+      "gesture": "Gestures"
+    },
+    "weights": {
+      "none": "no model",
+      "previous": "model before",
+      "current": "model in place",
+      "new": "new model"
+    },
+    "outcome": {
+      "kept": "New one kept",
+      "restored": "Model before put back",
+      "refused": "New one refused"
+    }
   },
   "update": {
     "due_one": "{{count}} match to reanalyse",

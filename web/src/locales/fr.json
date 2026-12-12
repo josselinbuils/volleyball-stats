@@ -797,7 +797,26 @@
     "history": "Historique",
     "table": "Toutes les mesures",
     "measureColumn": "Mesure",
-    "verdictSoon": "La comparaison viendra avec la prochaine mise à jour."
+    "verdictNone": "Rien à comparer tant qu'aucun match n'est réanalysé.",
+    "trainings": "Les modèles sur un match jamais vu",
+    "trainingsHint": "Chaque modèle est noté sur le dernier match relu, qu'aucun n'a vu. Le nouveau ne remplace celui en place que s'il n'y fait pas nettement moins bien ; celui d'avant revient si celui en place y a nettement perdu.",
+    "trainingsAll": "Tous les entraînements",
+    "model": {
+      "order": "Qui a touché le ballon",
+      "play": "Phases de jeu",
+      "gesture": "Gestes"
+    },
+    "weights": {
+      "none": "sans modèle",
+      "previous": "modèle d'avant",
+      "current": "modèle en place",
+      "new": "nouveau modèle"
+    },
+    "outcome": {
+      "kept": "Nouveau gardé",
+      "restored": "Modèle d'avant remis",
+      "refused": "Nouveau refusé"
+    }
   },
   "update": {
     "due_one": "{{count}} match à réanalyser",

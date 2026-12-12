@@ -74,7 +74,7 @@ export function AppMatches({ matches: here, club, first }: MatchList) {
           <SiteTab />
         </div>
         <div className={view === 'progress' ? undefined : 'hidden'}>
-          <ProgressTab />
+          <ProgressTab known={matches.flatMap((m) => m.teams?.flatMap((team) => team.name ?? []) ?? [])} />
         </div>
         {view === 'site' || view === 'progress' ? null : view === 'teams' ? (
           <Teams />

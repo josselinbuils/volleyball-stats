@@ -16,6 +16,7 @@ player tracks, so they hold until the players are tracked again.
 import hashlib
 import json
 from collections import defaultdict
+from collections.abc import Iterable
 from pathlib import Path
 
 from volleyball_stats import analysis, film, files, web
@@ -35,43 +36,34 @@ STALE_PHOTOS = "photos_stale"
 def pooled_runs(outputs: Path) -> list[dict]:
     """The analysis runs (learn.json) of all the matches in `outputs`, in time order, each scored on
     every match measured so far, at its latest run then: progress since the beginning, a match joining
-    it adding its answers rather than starting a new curve."""
+    it adding its answers rather than starting a new curve. `before`: the same matches as its update found them
+    (learn.json's `update`; a run alone before 14 Nov 2026), those it analysed again scored on the same answers (their
+    `before`), the others unchanged; none when it analysed none again."""
     runs = []
     for path in sorted(outputs.glob("*/learn.json")):
         runs += [(run["time"], path.parent.name, run) for run in json.loads(path.read_text(encoding="utf-8"))]
-    latest: dict[str, dict] = {}
-    out = []
-    for _, name, run in sorted(runs, key=lambda r: r[:2]):
-        latest[name] = run["scores"]
-        scores: dict[str, list[int]] = {}
-        for found in latest.values():
-            for key, (right, total) in found.items():
-                sums = scores.setdefault(key, [0, 0])
-                sums[0], sums[1] = sums[0] + right, sums[1] + total
-        out.append({"time": run["time"], "commit": run["commit"], "match": name, "scores": scores})
-    return out
 
-
-def last_comparison(outputs: Path) -> dict | None:
-    """The scores of the last update's runs (learn.json, its `update`; the newest run alone before 14 Nov 2026) and of
-    the results they replaced, on the same answers, summed over its matches; None if it did not measure them."""
-    lasts = [runs[-1] for path in sorted(outputs.glob("*/learn.json")) if (runs := json.loads(path.read_text(encoding="utf-8")))]
-    if not lasts:
-        return None
-    newest = max(lasts, key=lambda r: r["time"])
-    same = [r for r in lasts if "before" in r and (r is newest or (newest.get("update") and r.get("update") == newest["update"]))]
-    if not same:
-        return None
-
-    def summed(found: list[dict]) -> dict[str, list[int]]:
-        out: dict[str, list[int]] = {}
+    def summed(found: Iterable[dict]) -> dict[str, list[int]]:
+        sums: dict[str, list[int]] = {}
         for scores in found:
             for key, (right, total) in scores.items():
-                sums = out.setdefault(key, [0, 0])
-                sums[0], sums[1] = sums[0] + right, sums[1] + total
-        return out
+                both = sums.setdefault(key, [0, 0])
+                both[0], both[1] = both[0] + right, both[1] + total
+        return sums
 
-    return {"before": summed([r["before"] for r in same]), "after": summed([r["scores"] for r in same])}
+    latest: dict[str, dict] = {}
+    replaced: dict[str, dict] = {}
+    update = None
+    out = []
+    for _, name, run in sorted(runs, key=lambda r: r[:2]):
+        if update is None or run.get("update") != update:
+            replaced, update = {}, run.get("update")
+        # The scores the training gives (held out) are not measured again on what it replaced: unchanged here.
+        replaced.setdefault(name, {**run["scores"], **run.get("before", {})})
+        latest[name] = run["scores"]
+        changed = any(replaced[m] != latest[m] for m in replaced)
+        out.append({"time": run["time"], "commit": run["commit"], "match": name, "scores": summed(latest.values()), **({"before": summed({**latest, **replaced}.values())} if changed else {})})
+    return out
 
 
 # The owner's notes on the rallies, by key: outside the answers (no undo or apply touches them), and

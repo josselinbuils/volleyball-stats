@@ -2,10 +2,12 @@ import { Fragment, useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, LoaderCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { compared } from '@/components/Progress/helpers/comparison';
+import { MODELS, Trainings } from '@/components/Progress/Trainings';
 import { ErrorNote } from '@/components/ErrorNote';
+import { Hint } from '@/components/Tip';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat } from '@/lib/format';
-import type { Comparison, LearnRun } from '@/lib/review';
+import type { Comparison, LearnRun, Training } from '@/lib/review';
 import { cn } from '@/lib/utils';
 
 // learn.json's measures, by step, with their label key: each a share of answers or labels right.
@@ -53,10 +55,11 @@ const W = 240;
 const H = 56;
 const PAD = 6;
 
-/** The Progrès tab of the list of the matches (app.js): the measures of every update, loaded from the app's server. */
-export function ProgressTab() {
+/** The Progrès tab of the list of the matches (app.js): the measures of every update and the trainings' verdicts, loaded
+ * from the app's server; `known`: the teams as the list writes them. */
+export function ProgressTab({ known }: { known?: string[] }) {
   const { t } = useTranslation();
-  const [found, setFound] = useState<{ runs: LearnRun[]; comparison: Comparison | null } | 'failed' | null>(null);
+  const [found, setFound] = useState<{ runs: LearnRun[]; trainings: Training[] } | 'failed' | null>(null);
   useEffect(() => {
     fetch('/app/learning')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
@@ -74,13 +77,14 @@ export function ProgressTab() {
       </p>
     );
   }
-  return <Progress runs={found.runs} comparison={found.comparison} />;
+  return <Progress runs={found.runs} trainings={found.trainings} known={known} />;
 }
 
-/** The last update against the results it replaced, then in a history each step's share right on the answers of all
- * the matches over the updates (learn.json, each counting every match so far): the last one, its change since the one
- * before and a curve of every one, then a table of all of them. */
-export function Progress({ runs, comparison }: { runs: LearnRun[]; comparison: Comparison | null }) {
+/** The last update against the results it replaced, each model's last training on a match no weights had seen, then in a
+ * history each step's share right on the answers of all the matches over the updates (learn.json, each counting every
+ * match so far): the last one, what the last update changed in it and a curve of every one, a table of all of them, and
+ * every training. */
+export function Progress({ runs, trainings, known }: { runs: LearnRun[]; trainings: Training[]; known?: string[] }) {
   const { t } = useTranslation();
   const f = useFormat();
   // learn.json's local time, yyyy-mm-dd hh:mm.
@@ -90,6 +94,8 @@ export function Progress({ runs, comparison }: { runs: LearnRun[]; comparison: C
     return <p className="m-0 rounded-lg border bg-card px-4 py-3 text-muted-foreground">{t('progress.none')}</p>;
   }
   const last = runs[runs.length - 1];
+  const comparison = last.before && { before: last.before, after: last.scores };
+  const latest = MODELS.flatMap((model) => trainings.findLast((training) => training.model === model) ?? []);
   const checked = last.scores['checked: rallies']?.[0];
   const matches = new Set(runs.map((r) => r.match)).size;
   return (
@@ -99,7 +105,16 @@ export function Progress({ runs, comparison }: { runs: LearnRun[]; comparison: C
         {checked ? ` ${t('progress.checked', { count: checked })}` : ''}
         {matches > 1 ? ` ${t('progress.matches', { count: matches })}` : ''}
       </p>
-      {comparison ? <Verdict comparison={comparison} /> : <p className="m-0 rounded-lg border bg-card px-4 py-3 text-muted-foreground">{t('progress.verdictSoon')}</p>}
+      {comparison ? <Verdict comparison={comparison} /> : <p className="m-0 rounded-lg border bg-card px-4 py-3 text-muted-foreground">{t('progress.verdictNone')}</p>}
+      {latest.length > 0 && (
+        <section className="grid gap-3 rounded-lg border bg-card p-4">
+          <h2 className="m-0 flex items-center gap-2 text-base font-semibold">
+            {t('progress.trainings')}
+            <Hint label={t('progress.trainingsHint')} />
+          </h2>
+          <Trainings rows={latest} known={known} />
+        </section>
+      )}
       <details open={!comparison}>
         <summary className="cursor-pointer px-1 font-medium">{t('progress.history')}</summary>
         <div className="mt-3 grid gap-6">
@@ -111,7 +126,7 @@ export function Progress({ runs, comparison }: { runs: LearnRun[]; comparison: C
                   <h2 className="m-0 px-1 text-base font-semibold">{t(`progress.group.${group}`)}</h2>
                   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {shown.map(([key, label]) => (
-                      <Tile key={key} label={t(`progress.measure.${label}`)} points={runs.map((r) => ({ run: r, score: r.scores[key] }))} when={when} f={f} />
+                      <Tile key={key} label={t(`progress.measure.${label}`)} points={runs.map((r) => ({ run: r, score: r.scores[key] }))} before={last.before?.[key]} when={when} f={f} />
                     ))}
                   </div>
                 </section>
@@ -122,6 +137,14 @@ export function Progress({ runs, comparison }: { runs: LearnRun[]; comparison: C
             <h2 className="m-0 px-1 text-base font-semibold">{t('progress.table')}</h2>
             <MeasureTable runs={runs} when={when} />
           </section>
+          {trainings.length > latest.length && (
+            <section className="grid gap-3">
+              <h2 className="m-0 px-1 text-base font-semibold">{t('progress.trainingsAll')}</h2>
+              <div className="rounded-lg border bg-card p-4">
+                <Trainings rows={[...trainings].reverse()} known={known} />
+              </div>
+            </section>
+          )}
         </div>
       </details>
     </div>
@@ -236,16 +259,15 @@ function Verdict({ comparison }: { comparison: Comparison }) {
 
 type Point = { run: LearnRun; score: [number, number] | undefined };
 
-/** One measure: its last share in large, the change in points since the run before, the curve of its
- * runs; hovering or focusing a point reads that run under it. */
-function Tile({ label, points, when, f }: { label: string; points: Point[]; when: (run: LearnRun) => string; f: ReturnType<typeof useFormat> }) {
+/** One measure: its last share in large, the change in points from `before` (what the last update found, on the same
+ * matches and answers), the curve of its runs; hovering or focusing a point reads that run under it. */
+function Tile({ label, points, before, when, f }: { label: string; points: Point[]; before?: [number, number]; when: (run: LearnRun) => string; f: ReturnType<typeof useFormat> }) {
   const { t } = useTranslation();
   const known = points.filter((p): p is { run: LearnRun; score: [number, number] } => !!p.score?.[1]);
   const [hover, setHover] = useState<number | null>(null);
   const share = (p: (typeof known)[number]) => p.score[0] / p.score[1];
   const last = known[known.length - 1];
-  const before = known.length > 1 ? known[known.length - 2] : null;
-  const delta = before ? Math.round((share(last) - share(before)) * 100) : 0;
+  const delta = before?.[1] ? Math.round((share(last) - before[0] / before[1]) * 100) : 0;
   const x = (k: number) => (known.length === 1 ? W / 2 : PAD + (k * (W - 2 * PAD)) / (known.length - 1));
   const y = (v: number) => PAD + (1 - v) * (H - 2 * PAD);
   const read = known[hover ?? known.length - 1];
@@ -257,7 +279,7 @@ function Tile({ label, points, when, f }: { label: string; points: Point[]; when
         <span className="text-sm text-muted-foreground tabular-nums">
           {last.score[0]}/{last.score[1]}
         </span>
-        {before && delta !== 0 && (
+        {delta !== 0 && (
           <span className={cn('ml-auto flex items-center gap-0.5 text-sm font-medium', delta > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-destructive')}>
             {delta > 0 ? <ArrowUp aria-hidden className="size-4" /> : <ArrowDown aria-hidden className="size-4" />}
             {t('progress.delta', { count: Math.abs(delta), sign: delta > 0 ? '+' : '−' })}

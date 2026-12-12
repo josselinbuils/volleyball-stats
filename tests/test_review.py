@@ -13,7 +13,6 @@ from volleyball_stats.review import (
     commented,
     due,
     eta,
-    last_comparison,
     learned,
     locked,
     pinned,
@@ -559,6 +558,7 @@ class TestPooledRuns:
         assert [r["scores"]["who"] for r in runs] == [[1, 2], [4, 6], [11, 14]]
         assert runs[-1]["scores"]["types"] == [1, 1]
         assert "types" not in runs[0]["scores"]
+        assert not any("before" in r for r in runs)
 
     def test_only_the_matches_with_runs_count(self, tmp_path):
         (tmp_path / "no-run").mkdir()
@@ -567,28 +567,39 @@ class TestPooledRuns:
         assert pooled_runs(tmp_path) == []
 
 
-class TestLastComparison:
+class TestPooledRunsBefore:
     @staticmethod
     def runs(folder, runs):
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / "learn.json").write_text(json.dumps(runs), encoding="utf-8")
+        (folder / "learn.json").write_text(json.dumps([{"commit": "", **run} for run in runs]), encoding="utf-8")
 
-    def test_the_last_run_against_what_it_replaced(self, tmp_path):
-        self.runs(tmp_path / "a", [{"time": "1", "scores": {"who": [1, 2]}}, {"time": "2", "scores": {"who": [2, 2]}, "before": {"who": [1, 2]}}])
-        assert last_comparison(tmp_path) == {"before": {"who": [1, 2]}, "after": {"who": [2, 2]}}
+    def test_a_run_against_what_it_replaced_on_the_same_answers(self, tmp_path):
+        # The training's own score (held) is not measured on what was replaced: unchanged.
+        self.runs(tmp_path / "a", [{"time": "1", "scores": {"who": [1, 2]}}, {"time": "2", "scores": {"who": [3, 4], "held": [5, 6]}, "before": {"who": [2, 4]}}])
 
-    def test_the_last_update_summed_over_its_matches(self, tmp_path):
+        first, last = pooled_runs(tmp_path)
+
+        assert "before" not in first
+        assert (last["before"], last["scores"]) == ({"who": [2, 4], "held": [5, 6]}, {"who": [3, 4], "held": [5, 6]})
+
+    def test_an_update_s_runs_against_every_match_as_it_found_them(self, tmp_path):
         self.runs(tmp_path / "a", [{"time": "2", "update": "u2", "scores": {"who": [2, 2]}, "before": {"who": [1, 2]}}])
+        # Only measured, as a fully checked match is.
         self.runs(tmp_path / "b", [{"time": "3", "update": "u2", "scores": {"who": [3, 4]}, "before": {"who": [3, 4]}}])
-        # An older update's run is not the last one's.
+        # An older update's match, left as it is by this one.
         self.runs(tmp_path / "c", [{"time": "1", "update": "u1", "scores": {"who": [9, 9]}, "before": {"who": [0, 9]}}])
 
-        assert last_comparison(tmp_path) == {"before": {"who": [4, 6]}, "after": {"who": [5, 6]}}
+        runs = pooled_runs(tmp_path)
 
-    def test_none_when_the_last_run_measured_nothing_before_it(self, tmp_path):
-        assert last_comparison(tmp_path) is None
-        self.runs(tmp_path / "a", [{"time": "1", "scores": {}, "before": {}}, {"time": "2", "scores": {}}])
-        assert last_comparison(tmp_path) is None
+        assert [r["before"]["who"] for r in runs] == [[0, 9], [10, 11], [13, 15]]
+        assert runs[-1]["scores"]["who"] == [14, 15]
+
+    def test_none_for_an_update_that_analysed_no_match_again(self, tmp_path):
+        self.runs(tmp_path / "a", [{"time": "1", "scores": {"who": [1, 2]}}, {"time": "2", "update": "u", "scores": {"who": [1, 2]}, "before": {"who": [1, 2]}}])
+        # A match that joins has nothing replaced.
+        self.runs(tmp_path / "b", [{"time": "3", "update": "u", "scores": {"who": [3, 4]}}])
+
+        assert not any("before" in r for r in pooled_runs(tmp_path))
 
 
 class TestDue:

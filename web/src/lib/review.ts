@@ -223,11 +223,28 @@ export type Backup = { at: string | null; error: string | null; auto: boolean };
 
 export type Scores = Record<string, [number, number]>;
 
-/** An update's run of one match (learn.json), scored on the answers of every match measured so far. */
-export type LearnRun = { time: string; commit: string; match?: string; scores: Scores };
+/** An update's run of one match (learn.json), scored on the answers of every match measured so far; `before`: the same
+ * matches as its update found them, on the same answers, when it analysed one again. */
+export type LearnRun = { time: string; commit: string; match?: string; scores: Scores; before?: Scores };
 
-/** The last update's runs and the results they replaced, on the same answers. */
+/** An update's results and the ones they replaced, on the same answers. */
 export type Comparison = { before: Scores; after: Scores };
+
+/** A training's verdict on the match `held`, which no weights had seen: of its `of` answers, those right with no model, with
+ * the weights in place, with the ones kept from before and with the training without that match; `restored` when the ones
+ * kept came back, `kept` when the training replaced the weights. */
+export type Training = {
+  time: string;
+  model: 'order' | 'play' | 'gesture';
+  held: string;
+  of: number;
+  none: number;
+  new: number;
+  current?: number;
+  previous?: number;
+  restored?: boolean;
+  kept: boolean;
+};
 
 /** By kind of film: how many there should be, how many are missing or out of date. */
 /** By kind, how many films the match should have and the names of those missing or out of date. */

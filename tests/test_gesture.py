@@ -3,7 +3,7 @@ import json
 import numpy as np
 import pytest
 
-from volleyball_stats import decode, gesture, gesture_training
+from volleyball_stats import decode, gesture, gesture_training, trainings
 from volleyball_stats.court import Calibration
 from volleyball_stats.players import Row
 
@@ -196,3 +196,82 @@ class TestWeights:
         kept = gesture.retype(tmp_path / "v.mp4", match, typed, [None], [(0, 100)], [], None, {}, 50.0, told=said.append)
 
         assert kept == typed and not (match / gesture.FILE).exists() and "rules' types kept" in said[0]
+
+
+class TestLearnFrom:
+    """The training with its models faked: a model is how many of a match's six touches it types right, the first ones."""
+
+    TOUCHES = ["serve", "pass", "set", "attack", "dig", "set"]
+    FRAMES = [110, 150, 200, 250, 300, 350]
+
+    def weights(self, folder, matches: dict) -> None:
+        folder.mkdir(parents=True)
+        for name in (gesture.CONFIG, gesture.MODEL):
+            (folder / name).touch()
+        (folder / gesture_training.TRAINED).write_text(json.dumps({"matches": matches}), encoding="utf-8")
+
+    def run(self, tmp_path, monkeypatch, new: int, **others: int):
+        """A training on two matches whose fold models type `new` touches right, the weights in place (`current`) and
+        kept aside (`previous`) those of `others`; whether it replaced the weights, and what it saved."""
+        checked = [{"rally": 0, "type": kind, "t": frame / FPS} for kind, frame in zip(self.TOUCHES, self.FRAMES)]
+        a, _ = make(tmp_path, "a", [1], checked), make(tmp_path, "b", [1], checked)
+        saved = []
+        right = {"new": new, gesture.WEIGHTS.parent.name: others.get("current"), trainings.PREVIOUS.name: others.get("previous")}
+        typed = lambda count: gesture.onehot(self.TOUCHES[:count] + ["block"] * (len(self.TOUCHES) - count), gesture.LABELS)  # noqa: E731
+        monkeypatch.setattr(gesture, "device", lambda: "cpu")
+        monkeypatch.setattr(decode, "fps", lambda _: FPS)
+        monkeypatch.setattr(gesture_training, "contacts", lambda *_: [{"frame": frame, "rules": "relance"} for frame in self.FRAMES])
+        monkeypatch.setattr(gesture, "known", lambda *_: {})
+        monkeypatch.setattr(gesture, "key", lambda c: str(c["frame"]))
+        monkeypatch.setattr(gesture, "clips", lambda video, rows, *_: (np.zeros((len(rows), 1), np.uint8), list(range(len(rows)))))
+        monkeypatch.setattr(gesture, "tabular", lambda rows: np.zeros((len(rows), gesture.TAB), np.float32))
+        monkeypatch.setattr(gesture_training, "fit", lambda *_: "new")
+        monkeypatch.setattr(gesture_training, "fit_heads", lambda *_: [])
+        monkeypatch.setattr(gesture, "load", lambda folder, on: type("Net", (), {"heads": [], "name": folder.parent.name})())
+        monkeypatch.setattr(gesture, "scores", lambda net, *_: typed(right[getattr(net, "name", net)]))
+        monkeypatch.setattr(gesture, "stacked", lambda heads, p, *_: p)
+        monkeypatch.setattr(gesture_training, "save", lambda net, heads, folder, about: saved.append(about))
+        found = gesture_training.sources(a)
+        return gesture_training.learn_from(found, tmp_path, tmp_path / gesture.WEIGHTS, told=lambda _: None, share=lambda _: None), saved
+
+    def test_trained_when_it_types_more_touches_right_than_the_rules(self, tmp_path, monkeypatch):
+        done, saved = self.run(tmp_path, monkeypatch, 6)
+
+        assert done and saved[0]["gain"] == 12
+        assert trainings.history(tmp_path) == [{"time": trainings.history(tmp_path)[0]["time"], "model": "gesture", "held": "b", "of": 6, "none": 0, "new": 6, "kept": True}]
+
+    def test_refused_otherwise(self, tmp_path, monkeypatch):
+        done, saved = self.run(tmp_path, monkeypatch, 0)
+
+        assert not done and not saved and (tmp_path / gesture.WEIGHTS / gesture_training.REFUSED).exists()
+
+    def test_the_weights_it_replaces_are_kept_aside_once_told_on_a_match_they_never_saw(self, tmp_path, monkeypatch):
+        self.weights(tmp_path / gesture.WEIGHTS, {"a": "known"})
+
+        done, saved = self.run(tmp_path, monkeypatch, 6, current=6)
+
+        assert done and saved and gesture_training.trained(trainings.previous(tmp_path, gesture_training.NAME))["matches"] == {"a": "known"}
+        assert trainings.history(tmp_path)[0]["current"] == 6
+
+    def test_kept_when_the_training_clearly_loses_to_them_there(self, tmp_path, monkeypatch):
+        self.weights(tmp_path / gesture.WEIGHTS, {"a": "known"})
+
+        done, saved = self.run(tmp_path, monkeypatch, 1, current=6)
+
+        assert not done and not saved and (tmp_path / gesture.WEIGHTS / gesture_training.REFUSED).exists()
+
+    def test_the_weights_of_before_come_back_when_those_in_place_clearly_lose_to_them_there(self, tmp_path, monkeypatch):
+        self.weights(tmp_path / gesture.WEIGHTS, {"a": "known"})
+        self.weights(trainings.previous(tmp_path, gesture_training.NAME), {})
+
+        done, _ = self.run(tmp_path, monkeypatch, 1, current=0, previous=6)
+
+        assert not done and gesture_training.trained(tmp_path / gesture.WEIGHTS)["matches"] == {}
+        assert trainings.history(tmp_path)[0]["restored"]
+
+    def test_weights_that_cannot_be_read_are_not_told(self, tmp_path, monkeypatch):
+        self.weights(tmp_path / gesture.WEIGHTS, {"a": "known"})
+
+        done, _ = self.run(tmp_path, monkeypatch, 6)
+
+        assert done and "current" not in trainings.history(tmp_path)[0]

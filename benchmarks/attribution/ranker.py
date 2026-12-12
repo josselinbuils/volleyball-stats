@@ -2,7 +2,9 @@
 matches given and the labelled school clips, score it with each group held out in turn (each set of
 a match, each clip) against the rule (attribution.by_wrists without it), then write the weights fit
 on everything (`--write`: to src/volleyball_stats/attribution_ranker.json, or the path given; the app's "Réanalyser"
-gives the outputs folder's learned/ranker.json).
+gives the outputs folder's learned/ranker.json). The app's training is also told from the weights in place on the newest
+match new to them (`NEW`, `trainings.settle`): it replaces nothing when it clearly loses to them there, and the ones of
+before come back when those in place do.
 
     uv run --group bench python benchmarks/attribution/ranker.py outputs/matches/2026-10-29-aspom-1-vs-aspom-2:data/matches/2026-10-29-aspom-1-vs-aspom-2/2026-10-29-aspom-1-vs-aspom-2.mp4:outputs/matches/2026-10-29-aspom-1-vs-aspom-2/court.json [--clips side_club side_long side_holdout] [--write]
 
@@ -22,7 +24,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import bench  # noqa: E402
 
-from volleyball_stats import actions, attribution, ball3d, ballsize, contacts, identity, jobs, ranker, web  # noqa: E402
+from volleyball_stats import actions, attribution, ball3d, ballsize, contacts, files, identity, jobs, ranker, trainings, web  # noqa: E402
 from volleyball_stats.court import Calibration  # noqa: E402
 
 CACHE = Path("outputs/benchmarks/ranker")
@@ -32,6 +34,15 @@ NO_WIDTH = bool(os.environ.get("VB_NO_WIDTH"))
 # width and its poses where none is kept yet (`work`; 0.6 and 1 s through a whole match, 2.2 s a pose for a touch here
 # and there), a school clip, and the fits by match or clip.
 READ_S, WIDTH_S, POSE_S, CLIP_S, FITS_S = 6.0, 0.7, 1.5, 0.5, 2.0
+# A match's held-out scores, in its folder (`learn.RANKER`).
+SUMMARY = "ranker.json"
+# Its name in the trainings' history.
+NAME = "order"
+# A match is new to an order with this many touches it was not fit on (a review goes on over several trainings): fewer
+# tell two orders apart by chance only. ponytail: the order in place may have been fit on the match's other touches,
+# which hardly favours it (fit on a whole match it credits no more of it: 873 of 957 against 877 without, 12 Dec); told
+# on the new touches alone if it comes to matter.
+NEW = 100
 
 
 def candidates_features(
@@ -156,6 +167,44 @@ def trainable(data: list[dict]) -> list[tuple[np.ndarray, int]]:
     return [(d["x"], d["right"].index(True)) for d in data if d["x"] is not None and any(d["right"])]
 
 
+def credited(model: dict | None, test: list[dict]) -> list[bool]:
+    """Whether each touch of `test` is credited right by `model`, by the rule without one."""
+    return [bool(d["right"][pick(model, d) if model else d["tracks"].index(d["rule"])]) for d in test]
+
+
+def own(d: dict, folder: Path) -> bool:
+    """Whether the touch `d` is of the match in `folder`."""
+    return d["group"].startswith(f"{folder.name} set ")
+
+
+def fit_on(folder: Path) -> int:
+    """The touches of this match the order in place was fit on, as its summary says (all of them for one written
+    before it said)."""
+    found = files.read_json(folder / SUMMARY, {})
+    return found.get("fit", found.get("touches", 0))
+
+
+def settled(folders: list[Path], data: list[dict], write: Path, l2: float, passed: bool) -> bool | None:
+    """`trainings.settle` on the newest match new to the order in place (NEW), whole: the rule, today's fit without it,
+    the weights in place and the ones kept aside, the latter back when the former clearly lose to them. Whether today's
+    training may replace them; None with nothing to tell it on (no such match, or no other to learn from)."""
+    held = next((f for f in reversed(folders) if sum(own(d, f) for d in data) - fit_on(f) >= NEW), None)
+    if not held or len(folders) < 2:
+        return None
+    test, rest = [d for d in data if own(d, held)], trainable([d for d in data if not own(d, held)])
+    if not rest:
+        return None
+    outputs = files.root(held)
+    read = lambda path: json.loads(path.read_text(encoding="utf-8"))  # noqa: E731
+    right = {"new": credited(ranker.fit(rest, l2), test), "current": credited(read(ranker.weights(held)), test)}
+    aside = trainings.previous(outputs, NAME) / write.name
+    if aside.exists():
+        right["previous"] = credited(read(aside), test)
+    none = sum(credited(None, test))
+    print(f"{held.name} held out whole: of {len(test)}, rule {none}, " + ", ".join(f"{k} {sum(v)}" for k, v in right.items()))
+    return trainings.settle(outputs, NAME, write.parent, held.name, none, right, passed)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("matches", nargs="*", help="MATCH_DIR:VIDEO[:COURT_JSON], answered in the review (`;` between them on Windows, whose paths hold a `:`)")
@@ -163,7 +212,7 @@ def main() -> None:
     parser.add_argument("--l2", type=float, default=0.01)
     parser.add_argument("--write", nargs="?", const=ranker.WEIGHTS, type=Path, metavar="PATH", help=f"Write the weights fit on everything to PATH, else {ranker.WEIGHTS}")
     parser.add_argument("--if-better", action="store_true", help="With --write, only when the matches' held-out touches gain on the rule")
-    parser.add_argument("--summaries", action="store_true", help="Write each match's held-out scores in its folder's ranker.json (JSON: touches, rule, learned, kept)")
+    parser.add_argument("--summaries", action="store_true", help="Write each match's held-out scores in its folder's ranker.json (JSON: touches, rule, learned, kept, fit: its touches the weights were fit on)")
     args = parser.parse_args()
     CACHE.mkdir(parents=True, exist_ok=True)
     given = [tuple(map(Path, m.split(os.pathsep))) for m in args.matches]
@@ -185,9 +234,7 @@ def main() -> None:
         # A single set answered: nothing else to learn from, nothing held out, the weights kept as they are.
         if not rest:
             continue
-        model = ranker.fit(rest, args.l2)
-        rule = sum(d["right"][d["tracks"].index(d["rule"])] for d in test)
-        learned = sum(d["right"][pick(model, d)] for d in test)
+        rule, learned = sum(credited(None, test)), sum(credited(ranker.fit(rest, args.l2), test))
         print(f"{g:24} {len(test):4} touches: rule {rule:4}, learned {learned:4}")
         total = [total[0] + len(test), total[1] + rule, total[2] + learned]
         # The school clips are 720p: the model runs on the matches' footage only.
@@ -198,17 +245,23 @@ def main() -> None:
                 found[:] = [found[0] + len(test), found[1] + rule, found[2] + learned]
         fitted(k)
     print(f"{'held out, all':24} {total[0]:4} touches: rule {total[1]:4}, learned {total[2]:4}")
-    kept = args.write and (not args.if_better or matches[2] > matches[1])
+    kept = bool(args.write) and (not args.if_better or matches[2] > matches[1])
+    # The app's training: its weights are the ones its matches' analysis reads.
+    if args.write and args.if_better and folders and args.write.resolve() == (files.root(folders[0]) / ranker.LEARNED).resolve():
+        told = settled(folders, data, args.write, args.l2, kept)
+        kept = kept if told is None else told
+        if kept and told and args.write.exists():
+            trainings.keep([args.write], trainings.previous(files.root(folders[0]), NAME))
     if kept:
         args.write.parent.mkdir(parents=True, exist_ok=True)
         args.write.write_text(json.dumps({**ranker.fit(trainable(data), args.l2), "touches": len(trainable(data))}) + "\n", encoding="utf-8")
         print(f"{args.write} written")
     elif args.write:
-        print(f"{args.write} kept: no gain on the rule held out ({matches[2]} against {matches[1]} of {matches[0]})")
+        print(f"{args.write} kept: no gain on the rule held out ({matches[2]} against {matches[1]} of {matches[0]}), or clearly worse than it on a match it never saw")
     if args.summaries:
         for folder in folders:
             found = each[folder.name]
-            (folder / "ranker.json").write_text(json.dumps({"touches": found[0], "rule": found[1], "learned": found[2], "kept": kept}) + "\n", encoding="utf-8")
+            (folder / SUMMARY).write_text(json.dumps({"touches": found[0], "rule": found[1], "learned": found[2], "kept": kept, "fit": sum(own(d, folder) for d in data) if kept else fit_on(folder)}) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -108,6 +108,16 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   then the gesture model (`learn.train_gesture`, `gesture_training`: about an hour on the 5080 for four matches, the clips cut once), kept
   only when each match typed by a model trained without it gets more types right than the rules, over all of them.
   Both trainings are in the update's plan from its start: its time left counts them.
+- No training may make a model worse unseen (`trainings.py`, 12 Dec; the learned order's, the play model's and the
+  gesture model's alike). Each is told on the newest match the weights in place never saw (the order's, which learns
+  from a review still going on: one with 100 touches or more it was not fit on, its `ranker.json`'s `fit`): right there with no model, with the weights in place, with the ones they
+  replaced (kept in `outputs/learned_previous/`, on each machine) and with today's training without that match. The
+  ones of before come back when those in place clearly lose to them, and today's training replaces nothing when it
+  clearly loses to them (`refused.json`, as when it does not gain on no model); a training that replaces weights told
+  so keeps them aside. Clearly (`trainings.worse`): fewer right, and of the answers only one of the two gets right,
+  two standard deviations of chance more for the other (the play clips by 10 s, a misplaced end spoiling many in a
+  row); no margin to tune. Every verdict stays in `outputs/learned/trainings.json`, shared by the backup. Nothing
+  promises a gain on a match not filmed yet: a loss shows and is undone at the next match.
   The match stays as reviewed (`review_answers.reviewed`), and the review asks only what teaches the next matches: who made a
   touch, a piece or two players whose answer may mend a touch the training reads (`review_questions.untaught`).
 - The list's "Équipes" tab (`Teams/Teams.tsx`, in `app.js`: never hosted, `#equipes`) shows each team's players of the roster: picture,
@@ -117,8 +127,13 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   One name in two of the club's teams is one person (name and picture shared, a number per team) unless "c'est quelqu'un
   d'autre" is ticked. A player removed keeps their name in their matches, and is back once named in another (`roster.py`).
 - The list's "Progrès" tab (`Progress/Progress.tsx`, in `app.js`: never hosted) shows every run's scores on the answers of
-  all the matches measured so far (`review.pooled_runs`) and what the last update changed, summed over its matches on the
-  same answers (`review.last_comparison`, its runs' `update` in `learn.json`).
+  all the matches measured so far (`review.pooled_runs`) and what the last update changed on the same matches and the
+  same answers (each run's `before`: the matches its update analysed again as it found them, `learn.json`'s `before`
+  and `update`; none when it analysed none again, a fully checked match being only measured). A tile's arrow is that
+  change, never the run before: a match joining moved every share by itself (seven tiles down on 14 Nov for a third
+  match whose own run had four measures better, none worse). "Les modèles sur un match jamais vu"
+  (`Progress/Trainings.tsx`) is each model's last verdict from `trainings.json` (`/app/learning`'s `trainings`), all of
+  them at the end of the history.
 - `uv run python -m volleyball_stats.learn outputs/matches/MATCH --video VIDEO --court COURT` scores every step on the
   answers and the checked rallies, against its last run (`learn.json`).
 

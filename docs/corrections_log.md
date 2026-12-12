@@ -628,7 +628,8 @@ winners) 643.
    picks"), to reopen with more matches. Re-identification models were dropped end to end ("Re-identification").
 2. Each new reviewed match: `bench.py freeze`, then `bench.py score` held out before any retraining; the play model and the
    learned order then retrain on it, each checked before it replaces its weights (`play_training.check`, 20 Nov: held out, the third match's sure clips placed
-   right 91.8% -> 93.9%, the fourth's 95.5% -> 96.7%).
+   right 91.8% -> 93.9%, the fourth's 95.5% -> 96.7%), and from 12 Dec told from the weights in place on that match
+   (`trainings.py`, "To do on the PC (hand-over, 12 Dec)").
 3. Not pursued (22 Nov): the ball unseen around touches and how rallies end; only a new idea with a credible gain brings
    them back. The fine-tuned ball model is ruled out for good.
 4. The play model on someone else's footage: `state.md`, item 4.
@@ -701,3 +702,28 @@ left its serve, which joined the next rally, and unchecked the rally before the 
   branch deleted here and on the remote.
 - After the owner's next review: `uv run python benchmarks/review_time/summary.py MATCH`; a `start` fix `by: key` in
   `review_time.jsonl` is an N that started a rally; the seeks of hundreds of seconds at a tab's opening should be gone.
+
+## To do on the PC (hand-over, 12 Dec): the trainings told from the weights in place
+
+Written on the Mac (`trainings.py`, docs/review.md "Applying and learning"): a training is told on a match no weights
+saw, from the weights in place and the ones they replaced. Run there on the two matches this Mac holds:
+
+- The order's training whole. Held out by set, 1,769 touches: rule 1,558, learned 1,607, as before the change. The
+  2 Nov match whole, 957 touches: rule 845, an order fit without it 877, the one in place 877, kept. Run again, no
+  match new to it: no verdict. The order in place said fit on 800 of its touches: told again (873 in place, 877
+  before: not clearly apart, nothing back). In place with its weights' signs turned, 1 right: the one of before came
+  back.
+- The gesture training cut short (40 touches a match, one epoch): the real weights in place and aside both 30 of 31 on
+  the 2 Nov match, the short training 25, refused; untrained weights in place, 9: the real ones came back.
+- The play training cut short (5 minutes a match, two steps): of the 2 Nov match's 2,069 sure clips, the real weights
+  in place and aside both place 1,957 right (94.6%), none 1,930, the short training 1,930, refused; two-step weights in
+  place, 1,699 (82.1%): the real ones came back; a training that replaces weights leaves them aside.
+
+- At the next "Apprendre" with a newly checked match, the job's log tells each training's verdict (`held out whole:`
+  for the order, `with the current weights` for the play model, `right types with the current weights` for the
+  gesture's) and `outputs/learned/trainings.json` gains a line a model; the Progrès tab shows them. The weights replaced
+  are in `outputs/learned_previous/` (700 MB, this machine only).
+- The first such training has no weights aside yet: nothing can come back before the second.
+- Its cost: the match's clips read once more by the weights in place, twice with the ones aside (`PARTS`' `current`
+  and `previous`, the gesture's `known`): to time against the training itself.
+- The matches trained on before 12 Dec were all seen by the weights in place: none is told again.

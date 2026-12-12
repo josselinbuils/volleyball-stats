@@ -2,7 +2,7 @@ import json
 
 import numpy as np
 
-from volleyball_stats import play_training, playing
+from volleyball_stats import play_training, playing, trainings
 
 RALLIES = [{"key": 100, "start": 10.0, "end": 20.0}, {"key": 200, "start": 40.0, "end": 50.0}]
 CONTACTS = [{"rally": 0, "type": "serve", "t": 10.0}, {"rally": 0, "type": "attack", "t": 16.0}, {"rally": 0, "type": "floor", "t": 17.0}, {"rally": 1, "type": "serve", "t": 40.0}]
@@ -21,10 +21,11 @@ def make(outputs, name: str, checked: list[int], video: bool = True, rallies: li
     return match
 
 
-def weights(outputs, matches: dict[str, str]) -> None:
-    folder = outputs / playing.WEIGHTS
+def weights(outputs, matches: dict[str, str], folder=playing.WEIGHTS) -> None:
+    folder = outputs / folder
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / playing.MODEL).touch()
+    for name in ("config.json", playing.MODEL):
+        (folder / name).touch()
     (folder / play_training.TRAINED).write_text(json.dumps({"matches": matches}), encoding="utf-8")
 
 
@@ -140,20 +141,31 @@ class TestPlaced:
 
 
 class TestLearn:
-    def run(self, tmp_path, monkeypatch, model: int, none: int):
+    def run(self, tmp_path, monkeypatch, model: int, none: int, **others: int):
+        """A training on two matches, the newest held out: of its 4000 sure clips, the model trained without it misplaces
+        one in each of `model` blocks, the weights `check` is given (`others`, by name) in theirs; with no model `none`
+        clips are right."""
         a, _ = make(tmp_path, "a", [100, 200]), make(tmp_path, "b", [100, 200])
         trained = []
+
+        def check(found, held, *_, known):
+            right = {name: np.arange(4000) % play_training.BLOCK > 0 for name in ("model", *known)}
+            for name, wrong in {"model": model, **others}.items():
+                right[name][wrong * play_training.BLOCK :] = True
+            return {"held": held[0].name, **{name: int(hits.sum()) for name, hits in right.items()}, "none": none, "of": 4000}, {"new": right.pop("model"), **right}
+
         monkeypatch.setattr(playing, "device", lambda: "cpu")
         monkeypatch.setattr(play_training, "frames", lambda *_: None)
-        monkeypatch.setattr(play_training, "check", lambda found, held, *_: {"held": held[0].name, "model": model, "none": none, "of": 10})
-        monkeypatch.setattr(play_training, "train", lambda found, *_, **options: trained.append(options["checked"]))
+        monkeypatch.setattr(play_training, "check", check)
+        monkeypatch.setattr(play_training, "train", lambda found, *_, **options: trained.append(options))
         found = play_training.sources(a)
         return play_training.learn(found, tmp_path, tmp_path / playing.WEIGHTS, 1), trained, a
 
     def test_trained_when_the_held_out_match_is_placed_better_than_with_no_model(self, tmp_path, monkeypatch):
-        done, trained, a = self.run(tmp_path, monkeypatch, 9, 8)
+        done, trained, a = self.run(tmp_path, monkeypatch, 10, 3989)
 
-        assert done and trained == [{"held": "b", "model": 9, "none": 8, "of": 10}]
+        assert done and [t["checked"] for t in trained] == [{"held": "b", "model": 3990, "none": 3989, "of": 4000}]
+        assert trained[0]["aside"] is None
         assert play_training.due(a)
 
     def test_drops_the_frames_of_a_match_gone_from_this_machine(self, tmp_path, monkeypatch):
@@ -162,17 +174,49 @@ class TestLearn:
         for kept in ("a.u8", "a.json", "gone.u8", "gone.json"):
             (cache / kept).touch()
 
-        self.run(tmp_path, monkeypatch, 9, 8)
+        self.run(tmp_path, monkeypatch, 10, 3989)
 
         assert sorted(p.name for p in cache.iterdir()) == ["a.json", "a.u8"]
 
     def test_kept_and_not_tried_again_otherwise(self, tmp_path, monkeypatch):
-        done, trained, a = self.run(tmp_path, monkeypatch, 8, 8)
+        done, trained, a = self.run(tmp_path, monkeypatch, 10, 3990)
 
         assert not done and not trained
         assert play_training.due(a) == []
         make(tmp_path, "c", [100, 200])
         assert [m.name for m, _ in play_training.due(a)] == ["a", "b", "c"]
+
+    def test_the_weights_it_replaces_are_kept_aside_once_told_on_a_match_they_never_saw(self, tmp_path, monkeypatch):
+        weights(tmp_path, {"a": "known"})
+
+        done, trained, _ = self.run(tmp_path, monkeypatch, 10, 3000, current=6)
+
+        assert done and trained[0]["checked"]["current"] == 3994
+        assert trained[0]["aside"] == trainings.previous(tmp_path, play_training.NAME)
+
+    def test_kept_when_the_training_clearly_loses_to_them_there(self, tmp_path, monkeypatch):
+        weights(tmp_path, {"a": "known"})
+
+        done, trained, a = self.run(tmp_path, monkeypatch, 10, 3000, current=5)
+
+        assert not done and not trained and play_training.due(a) == []
+        assert not trainings.history(tmp_path)[-1]["kept"]
+
+    def test_the_weights_of_before_come_back_when_those_in_place_clearly_lose_to_them_there(self, tmp_path, monkeypatch):
+        weights(tmp_path, {"a": "known"})
+        weights(tmp_path, {}, trainings.previous(tmp_path, play_training.NAME))
+
+        done, _, _ = self.run(tmp_path, monkeypatch, 10, 3000, current=15, previous=10)
+
+        assert done and play_training.trained(tmp_path / playing.WEIGHTS)["matches"] == {}
+        assert trainings.history(tmp_path)[-1]["restored"]
+
+    def test_weights_that_saw_the_match_held_out_are_not_told_on_it(self, tmp_path, monkeypatch):
+        weights(tmp_path, {"a": "known", "b": "as it was"})
+
+        done, trained, _ = self.run(tmp_path, monkeypatch, 10, 3000)
+
+        assert done and trained[0]["aside"] is None
 
 
 def test_a_card_short_of_memory_trains_on_fewer_clips_at_a_time(tmp_path, monkeypatch):
