@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pause, Play, ScanSearch, Snail, Volume2, VolumeX, ZoomIn, ZoomOut } from 'lucide-react';
+import { Pause, Play, ScanSearch, Snail, TriangleAlert, Volume2, VolumeX, ZoomIn, ZoomOut } from 'lucide-react';
 import { Buffering } from '@/components/Buffering';
 import { VideoError } from '@/components/VideoError';
 import { VideoButton } from '@/components/VideoButton';
@@ -79,12 +79,12 @@ function saveFlag(key: string, on: boolean) {
 }
 
 /** The video looping over `clip`, the player outlined in yellow, which stands out from both jerseys and the floor, and zoomed on them unless the whole frame is asked for;
- * its progress bar moves it (drag, click or arrows; where a pixel of it spans more than a frame, a small drag pauses it and moves it frame by frame); with `showTime` the match time under it, `marks` (times) drawn on that bar, `onTime` told where it stands.
+ * its progress bar moves it (drag, click or arrows; where a pixel of it spans more than a frame, a small drag pauses it and moves it frame by frame); with `showTime` the match time under it, `marks` (times) drawn on that bar and `warnings` in the warning's colour, `onTime` told where it stands.
  * `free`: the match plays on from the clip (its `at`) with its sound, whole, no loop, the arrow keys moving it; the bar spans FREE_SPAN around where the video stands, the rallies in yellow. `caption`: over the video where the user dragged it (CAPTION_KEY), in its team's colour. Zooming by hand overrides the automatic zoom until the next rally.
  * `pageKeys`: Space and the arrows work from anywhere on the page, always in free play.
  * `touches`: the ball's touches (times, sorted), which a button beside the speeds slows the video down at.
  * `spans`: in free play, the rallies drawn on the bar, as they stand with the corrections (the page's by default).
- * `caption`: its parts, shown with " · " between them, and `under` on a line of its own.
+ * `caption`: its parts, shown with " · " between them, and `under` on a line of its own; with a `warning`, in the warning's colour, that warning under its parts.
  * `captionEdit`: what a click on the caption opens under it, the video paused, until `close` is called or the caption changes;
  *   `part` is the one clicked.
  * `captionAction`: a button beside the caption, on its side with more room.
@@ -97,6 +97,7 @@ export function ClipVideo({
   timeRef,
   seek,
   marks = [],
+  warnings = [],
   showTime = false,
   free = false,
   pageKeys = free,
@@ -116,11 +117,12 @@ export function ClipVideo({
   timeRef?: RefObject<number>;
   seek?: { time: number; n: number; play?: boolean };
   marks?: number[];
+  warnings?: number[];
   showTime?: boolean;
   free?: boolean;
   pageKeys?: boolean;
   onTime?: (time: number) => void;
-  caption?: { team?: Group; parts: string[]; key?: string; under?: ReactNode } | null;
+  caption?: { team?: Group; parts: string[]; key?: string; under?: ReactNode; warning?: string } | null;
   autoPlay?: boolean;
   touches?: number[];
   spans?: { start: number; end: number }[];
@@ -639,7 +641,11 @@ export function ClipVideo({
                       // Kept for this page only.
                     }
                   }}
-                  className="flex max-w-full cursor-grab touch-none flex-col items-center gap-1 rounded-2xl bg-black/60 px-3 py-1.5 text-sm font-medium text-white backdrop-blur-sm select-none active:cursor-grabbing"
+                  className={cn(
+                    'flex max-w-full cursor-grab touch-none flex-col items-center gap-1 rounded-2xl px-3 py-1.5 text-sm font-medium backdrop-blur-sm select-none active:cursor-grabbing',
+                    // A touch to check stands out from the others' captions.
+                    caption.warning ? 'bg-warning text-black' : 'bg-black/60 text-white',
+                  )}
                 >
                   <span className="flex max-w-full min-w-0 items-center gap-2">
                     {caption.team && <Swatch color={teamColor(caption.team)} ring={teamRing(caption.team)} />}
@@ -653,6 +659,12 @@ export function ClipVideo({
                       ))}
                     </span>
                   </span>
+                  {caption.warning && (
+                    <span className="flex max-w-full items-center gap-1.5 text-xs text-balance">
+                      <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
+                      {caption.warning}
+                    </span>
+                  )}
                   {caption.under}
                 </span>
               </Tip>
@@ -703,8 +715,8 @@ export function ClipVideo({
               {bands.map(([a, b]) => (
                 <div key={a} className="absolute inset-y-0 rounded-full bg-[#ffd400]" style={{ left: share(a), right: `calc(100% - ${share(b)})` }} />
               ))}
-              {marks.map((m) => (
-                <div key={m} className="absolute -inset-y-1.5 w-1 -translate-x-1/2 rounded-full bg-primary" style={{ left: share(m) }} />
+              {[...warnings.map((at) => ({ at, colour: 'bg-warning' })), ...marks.map((at) => ({ at, colour: 'bg-primary' }))].map((m) => (
+                <div key={m.colour + m.at} className={cn('absolute -inset-y-1.5 w-1 -translate-x-1/2 rounded-full ring-1 ring-black/40', m.colour)} style={{ left: share(m.at) }} />
               ))}
               <div className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-sm transition-transform group-hover:scale-125" style={{ left: share(time) }} />
               {/* The frames a small drag moved. */}

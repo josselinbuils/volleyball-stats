@@ -255,6 +255,7 @@ export function MatchTab({
               spans={spans}
               onPaused={(paused) => (playing.current = !paused)}
               marks={flags.map((r) => r.time)}
+              warnings={found.times}
               touches={touchTimes}
               showTime
               onTime={(at: number) => setNow((n) => (Math.abs(n - at) >= 0.1 || slowStarts(touchesNow.current, n, at) ? at : n))}

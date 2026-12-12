@@ -17,6 +17,7 @@ import { nearestPlayers, type Edit, type Named, type Question, type ReportChange
 import { PlayerSelect } from '@/components/Review/PlayerSelect';
 import { RallyComment } from '@/components/Review/RallyComment';
 import { ReportRow, autoReport } from '@/components/Review/ReportRow';
+import { TimeoutAsk } from '@/components/Review/TimeoutAsk';
 import { TimeoutRow } from '@/components/Review/TimeoutRow';
 import type { NameOf } from '@/components/Review/helpers/players';
 import {
@@ -105,6 +106,8 @@ export type Caption = {
   result: string;
   player: string;
   likely: string[];
+  /** What looks wrong in the touch, as its card says it. */
+  warning?: string;
   setType?: (type: string) => void;
   setResult?: (result: string) => void;
   setPlayer?: (player: string) => void;
@@ -886,6 +889,10 @@ export function ReportEditor({
     },
     onWarnings,
   );
+  // The timeout nobody took after the rally just checked: asked about before the video goes on from `rally`, if it does.
+  const [asked, setAsked] = useState<{ timeout: Timeout; rally?: number } | null>(null);
+  // A set's last rally: the video stops after it, and nothing plays on from it by itself.
+  const setEnds = (k: number) => shown[k + 1]?.set !== shown[k].set;
   // What still warns once a rally is checked (a doubt no longer does): asked about before checking it.
   const validate = async (k: number) => {
     const w = joinStart(k, joins);
@@ -897,7 +904,25 @@ export function ReportEditor({
     }
     fixed('check', k);
     if ((await run(String(keyOf(k)), () => send({ changes, checked: [keyOf(k)] }))) && k === here) {
-      onOnward(keyOf(k));
+      const last = joinEnd(k, joins);
+      const rally = setEnds(last) ? undefined : keyOf(k);
+      const untaken = timeoutsAfter(shown, timeouts, last, match.fps).find((o) => !o.team);
+      if (untaken) {
+        onPause(timeOf());
+        setAsked({ timeout: untaken, rally });
+      } else if (rally === undefined) {
+        onPause(timeOf());
+      } else {
+        onOnward(rally);
+      }
+    }
+  };
+  const answerTimeout = async (key: string, change: TimeoutChange) => {
+    const { rally } = asked!;
+    const saved = await run(key, () => onTimeout(change));
+    setAsked(null);
+    if (saved && rally !== undefined) {
+      onOnward(rally);
     }
   };
   // Whether the rally's header offers "Valider".
@@ -924,6 +949,7 @@ export function ReportEditor({
             result: named.result,
             player: named.player,
             likely: likelyFor(named),
+            warning: describe(problemsOf(named)) || undefined,
             setType: named.removed ? undefined : (type) => setType(named, type),
             setResult: named.removed ? undefined : (result) => setResult(named, { result }),
             setPlayer: named.removed ? undefined : (who) => setPlayer(named, who),
@@ -932,7 +958,7 @@ export function ReportEditor({
           }
         : null,
     );
-  }, [caption, named?.team, named?.frame, named?.type, named?.result, named?.player, named && likelyFor(named).join(), closing, saving]);
+  }, [caption, named?.team, named?.frame, named?.type, named?.result, named?.player, named && likelyFor(named).join(), named && describe(problemsOf(named)), closing, saving]);
   useKeydown((event) => {
     // A key held acts once: no touch added per repeat, no rally validated unseen.
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.repeat || typing(event.target) || covered()) {
@@ -975,22 +1001,33 @@ export function ReportEditor({
       : [{ key: r.key, n: k + 1, start: startOf(k), end: endOfRally(joinEnd(k, joins)), set: r.set, winner: winnerOf(k), redo: toReplay(k), wrongCall: calledWrong(k) }],
   );
   useReported(spans, onRallies);
-  // Played past the end of a rally not checked, the video stops just after it: time to check it. Once, until moved back.
+  // Played past the end of a rally not checked, or of a set, the video stops just after it: time to check it. Once, until moved back.
   const lastNow = useRef(now);
   const stoppedAt = useRef<number | null>(null);
+  // Played onto a touch that may be one seen twice, the video stops on it, once until moved back: two touches that near
+  // pass too fast to tell.
+  const twice = [...found].flatMap(([k, f]) => [...f.touch].flatMap(([n, list]) => (list.includes('doubleTouch') ? [mineOf(k)[n]] : [])));
+  const stoppedOn = useRef(new Set<number>());
   const stopOf = (k: number) => Math.max(endOfRally(k), Math.min(endOfRally(k) + STOP_AFTER_S, shown[k + 1] ? startOf(k + 1) : Infinity));
   useEffect(() => {
     const from = lastNow.current;
     lastNow.current = now;
     if (now < from - REPLAY_BACK_S) {
       stoppedAt.current = null;
+      stoppedOn.current.clear();
     }
     if (now <= from || now - from > 1 || !isPlaying()) {
       return;
     }
+    const doubt = twice.find((row) => from < row.time && row.time <= now && !stoppedOn.current.has(row.frame));
+    if (doubt) {
+      stoppedOn.current.add(doubt.frame);
+      onPause(doubt.time);
+      return;
+    }
     const k = shown.findIndex((_, k) => !joins(k) && fixOf(k)?.play !== false && from < stopOf(k) && stopOf(k) <= now);
     const key = k < 0 ? undefined : keyOf(joinStart(k, joins));
-    if (key !== undefined && stoppedAt.current !== key && !isChecked(key)) {
+    if (key !== undefined && stoppedAt.current !== key && (!isChecked(key) || setEnds(k))) {
       stoppedAt.current = key;
       onPause(timeOf());
     }
@@ -1091,7 +1128,7 @@ export function ReportEditor({
             {first === 0 && [...reportsAfter(-1), ...timeoutRows(-1)]}
             {Array.from({ length: last - first + 1 }, (_, n) => first + n).flatMap((k) => [
               // The rally's whole surface: orange with a warning, else green once checked.
-              <li key={`g${k}`} className={cn('rounded-lg', warnedAt(k) ? 'bg-warning/10' : green.has(keyOf(k)) && 'bg-success-fill/10')}>
+              <li key={`g${k}`} className={cn('rounded-lg', warnedAt(k) ? 'bg-warning/10' : green.has(keyOf(k)) && 'bg-success-fill/10', k === here && 'ring-2 ring-primary ring-inset')}>
                 <ol className="grid grid-cols-[minmax(0,1fr)] gap-1.5 p-1">
                   {[
                     <li
@@ -1475,6 +1512,7 @@ export function ReportEditor({
           </ol>
         </div>
       </div>
+      <TimeoutAsk timeout={asked?.timeout ?? null} saving={saving} onChange={(key, change) => void answerTimeout(key, change)} onClose={() => setAsked(null)} />
       {rally && (
         <div className="grid gap-3">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">

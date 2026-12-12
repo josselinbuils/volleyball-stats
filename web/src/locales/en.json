@@ -647,6 +647,7 @@
     "wonBy": "won by {{team}}",
     "timeout": "Timeout",
     "timeoutAdd": "Timeout at {{time}}",
+    "timeoutAsk": "Who called the timeout?",
     "timeoutRemove": "Not a timeout",
     "timeoutStart": "Start at {{time}}",
     "timeoutEnd": "End at {{time}}",

@@ -647,6 +647,7 @@
     "wonBy": "gagné par {{team}}",
     "timeout": "Temps mort",
     "timeoutAdd": "Temps mort à {{time}}",
+    "timeoutAsk": "Qui a pris le temps mort ?",
     "timeoutRemove": "Pas un temps mort",
     "timeoutStart": "Début à {{time}}",
     "timeoutEnd": "Fin à {{time}}",
