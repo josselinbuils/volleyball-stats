@@ -72,17 +72,15 @@ def test_the_club_s_teams_first_with_their_players_those_of_a_match_not_applied_
     assert [c["match"] for c in ana["choices"]] == ["2026-11-01-a", "2026-11-08-b"]
 
 
-def test_a_team_added_filled_and_removed(outputs):
-    roster.add_team(outputs, " ASPOM 1 ")
-    with pytest.raises(roster.Exists):
-        roster.add_team(outputs, "aspom 1")
+def test_the_club_s_teams_are_those_of_its_dialog_one_without_a_match_filled_too(outputs, monkeypatch):
+    monkeypatch.setattr(club_settings, "read", lambda: {"name": "ASPOM", "teams": ["ASPOM 2", "ASPOM 1"]})
     roster.save_player(outputs, "ASPOM 1", None, to("Dora", "3"))
-    assert [(p["name"], p["jersey"]) for p in team(outputs, "ASPOM 1")["players"]] == [("Dora", 3)]
 
-    roster.remove_team(outputs, "ASPOM 1")
-    assert "ASPOM 1" not in [t["name"] for t in roster.state(outputs)["teams"]]
-    with pytest.raises(ValueError, match="matches"):
-        roster.remove_team(outputs, "ASPOM 2")
+    assert [(t["name"], t["club"], t["matches"]) for t in roster.state(outputs)["teams"]] == [("ASPOM 1", True, 0), ("ASPOM 2", True, 1), ("ASPOM 3", False, 1), ("Rivals", False, 2)]
+    assert [(p["name"], p["jersey"]) for p in team(outputs, "ASPOM 1")["players"]] == [("Dora", 3)]
+    # Without a club, none is its own.
+    monkeypatch.setattr(club_settings, "read", lambda: None)
+    assert not any(t["club"] for t in roster.state(outputs)["teams"])
 
 
 def test_a_player_renamed_is_in_every_match_and_team_of_the_club(outputs):
@@ -120,10 +118,10 @@ def test_two_players_of_one_name_apart_are_changed_alone(outputs):
 def test_a_player_lent_to_another_team_is_offered_there_by_their_looks(outputs):
     roster.save_player(outputs, "ASPOM 3", "Bob", to("Bob", 4, teams=["ASPOM 3", "ASPOM 2"]))
 
-    bob = one(outputs, "ASPOM 2", "Bob")
-    assert bob["jersey"] is None and bob["also"] == ["ASPOM 3"]
+    # Listed in his own team, the one of his match.
+    assert one(outputs, "ASPOM 2", "Bob") is None and one(outputs, "ASPOM 3", "Bob")["also"] == ["ASPOM 2"]
     lent = next(p for p in roster.active(roster.read(outputs / roster.FILE)["players"], ["ASPOM 3", "ASPOM 2"]) if (p["name"], p["team"]) == ("Bob", "ASPOM 2"))
-    assert lent["vectors"] == {"2026-11-01-a": [2.0]}
+    assert (lent["jersey"], lent["vectors"]) == (None, {"2026-11-01-a": [2.0]})
 
     roster.save_player(outputs, "ASPOM 3", "Bob", to("Bob", 4, teams=["ASPOM 3"]))
     assert one(outputs, "ASPOM 2", "Bob") is None and one(outputs, "ASPOM 3", "Bob")
@@ -169,7 +167,6 @@ def test_refuses_a_player_without_a_name_or_with_a_wrong_number(outputs, wrong):
 
 
 def test_the_players_of_no_match_follow_their_team_s_new_name(outputs):
-    roster.add_team(outputs, "ASPOM 4")
     roster.save_player(outputs, "ASPOM 4", None, to("Dora", 3))
     roster.team_renamed(outputs / roster.FILE, outputs, "ASPOM 4", "ASPOM 5")
 
@@ -183,11 +180,36 @@ def test_the_app_s_screen_reads_and_edits_them(outputs, monkeypatch):
     assert [t["name"] for t in json.loads(ask("GET", "teams")[0])["teams"]] == ["ASPOM 2", "ASPOM 3", "Rivals"]
     assert ask("GET", "teams/picture", "file=players/Ana.jpg&match=2026-11-01-a")[:2] == (b"2026-11-01-a Ana", "image/jpeg")
     assert ask("GET", "teams/picture", "file=../roster.json")[2] == 404
-    answer = ask("POST", "teams/add", body={"team": "ASPOM 1"})
-    assert answer[2] == 200 and json.loads(answer[0])["roster"] == [["Ana"], []]
     taken = ask("POST", "teams/player", body={"team": "ASPOM 3", "name": "Bob", "to": to("Ana")})
     assert taken[2] == 409 and json.loads(taken[0]) == {"error": "exists", "name": "Ana"}
-    assert ask("POST", "teams/player", body={"team": "ASPOM 1", "name": None, "to": to("Dora", 3)})[2] == 200
+    added = ask("POST", "teams/player", body={"team": "ASPOM 1", "name": None, "to": to("Dora", 3)})
+    assert added[2] == 200 and json.loads(added[0])["roster"] == [["Ana"], []]
     assert ask("POST", "teams/player/remove", body={"team": "ASPOM 1", "name": "Dora"})[2] == 200
     assert ask("POST", "teams/player/remove", body={"team": "ASPOM 1", "name": "Dora"})[2] == 400
-    assert ask("POST", "teams/remove", body={"team": "ASPOM 1"})[2] == 200
+
+
+def test_a_player_of_two_teams_is_listed_in_their_own_only(outputs):
+    # A match in each: not known, each lists her.
+    assert (one(outputs, "ASPOM 3", "Ana")["home"], one(outputs, "ASPOM 2", "Ana")["home"]) == (None, None)
+
+    roster.save_player(outputs, "ASPOM 3", "Ana", to("Ana", 7, teams=["ASPOM 3", "ASPOM 2"], home="ASPOM 2"))
+
+    assert names(outputs, "ASPOM 3") == ["Bob"]
+    ana = one(outputs, "ASPOM 2", "Ana")
+    assert (ana["home"], ana["also"], ana["jersey"]) == ("ASPOM 2", ["ASPOM 3"], 12)
+    # An edit that says nothing of it keeps it; out of her own team, she is the other's.
+    roster.save_player(outputs, "ASPOM 2", "Ana", to("Ana", 12, teams=["ASPOM 2", "ASPOM 3"]))
+    assert names(outputs, "ASPOM 3") == ["Bob"]
+    roster.remove_player(outputs, "ASPOM 2", "Ana")
+    assert (names(outputs, "ASPOM 2"), one(outputs, "ASPOM 3", "Ana")["home"]) == (["Cleo"], "ASPOM 3")
+
+
+def test_a_player_s_own_team_is_the_one_of_most_matches_until_said(outputs, monkeypatch):
+    match(outputs, "2026-11-15-c", ["ASPOM 3", "Rivals"], {(1, 1): ("Ana", 7)})
+
+    assert names(outputs, "ASPOM 2") == ["Cleo"]
+    assert (one(outputs, "ASPOM 3", "Ana")["home"], one(outputs, "ASPOM 3", "Ana")["also"]) == ("ASPOM 3", ["ASPOM 2"])
+    # One of the club's, when her other team is not.
+    monkeypatch.setattr(club_settings, "read", lambda: {"name": "ASPOM", "teams": ["ASPOM 2"]})
+    assert (one(outputs, "ASPOM 2", "Ana")["home"], one(outputs, "ASPOM 2", "Ana")["also"]) == ("ASPOM 2", ["ASPOM 3"])
+

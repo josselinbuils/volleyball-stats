@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { otherTeams, pictureUrl, withTeam, type Squad } from '@/components/Teams/helpers/squads';
+import { otherTeams, pictureUrl, shownTeams, type Squad } from '@/components/Teams/helpers/squads';
 
 const squad = (name: string, club: boolean): Squad => ({ name, club, matches: 1, players: [] });
 const squads = [squad('A 1', true), squad('A 2', true), squad('B', false)];
@@ -10,9 +10,10 @@ test('a picture of a match, one chosen and a new one each have their address', (
   expect(pictureUrl('data:image/webp;base64,AA')).toBe('data:image/webp;base64,AA');
 });
 
-test("the team asked is there without a player named yet, and only the club's teams share players", () => {
-  expect(withTeam(squads, 'C').map((s) => s.name)).toEqual(['A 1', 'A 2', 'B', 'C']);
-  expect(withTeam(squads, 'B')).toBe(squads);
+test("only the club's teams show, with the one asked, there without a player named yet; only the club's share players", () => {
+  expect(shownTeams(squads, undefined).map((s) => s.name)).toEqual(['A 1', 'A 2']);
+  expect(shownTeams(squads, 'B').map((s) => s.name)).toEqual(['A 1', 'A 2', 'B']);
+  expect(shownTeams(squads, 'C').map((s) => s.name)).toEqual(['A 1', 'A 2', 'C']);
   expect(otherTeams(squads, squads[0])).toEqual(['A 2']);
   expect(otherTeams(squads, squads[2])).toEqual([]);
 });

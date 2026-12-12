@@ -1,15 +1,17 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { ImagePlus, Trash2, UserX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ask } from '@/components/ask';
 import { ErrorNote } from '@/components/ErrorNote';
 import { Face } from '@/components/Teams/Face';
+import { Hint } from '@/components/Tip';
 import { type Edited, type SquadPicture, type SquadPlayer } from '@/components/Teams/helpers/squads';
 import { shrink } from '@/components/helpers/club';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useRunning } from '@/hooks/useRunning';
 import { call } from '@/lib/app';
 import { explain, type Explained } from '@/lib/errors';
@@ -18,13 +20,15 @@ import { cn } from '@/lib/utils';
 // As the matches' pictures.
 const PICTURE_PX = 480;
 
-/** A player of `team`, null for one to add: their picture, name, jersey number and the `others` of the club's teams they
- * also play in. A name or picture changes in all of them, and the name in every match. */
+/** A player of `team`, null for one to add: their picture, name, jersey number, the `others` of the club's teams they
+ * also play in and which of these is their own. A name or picture changes in all of them, and the name in every match. */
 export function PlayerDialog({ team, others, player, onClose, onEdited }: { team: string; others: string[]; player: SquadPlayer | null; onClose: () => void; onEdited: (edited: Edited) => void }) {
   const { t } = useTranslation();
   const [name, setName] = useState(player?.name ?? '');
   const [jersey, setJersey] = useState(player?.jersey == null ? '' : String(player.jersey));
   const [also, setAlso] = useState(player?.also ?? []);
+  const [home, setHome] = useState(player?.home ?? null);
+  const homeId = useId();
   // Undefined unchanged, null the last match's.
   const [picture, setPicture] = useState<SquadPicture | string | null | undefined>(undefined);
   const same = [...(player?.also ?? []), ...(player?.namesakes ?? [])];
@@ -33,13 +37,18 @@ export function PlayerDialog({ team, others, player, onClose, onEdited }: { team
   const [error, setError] = useState<Explained | null>(null);
   const shown = picture === undefined ? (player?.picture ?? null) : (picture ?? player?.choices[0] ?? null);
   const chosen = picture === undefined ? !!player?.chosen : picture !== null;
+  // Those the tab lists, among their teams.
+  const theirTeams = [team, ...others.filter((o) => also.includes(o))];
+  const several = theirTeams.length > 1 && !apart;
+  // Left out while not said: unchanged.
+  const theirs = several ? (home && theirTeams.includes(home) ? home : undefined) : null;
   const isShown = (choice: SquadPicture) => typeof shown === 'object' && shown?.file === choice.file && shown.match === choice.match;
 
   const send = async (merge: boolean): Promise<void> => {
     const r = await call<Edited & { name?: string }>('teams/player', {
       team,
       name: player?.name ?? null,
-      to: { name: name.trim(), jersey: jersey === '' ? null : Number(jersey), teams: apart ? [team] : [team, ...also], apart, ...(picture !== undefined && { picture }) },
+      to: { name: name.trim(), jersey: jersey === '' ? null : Number(jersey), teams: apart ? [team] : [team, ...also], home: theirs, apart, ...(picture !== undefined && { picture }) },
       merge,
     });
     if (r.ok) {
@@ -159,6 +168,22 @@ export function PlayerDialog({ team, others, player, onClose, onEdited }: { team
                 </label>
               ))}
             </fieldset>
+          )}
+          {several && (
+            <div className="grid gap-1.5">
+              <span id={homeId} className="flex items-center gap-2 font-medium">
+                {t('squads.home')}
+                <Hint label={t('squads.homeHint')} />
+              </span>
+              <RadioGroup aria-labelledby={homeId} value={theirs ?? ''} onValueChange={setHome} className="gap-1.5">
+                {theirTeams.map((o) => (
+                  <label key={o} className="flex items-center gap-2">
+                    <RadioGroupItem value={o} />
+                    {o}
+                  </label>
+                ))}
+              </RadioGroup>
+            </div>
           )}
           {same.length > 0 && (
             <label className="flex items-center gap-2">

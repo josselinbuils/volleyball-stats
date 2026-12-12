@@ -17,13 +17,15 @@ export interface SquadPlayer {
   choices: SquadPicture[];
   /** The club's other teams they play in. */
   also: string[];
+  /** Their own team among these, the only one listing them: null while not known, each then listing them. */
+  home: string | null;
   /** The club's other teams with someone else of their name. */
   namesakes: string[];
 }
 
 export interface Squad {
   name: string;
-  /** One of the club's teams, or another seen in a match. */
+  /** One of the club's teams, those of its dialog, or another seen in a match. */
   club: boolean;
   matches: number;
   players: SquadPlayer[];
@@ -44,9 +46,10 @@ export function pictureUrl(picture: SquadPicture | string): string {
   return `/app/teams/picture?${new URLSearchParams(picture.match ? { file: picture.file, match: picture.match } : { file: picture.file }).toString()}`;
 }
 
-/** The teams to show, the one asked (`first`) there even without a player named yet. */
-export function withTeam(squads: Squad[], first: string | undefined): Squad[] {
-  return !first || squads.some((s) => s.name === first) ? squads : [...squads, { name: first, club: false, matches: 1, players: [] }];
+/** The teams to show: the club's, and the one asked (`first`), there even without a player named yet. */
+export function shownTeams(squads: Squad[], first: string | undefined): Squad[] {
+  const shown = squads.filter((s) => s.club || s.name === first);
+  return !first || shown.some((s) => s.name === first) ? shown : [...shown, { name: first, club: false, matches: 1, players: [] }];
 }
 
 /** The club's teams a player of `squad` may also play in. */

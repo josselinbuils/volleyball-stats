@@ -122,14 +122,18 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   promises a gain on a match not filmed yet: a loss shows and is undone at the next match.
   The match stays as reviewed (`review_answers.reviewed`), and the review asks only what teaches the next matches: who made a
   touch, a piece or two players whose answer may mend a touch the training reads (`review_questions.untaught`).
-- The list's "Équipes" tab (`Teams/Teams.tsx`, in `app.js`: never hosted, `#equipes`) shows each team's players of the roster: picture,
-  name, jersey number and the club's other teams they play in. Everything is edited there: a team or a player added or
-  removed, a name (changed in every match), a number (kept until a later match shows another), a picture (a match's or one
-  uploaded, `outputs/players/`). "Voir l'équipe" on a team's bar in "Noms" opens the same beside the cards.
+- The list's "Équipes" tab (`Teams/Teams.tsx`, in `app.js`: never hosted, `#equipes`) shows the players of the club's
+  teams, those of its dialog only (the owner, 12 Dec; none: "Ajoutez vos équipes dans « Club »"): picture, name, jersey
+  number and the club's other teams they play in. The players are edited there: one added or removed, a name (changed in
+  every match), a number (kept until a later match shows another), a picture (a match's or one uploaded,
+  `outputs/players/`). "Voir l'équipe" on a team's bar in "Noms" opens the same beside the cards, on that team, another
+  club's too.
   A team is a panel there (the owner, 12 Dec: a clear separation), its bar holding its colour's dot, its name, a title to
   type in, and how many are named.
   One name in two of the club's teams is one person (name and picture shared, a number per team) unless "c'est quelqu'un
-  d'autre" is ticked. A player removed keeps their name in their matches, and is back once named in another (`roster.py`).
+  d'autre" is ticked. Only their own team lists them (the owner, 12 Dec): the one picked as "Son équipe" in their
+  dialog, else the one naming them in the most matches, each of them on a tie (`roster.home`); the review still offers
+  them in every team they play in. A player removed keeps their name in their matches, and is back once named in another (`roster.py`).
 - The list's "Progrès" tab (`Progress/Progress.tsx`, in `app.js`: never hosted) shows every run's scores on the answers of
   all the matches measured so far (`review.pooled_runs`) and what the last update changed on the same matches and the
   same answers (each run's `before`: the matches its update analysed again as it found them, `learn.json`'s `before`

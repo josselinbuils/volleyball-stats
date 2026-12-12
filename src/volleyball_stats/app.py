@@ -1335,14 +1335,10 @@ def handle(
             club_changed()
             shortcut.refresh()
             return reply({"club": club_settings.read()})
-        if route in ("teams/add", "teams/remove", "teams/player", "teams/player/remove"):
+        if route in ("teams/player", "teams/player/remove"):
             team, renamed = str(body["team"]), []
             with naming():
-                if route == "teams/add":
-                    roster.add_team(OUTPUTS, team)
-                elif route == "teams/remove":
-                    roster.remove_team(OUTPUTS, team)
-                elif route == "teams/player":
+                if route == "teams/player":
                     renamed = roster.save_player(OUTPUTS, team, body.get("name"), body["to"], body.get("merge") is True)
                 else:
                     roster.remove_player(OUTPUTS, team, str(body["name"]))
