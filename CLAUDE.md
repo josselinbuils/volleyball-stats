@@ -7,7 +7,9 @@ Action 3, 4K 50 fps; their processing PC: RTX 5080 under WSL2.
 
 ## Rules
 
-- At a session's start, `git fetch`, then warn the owner if the branch is behind its remote.
+- At a session's start, `git fetch`, then warn the owner if the branch is behind its remote. A skill pinned in
+  `skills-lock.json` and absent from `.claude/skills/` (its files are ignored, and nothing shows a missing skill):
+  restore it with `npx skills install` (Node 22) and tell the owner.
 - `README.md` and `README.fr.md`, and the French and English sections of `packaging/release/release.md`, say the same:
   change one, change the other in the same commit (`tests/test_readme.py` compares their sections, pictures, links and
   commands, not their words).
@@ -59,8 +61,7 @@ Action 3, 4K 50 fps; their processing PC: RTX 5080 under WSL2.
 ## Conventions
 
 - Web commands need Node 22 (`web/.nvmrc`): `nvm use` first.
-- The shadcn skill is pinned in `skills-lock.json`, its files ignored: `npx skills install` restores it on a machine. Its
-  commands run from `web/` (`components.json` is there).
+- The shadcn skill's commands run from `web/` (`components.json` is there).
 - Format web files with `npx prettier --single-quote --print-width 200` (no config file: the
   defaults restyle everything). Some files already differ; only format the ones you touch.
 - Spacing in `web/`: the design system's values only, and coherent: mirror what the neighbouring elements use.
