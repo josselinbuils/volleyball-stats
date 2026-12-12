@@ -313,7 +313,7 @@ Built (26 Nov), everything but what waits on the owner:
   runs `install.sh` in Terminal, its next opens the app. Built on a Mac only.
 - `.github/workflows/installers.yml` builds both (by hand only, `workflow_dispatch`, ~1 min), and given a release's tag
   puts them on that GitHub release with its text.
-- The download page is that release (`releases/latest`, made 26 Nov as `v1.0`): its text in
+- The download page is that release (`releases/latest`, made 26 Nov as `v1.0`; `v1.4` alone since 12 Dec, the older ones deleted with the history's rewrite): its text in
   `packaging/release/release.md` (French then English: the two files, the way past the warning, the one-liners) with
   the real dialogs' screenshots beside it: SmartScreen on the PC (a copy of `setup.exe` marked as downloaded, run with
   `/?` through Explorer, closed on "Ne pas exécuter"), Gatekeeper on macOS 26 on a GitHub runner (the `.dmg` marked as
@@ -506,7 +506,7 @@ One line per session: date, what was done, what is next.
   uv's cache (most of the room) and removes uv and its Pythons when the installers brought it, and on a Mac the app's
   menu "Désinstaller Volleyball Stats…" runs `stats uninstall` (Linux: `volleyball-stats uninstall`). Next: the PC's
   checks above.
-- 28 Nov: the release `v1.2` (`9a55540`): its `setup.exe` repairs when run again (v1.0 and v1.1 skipped the download
+- 28 Nov: the release `v1.2` (`51eb705`): its `setup.exe` repairs when run again (v1.0 and v1.1 skipped the download
   where `.install.json` was); Windows on ARM refused before anything installs (`x64os`); "Linux (Ubuntu, Debian)" on the
   page; the workflow checks `install.ps1` and `start.ps1` parse in Windows PowerShell 5.1 before building, and takes the
   tag through `env:`; `install.ps1` pasted leaves the PowerShell where it was and no temporary folder.
@@ -520,7 +520,7 @@ One line per session: date, what was done, what is next.
   spaces): the install, Diagnostics all green, the app's update, `setup.exe` again (the links kept), the uninstaller
   keeping the matches (the code gone, the matches whole) then deleting them (their folder gone). Not seen: the two pages
   themselves (silent runs) and a v1.2 install updated by the new `setup.exe` (its folder kept as Inno keeps it: not run,
-  the test would reach the owner's own install, both sharing the AppId). Released as `v1.3` (`91172b2`); the two pages to
+  the test would reach the owner's own install, both sharing the AppId). Released as `v1.3` (`9c33332`); the two pages to
   look at on the owner's move of their own install.
 - 6 Dec: the fresh-account tests of step 8 (a fresh Windows 11 account, a fresh Mac user, the friend's `setup.exe` run
   again) dropped by the owner.

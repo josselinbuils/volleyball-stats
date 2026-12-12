@@ -645,6 +645,19 @@ export function Review({
     ) : (
       crops
     );
+  // The question, atop the card and over the video: the eyes stay on it.
+  const asked = question && {
+    team: question.kind !== 'rally' && question.reason !== 'ace' ? question.team : undefined,
+    parts: [
+      question.kind === 'piece'
+        ? t('review.who')
+        : question.kind === 'touch'
+          ? t(question.reason === 'ace' ? 'review.aceQuestion' : 'review.touchQuestion')
+          : question.kind === 'rally'
+            ? t('review.rallyQuestion')
+            : t('review.mergeQuestion', { a: question.choices[0].identity, b: question.choices[1].identity }),
+    ],
+  };
   const video = question && (
     <ClipVideo
       key={`${question.id}${showOther}`}
@@ -652,6 +665,7 @@ export function Review({
       width={width}
       height={height}
       timeRef={clipTime}
+      caption={asked}
       extra={
         document.fullscreenEnabled && (
           <VideoButton label={t(full ? 'review.exitFullScreen' : 'review.fullScreen')} onClick={toggleFull}>
@@ -666,14 +680,8 @@ export function Review({
     <CardHeader className={cn(full && 'px-0')}>
       <CardTitle className="flex items-center gap-2">
         <h2 className="flex grow items-center gap-2 text-lg font-semibold">
-          {question.kind !== 'rally' && question.reason !== 'ace' && <Swatch color={teamColor(question.team)} ring={teamRing(question.team)} />}
-          {question.kind === 'piece'
-            ? t('review.who')
-            : question.kind === 'touch'
-              ? t(question.reason === 'ace' ? 'review.aceQuestion' : 'review.touchQuestion')
-              : question.kind === 'rally'
-                ? t('review.rallyQuestion')
-                : t('review.mergeQuestion', { a: question.choices[0].identity, b: question.choices[1].identity })}
+          {asked?.team && <Swatch color={teamColor(asked.team)} ring={teamRing(asked.team)} />}
+          {asked?.parts}
         </h2>
         {/* In full screen, no page header: what is left and the undo here. */}
         {full && (

@@ -114,7 +114,7 @@ export function ClipVideo({
   showTime?: boolean;
   free?: boolean;
   onTime?: (time: number) => void;
-  caption?: { team: Group; parts: string[]; key?: string } | null;
+  caption?: { team?: Group; parts: string[]; key?: string } | null;
   autoPlay?: boolean;
   touches?: number[];
   spans?: { start: number; end: number }[];
@@ -606,7 +606,7 @@ export function ClipVideo({
           <VideoError video={video} />
           {caption && (
             // The action hangs beside the caption: the caption stays where it was dragged.
-            <div className="absolute z-10 flex max-w-[calc(100%-1rem)] -translate-x-1/2" style={{ left: `${captionAt.x * 100}%`, top: `${captionAt.y * 100}%` }}>
+            <div className="absolute z-10 flex w-max max-w-[calc(100%-1rem)] -translate-x-1/2" style={{ left: `${captionAt.x * 100}%`, top: `${captionAt.y * 100}%` }}>
               <Tip label={t(captionEdit && caption.key ? 'review.captionEdit' : 'review.captionMove')}>
                 <span
                   onPointerDown={(event) => {
@@ -626,10 +626,11 @@ export function ClipVideo({
                       // Kept for this page only.
                     }
                   }}
-                  className="flex max-w-full cursor-grab touch-none items-center gap-2 rounded-full bg-black/60 px-3 py-1.5 text-sm font-medium text-white backdrop-blur-sm select-none active:cursor-grabbing"
+                  className="flex max-w-full cursor-grab touch-none items-center gap-2 rounded-2xl bg-black/60 px-3 py-1.5 text-sm font-medium text-white backdrop-blur-sm select-none active:cursor-grabbing"
                 >
-                  <Swatch color={teamColor(caption.team)} ring={teamRing(caption.team)} />
-                  <span className="truncate">
+                  {caption.team && <Swatch color={teamColor(caption.team)} ring={teamRing(caption.team)} />}
+                  {/* A question, without a key, whole on a phone too. */}
+                  <span className={cn(caption.key ? 'truncate' : 'text-center text-balance')}>
                     {caption.parts.map((part, i) => (
                       <span key={i} data-part={i}>
                         {i > 0 && ' · '}

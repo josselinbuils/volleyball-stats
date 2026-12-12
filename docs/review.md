@@ -151,6 +151,7 @@ here changes there too.
   Out of full screen too, a question's outlined pictures sit beside the video under the answers (under the video on a
   phone, seen before answering).
   In full screen, the column's head counts the questions left and undoes the last answer.
+  The question is repeated over the video, in the Match tab's caption (dragged elsewhere, it stays there in both tabs).
 - Every player field and list of the review ranks the same way: a whole number typed lists first the card with that
   number and the jersey with it ("2": Joueur 2, #2, before 12); arrows scroll the list and Enter takes the one they reach.
   A piece question's "C'est…" field lists the players looking most like the piece first with their chance
