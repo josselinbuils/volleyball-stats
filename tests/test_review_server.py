@@ -506,3 +506,15 @@ class TestFilmRuns:
         r.post_stop({})
 
         assert seen == [False, False] and not r.stopping.is_set() and "pipeline" in r.took
+
+
+def test_a_name_of_the_other_team_moves_the_card_there(tmp_path):
+    from types import SimpleNamespace
+
+    from volleyball_stats.review_server import Edit, Review, reply
+
+    entry = {"id": "team:1:5", "team": [{"track": 3, "frame": 10, "team": 2}], "applied": False}
+    me = SimpleNamespace(give_name=lambda body: None, questions=SimpleNamespace(to_other_team=lambda team, number: entry), history=[], answers=tmp_path / "answers.json", waiting=lambda log: {"answered": len(log)})
+    saved = Review.post_name(me, Edit("/name", [], []), {"team": 1, "identity": 5, "name": "Someone", "moved": True})
+    assert saved.status == reply({}).status and json.loads(saved.body) == {"answered": 1}
+    assert me.history == [{"log": [], "names": None, "applied": False}]

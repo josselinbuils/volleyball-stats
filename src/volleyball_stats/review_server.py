@@ -1146,7 +1146,7 @@ class Review:
             change["names"] = None
         # A player of the other team: the card goes there, undone like an answer.
         if body.get("moved"):
-            entry = questions.to_other_team(int(body["team"]), int(body["identity"]))
+            entry = self.questions.to_other_team(int(body["team"]), int(body["identity"]))
             self.history.append({"log": e.before, "names": None, "applied": False})
             del self.history[:-UNDOS]
             e.log = [*(x for x in e.log if x["id"] != entry["id"]), entry]
