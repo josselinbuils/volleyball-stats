@@ -1690,6 +1690,7 @@ def serve(out: Path, theme: str, port: int, browser: bool, roster: Path, match: 
     # The pages this server's code goes with, whatever is built while it runs.
     for template in (web.TEMPLATE, matches.TEMPLATE):
         web.built(template)
+    web.code_stamp()
     if match:
         server.review = read_review(match, theme, port, roster, server.open)
         server.review.start()

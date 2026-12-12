@@ -1193,6 +1193,29 @@ def test_the_data_format_is_the_one_the_page_s_types_were_checked_with():
     assert json.loads(snapshot.read_text(encoding="utf-8"))["format"] == web.FORMAT
 
 
+def test_a_page_built_by_an_app_older_than_the_files_is_built_again_at_the_next_start(tmp_path, monkeypatch):
+    match, code = tmp_path / "m", tmp_path / "code"
+    (match / "review").mkdir(parents=True)
+    (match / "review" / "data.js").write_text("", encoding="utf-8")
+    code.mkdir()
+    (code / "web.py").write_text("old", encoding="utf-8")
+    monkeypatch.setattr(web, "__file__", str(code / "web.py"))
+    monkeypatch.setattr(web, "build", lambda *args, **kwargs: {})
+    web.code_stamp.cache_clear()
+    try:
+        web.code_stamp()
+        # An update while the app runs, then an apply.
+        (code / "web.py").write_text("newer", encoding="utf-8")
+        web.review_page(match, tmp_path / "v.mp4", tmp_path / "c.json", "aspom")
+        assert web.review_kept(match, tmp_path / "v.mp4", tmp_path / "c.json", "aspom")
+
+        # The next start.
+        web.code_stamp.cache_clear()
+        assert not web.review_kept(match, tmp_path / "v.mp4", tmp_path / "c.json", "aspom")
+    finally:
+        web.code_stamp.cache_clear()
+
+
 def test_a_review_session_s_own_files_do_not_rebuild_its_page(tmp_path):
     match, video, court = tmp_path / "m", tmp_path / "v.mp4", tmp_path / "court.json"
     match.mkdir()

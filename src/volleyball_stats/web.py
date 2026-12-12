@@ -30,7 +30,7 @@ import json
 import os
 import shutil
 import struct
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from typing import BinaryIO
 from pathlib import Path
 
@@ -1653,23 +1653,35 @@ NOT_READ = {"review", "site", "crops", "before-rerun", "photo_moments", "photos_
 NOT_READ |= {"review_time.jsonl", "rally_comments.json", "identity_applied.json", "absent_names.json", "present_names.json"}
 
 
-def review_inputs(match: Path, video: Path, court: Path, theme: str) -> str:
-    """What the review's page of `match` is built from, as a stamp of the files' sizes and times: the match's (but
-    NOT_READ), the other matches' looks (`likeness.chosen`), the video, the court, the club and its themes, and this code with
-    the page's."""
-    paths = [*(p for p in match.iterdir() if p.name not in NOT_READ), *match.parent.glob(f"*/{likeness.CHOICES}"), video, court]
-    paths += [club_settings.FOLDER, club_settings.THEMES, Path(__file__).parent]
-    digest = hashlib.sha256(theme.encode())
+def stamped(paths: Iterable[Path]) -> str:
+    """The files of `paths`, folders with all they hold, with their sizes and times."""
+    lines = []
     for path in paths:
         for file in sorted(path.rglob("*")) if path.is_dir() else [path]:
             try:
                 if "__pycache__" not in file.parts and not file.name.endswith(".tmp") and file.is_file():
                     stat = file.stat()
-                    digest.update(f"\n{file}\t{stat.st_size}\t{stat.st_mtime_ns}".encode())
+                    lines.append(f"\n{file}\t{stat.st_size}\t{stat.st_mtime_ns}")
             except FileNotFoundError:
                 # Removed since listed.
                 continue
-    return digest.hexdigest()
+    return "".join(lines)
+
+
+@functools.cache
+def code_stamp() -> str:
+    """This code's and its page's files, read once as `built`: a page an app still on its start's version builds after an
+    update is that version's, made again by the next start."""
+    return stamped([Path(__file__).parent])
+
+
+def review_inputs(match: Path, video: Path, court: Path, theme: str) -> str:
+    """What the review's page of `match` is built from, as a stamp of the files' sizes and times: the match's (but
+    NOT_READ), the other matches' looks (`likeness.chosen`), the video, the court, the club and its themes, and this code with
+    the page's (`code_stamp`)."""
+    paths = [*(p for p in match.iterdir() if p.name not in NOT_READ), *match.parent.glob(f"*/{likeness.CHOICES}"), video, court]
+    paths += [club_settings.FOLDER, club_settings.THEMES]
+    return hashlib.sha256((theme + stamped(paths) + code_stamp()).encode()).hexdigest()
 
 
 def review_kept(match: Path, video: Path, court: Path, theme: str) -> bool:
