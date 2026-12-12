@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import zipfile
@@ -61,14 +62,24 @@ def test_install_refuses_a_git_checkout_and_a_file_out_of_place(tmp_path):
     assert not (tmp_path / "evil").exists()
 
 
+def test_the_feed_s_commits_come_with_their_whole_subject(monkeypatch):
+    entry = "<entry><id>tag:github.com,2008:Grit::Commit/{sha}</id><title>\n  cut sho…\n</title><content type=\"html\">\n  &lt;pre style=&#39;w:81ex&#39;&gt;{message}&lt;/pre&gt;\n</content></entry>"
+    text = "<feed><title>Recent</title>" + entry.format(sha=SHA_B, message="fix: a tab&amp;#39;s own address\n\nIts body.") + entry.format(sha=SHA_A, message="feat: first") + "</feed>"
+    monkeypatch.setattr(updates, "_feed", None)
+    monkeypatch.setattr(updates, "get", lambda url, timeout: io.BytesIO(text.encode()))
+
+    assert updates.subjects() == {SHA_B: "fix: a tab's own address", SHA_A: "feat: first"}
+    assert updates.feed() == [SHA_B, SHA_A]
+
+
 def test_behind_and_newer_by_the_feed(monkeypatch, tmp_path):
-    commits = ["c" * 40, SHA_B, SHA_A]
-    monkeypatch.setattr(updates, "feed", lambda: commits)
+    commits = {"c" * 40: "feat: third", SHA_B: "fix: second", SHA_A: "feat: first"}
+    monkeypatch.setattr(updates, "subjects", lambda: commits)
     (tmp_path / updates.INSTALLED).write_text(json.dumps({"commit": SHA_A, "files": []}), encoding="utf-8")
-    assert updates.behind(tmp_path)["behind"] == 2
+    assert updates.behind(tmp_path)["behind"] == 2 and updates.behind(tmp_path)["changes"] == ["feat: third", "fix: second"]
     (tmp_path / updates.INSTALLED).write_text(json.dumps({"commit": "d" * 40, "files": []}), encoding="utf-8")
     assert updates.behind(tmp_path)["behind"] == 3
-    (tmp_path / updates.INSTALLED).write_text(json.dumps({"commit": commits[0], "files": []}), encoding="utf-8")
+    (tmp_path / updates.INSTALLED).write_text(json.dumps({"commit": "c" * 40, "files": []}), encoding="utf-8")
     assert updates.behind(tmp_path) is None
 
     assert updates.newer(SHA_B, SHA_A) and not updates.newer(SHA_A, SHA_B)

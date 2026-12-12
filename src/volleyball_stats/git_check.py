@@ -20,13 +20,19 @@ def _git(root: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL, start_new_session=True, env=env, encoding="utf-8", errors="replace")
 
 
+# The commits an update brings that its notice may name, at most: the feed's count.
+CHANGES = 20
+
+
 def behind(root: Path) -> dict | None:
-    """Fetch, then how far the current branch is behind its upstream: None when it is not. An install without git: by
-    GitHub's feed (`updates.behind`)."""
+    """Fetch, then how far the current branch is behind its upstream, with what the commits it lacks change (`changes`:
+    their short subjects, newest first, CHANGES at most): None when it is not. An install without git: by GitHub's feed
+    (`updates.behind`)."""
     from volleyball_stats import updates
 
     if not (root / ".git").exists() or (root / updates.UNSYNCED).exists():
-        return updates.behind(root)
+        found = updates.behind(root)
+        return found and {**found, "changes": [short_subject(s) for s in found["changes"]]}
     try:
         upstream = _git(root, "rev-parse", "--abbrev-ref", "@{u}")
         if upstream.returncode != 0:
@@ -37,12 +43,13 @@ def behind(root: Path) -> dict | None:
             pass
         counts = _git(root, "rev-list", "--left-right", "--count", "HEAD...@{u}")
         branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+        changes = [short_subject(s) for s in _git(root, "log", "--format=%s", f"-n{CHANGES}", "HEAD..@{u}").stdout.splitlines()]
     except (OSError, subprocess.TimeoutExpired):
         return None
     if counts.returncode != 0:
         return None
     ahead, late = (int(n) for n in counts.stdout.split())
-    return {"branch": branch, "upstream": upstream.stdout.strip(), "behind": late, "ahead": ahead} if late else None
+    return {"branch": branch, "upstream": upstream.stdout.strip(), "behind": late, "ahead": ahead, "changes": changes} if late else None
 
 
 def behind_warning(root: Path) -> str | None:

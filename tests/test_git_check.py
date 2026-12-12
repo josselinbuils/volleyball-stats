@@ -35,6 +35,7 @@ class TestBehindWarning:
         self.git(other, "push")
 
         assert git_check.behind_warning(here) == "Warning: main is 2 commits behind origin/main: run git pull --rebase."
+        assert git_check.behind(here)["changes"] == ["b", "a"]
 
     def test_says_when_diverged(self, tmp_path):
         here, other = self.clones(tmp_path)

@@ -8,17 +8,19 @@ import { Spinner } from '@/components/ui/spinner';
 import { call } from '@/lib/app';
 import { explain, type Explained } from '@/lib/errors';
 import { restarted } from '@/lib/openMatch';
-import { readBehind } from '@/lib/review';
+import { readBehind, type Late } from '@/lib/review';
 import { useShownHere, useTasks } from '@/lib/tasks';
 
 const EVERY_MS = 10 * 60_000;
+// The changes the notice names, at most: then how many more.
+const CHANGES = 5;
 
 /** In the review: a notice while the code lacks commits of its remote, asked again now and then for the other machine's
- * pushes, with the update: the code and its dependencies brought up to date, then the server restarted on them. The
+ * pushes, with what they change and the update: the code and its dependencies brought up to date, then the server restarted on them. The
  * automatic update (app.auto_update) shows instead while it runs, the page reloaded once it ended. */
 export function Behind() {
   const { t } = useTranslation();
-  const [behind, setBehind] = useState(0);
+  const [{ behind, changes }, setLate] = useState<Late>({ behind: 0, changes: [] });
   const [updating, setUpdating] = useState(false);
   const [error, setError] = useState<Explained | null>(null);
   const auto = useTasks().some((task) => task.kind === 'code' && task.running);
@@ -31,7 +33,7 @@ export function Behind() {
     wasAuto.current = auto;
   }, [auto]);
   useEffect(() => {
-    const read = () => void readBehind().then(setBehind);
+    const read = () => void readBehind().then(setLate);
     read();
     const timer = setInterval(read, EVERY_MS);
     return () => clearInterval(timer);
@@ -68,6 +70,16 @@ export function Behind() {
         <TriangleAlert aria-hidden />
         <AlertDescription className="grid gap-2">
           <span>{t('review.behind', { count: behind })}</span>
+          {changes.length > 0 && (
+            <ul className="grid list-disc gap-0.5 pl-4">
+              {changes.slice(0, CHANGES).map((change) => (
+                <li key={change} className="first-letter:uppercase">
+                  {change}
+                </li>
+              ))}
+              {behind > CHANGES && <li className="list-none">+{behind - CHANGES}</li>}
+            </ul>
+          )}
           <Button size="sm" variant="outline" className="w-fit bg-card" busy={updating} onClick={() => void update()}>
             <RefreshCw aria-hidden />
             {updating ? t('review.updating') : t('review.update')}

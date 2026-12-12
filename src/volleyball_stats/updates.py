@@ -9,6 +9,7 @@ code is there.
 """
 
 import functools
+import html
 import importlib.util
 import json
 import os
@@ -33,7 +34,7 @@ UNSYNCED = ".update_unsynced"
 # The feed's commits seen within this long are not asked again.
 FEED_TTL = 600
 AGENT = {"User-Agent": "volleyball-stats"}
-_feed: tuple[float, list[str]] | None = None
+_feed: tuple[float, dict[str, str]] | None = None
 
 
 def git(root: Path) -> bool:
@@ -78,31 +79,44 @@ def get(url: str, timeout: float = 30):
     return urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=timeout, context=tls())
 
 
-def feed() -> list[str]:
-    """The branch's last commits (20), newest first; kept FEED_TTL."""
+def subjects() -> dict[str, str]:
+    """The branch's last commits (20) with their subjects, newest first; kept FEED_TTL."""
     global _feed
     if _feed and time.time() - _feed[0] < FEED_TTL:
         return _feed[1]
     with get(FEED, 15) as answer:
-        found = re.findall(r"Commit/([0-9a-f]{40})", answer.read().decode("utf-8", "replace"))
+        text = answer.read().decode("utf-8", "replace")
+    found = {}
+    for entry in text.split("<entry>")[1:]:
+        commit = re.search(r"Commit/([0-9a-f]{40})", entry)
+        # The message, in a <pre> escaped twice: the entry's title is cut short.
+        message = re.search(r"<content[^>]*>(.*?)</content>", entry, re.S)
+        if commit:
+            found[commit[1]] = html.unescape(re.sub(r"<[^>]*>", "", html.unescape(message[1]))).strip().partition("\n")[0] if message else ""
     _feed = (time.time(), found)
     return found
 
 
+def feed() -> list[str]:
+    """The branch's last commits (20), newest first."""
+    return list(subjects())
+
+
 def behind(root: Path) -> dict | None:
-    """How far an install without git is behind the branch, as `git_check.behind` says it: None when it is not or
-    cannot tell (offline). Past the feed's commits, the feed's count; one when its libraries were not synced (UNSYNCED)."""
+    """How far an install without git is behind the branch, as `git_check.behind` says it, with the subjects of the commits
+    it lacks (`changes`, newest first): None when it is not or cannot tell (offline). Past the feed's commits, the feed's
+    count; one when its libraries were not synced (UNSYNCED)."""
     if (root / UNSYNCED).exists():
-        return {"branch": BRANCH, "upstream": "github", "behind": 1, "ahead": 0}
+        return {"branch": BRANCH, "upstream": "github", "behind": 1, "ahead": 0, "changes": []}
     found = installed(root)
     if not found:
         return None
     try:
-        commits = feed()
+        commits = subjects()
     except OSError:
         return None
-    late = commits.index(found["commit"]) if found["commit"] in commits else len(commits)
-    return {"branch": BRANCH, "upstream": "github", "behind": late, "ahead": 0} if late else None
+    late = list(commits).index(found["commit"]) if found["commit"] in commits else len(commits)
+    return {"branch": BRANCH, "upstream": "github", "behind": late, "ahead": 0, "changes": [s for s in list(commits.values())[:late] if s]} if late else None
 
 
 def newer(sent: str, here: str) -> bool:

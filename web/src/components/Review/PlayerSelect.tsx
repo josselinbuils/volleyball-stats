@@ -23,7 +23,6 @@ export function PlayerSelect({
   notPlayer = false,
   unknown = false,
   autoFocus = false,
-  openOnFocus = true,
   tall = false,
   wanted = false,
   onDone,
@@ -43,8 +42,6 @@ export function PlayerSelect({
   notPlayer?: boolean;
   unknown?: boolean;
   autoFocus?: boolean;
-  /** Whether the list opens with the focus, or only once typing starts (the field focused first). */
-  openOnFocus?: boolean;
   /** A taller field, its player's picture big enough to tell them. */
   tall?: boolean;
   /** Still to answer: its field stands out. */
@@ -139,7 +136,7 @@ export function PlayerSelect({
           onFocus={(e) => {
             // Typing replaces the player shown.
             e.target.select();
-            setOpen(openOnFocus);
+            setOpen(true);
             setActive(0);
             setMoved(false);
           }}

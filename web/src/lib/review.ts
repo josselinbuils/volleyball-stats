@@ -372,12 +372,15 @@ export async function readElsewhere(): Promise<Claim | null> {
   }
 }
 
-/** How many commits the code lacks from its remote: 0 when up to date or unknown. */
-export async function readBehind(): Promise<number> {
+/** The commits the code lacks from its remote: how many (0 when up to date or unknown) and what they change, newest first. */
+export type Late = { behind: number; changes: string[] };
+
+export async function readBehind(): Promise<Late> {
   try {
-    return ((await (await fetch('/git')).json()) as { behind: number } | null)?.behind ?? 0;
+    const found = (await (await fetch('/git')).json()) as Partial<Late> | null;
+    return { behind: found?.behind ?? 0, changes: found?.changes ?? [] };
   } catch {
-    return 0;
+    return { behind: 0, changes: [] };
   }
 }
 

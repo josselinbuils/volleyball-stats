@@ -61,7 +61,7 @@ import { KeyHint } from '@/components/Review/KeyHint';
 import { Checkbox } from '@/components/ui/checkbox';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Toggle } from '@/components/ui/toggle';
-import { covered, keyName, typing } from '@/lib/keys';
+import { covered, keyName, pressable, typing } from '@/lib/keys';
 
 export const TYPES = ['serve', 'pass', 'set', 'attack', 'relance', 'block', 'dig', 'fault', 'missed'] as const;
 /** Outside the fields, a key gives the touch named over the video its action, by its French name's letter. */
@@ -69,7 +69,6 @@ export const TYPE_KEYS: Record<string, (typeof TYPES)[number]> = { s: 'serve', r
 /** Outside the fields, this key validates the rally on the video, this one adds a touch at its moment. */
 export const VALIDATE_KEY = 'v';
 export const ADD_KEY = 'n';
-export const PLAYER_KEY = 'j';
 export const REMOVE_KEYS = ['delete', 'backspace'];
 const KEY_OF = Object.fromEntries(Object.entries(TYPE_KEYS).map(([key, type]) => [type, key.toUpperCase()]));
 /** A type's name with its key, for the touch the keys act on. */
@@ -591,7 +590,7 @@ export function ReportEditor({
     }
     setAdded((all) => [...all, { frame, time, ...guess, result: ended ? 'error' : 'play', player: guess.type === 'serve' ? serverOf(guess.team, time) : undefined }]);
     guessPlayer(frame, guess.type);
-    setFresh({ key: `t${frame}` });
+    showAdded(frame);
     onPause(time);
   };
   // A serve's player: as the serves before it in the set say (`nextServer`).
@@ -642,7 +641,7 @@ export function ReportEditor({
     edit(row, { player: undefined });
   };
   // A rally started where one already starts is that one. A new one comes with its serve (unless one is there), by
-  // the last rally's winner, its player field ready to type in.
+  // the last rally's winner.
   const startHere = () => {
     const frame = freeFrame([...contacts.map((c) => c.f ?? frameOf(c.t)), ...added.map((a) => a.frame)], frameOf(timeOf()));
     const time = frame / match.fps;
@@ -653,7 +652,7 @@ export function ReportEditor({
         const team = serverAt(time);
         setAdded((all) => [...all, { frame, time, type: 'serve', team, result: 'play', player: serverOf(team, time) }]);
         guessPlayer(frame, 'serve');
-        setFresh({ key: `t${frame}` });
+        showAdded(frame);
       }
     }
     onPause(time);
@@ -705,13 +704,19 @@ export function ReportEditor({
   // The list follows the video, its touch (else its rally) centred, except while a field in it is
   // being filled or shortly after the user scrolled it.
   const { list, setEditing, rail, centre } = useFollowList(place, current, first, now);
-  // A touch just added: in view, its player field ready to type in.
-  const [fresh, setFresh] = useState<{ key: string }>();
+  // A touch brought in view: one just added, or with `focus` the one whose player is asked, its field ready to type in.
+  const [fresh, setFresh] = useState<{ key: string; focus?: boolean }>();
   useEffect(() => {
-    if (fresh !== undefined) {
-      centre(fresh.key)?.querySelector('input')?.focus({ preventScroll: true });
+    const item = fresh && centre(fresh.key);
+    if (fresh?.focus) {
+      item?.querySelector('input')?.focus({ preventScroll: true });
     }
   }, [fresh]);
+  // A touch added keeps the keys (the owner, 12 Dec): no field focused, nor the button that added it, which Enter would press again.
+  const showAdded = (frame: number) => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    setFresh({ key: `t${frame}` });
+  };
 
   const rally = shown[here];
   const fix = fixOf(here) ?? {};
@@ -944,11 +949,11 @@ export function ReportEditor({
     } else if (key === ADD_KEY && canAdd) {
       event.preventDefault();
       add();
-    } else if (key === PLAYER_KEY && named && !named.removed) {
-      // The video stops on the touch, its player field ready to type in.
+    } else if (key === 'enter' && named && !named.removed && !pressable(event.target)) {
+      // As in the questions: the video stops on the touch, its player field ready to type in, its list open.
       event.preventDefault();
       onPause(timeOf());
-      setFresh({ key: `t${named.frame}` });
+      setFresh({ key: `t${named.frame}`, focus: true });
     } else if (REMOVE_KEYS.includes(key) && named && !named.removed) {
       event.preventDefault();
       remove(named);
@@ -1370,7 +1375,6 @@ export function ReportEditor({
                                   empty={t('review.pickPlayer')}
                                   label={t('review.reportPlayer')}
                                   className="min-w-0 flex-1"
-                                  openOnFocus={false}
                                   likely={likelyFor(row)}
                                   // Done, the keys work again.
                                   onDone={() => (document.activeElement as HTMLElement | null)?.blur()}

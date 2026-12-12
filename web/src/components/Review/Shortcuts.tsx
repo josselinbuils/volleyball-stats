@@ -4,7 +4,7 @@ import { Keyboard } from 'lucide-react';
 import { VideoButton } from '@/components/VideoButton';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { NEXT_KEY } from '@/components/Review/MatchTimeline';
-import { ADD_KEY, PLAYER_KEY, TYPE_KEYS, VALIDATE_KEY } from '@/components/Review/ReportEditor';
+import { ADD_KEY, TYPE_KEYS, VALIDATE_KEY } from '@/components/Review/ReportEditor';
 
 /** A titled list of keys, its keys in the column the dialog's sections share. */
 function Section({ title, rows }: { title: string; rows: [string, string][] }) {
@@ -62,7 +62,7 @@ export function Shortcuts() {
               rows={[
                 [ADD_KEY.toUpperCase(), t('review.shortcutAdd')],
                 [VALIDATE_KEY.toUpperCase(), t('review.shortcutValidate')],
-                [PLAYER_KEY.toUpperCase(), t('review.shortcutPlayer')],
+                ['↵', t('review.shortcutPlayer')],
                 [t('review.deleteKey'), t('review.shortcutRemove')],
               ]}
             />

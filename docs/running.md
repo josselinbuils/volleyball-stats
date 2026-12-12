@@ -81,8 +81,9 @@
   "Club" (on the list and in the review's "..." menu, `club_settings.py`, `outputs/club/club.json`) edits the one club
   every page shows (name, site, logo, colours, sponsors) and its teams; saved from a review, that match's pages are rebuilt at once, the others at their next build.
 - Every `python -m volleyball_stats.X` command fetches in the background and warns when the branch is behind its remote
-  (`git_check.py`; once per command, not in the ones it starts). The review and its list say it too, with "Mettre à
-  jour" (`/app/update`).
+  (`git_check.py`; once per command, not in the ones it starts). The review and its list say it too, with what the update
+  changes (its commits' subjects without their type, 5 then "+N": git's log, or the feed's messages for an install
+  without git; the owner, 12 Dec) and "Mettre à jour" (`/app/update`).
 - A match's results come from the other machine through the review's list ("À télécharger"), the Site tab's "Tout
   récupérer" or `sync pull`
   ([hosting.md](hosting.md)); its video is copied by hand (the app's video exchange was removed, 18 Nov).
