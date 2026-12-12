@@ -213,7 +213,7 @@ export function MatchTimeline({
                     width={Math.max(3, (r.end - r.start) * scale)}
                     height={26}
                     rx={Math.min(3, ((r.end - r.start) * scale) / 2)}
-                    className={warned.has(r.key) ? 'fill-amber-400 dark:fill-amber-600' : green.has(r.key) ? 'fill-emerald-300 dark:fill-emerald-800' : 'fill-muted-foreground/25'}
+                    className={warned.has(r.key) ? 'fill-warning/70' : green.has(r.key) ? 'fill-success-fill/60' : 'fill-muted-foreground/25'}
                   />
                 </Tip>
                 {r.winner && <rect x={r.start * scale} y={36} width={Math.max(1, (r.end - r.start) * scale)} height={4} fill={teamColor(r.winner)} stroke={teamEdge(r.winner)} strokeWidth={0.75} />}
@@ -255,7 +255,7 @@ export function MatchTimeline({
               comments[r.key]
                 ? [
                     <Tip key={`c${r.key}`} label={comments[r.key]}>
-                      <path d={`M ${((r.start + r.end) / 2) * scale} 3 l 4 4 l -4 4 l -4 -4 z`} className="fill-sky-500" />
+                      <path d={`M ${((r.start + r.end) / 2) * scale} 3 l 4 4 l -4 4 l -4 -4 z`} className="fill-foreground/70" />
                     </Tip>,
                   ]
                 : [],
@@ -284,7 +284,7 @@ export function MatchTimeline({
 
 function Flag({ x, warning = false }: { x: number; warning?: boolean }) {
   return (
-    <g className={warning ? 'text-amber-500 dark:text-amber-400' : 'text-red-600 dark:text-red-500'}>
+    <g className={warning ? 'text-warning' : 'text-destructive'}>
       <line x1={x} x2={x} y1={2} y2={40} stroke="currentColor" strokeWidth={1.5} />
       <path d={`M ${x} 2 l 7 3 l -7 3 z`} fill="currentColor" />
     </g>

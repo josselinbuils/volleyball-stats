@@ -9,6 +9,7 @@ import type { ListedMatch } from '@/components/Matches';
 import { MySeason } from '@/components/Season/MySeason';
 import { loadMatch } from '@/components/Season/helpers/loadMatch';
 import { buildSeason, matchesOf, seasonTeams, type SeasonData } from '@/components/Season/helpers/season';
+import { Badge } from '@/components/ui/badge';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -40,9 +41,7 @@ function Form({ season }: { season: SeasonData }) {
                 <caption className="pb-1.5">
                   <span className="flex items-center justify-between gap-2 text-sm">
                     <span className="text-muted-foreground">{p.date && f.date(p.date)}</span>
-                    <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', result === 'win' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}>
-                      {t(`season.${result}`)}
-                    </span>
+                    <Badge variant={result === 'win' ? 'default' : 'secondary'}>{t(`season.${result}`)}</Badge>
                   </span>
                 </caption>
                 <tbody>

@@ -126,6 +126,8 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   name, jersey number and the club's other teams they play in. Everything is edited there: a team or a player added or
   removed, a name (changed in every match), a number (kept until a later match shows another), a picture (a match's or one
   uploaded, `outputs/players/`). "Voir l'équipe" on a team's bar in "Noms" opens the same beside the cards.
+  A team is a panel there (the owner, 12 Dec: a clear separation), its bar holding its colour's dot, its name, a title to
+  type in, and how many are named.
   One name in two of the club's teams is one person (name and picture shared, a number per team) unless "c'est quelqu'un
   d'autre" is ticked. A player removed keeps their name in their matches, and is back once named in another (`roster.py`).
 - The list's "Progrès" tab (`Progress/Progress.tsx`, in `app.js`: never hosted) shows every run's scores on the answers of

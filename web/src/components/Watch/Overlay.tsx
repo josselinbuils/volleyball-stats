@@ -8,6 +8,7 @@ import { useVideoTime } from '@/lib/player';
 import { TRAIL_S, ease, onScreen, outBack, shownAt, stamps, statCards, trailAt, type Card, type View } from '@/components/Watch/helpers/overlay';
 import { justScored, scoreAt } from '@/components/Watch/helpers/score';
 import { callAt } from '@/components/Watch/helpers/lineCall';
+import { cn } from '@/lib/utils';
 
 /** The trail's half width at the ball, as a share of the picture's width on the screen (the ball is about 0.008 wide), and in px at least. */
 const WIDTH = 0.003;
@@ -266,7 +267,7 @@ export function Overlay({ video, ball, paint }: { video: HTMLVideoElement; ball:
           <div ref={gauge} className="mt-[0.4cqw] h-[max(2px,0.35cqw)] bg-white/25">
             <div ref={fill} className="h-full" style={{ background: GOLD }} />
           </div>
-          <span ref={below} className={`mt-[0.4cqw] ${SMALL}`} />
+          <span ref={below} className={cn('mt-[0.4cqw]', SMALL)} />
         </div>
       </div>
     </div>
@@ -304,7 +305,7 @@ function Tower() {
     </span>
   );
   return (
-    <div data-tower className={`dark absolute ${TOWER} flex items-stretch gap-[0.2cqw] leading-none whitespace-nowrap text-white tabular-nums uppercase`}>
+    <div data-tower className={cn('dark absolute', TOWER, 'flex items-stretch gap-[0.2cqw] leading-none whitespace-nowrap text-white tabular-nums uppercase')}>
       {team(1)}
       {points(1, one)}
       {points(2, two)}

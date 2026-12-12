@@ -53,7 +53,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs:
           tabIndex={value === id ? 0 : -1}
           onClick={() => onChange(id)}
           className={cn(
-            'inline-flex h-10 shrink-0 items-center border-b-2 px-3 text-[15px] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
+            'inline-flex h-10 shrink-0 items-center border-b-2 px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
             value === id ? 'border-primary font-semibold text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
           )}
         >

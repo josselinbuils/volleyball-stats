@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Toggle } from '@/components/ui/toggle';
 import { DRILLS, SKILLS, WALL, drillsOf, type At, type Diagram, type Drill, type Skill } from '@/components/Drills/helpers/drills';
 import { beats, type Beat } from '@/components/Drills/helpers/motion';
+import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
 // A player's dot and the feeder's square, half their size, an arrowhead's length and half width, in metres.
@@ -214,13 +215,13 @@ function DrillItem({ drill, themed }: { drill: Drill; themed?: boolean }) {
   const [on, setOn] = useState(false);
   const playing = moves && (on || over);
   return (
-    <li className="flex flex-col gap-2.5 rounded-xl border bg-card p-3 shadow-xs" onPointerEnter={(e) => e.pointerType === 'mouse' && !STILL && setOver(true)} onPointerLeave={() => setOver(false)}>
+    <li className="flex flex-col gap-2.5 rounded-lg border bg-card p-3" onPointerEnter={(e) => e.pointerType === 'mouse' && !STILL && setOver(true)} onPointerLeave={() => setOver(false)}>
       <span className="flex items-start justify-between gap-2">
         <b className="font-semibold">{text('name')}</b>
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-          {themed ? null : drill.home ? <House aria-hidden className="size-3" /> : <Users aria-hidden className="size-3" />}
+        <Badge variant="secondary">
+          {themed ? null : drill.home ? <House aria-hidden /> : <Users aria-hidden />}
           {themed ? t(`drills.skills.${drill.skill}`) : drill.home ? t('drills.home') : t('drills.players', { count: drill.players })}
-        </span>
+        </Badge>
       </span>
       {drill.diagram ? (
         <div className="relative overflow-hidden rounded-md">
@@ -231,7 +232,6 @@ function DrillItem({ drill, themed }: { drill: Drill; themed?: boolean }) {
                 variant="outline"
                 size="icon"
                 aria-label={t(playing ? 'drills.stop' : 'drills.play')}
-                aria-pressed={playing}
                 onClick={() => {
                   setOn(!playing);
                   setOver(false);
@@ -370,7 +370,9 @@ export function DrillList() {
             {s && (
               <h3 className="m-0 flex items-center gap-2 text-lg font-semibold">
                 {t(`drills.skills.${s}`)}
-                <span className="rounded-full bg-muted px-2 text-xs leading-5 font-medium text-muted-foreground tabular-nums">{list.length}</span>
+                <Badge variant="secondary" className="tabular-nums">
+                  {list.length}
+                </Badge>
                 <span aria-hidden className="h-px flex-1 bg-border" />
               </h3>
             )}

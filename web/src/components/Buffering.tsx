@@ -1,6 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react';
-import { LoaderCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Spinner } from '@/components/ui/spinner';
 
 // Shown only past this wait: a quick jump shows no flash.
 const BUFFERING_MS = 300;
@@ -49,7 +49,7 @@ export function Buffering({ video, hidden = false }: { video: HTMLVideoElement |
   return (
     <div role="status" aria-label={t('videoLoading')} className="pointer-events-none absolute inset-0 grid place-items-center">
       <span className="rounded-full bg-black/60 p-2.5 text-white backdrop-blur-sm">
-        <LoaderCircle aria-hidden className="size-8 animate-spin" />
+        <Spinner className="size-8" />
       </span>
     </div>
   );

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, LoaderCircle } from 'lucide-react';
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { compared } from '@/components/Progress/helpers/comparison';
 import { ReviewTimes } from '@/components/Progress/ReviewTimes';
@@ -7,6 +7,8 @@ import { MODELS, Trainings } from '@/components/Progress/Trainings';
 import { ErrorNote } from '@/components/ErrorNote';
 import { Hint } from '@/components/Tip';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Spinner } from '@/components/ui/spinner';
+import { Card } from '@/components/ui/card';
 import { useFormat } from '@/lib/format';
 import type { Comparison, LearnRun, ReviewTime, Training } from '@/lib/review';
 import { cn } from '@/lib/utils';
@@ -73,7 +75,7 @@ export function ProgressTab({ known }: { known?: string[] }) {
   if (!found) {
     return (
       <p className="m-0 flex items-center gap-2 px-1 text-muted-foreground">
-        <LoaderCircle aria-hidden className="size-4 animate-spin" />
+        <Spinner />
         {t('progress.loading')}
       </p>
     );
@@ -92,13 +94,13 @@ export function Progress({ runs, trainings, reviews = [], known }: { runs: Learn
   const when = (run: LearnRun) => f.when(run.time.replace(' ', 'T'));
 
   const times = reviews.length > 0 && (
-    <section className="grid gap-3 rounded-lg border bg-card p-4">
-      <h2 className="m-0 flex items-center gap-2 text-base font-semibold">
+    <Card className="gap-3 px-4 py-3.5">
+      <h2 className="m-0 flex items-center gap-2 text-lg font-semibold">
         {t('progress.reviewTime')}
         <Hint label={t('progress.reviewTimeHint')} />
       </h2>
       <ReviewTimes rows={reviews} known={known} />
-    </section>
+    </Card>
   );
   if (!runs.length) {
     return (
@@ -122,13 +124,13 @@ export function Progress({ runs, trainings, reviews = [], known }: { runs: Learn
       </p>
       {comparison ? <Verdict comparison={comparison} /> : <p className="m-0 rounded-lg border bg-card px-4 py-3 text-muted-foreground">{t('progress.verdictNone')}</p>}
       {latest.length > 0 && (
-        <section className="grid gap-3 rounded-lg border bg-card p-4">
-          <h2 className="m-0 flex items-center gap-2 text-base font-semibold">
+        <Card className="gap-3 px-4 py-3.5">
+          <h2 className="m-0 flex items-center gap-2 text-lg font-semibold">
             {t('progress.trainings')}
             <Hint label={t('progress.trainingsHint')} />
           </h2>
           <Trainings rows={latest} known={known} />
-        </section>
+        </Card>
       )}
       {times}
       <details open={!comparison}>
@@ -240,14 +242,14 @@ function Verdict({ comparison }: { comparison: Comparison }) {
   );
   const label = (key: string) => t(`progress.measure.${measures.find(([k]) => k === key)![1]}`);
   const counts = [
-    { name: 'better', count: better.length, tone: better.length ? 'text-emerald-700 dark:text-emerald-400' : '' },
+    { name: 'better', count: better.length, tone: better.length ? 'text-success' : '' },
     { name: 'worse', count: worse.length, tone: worse.length ? 'text-destructive' : '' },
     { name: 'same', count: same, tone: '' },
   ];
   const score = ([right, total]: [number, number]) => `${right}/${total}`;
   return (
-    <section className="grid gap-3 rounded-lg border bg-card p-4">
-      <h2 className="m-0 text-base font-semibold">{t('progress.verdict')}</h2>
+    <Card className="gap-3 px-4 py-3.5">
+      <h2 className="m-0 text-lg font-semibold">{t('progress.verdict')}</h2>
       <div className="flex flex-wrap gap-x-6 gap-y-2">
         {counts.map(({ name, count, tone }) => (
           <div key={name} className="flex items-baseline gap-2">
@@ -260,7 +262,7 @@ function Verdict({ comparison }: { comparison: Comparison }) {
         <ul className="m-0 grid list-none gap-2 p-0">
           {[...worse, ...better].map((key) => (
             <li key={key} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-2 text-sm">
-              {worse.includes(key) ? <ArrowDown aria-hidden className="size-4 text-destructive" /> : <ArrowUp aria-hidden className="size-4 text-emerald-700 dark:text-emerald-400" />}
+              {worse.includes(key) ? <ArrowDown aria-hidden className="size-4 text-destructive" /> : <ArrowUp aria-hidden className="size-4 text-success" />}
               <span>{label(key)}</span>
               <span className="ml-auto text-muted-foreground tabular-nums">
                 {score(comparison.before[key])} → {score(comparison.after[key])}
@@ -269,7 +271,7 @@ function Verdict({ comparison }: { comparison: Comparison }) {
           ))}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -296,7 +298,7 @@ function Tile({ label, points, before, when, f }: { label: string; points: Point
           {last.score[0]}/{last.score[1]}
         </span>
         {delta !== 0 && (
-          <span className={cn('ml-auto flex items-center gap-0.5 text-sm font-medium', delta > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-destructive')}>
+          <span className={cn('ml-auto flex items-center gap-0.5 text-sm font-medium', delta > 0 ? 'text-success' : 'text-destructive')}>
             {delta > 0 ? <ArrowUp aria-hidden className="size-4" /> : <ArrowDown aria-hidden className="size-4" />}
             {t('progress.delta', { count: Math.abs(delta), sign: delta > 0 ? '+' : '−' })}
           </span>

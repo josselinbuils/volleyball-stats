@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { Button } from '@/components/ui/button';
-import { useFocusTrap } from '@/lib/focusTrap';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { match } from '@/lib/match';
 import { fingerprint, hasVideoKey, linkedKey, setVideoKey } from '@/lib/videoPassword';
 
@@ -60,7 +61,6 @@ export function askVideo(): void {
  * (`leaveForVideo` went there). `onOpenChange` is told whether it asks. */
 export function VideoChoice({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
   const { t } = useTranslation();
-  const title = useId();
   const page = match.videoPage;
   const denied = new URLSearchParams(location.search).get('video') === 'denied';
   const [open, setOpen] = useState(() => {
@@ -70,8 +70,6 @@ export function VideoChoice({ onOpenChange }: { onOpenChange: (open: boolean) =>
     return !!page && (denied || (!hasVideoKey() && sessionStorageGet(SKIPPED) !== folder()));
   });
   const [password, setPassword] = useState('');
-  const box = useRef<HTMLFormElement>(null);
-  useFocusTrap(box, !!page && open);
   const [state, setState] = useState<'idle' | 'checking' | 'wrong' | 'changed' | 'unreached' | 'failed'>(() => (denied && hasVideoKey() ? 'changed' : 'idle'));
   useEffect(() => onOpenChange(!!page && open), [onOpenChange, page, open]);
   useEffect(() => {
@@ -87,14 +85,6 @@ export function VideoChoice({ onOpenChange }: { onOpenChange: (open: boolean) =>
     window.addEventListener(ASK, ask);
     return () => window.removeEventListener(ASK, ask);
   }, [page, denied]);
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && stay();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
   const stay = () => {
     sessionStorageSet(SKIPPED, folder());
     setOpen(false);
@@ -126,36 +116,32 @@ export function VideoChoice({ onOpenChange }: { onOpenChange: (open: boolean) =>
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby={title} className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4">
-      <form ref={box} onSubmit={(e) => void enter(e)} className="grid w-full max-w-sm gap-4 rounded-xl border bg-card p-5 text-card-foreground shadow-xl">
-        <h2 id={title} className="m-0 text-lg font-semibold">
-          {t('videoChoice.title')}
-        </h2>
-        <p className="m-0 text-sm text-muted-foreground">{t('videoChoice.text')}</p>
-        <label className="grid gap-1 text-sm font-medium">
-          {t('videoChoice.password')}
-          <input
-            type="password"
-            autoComplete="current-password"
-            autoFocus
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="h-9 rounded-md border border-input bg-transparent px-2.5 text-base font-normal shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-          />
-        </label>
-        {(state === 'wrong' || state === 'changed' || state === 'unreached') && <ErrorNote text={t(`videoChoice.${state}`)} className="text-sm" />}
-        {state === 'failed' && <ErrorNote className="text-sm" />}
-        <div className="grid gap-2">
-          <Button type="submit" busy={state === 'checking'} disabled={!password}>
-            <Lock aria-hidden />
-            {t('videoChoice.video')}
-          </Button>
-          <Button type="button" variant="outline" className="bg-card" onClick={stay}>
-            {t('videoChoice.without')}
-          </Button>
-        </div>
-      </form>
-    </div>
+    // Escape stays without the video; a click beside the dialog does nothing.
+    <Dialog open onOpenChange={(next) => !next && stay()}>
+      <DialogContent showCloseButton={false} className="sm:max-w-sm" onInteractOutside={(event) => event.preventDefault()}>
+        <form onSubmit={(e) => void enter(e)} className="grid gap-4">
+          <DialogHeader>
+            <DialogTitle>{t('videoChoice.title')}</DialogTitle>
+            <DialogDescription>{t('videoChoice.text')}</DialogDescription>
+          </DialogHeader>
+          <label className="grid gap-1 text-sm font-medium">
+            {t('videoChoice.password')}
+            <Input type="password" autoComplete="current-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
+          </label>
+          {(state === 'wrong' || state === 'changed' || state === 'unreached') && <ErrorNote text={t(`videoChoice.${state}`)} className="text-sm" />}
+          {state === 'failed' && <ErrorNote className="text-sm" />}
+          <div className="grid gap-2">
+            <Button type="submit" busy={state === 'checking'} disabled={!password}>
+              <Lock aria-hidden />
+              {t('videoChoice.video')}
+            </Button>
+            <Button type="button" variant="outline" onClick={stay}>
+              {t('videoChoice.without')}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 

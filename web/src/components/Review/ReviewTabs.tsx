@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Tabs } from '@/components/Tabs';
+import { Badge } from '@/components/ui/badge';
 
 type Tab = 'questions' | 'names' | 'match' | 'rules';
 
@@ -40,7 +41,11 @@ export function ReviewTabs({
           <>
             {label}
             {done && <Check aria-hidden className="size-4 text-muted-foreground" />}
-            {left !== undefined && <span className="rounded-full bg-muted px-1.5 text-xs font-medium text-foreground tabular-nums">{left}</span>}
+            {left !== undefined && (
+              <Badge variant="secondary" className="px-1.5 tabular-nums">
+                {left}
+              </Badge>
+            )}
           </>
         ),
       }))}

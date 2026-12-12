@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { LoaderCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Spinner } from '@/components/ui/spinner';
 import { call } from '@/lib/app';
 import { onAppServer } from '@/lib/appServer';
 import { cn } from '@/lib/utils';
@@ -54,7 +54,7 @@ export function LogDialog({ onClose }: { onClose: () => void }) {
           <ErrorNote text={t('error.noAnswer')} />
         ) : text === null ? (
           <p role="status" className="flex items-center gap-2 text-muted-foreground">
-            <LoaderCircle aria-hidden className="size-4 animate-spin" />
+            <Spinner />
             {t('error.logLoading')}
           </p>
         ) : (

@@ -7,9 +7,7 @@ import type { Named } from '@/lib/review';
 import { useFormat } from '@/lib/format';
 import { OptionList, useFieldPlace } from '@/components/Review/OptionList';
 import { jerseyOf, matching, pictureOf, playerOptions, type NameOf } from '@/components/Review/helpers/players';
-
-const FIELD =
-  'size-full min-w-0 rounded-md border border-input bg-transparent px-1.5 shadow-xs outline-none dark:bg-input/30 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
+import { Input } from '@/components/ui/input';
 
 /** A field picking one of both teams' players as `playerOptions` gives them, by name (`nameOf`)
  * when they have one or jersey number, or "not a player" if `notPlayer` and "I don't know" if `unknown`: a list under it shows the players its text
@@ -124,11 +122,11 @@ export function PlayerSelect({
 
   return (
     <>
-      <span className={cn('relative block text-[13px]', tall ? 'h-12' : 'h-8', className)}>
+      <span className={cn('relative block', tall ? 'h-12' : 'h-8', className)}>
         {picture && (
           <img src={picture} alt="" className={cn('pointer-events-none absolute top-1/2 left-1 -translate-y-1/2 rounded-sm bg-muted object-cover object-top', tall ? 'h-10 w-7.5' : 'size-6')} />
         )}
-        <input
+        <Input
           ref={field}
           role="combobox"
           aria-expanded={open}
@@ -192,7 +190,7 @@ export function PlayerSelect({
               setText(current);
             }
           }}
-          className={cn(FIELD, wanted && 'border-warning bg-warning/15 dark:bg-warning/15', picture && (tall ? 'pl-10' : 'pl-8'))}
+          className={cn('h-full px-1.5', wanted && 'border-warning bg-warning/15 dark:bg-warning/15', picture && (tall ? 'pl-10' : 'pl-8'))}
         />
       </span>
       {open && place && found.length > 0 && <OptionList id={list} label={label} place={place} options={found} active={active} onPick={pick} onActive={setActive} />}

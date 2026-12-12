@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Download, FolderDown, LoaderCircle, Square, SquareCheck } from 'lucide-react';
+import { Download, FolderDown, Square, SquareCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { JobLine, type Told } from '@/components/JobLine';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Spinner } from '@/components/ui/spinner';
+import { Checkbox } from '@/components/ui/checkbox';
 import { call } from '@/lib/app';
 import { explain, type Explained } from '@/lib/errors';
 import { useFormat } from '@/lib/format';
@@ -73,7 +75,7 @@ export function ExportSite() {
       />
     ) : (
       <p role="status" className="flex items-center gap-2 text-muted-foreground">
-        <LoaderCircle aria-hidden className="size-4 animate-spin" />
+        <Spinner />
         {t('export.loading')}
       </p>
     );
@@ -111,7 +113,7 @@ export function ExportSite() {
             return (
               <li key={m.path}>
                 <label className="flex min-w-0 items-center gap-3 px-3 py-2">
-                  <input type="checkbox" checked={chosen.has(m.path)} disabled={running} onChange={(e) => toggle(m.path, e.target.checked)} />
+                  <Checkbox checked={chosen.has(m.path)} disabled={running} onCheckedChange={(checked) => toggle(m.path, checked === true)} />
                   <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3">
                     <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{m.title ?? (names ? t('matchTitle', { one: names[0], two: names[1] }) : m.name)}</span>
                     {m.date && <span className="whitespace-nowrap text-muted-foreground">{f.date(m.date)}</span>}

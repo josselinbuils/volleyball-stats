@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Check, CircleAlert, LoaderCircle } from 'lucide-react';
+import { Check, CircleAlert } from 'lucide-react';
 import { ErrorNote } from '@/components/ErrorNote';
 import { JobProgress, useDuration } from '@/components/JobProgress';
+import { Spinner } from '@/components/ui/spinner';
 import { explain } from '@/lib/errors';
 import { isHere, taskHref, useShownTasks, useTasks, type Task } from '@/lib/tasks';
 import { cn } from '@/lib/utils';
@@ -48,7 +49,7 @@ function usePercent() {
 /** A ring filled by the share done, else turning. */
 function Ring({ fraction }: { fraction: number | null | undefined }) {
   if (fraction == null) {
-    return <LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin" />;
+    return <Spinner className="shrink-0" />;
   }
   const r = 6;
   const around = 2 * Math.PI * r;
@@ -177,7 +178,7 @@ export function Tasks() {
     </>
   ) : running.length ? (
     <>
-      <LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin" />
+      <Spinner className="shrink-0" />
       <span className="truncate">{t('tasks.count', { count: running.length })}</span>
     </>
   ) : (

@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { CircleCheck, Download, Expand, LoaderCircle, RotateCcw, Square, TriangleAlert } from 'lucide-react';
+import { CircleCheck, Download, Expand, RotateCcw, Square, TriangleAlert } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { JobProgress } from '@/components/JobProgress';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Spinner } from '@/components/ui/spinner';
+import { RecordingChoice } from '@/components/Setup/RecordingChoice';
 import { useRunning } from '@/hooks/useRunning';
 import { call } from '@/lib/app';
 import { explain, type Explained } from '@/lib/errors';
-import { clock, useFormat } from '@/lib/format';
 import { SourcePicker, type Found } from './SourcePicker';
 import { importError, type Camera, type LensState } from './helpers/setup';
 
@@ -21,7 +22,6 @@ export function cameraName(t: TFunction, camera: Camera): string {
 /** The camera's lens calibrated from a video of the board: the cameras known, the board, the video, its job and how it went. */
 export function CalibrateDialog({ onClose }: { onClose: () => void }) {
   const { t, i18n } = useTranslation();
-  const f = useFormat();
   const percent = (x: number) => new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 0 }).format(x);
   const pixels = (x: number) => x.toLocaleString(i18n.language, { maximumFractionDigits: 1 });
   const [state, setState] = useState<LensState | 'failed' | null>(null);
@@ -96,7 +96,7 @@ export function CalibrateDialog({ onClose }: { onClose: () => void }) {
           <ErrorNote text={t('error.noAnswer')} />
         ) : !state ? (
           <p role="status" className="flex items-center gap-2 text-muted-foreground">
-            <LoaderCircle aria-hidden className="size-4 animate-spin" />
+            <Spinner />
             {t('app.lens.loading')}
           </p>
         ) : (
@@ -141,19 +141,7 @@ export function CalibrateDialog({ onClose }: { onClose: () => void }) {
                 </div>
               </li>
             </ol>
-            {found && found.recordings.length > 1 && (
-              <fieldset className="grid gap-1.5">
-                <legend className="mb-1.5 font-medium">{t('app.import.recording')}</legend>
-                {found.recordings.map((r, k) => (
-                  <label key={k} className="flex items-center gap-2">
-                    <input type="radio" name="lens-recording" checked={recording === k} onChange={() => setRecording(k)} />
-                    <span className="tabular-nums">
-                      {r.start ? f.when(r.start) : t('app.import.recordingN', { n: k + 1 })} · {clock(r.duration)}
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
-            )}
+            {found && found.recordings.length > 1 && <RecordingChoice recordings={found.recordings} value={recording} onChange={setRecording} />}
             <Button busy={doing === 'calibrate'} disabled={!found || !!doing} onClick={() => void start()}>
               {t('app.lens.start')}
             </Button>

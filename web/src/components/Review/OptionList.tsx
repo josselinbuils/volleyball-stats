@@ -65,7 +65,7 @@ export function OptionList({
       aria-label={label}
       // Down to the screen's bottom edge, a few rows at least.
       style={{ left: place.left, top: place.bottom + 4, minWidth: place.width, maxHeight: Math.max(160, Math.min(448, window.innerHeight - place.bottom - 12)) }}
-      className="fixed z-50 m-0 w-max max-w-[90vw] list-none overflow-auto rounded-md border bg-popover p-1 text-[13px] text-popover-foreground shadow-md"
+      className="fixed z-50 m-0 w-max max-w-[90vw] list-none overflow-auto rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-md"
     >
       {options.map((o, k) => (
         <li

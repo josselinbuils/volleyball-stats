@@ -3,7 +3,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
 
 /** A chip's look, also for a lone toggle beside chips. */
-export const CHIP = 'h-9 rounded-full bg-card px-4 text-[15px] max-sm:h-8 max-sm:px-3 max-sm:text-sm data-[state=on]:bg-primary data-[state=on]:text-primary-foreground';
+export const CHIP = 'h-9 rounded-full bg-card px-4 max-sm:h-8 max-sm:px-3 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground';
 
 /** A filter's choices as round chips, one picked: `value`'s, never none (a tap on the picked one keeps it); `small`, a size
  * smaller. */

@@ -65,7 +65,7 @@ export function MyMatch() {
         {picked ? (
           <Player key={picked} player={picked} />
         ) : (
-          <Button variant="outline" size="lg" aria-haspopup="dialog" onClick={() => askMe(true)} className="bg-card text-[15px] sm:justify-self-start">
+          <Button variant="outline" size="lg" aria-haspopup="dialog" onClick={() => askMe(true)} className="bg-card sm:justify-self-start">
             <UserRound aria-hidden />
             {t('me.ask')}
           </Button>
@@ -275,7 +275,7 @@ function Lead({ stat, picked, title }: { stat: Stat; picked: Contact[]; title: (
       <button
         type="button"
         onClick={() => play(name, contactClips(picked, match.duration, allContacts))}
-        className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium whitespace-nowrap text-emerald-900 outline-none hover:bg-emerald-200 focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-emerald-950 dark:text-emerald-200 dark:hover:bg-emerald-900"
+        className="inline-flex items-center gap-1 rounded-full bg-success-fill/20 hover:bg-success-fill/35 px-2.5 py-1 text-xs font-medium whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <Trophy aria-hidden className="size-3" />
         {`${t(`stats.names.${stat}`)} · ${picked.length}`}

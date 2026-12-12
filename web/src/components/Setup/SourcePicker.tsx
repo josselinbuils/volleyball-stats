@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { FileVideo, Folder, FolderOpen, HardDrive, LoaderCircle, Search } from 'lucide-react';
+import { FileVideo, Folder, FolderOpen, HardDrive, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
-import { INPUT, call } from '@/lib/app';
+import { Spinner } from '@/components/ui/spinner';
+import { Input } from '@/components/ui/input';
+import { call } from '@/lib/app';
 import type { Recording, Source } from './helpers/setup';
 
 /** What a source read gives: its path (several for videos picked together) and its recordings. */
@@ -78,7 +79,7 @@ export function SourcePicker({ onStart, onFound, onError }: { onStart: () => voi
     <div className="grid gap-2 sm:grid-cols-2">
       {!sources && (
         <p role="status" className="flex items-center gap-2 text-muted-foreground">
-          <LoaderCircle aria-hidden className="size-4 animate-spin" />
+          <Spinner />
           {t('app.import.finding')}
         </p>
       )}
@@ -112,7 +113,7 @@ export function SourcePicker({ onStart, onFound, onError }: { onStart: () => voi
           }
         }}
       >
-        <input aria-label={t('app.import.path')} placeholder={t('app.import.path')} value={path} onChange={(e) => setPath(e.target.value)} className={cn(INPUT, 'w-0 min-w-0 flex-1 text-sm')} />
+        <Input aria-label={t('app.import.path')} placeholder={t('app.import.path')} value={path} onChange={(e) => setPath(e.target.value)} className="w-0 flex-1" />
         <Button type="submit" variant="outline" busy={scanning === 'typed'} disabled={!path.trim() || !!scanning}>
           <Search aria-hidden />
           {t('app.import.look')}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Flag, LoaderCircle } from 'lucide-react';
+import { Flag } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { JobProgress } from '@/components/JobProgress';
@@ -12,6 +12,8 @@ import { seasonTeams } from '@/components/Season/helpers/season';
 import { Setup } from '@/components/Setup/Setup';
 import { Teams } from '@/components/Teams/Teams';
 import { SiteTab } from '@/components/SiteTab';
+import { Spinner } from '@/components/ui/spinner';
+import { Badge } from '@/components/ui/badge';
 import { openMatch, pullMatch } from '@/lib/openMatch';
 import { withRemote } from '@/lib/remoteMatches';
 import { useReports } from '@/lib/reports';
@@ -95,10 +97,10 @@ export function AppMatches({ matches: here, club, first }: MatchList) {
                 dim: !m.ready || (opening !== null && !busy),
                 onOpen: () => open(m.path, m.remote),
                 status: busy && (
-                  <span role="status" className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">
-                    <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
+                  <Badge role="status" variant="secondary" className="ml-auto">
+                    <Spinner />
                     {t(m.remote ? 'matches.pulling' : 'matches.opening')}
-                  </span>
+                  </Badge>
                 ),
                 notes: [
                   m.checked != null && m.rallies > 0 && t('matches.checkedN', { count: m.checked }),

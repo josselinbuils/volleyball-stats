@@ -129,7 +129,7 @@ export function PlayersTable() {
           ))}
         </ToggleGroup>
         <StatsTable first={t('players.player')} rows={rows} columns={COLUMNS.filter((c) => inView(c.of))} insights={withPlayers && inView('insights')} time={!phone || shown === 'touches'} />
-        <p className="text-[13px] text-muted-foreground">{`${t('stats.noteTitles')} ${t('stats.noteVideo')}`}</p>
+        <p className="text-sm text-muted-foreground">{`${t('stats.noteTitles')} ${t('stats.noteVideo')}`}</p>
       </CardContent>
     </Card>
   );

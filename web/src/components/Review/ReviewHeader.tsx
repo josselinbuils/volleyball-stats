@@ -14,7 +14,6 @@ import {
   FolderDown,
   ExternalLink,
   History,
-  LoaderCircle,
   RefreshCw,
   Shield,
   Sparkles,
@@ -40,6 +39,7 @@ import { explain } from '@/lib/errors';
 import type { Due } from '@/components/Update';
 import { BackLink } from '@/components/BackLink';
 import { Settings } from '@/components/Settings';
+import { Spinner } from '@/components/ui/spinner';
 
 /** The requests that make the server run steps, with a progress bar. */
 export const ACTIONS = ['undo', 'apply', 'sets', 'host', 'hostAll', 'reports', 'films', 'film', 'highlights'] as const;
@@ -140,7 +140,7 @@ function MatchSwitch({ title, disabled, mayLeave, onFailed }: { title: string; d
       <DropdownMenuContent align="start">
         {matches === null && (
           <DropdownMenuItem disabled>
-            <LoaderCircle aria-hidden className="animate-spin" />
+            <Spinner />
             {t('review.matchesLoading')}
           </DropdownMenuItem>
         )}
@@ -411,7 +411,7 @@ export function ReviewHeader({
             <Tip
               label={
                 pending.items.length > 0 && busy !== 'apply' ? (
-                  <ul className="list-disc space-y-0.5 pl-4">
+                  <ul className="grid list-disc gap-0.5 pl-4">
                     {pending.items.map(([about, count]) => (
                       <li key={about}>{t(`review.toApply.${about}`, { count: count ?? 0 })}</li>
                     ))}

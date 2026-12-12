@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/Tip';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Spinner } from '@/components/ui/spinner';
 import { match } from '@/lib/match';
 import { FIGURES, HAIRS, SKINS, type HairColour, type Look } from '@/lib/looks';
 import { post, type Named } from '@/lib/review';
-import { cn } from '@/lib/utils';
 
 /** The player's 3D figure, a man's or a woman's, and their hair colour over the one guessed, or bald: each saved at once by their
  * name (their next matches take it too), the page's figure following. */
@@ -36,43 +36,34 @@ export function LookChoice({ player, onError }: { player: Named; onError: (throw
     <div className="flex flex-wrap gap-x-4 gap-y-2">
       <div className="grid gap-1 text-sm font-medium">
         {t('review.figure')}
-        <div className="flex gap-1.5">
+        <ToggleGroup type="single" variant="outline" size="sm" spacing={1.5} aria-label={t('review.figure')} value={look.figure} disabled={!!saving} onValueChange={(f) => f && void pick('figure', f)}>
           {FIGURES.map((f) => (
-            <Button
-              key={f}
-              variant={look.figure === f ? 'default' : 'outline'}
-              size="sm"
-              className={look.figure === f ? undefined : 'bg-card'}
-              aria-pressed={look.figure === f}
-              disabled={!!saving}
-              busy={saving === f}
-              onClick={() => look.figure !== f && void pick('figure', f)}
-            >
+            <ToggleGroupItem key={f} value={f} className="bg-card data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
+              {saving === f && <Spinner />}
               {t(`review.figures.${f}`)}
-            </Button>
+            </ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
       </div>
       <div className="grid gap-1 text-sm font-medium">
         {t('review.hair')}
-        <div className="flex gap-1.5">
+        <ToggleGroup type="single" variant="outline" size="sm" spacing={1.5} aria-label={t('review.hair')} value={look.hair} disabled={!!saving} onValueChange={(h) => h && void pick('hair', h)}>
           {[...(Object.keys(HAIRS) as HairColour[]), 'bald' as const].map((h) => (
             <Tip key={h} label={t(`review.hairs.${h}`)}>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                className={cn('bg-card', look.hair === h && 'border-primary ring-2 ring-primary/50')}
+              <ToggleGroupItem
+                value={h}
                 aria-label={t(`review.hairs.${h}`)}
-                aria-pressed={look.hair === h}
-                disabled={!!saving}
-                busy={saving === h}
-                onClick={() => look.hair !== h && void pick('hair', h)}
+                className="bg-card px-0 data-[state=on]:border-primary data-[state=on]:bg-card data-[state=on]:ring-2 data-[state=on]:ring-primary/50"
               >
-                <span aria-hidden className="size-4 rounded-full border border-black/10" style={{ background: h === 'bald' ? SKINS[(person.look?.skin ?? 2) - 1] : HAIRS[h] }} />
-              </Button>
+                {saving === h ? (
+                  <Spinner />
+                ) : (
+                  <span aria-hidden className="size-4 rounded-full border border-black/10" style={{ background: h === 'bald' ? SKINS[(person.look?.skin ?? 2) - 1] : HAIRS[h] }} />
+                )}
+              </ToggleGroupItem>
             </Tip>
           ))}
-        </div>
+        </ToggleGroup>
       </div>
     </div>
   );

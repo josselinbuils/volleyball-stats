@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
-import { CircleCheck, LoaderCircle, RotateCcw, Square, TriangleAlert, Video } from 'lucide-react';
+import { CircleCheck, RotateCcw, Square, TriangleAlert, Video } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { JobProgress } from '@/components/JobProgress';
 import { Zoomable } from '@/components/Zoomable';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Spinner } from '@/components/ui/spinner';
+import { RecordingChoice } from '@/components/Setup/RecordingChoice';
+import { cn } from '@/lib/utils';
 import { useRunning } from '@/hooks/useRunning';
 import { call } from '@/lib/app';
 import { explain, type Explained } from '@/lib/errors';
-import { clock, useFormat } from '@/lib/format';
 import { CourtPlacer, type Clicks } from './CourtDialog';
 import { useGyms } from './Gyms';
 import { SourcePicker, type Found } from './SourcePicker';
@@ -40,7 +42,6 @@ export function FramingVerdict({ framing }: { framing: Framing }) {
  * time, then stored for the matches) and drawn, with what to change. `onGuide` opens the recording guide. */
 export function FramingDialog({ onClose, onGuide }: { onClose: () => void; onGuide: () => void }) {
   const { t, i18n } = useTranslation();
-  const f = useFormat();
   const metres = (x: number) => x.toLocaleString(i18n.language, { maximumFractionDigits: 1 });
   const [gyms] = useGyms();
   const [state, setState] = useState<PlacementState | 'failed' | null>(null);
@@ -105,7 +106,7 @@ export function FramingDialog({ onClose, onGuide }: { onClose: () => void; onGui
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
-        className={`max-h-[calc(100dvh-2rem)] overflow-y-auto ${placing ? 'sm:max-w-5xl' : 'sm:max-w-2xl'}`}
+        className={cn('max-h-[calc(100dvh-2rem)] overflow-y-auto', placing ? 'sm:max-w-5xl' : 'sm:max-w-2xl')}
         // A click beside it keeps what was typed or clicked: it closes by its cross or Escape.
         onInteractOutside={(event) => event.preventDefault()}
       >
@@ -116,7 +117,7 @@ export function FramingDialog({ onClose, onGuide }: { onClose: () => void; onGui
         {state === 'failed' && <ErrorNote text={t('error.noAnswer')} />}
         {!state && (
           <p role="status" className="flex items-center gap-2 text-muted-foreground">
-            <LoaderCircle aria-hidden className="size-4 animate-spin" />
+            <Spinner />
             {t('app.framing.loading')}
           </p>
         )}
@@ -127,19 +128,7 @@ export function FramingDialog({ onClose, onGuide }: { onClose: () => void; onGui
               {t('app.guide.open')}
             </Button>
             <SourcePicker onStart={() => (setError(null), setFound(null))} onFound={(r) => (setFound(r), setRecording(r.recordings.length - 1))} onError={refuse} />
-            {found && found.recordings.length > 1 && (
-              <fieldset className="grid gap-1.5">
-                <legend className="mb-1.5 font-medium">{t('app.import.recording')}</legend>
-                {found.recordings.map((r, k) => (
-                  <label key={k} className="flex items-center gap-2">
-                    <input type="radio" name="framing-recording" checked={recording === k} onChange={() => setRecording(k)} />
-                    <span className="tabular-nums">
-                      {r.start ? f.when(r.start) : t('app.import.recordingN', { n: k + 1 })} · {clock(r.duration)}
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
-            )}
+            {found && found.recordings.length > 1 && <RecordingChoice recordings={found.recordings} value={recording} onChange={setRecording} />}
             <Button busy={doing === 'test'} disabled={!found || !!doing} onClick={() => void start()}>
               {t('app.framing.start')}
             </Button>

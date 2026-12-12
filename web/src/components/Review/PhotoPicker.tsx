@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react';
-import { ImageIcon, LoaderCircle } from 'lucide-react';
+import { ImageIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/Tip';
+import { Spinner } from '@/components/ui/spinner';
 import { match } from '@/lib/match';
 import { post, review, type Named } from '@/lib/review';
 
@@ -65,7 +66,7 @@ export function PhotoPicker({
           <Tip label={t('review.photoUpdating')}>
             <div className="relative grid h-32 w-24 place-items-center sm:row-span-2 overflow-hidden rounded-md bg-muted" role="img" aria-label={t('review.photoUpdating')}>
               {current && <img src={current} alt="" className="absolute inset-0 size-full object-cover object-top opacity-40" />}
-              <LoaderCircle aria-hidden className="relative size-5 animate-spin text-foreground" />
+              <Spinner className="relative size-5 text-foreground" />
             </div>
           </Tip>
         ) : (

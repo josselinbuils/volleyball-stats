@@ -6,12 +6,12 @@ export function LateCauses({ changes }: { changes: PageChange[] | null | undefin
   const { t } = useTranslation();
   const causes = changesLines(changes, t);
   return causes ? (
-    <ul className="list-disc space-y-0.5 pl-4">
+    <ul className="grid list-disc gap-0.5 pl-4">
       {causes.map((cause) => (
         <li key={cause.text}>
           {cause.text}
           {cause.details && (
-            <ul className="list-disc space-y-0.5 pl-4">
+            <ul className="grid list-disc gap-0.5 pl-4">
               {cause.details.map((detail) => (
                 <li key={detail}>{detail}</li>
               ))}

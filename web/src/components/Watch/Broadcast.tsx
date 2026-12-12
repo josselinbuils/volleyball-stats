@@ -62,7 +62,7 @@ export function BroadcastControls() {
         <Play aria-hidden />
         {t('broadcast.watch')}
       </Button>
-      <p className="m-0 text-[13px] text-muted-foreground">
+      <p className="m-0 text-sm text-muted-foreground">
         {t('broadcast.caption')}
         {match.voice && ` ${t('broadcast.voiceCredit')}`}
       </p>

@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { CloudUpload, LoaderCircle, Lock } from 'lucide-react';
+import { CloudUpload, Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { PasswordField } from '@/components/PasswordField';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Spinner } from '@/components/ui/spinner';
 import { call } from '@/lib/app';
 import { explain, type Explained } from '@/lib/errors';
 import { VIDEO_MIN } from '@/lib/videoPassword';
@@ -45,7 +46,7 @@ export function HostChoice({ onChoose, onCancel }: { onChoose: (body: HostBody) 
         <form onSubmit={submit} className="grid gap-4">
           {chosen === null && !error && (
             <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-              <LoaderCircle aria-hidden className="size-4 animate-spin" />
+              <Spinner />
               {t('passwords.loading')}
             </p>
           )}

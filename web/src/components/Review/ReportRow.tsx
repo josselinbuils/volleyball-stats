@@ -22,12 +22,7 @@ export function ReportRow({ question, saving, onPlay, onHandled, onWrong }: { qu
   // The review's own checks in orange, as the editor's warnings, said once; a viewer's report in the page's colour.
   const auto = autoReport(question);
   return (
-    <li
-      className={cn(
-        'grid grid-cols-[minmax(0,1fr)] gap-1.5 rounded-md border border-l-4 p-1.5 text-sm',
-        auto ? 'border-amber-300 border-l-amber-500 bg-amber-100 dark:border-amber-800 dark:bg-amber-950' : 'border-primary bg-primary/5',
-      )}
-    >
+    <li className={cn('grid grid-cols-[minmax(0,1fr)] gap-1.5 rounded-md border border-l-4 p-1.5 text-sm', auto ? 'border-warning/50 border-l-warning bg-warning/15' : 'border-primary bg-primary/5')}>
       <div className="flex items-center gap-1.5">
         <Tip label={t('review.reportGo')}>
           <button
@@ -36,7 +31,7 @@ export function ReportRow({ question, saving, onPlay, onHandled, onWrong }: { qu
             onClick={() => onPlay(at)}
             className="flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 tabular-nums outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            <Flag aria-hidden className={cn('size-3.5', auto ? 'text-amber-600 dark:text-amber-400' : 'text-primary')} />
+            <Flag aria-hidden className={cn('size-3.5', auto ? 'text-warning' : 'text-primary')} />
             {clock(at)}
           </button>
         </Tip>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type PointerEvent } from 'react';
-import { Check, EyeOff, LoaderCircle, Maximize, Minimize, RotateCcw, Undo2 } from 'lucide-react';
+import { Check, EyeOff, Maximize, Minimize, RotateCcw, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { Tip } from '@/components/Tip';
@@ -7,8 +7,10 @@ import { Button } from '@/components/ui/button';
 import { useFullscreen } from '@/hooks/useFullscreen';
 import { useRunning } from '@/hooks/useRunning';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Spinner } from '@/components/ui/spinner';
+import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { INPUT, call } from '@/lib/app';
+import { call } from '@/lib/app';
 import { explain, type Explained } from '@/lib/errors';
 import { GymList, gymLabel, useGyms, type Gym } from './Gyms';
 import { COURT_LINES, LANDMARKS, MIN_CLICKS, imageUrl, nextLandmark } from './helpers/setup';
@@ -77,7 +79,7 @@ export function CourtDialog({ match, onClose }: { match: string; onClose: (place
         {startError && <ErrorNote {...startError} />}
         {start === undefined ? (
           <p role="status" className="flex items-center gap-2 text-muted-foreground">
-            <LoaderCircle aria-hidden className="size-4 animate-spin" />
+            <Spinner />
             {t('app.court.loading')}
           </p>
         ) : (
@@ -285,7 +287,7 @@ export function CourtPlacer({ src, gyms, start, onFit }: { src: string; gyms: Gy
         <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
           <label className="grid min-w-0 flex-1 gap-1 font-medium">
             {t('app.court.name')}
-            <input required list="gyms" value={name} onChange={(e) => setName(e.target.value)} className={cn(INPUT, 'min-w-0')} />
+            <Input required list="gyms" value={name} onChange={(e) => setName(e.target.value)} />
             <datalist id="gyms">
               {/* The gyms already stored: the same name adds this view to that gym's others. */}
               {(gyms ?? []).map((gym) => (

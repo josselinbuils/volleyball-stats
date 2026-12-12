@@ -134,7 +134,7 @@ function SectionLinks() {
           aria-current={id === current ? 'location' : undefined}
           onClick={(e) => go(e, id)}
           className={cn(
-            'inline-flex h-9 shrink-0 items-center rounded-md px-3 text-[15px] whitespace-nowrap text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 sm:first:ml-auto',
+            'inline-flex h-9 shrink-0 items-center rounded-md px-3 text-sm whitespace-nowrap text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 sm:first:ml-auto',
             'aria-[current]:bg-muted aria-[current]:font-semibold aria-[current]:text-foreground',
           )}
         >

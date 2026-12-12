@@ -15,11 +15,12 @@ import { keptPlace, liveReports, openingTime, pageSpans, REPORT_LEAD_S, type Spa
 import { ClipVideo } from '@/components/Review/ClipVideo';
 import { MatchTimeline } from '@/components/Review/MatchTimeline';
 import { PlayerSelect } from '@/components/Review/PlayerSelect';
-import { RESULTS, ReportEditor, SELECT, TYPES, VALIDATE_KEY, typeLabel, type Caption } from '@/components/Review/ReportEditor';
+import { RESULTS, ReportEditor, TYPES, VALIDATE_KEY, typeLabel, type Caption } from '@/components/Review/ReportEditor';
 import { KeyHint } from '@/components/Review/KeyHint';
 import { NONE_HELD, type Held } from '@/components/Review/helpers/kept';
 import { Shortcuts } from '@/components/Review/Shortcuts';
 import { slowStarts } from '@/components/Review/helpers/scrub';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 
 /** The whole match to correct: its video, the bar of its rallies, touches and the viewers' reports
  * under it, the touches around where it stands beside it, each rally's reports left to handle under
@@ -190,8 +191,8 @@ export function MatchTab({
                   // The touch's action and result, as in its card, above its player.
                   <div className="grid gap-1.5 p-1.5">
                     <div className="flex gap-1.5">
-                      <select
-                        className={SELECT}
+                      <NativeSelect
+                        className="min-w-0 flex-1"
                         aria-label={t('review.reportType')}
                         value={caption.type}
                         // The action clicked: its list opens.
@@ -199,24 +200,24 @@ export function MatchTab({
                         onChange={(e) => (caption.setType?.(e.target.value), e.currentTarget.blur())}
                       >
                         {TYPES.map((type) => (
-                          <option key={type} value={type}>
+                          <NativeSelectOption key={type} value={type}>
                             {typeLabel(t, type)}
-                          </option>
+                          </NativeSelectOption>
                         ))}
-                      </select>
-                      <select
-                        className={SELECT}
+                      </NativeSelect>
+                      <NativeSelect
+                        className="min-w-0 flex-1"
                         aria-label={t('review.reportResult')}
                         value={caption.result}
                         disabled={noBall(caption)}
                         onChange={(e) => (caption.setResult?.(e.target.value), e.currentTarget.blur())}
                       >
                         {RESULTS.map((result) => (
-                          <option key={result} value={result}>
+                          <NativeSelectOption key={result} value={result}>
                             {t(`results.${result}`)}
-                          </option>
+                          </NativeSelectOption>
                         ))}
-                      </select>
+                      </NativeSelect>
                     </div>
                     <PlayerSelect
                       players={players}

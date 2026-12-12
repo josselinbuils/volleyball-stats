@@ -126,7 +126,7 @@ function Levels({ best, onPick }: { best: Best; onPick: (level: Level) => void }
               <button
                 type="button"
                 onClick={() => onPick(level)}
-                className="group grid h-full w-full content-start gap-2 rounded-2xl border max-sm:p-3 bg-[linear-gradient(155deg,color-mix(in_srgb,var(--theme)_18%,var(--card)),var(--card)_65%)] p-4 text-left shadow-[0_4px_0_color-mix(in_srgb,var(--theme)_30%,var(--border))] transition-[transform,box-shadow] outline-none hover:-translate-y-0.5 focus-visible:ring-3 focus-visible:ring-ring/50 active:translate-y-[3px] active:shadow-[0_1px_0_color-mix(in_srgb,var(--theme)_30%,var(--border))]"
+                className="group grid size-full content-start gap-2 rounded-2xl border max-sm:p-3 bg-[linear-gradient(155deg,color-mix(in_srgb,var(--theme)_18%,var(--card)),var(--card)_65%)] p-4 text-left shadow-[0_4px_0_color-mix(in_srgb,var(--theme)_30%,var(--border))] transition-[transform,box-shadow] outline-none hover:-translate-y-0.5 focus-visible:ring-3 focus-visible:ring-ring/50 active:translate-y-[3px] active:shadow-[0_1px_0_color-mix(in_srgb,var(--theme)_30%,var(--border))]"
               >
                 <span className="flex items-start justify-between gap-2">
                   <ThemeIcon level={level} className="max-sm:size-10" />

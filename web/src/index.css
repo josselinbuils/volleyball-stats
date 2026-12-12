@@ -24,6 +24,8 @@
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-warning: var(--warning);
+  --color-success: var(--success);
+  --color-success-fill: var(--success-fill);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -68,6 +70,9 @@
   --accent-foreground: #141413;
   --destructive: #c53434;
   --warning: #e07a10;
+  --success: #047857;
+  /* Success as a fill: a dark green's tints turn grey. */
+  --success-fill: #10b981;
   /* The rallies on the video's seek bar: the review's yellow, darker on a light background. */
   --rally: #d9a300;
   --border: #e3e2db;
@@ -113,6 +118,7 @@
   --accent-foreground: #f0efec;
   --destructive: #e66060;
   --warning: #f0952e;
+  --success: #34d399;
   --rally: #ffd400;
   --border: #2f2f2c;
   --input: #45453f;

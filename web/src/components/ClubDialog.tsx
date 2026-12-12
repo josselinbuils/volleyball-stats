@@ -1,16 +1,18 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ImagePlus, LoaderCircle, Plus, Trash2 } from 'lucide-react';
+import { ImagePlus, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ask } from '@/components/ask';
 import { ErrorNote } from '@/components/ErrorNote';
 import { Button } from '@/components/ui/button';
 import { Combobox, ComboboxChip, ComboboxChips, ComboboxChipsInput, ComboboxContent, ComboboxItem, ComboboxList, ComboboxValue, useComboboxAnchor } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { cn } from '@/lib/utils';
-import { INPUT, call } from '@/lib/app';
+import { call } from '@/lib/app';
 import { explain, type Explained } from '@/lib/errors';
 import { useRunning, reloading } from '@/hooks/useRunning';
 import { clubFile, guessTeams, shrink, type ClubForm, type ClubState } from '@/components/helpers/club';
+import { Spinner } from '@/components/ui/spinner';
+import { Input } from '@/components/ui/input';
+import { ColourInput } from '@/components/ColourInput';
 
 const NEW: ClubForm = { name: '', url: '', accent: '#1f6bc4', header: '#111111', logo: null, sponsors: [], teams: null };
 const LOGO_PX = 256;
@@ -184,7 +186,7 @@ export function ClubDialog({ onClose }: { onClose: () => void }) {
         </DialogHeader>
         {state === null ? (
           <p role="status" className="flex items-center gap-2 text-muted-foreground">
-            <LoaderCircle aria-hidden className="size-4 animate-spin" />
+            <Spinner />
             {t('app.club.loading')}
           </p>
         ) : state === 'failed' ? (
@@ -213,11 +215,11 @@ export function ClubDialog({ onClose }: { onClose: () => void }) {
             <form onSubmit={submit} className="grid gap-4">
               <label className="grid gap-1 font-medium">
                 {t('app.club.name')}
-                <input required value={form.name} onChange={(e) => set({ name: e.target.value })} className={INPUT} />
+                <Input required value={form.name} onChange={(e) => set({ name: e.target.value })} />
               </label>
               <label className="grid gap-1 font-medium">
                 {t('app.club.url')}
-                <input type="url" placeholder="https://" value={form.url} aria-invalid={!urlOk} onChange={(e) => set({ url: e.target.value })} className={INPUT} />
+                <Input type="url" placeholder="https://" value={form.url} aria-invalid={!urlOk} onChange={(e) => set({ url: e.target.value })} />
                 {!urlOk && <span className="text-sm font-normal text-muted-foreground">{t('app.club.urlStart')}</span>}
               </label>
               <div className="grid gap-1">
@@ -227,7 +229,7 @@ export function ClubDialog({ onClose }: { onClose: () => void }) {
               <div className="flex flex-wrap gap-4">
                 {(['accent', 'header'] as const).map((key) => (
                   <label key={key} className="flex items-center gap-2 font-medium">
-                    <input type="color" value={form[key]} onChange={(e) => set({ [key]: e.target.value })} className="h-9 w-12 cursor-pointer rounded-md border border-input bg-transparent p-1" />
+                    <ColourInput value={form[key]} onChange={(e) => set({ [key]: e.target.value })} />
                     {t(`app.club.${key}`)}
                   </label>
                 ))}
@@ -243,21 +245,15 @@ export function ClubDialog({ onClose }: { onClose: () => void }) {
                 {form.sponsors.map((sponsor, k) => (
                   <div key={k} className="grid gap-2 rounded-lg border border-border p-2">
                     <div className="flex gap-2">
-                      <input
+                      <Input
                         aria-label={t('app.club.sponsorName')}
                         placeholder={t('app.club.sponsorName')}
                         required
                         value={sponsor.name}
                         onChange={(e) => setSponsor(k, { name: e.target.value })}
-                        className={cn(INPUT, 'min-w-0 flex-1')}
+                        className="flex-1"
                       />
-                      <input
-                        type="color"
-                        aria-label={t('app.club.board')}
-                        value={sponsor.background}
-                        onChange={(e) => setSponsor(k, { background: e.target.value })}
-                        className="h-9 w-12 shrink-0 cursor-pointer rounded-md border border-input bg-transparent p-1"
-                      />
+                      <ColourInput aria-label={t('app.club.board')} value={sponsor.background} onChange={(e) => setSponsor(k, { background: e.target.value })} />
                       <Button type="button" variant="ghost" size="icon" aria-label={t('app.club.removeSponsor')} onClick={() => set({ sponsors: form.sponsors.filter((_, j) => j !== k) })}>
                         <Trash2 aria-hidden />
                       </Button>

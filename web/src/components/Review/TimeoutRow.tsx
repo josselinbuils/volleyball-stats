@@ -7,6 +7,8 @@ import { cn } from '@/lib/utils';
 import { GROUPS, groupName, match, teamColor, teamRing } from '@/lib/match';
 import type { Timeout, TimeoutChange } from '@/lib/review';
 import { Tip } from '@/components/Tip';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Spinner } from '@/components/ui/spinner';
 
 /** A timeout among the rallies: its team to pick, its bounds to move to the video's moment, removed if it is none. */
 export function TimeoutRow({
@@ -60,22 +62,25 @@ export function TimeoutRow({
           </Button>
         </Tip>
       </div>
-      <div className="flex flex-wrap gap-1.5">
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        size="sm"
+        spacing={1.5}
+        aria-label={t('review.timeout')}
+        className="w-full flex-wrap"
+        value={team ? String(team) : ''}
+        disabled={saving !== null}
+        // A click on the team picked takes it back.
+        onValueChange={(picked) => onChange(key(picked || team!), { start, end, team: GROUPS.find((g) => String(g) === picked) ?? null })}
+      >
         {GROUPS.map((g) => (
-          <Button
-            key={g}
-            variant={team === g ? 'secondary' : 'outline'}
-            size="sm"
-            className={cn('flex-1', team === g ? 'border-muted-foreground' : 'bg-card')}
-            aria-pressed={team === g}
-            {...on(g)}
-            onClick={() => onChange(key(g), { start, end, team: team === g ? null : g })}
-          >
-            <Swatch color={teamColor(g)} ring={teamRing(g)} />
+          <ToggleGroupItem key={g} value={String(g)} className="flex-1 bg-card data-[state=on]:border-muted-foreground data-[state=on]:bg-secondary">
+            {on(g).busy ? <Spinner /> : <Swatch color={teamColor(g)} ring={teamRing(g)} />}
             {groupName(t, g)}
-          </Button>
+          </ToggleGroupItem>
         ))}
-      </div>
+      </ToggleGroup>
       <div className="flex flex-wrap gap-1.5">
         <Button
           variant="outline"

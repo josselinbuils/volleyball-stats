@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { LoaderCircle, RefreshCw, TriangleAlert } from 'lucide-react';
+import { RefreshCw, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { ErrorNote } from '@/components/ErrorNote';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import { call } from '@/lib/app';
 import { explain, type Explained } from '@/lib/errors';
 import { restarted } from '@/lib/openMatch';
@@ -56,7 +57,7 @@ export function Behind() {
   if (auto) {
     return (
       <Alert>
-        <LoaderCircle aria-hidden className="animate-spin" />
+        <Spinner />
         <AlertDescription>{t('review.autoUpdating')}</AlertDescription>
       </Alert>
     );

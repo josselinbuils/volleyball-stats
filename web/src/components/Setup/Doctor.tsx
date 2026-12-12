@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Camera, CircleCheck, CircleX, LoaderCircle, RefreshCw, ScrollText, TriangleAlert } from 'lucide-react';
+import { Camera, CircleCheck, CircleX, RefreshCw, ScrollText, TriangleAlert } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote, LogDialog } from '@/components/ErrorNote';
@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { useRunning } from '@/hooks/useRunning';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { duration, roughly } from '@/components/JobProgress';
+import { Spinner } from '@/components/ui/spinner';
+import { cn } from '@/lib/utils';
 import { CalibrateDialog } from './CalibrateDialog';
 import type { Check } from './helpers/setup';
 
@@ -67,7 +69,7 @@ export function Doctor({ checks, fix, onRecheck, onClose }: { checks: Check[] | 
               const Icon = ICONS[check.status];
               return (
                 <li key={check.id} className="flex items-start gap-2">
-                  <Icon aria-label={t(`app.doctor.status.${check.status}`)} className={`mt-0.5 size-4 shrink-0 ${COLOURS[check.status]}`} />
+                  <Icon aria-label={t(`app.doctor.status.${check.status}`)} className={cn('mt-0.5 size-4 shrink-0', COLOURS[check.status])} />
                   <span className="grid gap-1">
                     <span className="font-medium">{t(`app.doctor.name.${check.id}`)}</span>
                     <span className="text-muted-foreground">{checkText(t, check)}</span>
@@ -80,7 +82,7 @@ export function Doctor({ checks, fix, onRecheck, onClose }: { checks: Check[] | 
           </ul>
         ) : (
           <p role="status" className="flex items-center gap-2 text-muted-foreground">
-            <LoaderCircle aria-hidden className="size-4 animate-spin" />
+            <Spinner />
             {t('app.doctor.checking')}
           </p>
         )}

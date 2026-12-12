@@ -222,7 +222,7 @@ export function Scene3D({
         <p
           onClick={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
-          className="absolute top-2 right-2 m-0 [:fullscreen_&]:top-auto [:fullscreen_&]:bottom-2 flex max-w-[60%] items-center gap-1.5 rounded-md bg-card/85 px-2 py-1 text-[11px] leading-tight text-muted-foreground"
+          className="absolute top-2 right-2 m-0 [:fullscreen_&]:top-auto [:fullscreen_&]:bottom-2 flex max-w-[60%] items-center gap-1.5 rounded-md bg-card/85 px-2 py-1 text-xs leading-tight text-muted-foreground"
         >
           {t(match.ball3d ? 'scene3d.badgeFound' : 'scene3d.badge')}
           <Hint label={t(match.ball3d ? 'scene3d.noteFound' : 'scene3d.note')} />

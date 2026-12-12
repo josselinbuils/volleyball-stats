@@ -11,6 +11,7 @@ import { Section } from '@/components/Coach/Section';
 import { BLOCKS, defenders, SIDES, spotsOf, type Played, type Side } from '@/components/Coach/helpers/defense';
 import { Tip } from '@/components/Tip';
 import { Arrow, DOT, Glyph, HalfCourt as Court } from '@/components/Coach/CourtMarks';
+import { cn } from '@/lib/utils';
 
 // The attacker 1 m off the net, across as `match.defense` puts them, the spots drawn against them.
 const HIT_DEPTH = -1;
@@ -130,7 +131,7 @@ function Card({ side, block, mode, setter, played, person, g }: { side: Side; bl
       <HalfCourt side={side} block={block} mode={mode} setter={setter} played={played} g={g} />
     </>
   );
-  const box = 'flex h-full w-full flex-col gap-1.5 rounded-lg border bg-card px-2.5 py-2 text-left';
+  const box = 'flex size-full flex-col gap-1.5 rounded-lg border bg-card px-2.5 py-2 text-left';
   return (
     <li>
       {off.length && person !== null ? (
@@ -143,7 +144,7 @@ function Card({ side, block, mode, setter, played, person, g }: { side: Side; bl
                 contactClips(off, match.duration, allContacts).map(({ player: _, name: __, ...clip }) => clip),
               )
             }
-            className={`${box} transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50`}
+            className={cn(box, 'transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50')}
           >
             {body}
           </button>

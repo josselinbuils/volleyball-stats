@@ -9,8 +9,10 @@ import { PlayerDialog } from '@/components/Teams/PlayerDialog';
 import { otherTeams, withTeam, type Edited, type Squad, type SquadPlayer } from '@/components/Teams/helpers/squads';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Input } from '@/components/ui/input';
 import { useRunning } from '@/hooks/useRunning';
-import { INPUT, call } from '@/lib/app';
+import { call } from '@/lib/app';
 import { explain, type Explained } from '@/lib/errors';
 
 const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3';
@@ -41,7 +43,7 @@ export function Teams({ first, onEdited }: { first?: string; onEdited?: (edited:
     return (
       <div role="status" aria-label={t('squads.loading')} className={GRID}>
         {Array.from({ length: 6 }, (_, k) => (
-          <span key={k} className="aspect-[3/5] animate-pulse rounded-lg bg-muted" />
+          <Skeleton key={k} className="aspect-[3/5] rounded-lg" />
         ))}
       </div>
     );
@@ -166,7 +168,7 @@ function TeamDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (name:
         <form onSubmit={submit} className="grid gap-4">
           <label className="grid gap-1 font-medium">
             {t('squads.name')}
-            <input required autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} className={INPUT} />
+            <Input required autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
           </label>
           {error && <ErrorNote {...error} />}
           <Button type="submit" busy={running !== null} disabled={!name.trim()}>

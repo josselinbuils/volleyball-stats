@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, CircleOff, CirclePause, HelpCircle, Keyboard, ListChecks, LoaderCircle, Maximize, Minimize, PenLine, Scissors, Square, Undo2, UserX, Users } from 'lucide-react';
+import { Check, CircleOff, CirclePause, HelpCircle, Keyboard, ListChecks, Maximize, Minimize, PenLine, Scissors, Square, Undo2, UserX, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { explain, type Explained } from '@/lib/errors';
@@ -70,6 +70,7 @@ import { did } from '@/components/Review/helpers/did';
 import { useReviewTime } from '@/components/Review/hooks/useReviewTime';
 import { rallyAt } from '@/components/Review/helpers/beat';
 import { runGoing, useRunProgress } from '@/components/Review/hooks/useRunProgress';
+import { Spinner } from '@/components/ui/spinner';
 import { covered, keyName, pressable, typing } from '@/lib/keys';
 import { cn } from '@/lib/utils';
 
@@ -615,7 +616,7 @@ export function Review({
           value=""
           empty={t('review.pickPlayer')}
           label={t('review.whoIs')}
-          className="h-9 w-full text-[15px] font-normal"
+          className="w-full"
           // Escape leaves the field: the answers' keys work from there.
           onDone={() => (document.activeElement as HTMLElement | null)?.blur()}
           onChange={(who) => who && void answer(`player:${who}`)}
@@ -626,7 +627,7 @@ export function Review({
       </span>
     </label>
   );
-  const note = question && <p className="text-[13px] text-muted-foreground">{t(question.reason === 'ace' ? 'review.aceNote' : `review.${question.kind}Note`)}</p>;
+  const note = question && <p className="text-sm text-muted-foreground">{t(question.reason === 'ace' ? 'review.aceNote' : `review.${question.kind}Note`)}</p>;
   // As tall as the column's width allows, up to a third of the screen in full screen: what tells the player.
   const crops = question && question.crops.length > 0 && <PictureRow crops={question.crops} max={full ? '45vh' : '20rem'} label={t('review.outlined')} />;
   // The answers' buttons at their labels' width, wrapping; one under the other in the column beside the video.
@@ -637,7 +638,7 @@ export function Review({
           <AnswerButton key={c.choice} {...c} hint={String(k + 1)} answering={answering} onAnswer={(choice) => void answer(choice)} />
         ))}
       </div>
-      {question.kind === 'piece' && <p className="m-0 text-[13px] text-muted-foreground">{t('review.cutNote')}</p>}
+      {question.kind === 'piece' && <p className="m-0 text-sm text-muted-foreground">{t('review.cutNote')}</p>}
     </div>
   );
   // A merge's two players' pictures.
@@ -1008,7 +1009,7 @@ function AnswerButton({
   return (
     <Button variant={picked ? 'default' : 'outline'} className={cn('justify-between', picked ? 'disabled:opacity-100' : 'bg-card')} disabled={answering !== null} onClick={() => onAnswer(choice)}>
       <span className="inline-flex items-center gap-2">
-        {picked ? <LoaderCircle aria-hidden className="animate-spin" /> : icon}
+        {picked ? <Spinner /> : icon}
         {label}
       </span>
       <kbd className={cn(KBD, KEY_OFF, picked && 'text-current')}>{hint}</kbd>

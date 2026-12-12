@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { LoaderCircle, Wifi, WifiOff, Wrench } from 'lucide-react';
+import { Wifi, WifiOff, Wrench } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Spinner } from '@/components/ui/spinner';
+import { Checkbox } from '@/components/ui/checkbox';
 import { call } from '@/lib/app';
 import { explain, type Explained } from '@/lib/errors';
 
@@ -98,7 +100,7 @@ export function NetworkDialog({ onClose }: { onClose: () => void }) {
         </DialogHeader>
         {!network && !error ? (
           <p role="status" className="flex items-center gap-2 text-muted-foreground">
-            <LoaderCircle aria-hidden className="size-4 animate-spin" />
+            <Spinner />
             {t('app.network.reading')}
           </p>
         ) : (
@@ -110,7 +112,7 @@ export function NetworkDialog({ onClose }: { onClose: () => void }) {
               </Button>
               {network.lan && (
                 <label className="flex items-center gap-2">
-                  <input type="checkbox" checked={network.always} disabled={!!running} onChange={(e) => void keep(e.target.checked)} />
+                  <Checkbox checked={network.always} disabled={!!running} onCheckedChange={(checked) => void keep(checked === true)} />
                   {t('app.network.always')}
                 </label>
               )}

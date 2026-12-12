@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { LoaderCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Spinner } from '@/components/ui/spinner';
 import { onServerBusy, serverBusy } from '@/lib/review';
 import { useFullscreenElement } from '@/hooks/useFullscreen';
 
@@ -28,7 +28,7 @@ export function Status({ notice, restarting = false }: { notice: string | null; 
     <div role="status" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
       {(restarting || shown || notice) && (
         <span className="flex items-center gap-2 rounded-full bg-foreground px-3 py-1.5 text-sm text-background shadow-lg">
-          {(restarting || shown) && <LoaderCircle aria-hidden className="size-4 animate-spin" />}
+          {(restarting || shown) && <Spinner />}
           {restarting ? t('review.restarting') : shown ? t(shown === 'saving' ? 'review.saving' : 'review.loading') : notice}
         </span>
       )}

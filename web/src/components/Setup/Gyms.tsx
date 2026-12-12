@@ -1,13 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Check, ImageOff, LoaderCircle, Pencil, ScanSearch, Trash2, X } from 'lucide-react';
+import { Check, ImageOff, Pencil, ScanSearch, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ask } from '@/components/ask';
 import { ErrorNote } from '@/components/ErrorNote';
 import { Tip } from '@/components/Tip';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Spinner } from '@/components/ui/spinner';
+import { Input } from '@/components/ui/input';
 import { useRunning } from '@/hooks/useRunning';
-import { INPUT, call } from '@/lib/app';
+import { call } from '@/lib/app';
 import { cn } from '@/lib/utils';
 import { explain, type Explained } from '@/lib/errors';
 
@@ -45,7 +47,7 @@ export function GymList({ gyms, onChange, onSearch }: { gyms: Gym[] | null; onCh
   if (!gyms) {
     return (
       <p role="status" className="flex items-center gap-2 text-muted-foreground">
-        <LoaderCircle aria-hidden className="size-4 animate-spin" />
+        <Spinner />
         {t('app.gyms.loading')}
       </p>
     );
@@ -145,7 +147,7 @@ function Rename({ gym, busy, onSave, onCancel }: { gym: string; busy: boolean; o
   };
   return (
     <form onSubmit={submit} className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-      <input autoFocus required aria-label={t('app.gyms.newName')} value={name} onChange={(e) => setName(e.target.value)} className={cn(INPUT, 'min-w-0 flex-1')} />
+      <Input autoFocus required aria-label={t('app.gyms.newName')} value={name} onChange={(e) => setName(e.target.value)} className="flex-1" />
       <div className="flex gap-1">
         <Tip label={t('app.gyms.save')}>
           <Button type="submit" size="icon-sm" aria-label={t('app.gyms.save')} busy={busy} disabled={!/[a-z0-9]/i.test(name.normalize('NFKD'))}>

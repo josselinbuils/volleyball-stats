@@ -1,13 +1,13 @@
 import { useId, useRef, useState } from 'react';
 import { OptionList, useFieldPlace } from '@/components/Review/OptionList';
 import { matching } from '@/components/Review/helpers/players';
+import { Input } from '@/components/ui/input';
 
 /** A name's field: what is typed stays as typed. A list under it proposes the `names` it matches,
  * whatever the accents: only a click, or the arrows then Enter, picks one. */
 export function NameField({
   id,
   label,
-  className,
   value,
   names,
   onChange,
@@ -16,7 +16,6 @@ export function NameField({
 }: {
   id: string;
   label: string;
-  className: string;
   value: string;
   names: { name: string; hint?: string }[];
   onChange: (text: string) => void;
@@ -40,7 +39,7 @@ export function NameField({
 
   return (
     <>
-      <input
+      <Input
         ref={field}
         id={id}
         data-name
@@ -49,7 +48,6 @@ export function NameField({
         aria-controls={list}
         aria-activedescendant={shown && found[active] ? `${list}-${active}` : undefined}
         autoComplete="off"
-        className={className}
         value={value}
         onClick={() => setOpen(true)}
         onChange={(event) => {

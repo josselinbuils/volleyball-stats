@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { AlertTriangle, LoaderCircle, Scissors, Split, Trash2 } from 'lucide-react';
+import { AlertTriangle, Scissors, Split, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { refusal, type Explained } from '@/lib/errors';
@@ -12,6 +12,7 @@ import { PlayerSelect } from '@/components/Review/PlayerSelect';
 import type { NameOf } from '@/components/Review/helpers/players';
 import { clock } from '@/lib/format';
 import { Tip } from '@/components/Tip';
+import { Spinner } from '@/components/ui/spinner';
 
 /** The players holding two names after the last apply, to split (`onSplit`), each with the answers
  * joining them: a piece to cut where the person changes, or answers to forget. Each action reloads
@@ -208,7 +209,7 @@ function Pinned({ conflict, players, nameOf }: { conflict: Conflict; players: Na
           <figure key={a.id} className="m-0 grid w-36 content-start gap-1 text-xs">
             <img src={a.crop} alt="" loading="lazy" className="h-40 max-w-none justify-self-center rounded-md bg-muted" />
             <figcaption className="flex items-center justify-center gap-1">
-              {doing === a.id && <LoaderCircle aria-hidden className="size-3.5 animate-spin" />}
+              {doing === a.id && <Spinner className="size-3.5" />}
               <span className="tabular-nums">{clock(a.time)}</span> · <span className="font-medium">= {a.claim}</span>
             </figcaption>
             <fieldset disabled={doing !== null} aria-busy={doing === a.id || undefined} className="contents">

@@ -265,11 +265,7 @@ export function InsightChip({ insight: i, who }: { insight: Insight; who: (t: TF
       <button
         type="button"
         aria-label={`${label(t)} · ${detail} · ${t('watchN', { count: i.picked.length })}`}
-        className={cn(
-          chipLook(i.strength),
-          'outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-          i.strength ? 'hover:bg-emerald-200 dark:hover:bg-emerald-900' : 'hover:bg-amber-200 dark:hover:bg-amber-900',
-        )}
+        className={cn(chipLook(i.strength), 'outline-none focus-visible:ring-3 focus-visible:ring-ring/50', i.strength ? 'hover:bg-success-fill/35' : 'hover:bg-warning/25')}
         onClick={() => play((tr) => `${label(tr)}, ${who(tr)}`, contactClips(i.picked, match.duration, allContacts))}
       >
         {label(t)}

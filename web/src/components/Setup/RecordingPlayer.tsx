@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { LoaderCircle, Pause, Play, Volume2, VolumeX } from 'lucide-react';
+import { Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/Tip';
 import { Zoomable } from '@/components/Zoomable';
 import { useFullscreenElement } from '@/hooks/useFullscreen';
 import { seekLine } from '@/components/Watch/helpers/seekBar';
+import { Spinner } from '@/components/ui/spinner';
 import { clock } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { chapterAt, sourceQuery } from './helpers/setup';
@@ -185,7 +186,7 @@ export function RecordingPlayer({
             // A browser that cannot play the camera's video (HEVC): the pictures.
             onError={() => setPictures(true)}
           />
-          {!ready && <LoaderCircle aria-hidden className="absolute top-1/2 left-1/2 size-6 -translate-1/2 animate-spin text-muted-foreground" />}
+          {!ready && <Spinner className="absolute top-1/2 left-1/2 size-6 -translate-1/2 text-muted-foreground" />}
         </>
       )}
     </Zoomable>
@@ -213,7 +214,7 @@ function Picture({ source, recording, time }: { source: string | string[]; recor
         onError={() => (setLoaded(src), setFailed(true))}
         className={cn('size-full object-contain', (failed || !loaded) && 'invisible')}
       />
-      {loaded !== src && <LoaderCircle aria-hidden className="absolute top-1/2 left-1/2 size-6 -translate-1/2 animate-spin text-muted-foreground" />}
+      {loaded !== src && <Spinner className="absolute top-1/2 left-1/2 size-6 -translate-1/2 text-muted-foreground" />}
       {failed && loaded === src && <p className="absolute inset-0 grid place-items-center p-4 text-center text-muted-foreground">{t('app.import.noPreview')}</p>}
     </>
   );

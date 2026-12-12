@@ -89,7 +89,7 @@ export function MeButton({ className }: { className?: string }) {
     .flatMap((team) => team.players)
     .find((p) => p.key === me.player)?.person;
   return (
-    <Button variant="outline" size="lg" aria-haspopup="dialog" onClick={() => askMe(true)} className={cn('max-w-48 min-w-0 bg-card text-[15px] max-sm:size-9 max-sm:px-0', className)}>
+    <Button variant="outline" size="lg" aria-haspopup="dialog" onClick={() => askMe(true)} className={cn('max-w-48 min-w-0 bg-card max-sm:size-9 max-sm:px-0', className)}>
       {me.team === null ? (
         <>
           <UserRound aria-hidden />

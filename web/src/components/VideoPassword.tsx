@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Check, Copy, Eye, EyeOff, LoaderCircle, Pencil } from 'lucide-react';
+import { Check, Copy, Eye, EyeOff, Pencil } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { PasswordField } from '@/components/PasswordField';
 import { Tip } from '@/components/Tip';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Spinner } from '@/components/ui/spinner';
+import { cn } from '@/lib/utils';
 import { call } from '@/lib/app';
 import { explain, type Explained } from '@/lib/errors';
 import { copyText } from '@/lib/clipboard';
@@ -53,7 +55,7 @@ export function VideoPassword({ matches, list, busy, onState }: { matches: { nam
   if (password === undefined) {
     return (
       <p role="status" className="flex items-center gap-2 text-muted-foreground">
-        <LoaderCircle aria-hidden className="size-4 animate-spin" />
+        <Spinner />
         {t('passwords.loading')}
       </p>
     );
@@ -87,7 +89,7 @@ export function VideoPassword({ matches, list, busy, onState }: { matches: { nam
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         {password ? (
           <>
-            <span className={`min-w-0 [overflow-wrap:anywhere] ${shown ? 'font-mono select-all' : ''}`}>{shown ? password : '••••••••'}</span>
+            <span className={cn('min-w-0 [overflow-wrap:anywhere]', shown && 'font-mono select-all')}>{shown ? password : '••••••••'}</span>
             <Tip label={t(shown ? 'passwords.hide' : 'passwords.show')}>
               <Button variant="ghost" size="icon-sm" aria-label={t(shown ? 'passwords.hide' : 'passwords.show')} onClick={() => setShown((s) => !s)}>
                 {shown ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
@@ -116,7 +118,7 @@ export function VideoPassword({ matches, list, busy, onState }: { matches: { nam
               const label = t(done ? 'passwords.copied' : 'passwords.copy');
               return (
                 <li key={m.name || '/'} className="flex min-h-11 min-w-0 items-center gap-3 py-1 pr-1 pl-3">
-                  <span className={`min-w-0 flex-1 [overflow-wrap:anywhere] ${m.name ? '' : 'font-medium'}`}>{m.label}</span>
+                  <span className={cn('min-w-0 flex-1 [overflow-wrap:anywhere]', !m.name && 'font-medium')}>{m.label}</span>
                   <Tip label={label}>
                     <Button variant="ghost" size="icon-sm" aria-label={label} onClick={() => void copy(m.name, m.url)}>
                       {done ? <Check aria-hidden /> : <Copy aria-hidden />}

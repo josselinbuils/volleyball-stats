@@ -1,20 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import {
-  CircleCheck,
-  CloudDownload,
-  CloudUpload,
-  DatabaseBackup,
-  ExternalLink,
-  FolderOpen,
-  LoaderCircle,
-  PlugZap,
-  RotateCcw,
-  ShieldCheck,
-  Square,
-  SquareCheck,
-  Trash2,
-  TriangleAlert,
-} from 'lucide-react';
+import { CircleCheck, CloudDownload, CloudUpload, DatabaseBackup, ExternalLink, FolderOpen, PlugZap, RotateCcw, ShieldCheck, Square, SquareCheck, Trash2, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { Button } from '@/components/ui/button';
@@ -27,11 +12,16 @@ import { NetlifyCard } from '@/components/NetlifyCard';
 import { LateCauses } from '@/components/LateCauses';
 import { VideoPassword } from '@/components/VideoPassword';
 import { HostChoice, type HostBody } from '@/components/Review/HostChoice';
-import { INPUT, call } from '@/lib/app';
+import { call } from '@/lib/app';
 import { explain, failedAs, type Explained } from '@/lib/errors';
 import { useFormat } from '@/lib/format';
 import type { PageChange } from '@/lib/hostedChanges';
 import { ask } from '@/components/ask';
+import { Spinner } from '@/components/ui/spinner';
+import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { cn } from '@/lib/utils';
 import { useRunning } from '@/hooks/useRunning';
 import { openMatch } from '@/lib/openMatch';
 import { reloadWhenFree } from '@/lib/reload';
@@ -115,7 +105,7 @@ const due = (m: SiteMatch) => m.behind || m.new;
 function Loading({ text }: { text: string }) {
   return (
     <p role="status" className="flex items-center gap-2 text-muted-foreground">
-      <LoaderCircle aria-hidden className="size-4 animate-spin" />
+      <Spinner />
       {text}
     </p>
   );
@@ -125,7 +115,7 @@ function Loading({ text }: { text: string }) {
 function Status({ ok, alert = !ok, children }: { ok: boolean; alert?: boolean; children: ReactNode }) {
   const Icon = ok ? CircleCheck : TriangleAlert;
   return (
-    <div role={alert ? 'alert' : undefined} className={`flex gap-2 [overflow-wrap:anywhere] ${ok ? 'text-muted-foreground' : 'text-destructive'}`}>
+    <div role={alert ? 'alert' : undefined} className={cn('flex gap-2 [overflow-wrap:anywhere]', ok ? 'text-muted-foreground' : 'text-destructive')}>
       <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
       <div className="min-w-0">{children}</div>
     </div>
@@ -424,7 +414,7 @@ export function SiteTab() {
             {FIELDS.map(({ key, placeholder }) => (
               <label key={key} className="grid gap-1 font-medium">
                 {t(`server.${key}`)}
-                <input required={key !== 'url'} value={form[key]} placeholder={placeholder} onChange={(e) => setForm((s) => ({ ...s, [key]: e.target.value }))} className={INPUT} />
+                <Input required={key !== 'url'} value={form[key]} placeholder={placeholder} onChange={(e) => setForm((s) => ({ ...s, [key]: e.target.value }))} />
               </label>
             ))}
             <div className="flex flex-wrap gap-2">
@@ -447,7 +437,7 @@ export function SiteTab() {
         <Card className="gap-3 px-4 py-3.5 max-lg:order-last">
           <h2 className="text-lg font-semibold">{t('server.backups')}</h2>
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={!!state.auto} disabled={!saved || doing !== null} onChange={(e) => void setAuto(e.target.checked)} />
+            <Checkbox checked={!!state.auto} disabled={!saved || doing !== null} onCheckedChange={(checked) => void setAuto(checked === true)} />
             {t('server.auto')}
           </label>
           <div className="grid gap-1">
@@ -527,7 +517,7 @@ export function SiteTab() {
             <div className="grid gap-2">
               <p className="flex items-center gap-2 text-sm text-muted-foreground">
                 {t('server.room', { used: f.size(copies.used), free: f.size(copies.free * 1024 ** 3) })}
-                {listing && <LoaderCircle aria-label={t('server.listing')} className="size-3.5 animate-spin" />}
+                {listing && <Spinner aria-label={t('server.listing')} className="size-3.5" />}
               </p>
               <ol className="grid max-h-80 auto-rows-max divide-y overflow-y-auto overscroll-contain rounded-md border text-sm tabular-nums">
                 {copies.days.map(({ day, matches, size, newest }) => (
@@ -580,7 +570,7 @@ export function SiteTab() {
                 }}
               >
                 <label htmlFor="server-keep">{t('server.keep')}</label>
-                <input id="server-keep" type="number" min={1} max={365} required value={keep} onChange={(e) => setKeep(e.target.value)} className={`${INPUT} w-20 tabular-nums`} />
+                <Input id="server-keep" type="number" min={1} max={365} required value={keep} onChange={(e) => setKeep(e.target.value)} className="w-20 tabular-nums" />
                 <Button type="submit" size="sm" variant="outline" className="bg-card" busy={doing === 'keep'} disabled={Number(keep) === copies.keep || doing !== null}>
                   {t('server.apply')}
                 </Button>
@@ -596,16 +586,15 @@ export function SiteTab() {
             <ul className="grid max-h-80 auto-rows-max divide-y overflow-y-auto overscroll-contain rounded-md border text-sm">
               {state.code && (
                 <li className="flex min-w-0 items-center gap-3 px-3 py-2">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     aria-label={t('server.code')}
                     checked={codeDue && (codeAlone || chosen.length > 0)}
                     disabled={hosting || !codeDue || chosen.length > 0}
-                    onChange={(e) => pick(CODE, e.target.checked)}
+                    onCheckedChange={(checked) => pick(CODE, checked === true)}
                   />
                   <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{t('server.code')}</span>
                   <Tip label={codeDue ? <LateCauses changes={[state.code.change]} /> : undefined}>
-                    <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap ${codeDue ? '' : 'text-muted-foreground'}`}>
+                    <span className={cn('inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap', !codeDue && 'text-muted-foreground')}>
                       {codeDue ? <span aria-hidden className="size-2 rounded-full bg-primary" /> : <CircleCheck aria-hidden className="size-4" />}
                       {t(codeDue ? 'server.late' : 'server.upToDate')}
                     </span>
@@ -616,7 +605,7 @@ export function SiteTab() {
                 const name = nameOf(m);
                 return (
                   <li key={m.name} className="flex min-w-0 items-center gap-3 px-3 py-2">
-                    <input type="checkbox" aria-label={name} checked={due(m) && !!picked?.has(m.name)} disabled={hosting || !due(m)} onChange={(e) => pick(m.name, e.target.checked)} />
+                    <Checkbox aria-label={name} checked={due(m) && !!picked?.has(m.name)} disabled={hosting || !due(m)} onCheckedChange={(checked) => pick(m.name, checked === true)} />
                     {/* The date goes under the match when the row is narrow. */}
                     <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3">
                       {m.url ? (
@@ -639,7 +628,7 @@ export function SiteTab() {
                         ) : undefined
                       }
                     >
-                      <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap ${due(m) ? '' : 'text-muted-foreground'}`}>
+                      <span className={cn('inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap', !due(m) && 'text-muted-foreground')}>
                         {due(m) ? <span aria-hidden className="size-2 rounded-full bg-primary" /> : <CircleCheck aria-hidden className="size-4" />}
                         {t(m.new ? 'server.notOnline' : m.behind ? 'server.late' : 'server.upToDate')}
                       </span>
@@ -706,14 +695,14 @@ export function SiteTab() {
               <DialogTitle>{t('server.restoreTitle', { date: copyName(restoring.day) })}</DialogTitle>
               <DialogDescription>{t('server.restoreText')}</DialogDescription>
             </DialogHeader>
-            <fieldset className="grid gap-2">
+            <RadioGroup aria-label={t('server.restoreText')} value={restoring.what} onValueChange={(what) => setRestoring({ ...restoring, what })}>
               {[...restoring.matches, SHARED].map((what) => (
                 <label key={what} className="flex items-center gap-2 [overflow-wrap:anywhere]">
-                  <input type="radio" name="restore" checked={restoring.what === what} onChange={() => setRestoring({ ...restoring, what })} />
+                  <RadioGroupItem value={what} />
                   {what === SHARED ? t('server.shared') : what}
                 </label>
               ))}
-            </fieldset>
+            </RadioGroup>
             <DialogFooter>
               <Button variant="outline" onClick={() => setRestoring(null)}>
                 {t('app.cancel')}

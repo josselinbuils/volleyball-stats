@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Check, Flag, LoaderCircle, MessageSquarePlus } from 'lucide-react';
+import { Check, Flag, MessageSquarePlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,9 @@ import { usePlayer } from '@/lib/player';
 import { clipLabel, matchTime, rallyReported } from '@/lib/playlist';
 import { cn } from '@/lib/utils';
 import { Tip } from '@/components/Tip';
+import { Spinner } from '@/components/ui/spinner';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Textarea } from '@/components/ui/textarea';
 
 const KINDS = ['player', 'action', 'result', 'ball', 'notPlay', 'other'] as const;
 
@@ -111,7 +114,7 @@ export function Feedback({ inline = false, className }: { inline?: boolean; clas
           {state === 'sent' ? (
             <Check aria-hidden className={inline ? 'size-3.5' : 'size-4'} />
           ) : state === 'sending' ? (
-            <LoaderCircle aria-hidden className={cn('animate-spin', inline ? 'size-3.5' : 'size-4')} />
+            <Spinner className={cn(inline && 'size-3.5')} />
           ) : (
             <Flag aria-hidden className={inline ? 'size-3.5' : 'size-4'} />
           )}
@@ -132,24 +135,17 @@ export function Feedback({ inline = false, className }: { inline?: boolean; clas
               <DialogTitle>{t('feedback.what')}</DialogTitle>
               {flagged?.shown && <DialogDescription>{flagged.shown}</DialogDescription>}
             </DialogHeader>
-            <fieldset className="grid gap-1.5">
-              <legend className="sr-only">{t('feedback.what')}</legend>
+            <RadioGroup aria-label={t('feedback.what')} value={kind} onValueChange={(k) => setKind(k as typeof kind)} className="gap-1.5">
               {KINDS.map((k) => (
                 <label key={k} className="flex items-center gap-2">
-                  <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} />
+                  <RadioGroupItem value={k} />
                   {t(`feedback.kinds.${k}`)}
                 </label>
               ))}
-            </fieldset>
+            </RadioGroup>
             <label className="grid gap-1">
               {t('feedback.comment')}
-              <textarea
-                value={comment}
-                maxLength={500}
-                rows={2}
-                onChange={(e) => setComment(e.target.value)}
-                className="rounded-md border border-input bg-transparent px-2 py-1.5 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-              />
+              <Textarea value={comment} maxLength={500} rows={2} onChange={(e) => setComment(e.target.value)} />
             </label>
             {state === 'failed' && <ErrorNote text={t('feedback.failed')} />}
             <div className="flex flex-wrap gap-2">

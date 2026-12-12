@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Images, LoaderCircle, X } from 'lucide-react';
+import { Images, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { ErrorNote } from '@/components/ErrorNote';
@@ -11,6 +11,7 @@ import { lookAlikes, pieceKey, post, type Found, type Named, type Saved } from '
 import { InVideo } from '@/components/Review/InVideo';
 import { PictureBar } from '@/components/Review/PictureBar';
 import { Tip } from '@/components/Tip';
+import { Spinner } from '@/components/ui/spinner';
 
 /** A button opening the pieces that look most like `player` (`label` naming them), a batch at a
  * time: those left unmarked are confirmed as them, the marked ones as someone else, then the next
@@ -88,7 +89,7 @@ export function More({ player, label, onSaved }: { player: Named; label: string;
           {pieces === null ? (
             !failed && (
               <p className="m-0 flex items-center gap-2 text-sm">
-                <LoaderCircle aria-hidden className="size-4 animate-spin" />
+                <Spinner />
                 {t('review.moreLoading')}
               </p>
             )

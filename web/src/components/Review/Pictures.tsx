@@ -230,7 +230,7 @@ export function Pictures({
           );
         })}
       </div>
-      {crops.length > 1 && (gone || !hinted) && <p className="m-0 text-[13px] text-muted-foreground">{t(gone ? 'review.goneHint' : 'review.oddHint')}</p>}
+      {crops.length > 1 && (gone || !hinted) && <p className="m-0 text-sm text-muted-foreground">{t(gone ? 'review.goneHint' : 'review.oddHint')}</p>}
     </div>
   );
 }

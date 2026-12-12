@@ -8,8 +8,10 @@ import { type Edited, type SquadPicture, type SquadPlayer } from '@/components/T
 import { shrink } from '@/components/helpers/club';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useRunning } from '@/hooks/useRunning';
-import { INPUT, call } from '@/lib/app';
+import { call } from '@/lib/app';
 import { explain, type Explained } from '@/lib/errors';
 import { cn } from '@/lib/utils';
 
@@ -97,18 +99,11 @@ export function PlayerDialog({ team, others, player, onClose, onEdited }: { team
             <div className="grid min-w-0 flex-1 content-start gap-3">
               <label className="grid gap-1 font-medium">
                 {t('squads.name')}
-                <input required autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} className={cn(INPUT, 'w-full min-w-0')} />
+                <Input required autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
               </label>
               <label className="grid w-20 gap-1 font-medium">
                 {t('squads.jersey')}
-                <input
-                  inputMode="numeric"
-                  maxLength={2}
-                  autoComplete="off"
-                  value={jersey}
-                  onChange={(e) => setJersey(e.target.value.replace(/\D/g, ''))}
-                  className={cn(INPUT, 'w-full min-w-0 tabular-nums')}
-                />
+                <Input inputMode="numeric" maxLength={2} autoComplete="off" value={jersey} onChange={(e) => setJersey(e.target.value.replace(/\D/g, ''))} className="tabular-nums" />
               </label>
             </div>
           </div>
@@ -159,12 +154,7 @@ export function PlayerDialog({ team, others, player, onClose, onEdited }: { team
               <legend className="mb-1.5 font-medium">{t('squads.alsoIn')}</legend>
               {others.map((o) => (
                 <label key={o} className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={also.includes(o)}
-                    onChange={(e) => setAlso((teams) => (e.target.checked ? [...teams, o] : teams.filter((x) => x !== o)))}
-                    className="size-4 shrink-0 accent-(--primary)"
-                  />
+                  <Checkbox checked={also.includes(o)} onCheckedChange={(checked) => setAlso((teams) => (checked === true ? [...teams, o] : teams.filter((x) => x !== o)))} />
                   {o}
                 </label>
               ))}
@@ -172,7 +162,7 @@ export function PlayerDialog({ team, others, player, onClose, onEdited }: { team
           )}
           {same.length > 0 && (
             <label className="flex items-center gap-2">
-              <input type="checkbox" checked={apart} onChange={(e) => setApart(e.target.checked)} className="size-4 shrink-0 accent-(--primary)" />
+              <Checkbox checked={apart} onCheckedChange={(checked) => setApart(checked === true)} />
               {t('squads.apart', { teams: same.join(', ') })}
             </label>
           )}

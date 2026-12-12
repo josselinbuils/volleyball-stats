@@ -292,7 +292,7 @@ export function ReplayCaption({ className, teams = true }: { className?: string;
     // Beside the video in full screen, the court's ends name the teams.
     <div className={cn('mt-3 grid gap-2 [[data-player]:fullscreen_&]:hidden', className)}>
       {teams && <Teams />}
-      <p className="text-[13px] text-muted-foreground">{players === 'none' ? t('noPlayers') : t(hasNames ? 'numbersNoteNamed' : 'numbersNote')}</p>
+      <p className="text-sm text-muted-foreground">{players === 'none' ? t('noPlayers') : t(hasNames ? 'numbersNoteNamed' : 'numbersNote')}</p>
     </div>
   );
 }

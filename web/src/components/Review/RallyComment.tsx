@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { MessageSquareText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/Tip';
+import { Textarea } from '@/components/ui/textarea';
 
 /** The owner's note on a rally, behind a button (its icon) until it has text, saved a moment after typing stops, on leaving the field, when the rally goes out of view or the page goes. Render
  * it keyed by the rally. `onSave` tells whether it was saved: if not, the next save tries again. */
@@ -45,12 +46,11 @@ export function RallyComment({ text, onFocus, onSave }: { text: string; onFocus:
   return (
     <label className="grid w-full gap-1.5 text-sm">
       {t('review.reportComment')}
-      <textarea
+      <Textarea
         rows={2}
         autoFocus={adding}
         value={draft}
         placeholder={t('review.reportCommentHelp')}
-        className="w-full rounded-md border bg-background px-2 py-1.5 text-sm"
         onFocus={() => {
           setAdding(true);
           onFocus();

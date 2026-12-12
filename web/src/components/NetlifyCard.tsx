@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CircleCheck, Copy, ExternalLink, LoaderCircle, LogIn, LogOut, QrCode, Square, SquareCheck, TriangleAlert, Upload } from 'lucide-react';
+import { CircleCheck, Copy, ExternalLink, LogIn, LogOut, QrCode, Square, SquareCheck, TriangleAlert, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ask } from '@/components/ask';
 import { ErrorNote } from '@/components/ErrorNote';
@@ -9,6 +9,9 @@ import { Tip } from '@/components/Tip';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Spinner } from '@/components/ui/spinner';
+import { Checkbox } from '@/components/ui/checkbox';
+import { cn } from '@/lib/utils';
 import { useRunning } from '@/hooks/useRunning';
 import { call } from '@/lib/app';
 import { copyText } from '@/lib/clipboard';
@@ -119,7 +122,7 @@ export function NetlifyCard() {
       <Card className="gap-3 px-4 py-3.5">
         <h2 className="text-lg font-semibold">{t('netlify.title')}</h2>
         <p role="status" className="flex items-center gap-2 text-muted-foreground">
-          <LoaderCircle aria-hidden className="size-4 animate-spin" />
+          <Spinner />
           {t('server.loading')}
         </p>
       </Card>
@@ -249,16 +252,15 @@ export function NetlifyCard() {
         <ul className="grid max-h-80 auto-rows-max divide-y overflow-y-auto overscroll-contain rounded-md border text-sm">
           {state.code && (
             <li className="flex min-w-0 items-center gap-3 px-3 py-2">
-              <input
-                type="checkbox"
+              <Checkbox
                 aria-label={t('server.code')}
                 checked={codeDue && (codeAlone || chosen.length > 0)}
                 disabled={publishing || !codeDue || chosen.length > 0}
-                onChange={(e) => pick(CODE, e.target.checked)}
+                onCheckedChange={(checked) => pick(CODE, checked === true)}
               />
               <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{t('server.code')}</span>
               <Tip label={codeDue ? <LateCauses changes={[state.code.change]} /> : undefined}>
-                <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap ${codeDue ? '' : 'text-muted-foreground'}`}>
+                <span className={cn('inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap', !codeDue && 'text-muted-foreground')}>
                   {codeDue ? <span aria-hidden className="size-2 rounded-full bg-primary" /> : <CircleCheck aria-hidden className="size-4" />}
                   {t(codeDue ? 'server.late' : 'server.upToDate')}
                 </span>
@@ -269,7 +271,7 @@ export function NetlifyCard() {
             const name = nameOf(m);
             return (
               <li key={m.name} className="flex min-w-0 items-center gap-3 px-3 py-2">
-                <input type="checkbox" aria-label={name} checked={due(m) && !!picked?.has(m.name)} disabled={publishing || !due(m)} onChange={(e) => pick(m.name, e.target.checked)} />
+                <Checkbox aria-label={name} checked={due(m) && !!picked?.has(m.name)} disabled={publishing || !due(m)} onCheckedChange={(checked) => pick(m.name, checked === true)} />
                 {/* The date goes under the match when the row is narrow. */}
                 <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3">
                   {m.url ? (
@@ -292,7 +294,7 @@ export function NetlifyCard() {
                     ) : undefined
                   }
                 >
-                  <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap ${due(m) ? '' : 'text-muted-foreground'}`}>
+                  <span className={cn('inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap', !due(m) && 'text-muted-foreground')}>
                     {due(m) ? <span aria-hidden className="size-2 rounded-full bg-primary" /> : <CircleCheck aria-hidden className="size-4" />}
                     {t(m.new ? 'server.notOnline' : m.behind ? 'server.late' : 'server.upToDate')}
                   </span>

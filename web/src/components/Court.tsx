@@ -32,5 +32,5 @@ export function Court({ zones = false, ends, camera = true, className, children,
 }
 
 export function Legend({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground', className)} {...props} />;
+  return <div className={cn('flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground', className)} {...props} />;
 }

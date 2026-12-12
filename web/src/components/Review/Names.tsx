@@ -20,14 +20,14 @@ import { NameField } from '@/components/Review/NameField';
 import { goneName, offeredNames, unnamedFirst } from '@/components/Review/helpers/players';
 import { TeamEditor } from '@/components/Review/TeamEditor';
 import { TeamsPanel } from '@/components/Teams/TeamsPanel';
+import { Input } from '@/components/ui/input';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 
 interface Given {
   name: string;
   jersey: string;
 }
-
-const INPUT =
-  'h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-2.5 text-[15px] font-normal shadow-xs outline-none dark:bg-input/30 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
 
 const keyOf = (p: Named) => `${p.team}:${p.identity}`;
 /** Whether a card shows the name proposed, not saved. */
@@ -223,58 +223,66 @@ export function Names({
         const toSay = mine.reduce((sum, p) => sum + (unsaid.get(keyOf(p)) ?? 0), 0);
         return (
           // What the keyboard reaches stops under the bar, two rows on a phone.
-          <section key={g} className="grid gap-3 not-first:mt-10 [&_:is([data-card],button,input)]:scroll-mt-18 max-sm:[&_:is([data-card],button,input)]:scroll-mt-26">
-            {/* It stays on top while its cards scroll, until the next team's takes its place. */}
-            <div className="sticky top-0 z-30 -mx-4 flex flex-wrap items-center gap-x-3 gap-y-1 bg-background/95 px-4 py-2.5 shadow-[0_1px_0_var(--border)] backdrop-blur-sm">
-              <h2 className={cn('text-lg font-semibold', hasTeams && 'sr-only')}>{groupName(t, g)}</h2>
-              {hasTeams && <TeamEditor g={g} onError={onError} />}
-              <span className="text-sm text-muted-foreground">{t('review.namedCount', { count, total })}</span>
-              {teams?.[g - 1]?.name && (
-                <Button variant="outline" size="sm" onClick={() => setSeen(teams![g - 1]!.name)}>
-                  <Users aria-hidden />
-                  {t('squads.open')}
-                </Button>
-              )}
-              {toSay > 0 && (
-                // The focus stays on the card it last reached: the next click goes on from there.
-                <button
-                  type="button"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => focusUnsaid(g)}
-                  className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-warning bg-warning/15 px-2.5 py-0.5 text-sm font-medium outline-none hover:bg-warning/25 focus-visible:ring-3 focus-visible:ring-ring/50"
-                >
-                  <TriangleAlert aria-hidden className="size-4 text-warning" />
-                  {t('review.unsaid', { count: toSay })}
-                </button>
-              )}
-            </div>
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
-              {mine.map((p) => (
-                <NameCard
-                  key={keyOf(p)}
-                  player={p}
-                  g={g}
-                  value={given.get(keyOf(p))!}
-                  roster={offered(g)}
-                  otherTeam={groupName(t, (3 - g) as Group)}
-                  saved={saved.get(keyOf(p))!}
-                  untouched={!decided.has(keyOf(p))}
-                  film={((key) => (key ? () => onFilm(key) : undefined))(filmKey(staleFilms, saved.get(keyOf(p))!.name.trim(), p.team))}
-                  busy={busy}
-                  others={toName.filter((o) => o !== p).map((o) => ({ identity: o.identity, name: fold(given.get(keyOf(o))!.name), jersey: given.get(keyOf(o))!.jersey }))}
-                  absent={[...absent].flatMap((a) => (a.startsWith(`${g}:`) ? [a.slice(2)] : []))}
-                  onEdit={(value) => edit(p, value)}
-                  onSave={(value) => save(p, value)}
-                  players={players}
-                  nameOf={(team, n) => given.get(`${team}:${n}`)?.name.trim() || null}
-                  onSaved={onSaved}
-                  onError={onError}
-                  stalePhoto={photos.pending}
-                  unsaid={unsaid.get(keyOf(p)) ?? 0}
-                  onUnsaid={(n) => setUnsaid((known) => (known.get(keyOf(p)) === n ? known : new Map(known).set(keyOf(p), n)))}
-                />
-              ))}
-            </div>
+          <section key={g} className="[&_:is([data-card],button,input)]:scroll-mt-18 max-sm:[&_:is([data-card],button,input)]:scroll-mt-26">
+            {/* A team, a panel: where one ends and the next starts shows while scrolling. */}
+            <Card size="sm" className="overflow-visible px-3">
+              {/* It stays on top while its cards scroll, until the next team's takes its place. */}
+              <div className="sticky top-0 z-30 -mx-3 -mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-t-xl border-b bg-card px-3 py-2.5">
+                <h2 className={cn('text-lg font-semibold', hasTeams && 'sr-only')}>{groupName(t, g)}</h2>
+                {hasTeams && <TeamEditor g={g} onError={onError} />}
+                <Badge variant="secondary" className="tabular-nums">
+                  {count === total && <Check aria-hidden className="text-success" />}
+                  {t('review.namedCount', { count, total })}
+                </Badge>
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                  {toSay > 0 && (
+                    // The focus stays on the card it last reached: the next click goes on from there.
+                    <button
+                      type="button"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => focusUnsaid(g)}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-warning bg-warning/15 px-2.5 py-0.5 text-sm font-medium outline-none hover:bg-warning/25 focus-visible:ring-3 focus-visible:ring-ring/50"
+                    >
+                      <TriangleAlert aria-hidden className="size-4 text-warning" />
+                      {t('review.unsaid', { count: toSay })}
+                    </button>
+                  )}
+                  {teams?.[g - 1]?.name && (
+                    <Button variant="outline" size="sm" onClick={() => setSeen(teams![g - 1]!.name)}>
+                      <Users aria-hidden />
+                      {t('squads.open')}
+                    </Button>
+                  )}
+                </div>
+              </div>
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
+                {mine.map((p) => (
+                  <NameCard
+                    key={keyOf(p)}
+                    player={p}
+                    g={g}
+                    value={given.get(keyOf(p))!}
+                    roster={offered(g)}
+                    otherTeam={groupName(t, (3 - g) as Group)}
+                    saved={saved.get(keyOf(p))!}
+                    untouched={!decided.has(keyOf(p))}
+                    film={((key) => (key ? () => onFilm(key) : undefined))(filmKey(staleFilms, saved.get(keyOf(p))!.name.trim(), p.team))}
+                    busy={busy}
+                    others={toName.filter((o) => o !== p).map((o) => ({ identity: o.identity, name: fold(given.get(keyOf(o))!.name), jersey: given.get(keyOf(o))!.jersey }))}
+                    absent={[...absent].flatMap((a) => (a.startsWith(`${g}:`) ? [a.slice(2)] : []))}
+                    onEdit={(value) => edit(p, value)}
+                    onSave={(value) => save(p, value)}
+                    players={players}
+                    nameOf={(team, n) => given.get(`${team}:${n}`)?.name.trim() || null}
+                    onSaved={onSaved}
+                    onError={onError}
+                    stalePhoto={photos.pending}
+                    unsaid={unsaid.get(keyOf(p)) ?? 0}
+                    onUnsaid={(n) => setUnsaid((known) => (known.get(keyOf(p)) === n ? known : new Map(known).set(keyOf(p), n)))}
+                  />
+                ))}
+              </div>
+            </Card>
           </section>
         );
       })}
@@ -499,7 +507,6 @@ function NameCard({
               <NameField
                 id={`${id}-name`}
                 label={t('review.name')}
-                className={INPUT}
                 value={value.name}
                 names={roster.filter((r) => r.other || !absent.includes(fold(r.name))).map((r) => ({ name: r.name, hint: r.other ? otherTeam : r.team }))}
                 onChange={(name) => onEdit({ name, jersey: value.jersey })}
@@ -517,9 +524,9 @@ function NameCard({
             </label>
             <label htmlFor={`${id}-jersey`} className="grid w-20 shrink-0 gap-1 text-sm font-medium">
               {t('review.jersey')}
-              <input
+              <Input
                 id={`${id}-jersey`}
-                className={cn(INPUT, 'tabular-nums')}
+                className="tabular-nums"
                 inputMode="numeric"
                 maxLength={2}
                 autoComplete="off"

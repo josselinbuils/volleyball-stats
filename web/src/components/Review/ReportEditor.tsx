@@ -58,6 +58,9 @@ import { fate, forget, keep, NONE_HELD, readKept, type Held } from '@/components
 import { SLOW_BEFORE_S } from '@/helpers/slow';
 import { did, type Detail } from '@/components/Review/helpers/did';
 import { KeyHint } from '@/components/Review/KeyHint';
+import { Checkbox } from '@/components/ui/checkbox';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Toggle } from '@/components/ui/toggle';
 import { covered, keyName, typing } from '@/lib/keys';
 
 export const TYPES = ['serve', 'pass', 'set', 'attack', 'relance', 'block', 'dig', 'fault', 'missed'] as const;
@@ -74,7 +77,6 @@ export const typeLabel = (t: TFunction, type: string) => (KEY_OF[type] ? t('revi
 // Between two touches a key moves past, a frame's doubt.
 const STEP_PAST_S = 0.04;
 export const RESULTS = ['play', 'point', 'error'] as const;
-export const SELECT = 'h-8 min-w-0 flex-1 rounded-md border bg-background px-1.5 text-sm disabled:opacity-50';
 /** A touch's row lights up, and the video's caption names it, as the video slows down at it. */
 const TOUCH_LEAD_S = SLOW_BEFORE_S;
 // The automatic reports about one touch, by their kind's start: shown under it. A viewer's report is about the touch it
@@ -1017,8 +1019,8 @@ export function ReportEditor({
     const list = place === 'end' && joins(k) ? [] : (found.get(place === 'end' ? joinStart(k, joins) : k)?.rally ?? []).filter((p) => (p === 'noWinner') === (place === 'end'));
     return list.length
       ? [
-          <li key={`p${k}${place}`} className="flex items-center gap-1.5 px-2 text-xs text-amber-800 dark:text-amber-300">
-            <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
+          <li key={`p${k}${place}`} className="flex items-center gap-1.5 px-2 text-xs">
+            <TriangleAlert aria-hidden className="size-3.5 shrink-0 text-warning" />
             {describe(list)}
           </li>,
         ]
@@ -1084,7 +1086,7 @@ export function ReportEditor({
             {first === 0 && [...reportsAfter(-1), ...timeoutRows(-1)]}
             {Array.from({ length: last - first + 1 }, (_, n) => first + n).flatMap((k) => [
               // The rally's whole surface: orange with a warning, else green once checked.
-              <li key={`g${k}`} className={cn('rounded-lg', warnedAt(k) ? 'bg-amber-50 dark:bg-amber-950/40' : green.has(keyOf(k)) && 'bg-emerald-50 dark:bg-emerald-950/40')}>
+              <li key={`g${k}`} className={cn('rounded-lg', warnedAt(k) ? 'bg-warning/10' : green.has(keyOf(k)) && 'bg-success-fill/10')}>
                 <ol className="grid grid-cols-[minmax(0,1fr)] gap-1.5 p-1">
                   {[
                     <li
@@ -1096,9 +1098,7 @@ export function ReportEditor({
                       <div
                         className={cn(
                           'flex items-center overflow-hidden rounded-md border bg-muted',
-                          warnedAt(k)
-                            ? 'border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200'
-                            : green.has(keyOf(k)) && 'border-emerald-300 bg-emerald-100 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200',
+                          warnedAt(k) ? 'border-warning/50 bg-warning/15' : green.has(keyOf(k)) && 'border-success-fill/60 bg-success-fill/20',
                           k === here && 'border-primary',
                         )}
                       >
@@ -1108,24 +1108,24 @@ export function ReportEditor({
                             onClick={() => onPlay(startOf(k))}
                             className={cn(
                               'flex min-w-0 flex-1 items-center gap-1.5 px-2 py-1 text-left text-sm font-medium outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
-                              warnedAt(k) && 'hover:bg-amber-200 dark:hover:bg-amber-900',
+                              warnedAt(k) && 'hover:bg-warning/25',
                               fixOf(k)?.play === false && 'line-through',
                             )}
                           >
                             <Play aria-hidden className="size-3.5 shrink-0 fill-current" />
                             <span className="truncate">{rallyLabel(k)}</span>
-                            {green.has(keyOf(k)) && <CircleCheck aria-label={t('review.rallyChecked')} className="size-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" />}
+                            {green.has(keyOf(k)) && <CircleCheck aria-label={t('review.rallyChecked')} className="size-3.5 shrink-0 text-success" />}
                             {rallyProblems(k).length > 0 && (
                               <Tip label={rallyNote(k)}>
                                 <span role="img" aria-label={rallyNote(k)} className="shrink-0">
-                                  <TriangleAlert aria-hidden className="size-3.5 text-amber-600 dark:text-amber-400" />
+                                  <TriangleAlert aria-hidden className="size-3.5 text-warning" />
                                 </span>
                               </Tip>
                             )}
                             {comments[keyOf(k)] && (
                               <Tip label={comments[keyOf(k)]}>
                                 <span role="img" aria-label={comments[keyOf(k)]} className="shrink-0">
-                                  <MessageSquareText aria-hidden className="size-3.5 text-sky-600 dark:text-sky-400" />
+                                  <MessageSquareText aria-hidden className="size-3.5 text-muted-foreground" />
                                 </span>
                               </Tip>
                             )}
@@ -1262,7 +1262,7 @@ export function ReportEditor({
                             className={cn(
                               'grid grid-cols-[minmax(0,1fr)] gap-1.5 rounded-md border bg-card p-1.5 transition-colors',
                               // Its reports' edge, else its warnings', marks the touch they are about.
-                              mentioned && !about.every(autoReport) ? 'border-l-4 border-l-primary' : (mentioned || warned) && 'border-l-4 border-l-amber-500',
+                              mentioned && !about.every(autoReport) ? 'border-l-4 border-l-primary' : (mentioned || warned) && 'border-l-4 border-l-warning',
                               row.frame === playing && 'border-primary bg-primary/10',
                               row.removed && 'bg-muted/50',
                             )}
@@ -1292,15 +1292,20 @@ export function ReportEditor({
                                 <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground line-through">{t(`types.${row.type}`)}</span>
                               ) : (
                                 <>
-                                  <select className={SELECT} aria-label={t('review.reportType')} value={row.type} onChange={(e) => (setType(row, e.target.value), e.currentTarget.blur())}>
+                                  <NativeSelect
+                                    className="min-w-0 flex-1"
+                                    aria-label={t('review.reportType')}
+                                    value={row.type}
+                                    onChange={(e) => (setType(row, e.target.value), e.currentTarget.blur())}
+                                  >
                                     {TYPES.map((type) => (
-                                      <option key={type} value={type}>
+                                      <NativeSelectOption key={type} value={type}>
                                         {row.frame === named?.frame ? typeLabel(t, type) : t(`types.${type}`)}
-                                      </option>
+                                      </NativeSelectOption>
                                     ))}
-                                  </select>
-                                  <select
-                                    className={SELECT}
+                                  </NativeSelect>
+                                  <NativeSelect
+                                    className="min-w-0 flex-1"
                                     aria-label={t('review.reportResult')}
                                     value={row.result}
                                     // A playing fault is always one.
@@ -1311,25 +1316,18 @@ export function ReportEditor({
                                     }}
                                   >
                                     {RESULTS.map((result) => (
-                                      <option key={result} value={result}>
+                                      <NativeSelectOption key={result} value={result}>
                                         {t(`results.${result}`)}
-                                      </option>
+                                      </NativeSelectOption>
                                     ))}
-                                  </select>
+                                  </NativeSelect>
                                 </>
                               )}
                               {!row.removed && (
                                 <Tip label={t('review.inHighlights')}>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="size-8 shrink-0"
-                                    aria-label={t('review.inHighlights')}
-                                    aria-pressed={picks.has(row.frame)}
-                                    onClick={() => onPick(row.frame, !picks.has(row.frame))}
-                                  >
-                                    <Star aria-hidden className={cn(picks.has(row.frame) && 'fill-amber-400 text-amber-500')} />
-                                  </Button>
+                                  <Toggle className="shrink-0 px-0" aria-label={t('review.inHighlights')} pressed={picks.has(row.frame)} onPressedChange={(on) => onPick(row.frame, on)}>
+                                    <Star aria-hidden className={cn(picks.has(row.frame) && 'fill-(--rally) text-(--rally)')} />
+                                  </Toggle>
                                 </Tip>
                               )}
                               <Tip
@@ -1351,8 +1349,8 @@ export function ReportEditor({
                               </Tip>
                             </div>
                             {problemsOf(row).length > 0 && (
-                              <p className="m-0 flex items-center gap-1.5 px-1 text-xs text-amber-800 dark:text-amber-300">
-                                <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
+                              <p className="m-0 flex items-center gap-1.5 px-1 text-xs">
+                                <TriangleAlert aria-hidden className="size-3.5 shrink-0 text-warning" />
                                 <span className="min-w-0 flex-1">{describe(problemsOf(row))}</span>
                                 {problemsOf(row).includes('noServe') && (
                                   <Button variant="outline" size="sm" className="h-7 shrink-0 text-foreground" onClick={() => setType(row, 'serve')}>
@@ -1371,7 +1369,7 @@ export function ReportEditor({
                                   value={row.player}
                                   empty={t('review.pickPlayer')}
                                   label={t('review.reportPlayer')}
-                                  className="h-8 min-w-0 flex-1 text-sm font-normal"
+                                  className="min-w-0 flex-1"
                                   openOnFocus={false}
                                   likely={likelyFor(row)}
                                   // Done, the keys work again.
@@ -1396,7 +1394,7 @@ export function ReportEditor({
                                 value={row.partner}
                                 empty={t('review.partner')}
                                 label={t('review.partner')}
-                                className="h-8 min-w-0 text-sm font-normal"
+                                className="min-w-0"
                                 autoFocus={!row.partner}
                                 likely={likelyFor(row)}
                                 onDone={() => (document.activeElement as HTMLElement | null)?.blur()}
@@ -1404,19 +1402,19 @@ export function ReportEditor({
                               />
                             )}
                             {causes.length > 0 && (
-                              <select
-                                className={cn(SELECT, 'w-full flex-none')}
+                              <NativeSelect
+                                className="w-full"
                                 aria-label={t('review.cause')}
                                 value={causes.some((r) => r.frame === row.cause) ? row.cause : 0}
                                 onChange={(e) => (setResult(row, { cause: Number(e.target.value) }), e.currentTarget.blur())}
                               >
-                                <option value={0}>{t('review.causeSelf')}</option>
+                                <NativeSelectOption value={0}>{t('review.causeSelf')}</NativeSelectOption>
                                 {causes.map((r) => (
-                                  <option key={r.frame} value={r.frame}>
+                                  <NativeSelectOption key={r.frame} value={r.frame}>
                                     {t('review.causeOf', { touch: `${t(`types.${r.type}`)} · ${who(r.player)}` })}
-                                  </option>
+                                  </NativeSelectOption>
                                 ))}
-                              </select>
+                              </NativeSelect>
                             )}
                           </li>,
                           ...reportRows(about),
@@ -1443,7 +1441,7 @@ export function ReportEditor({
                       data-at={endOfRally(k)}
                       className={cn(
                         'my-1 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5 rounded-md border-2 border-foreground/25 bg-secondary px-3 py-1.5 text-sm shadow-sm',
-                        off.has(joinStart(k, joins)) && 'border-amber-500 bg-amber-100 text-amber-900 dark:border-amber-600 dark:bg-amber-950 dark:text-amber-200',
+                        off.has(joinStart(k, joins)) && 'border-warning bg-warning/15',
                       )}
                     >
                       <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
@@ -1501,18 +1499,17 @@ export function ReportEditor({
             </span>
             <Tip label={t('review.reportWrongCallHelp')}>
               <label className={cn('flex items-center gap-2', winner === null && 'text-muted-foreground')}>
-                <input type="checkbox" checked={calledWrong(whole)} disabled={winner === null} onChange={(e) => markWrongCall(whole, e.target.checked)} />
+                <Checkbox checked={calledWrong(whole)} disabled={winner === null} onCheckedChange={(checked) => markWrongCall(whole, checked === true)} />
                 {t('review.reportWrongCall')}
               </label>
             </Tip>
             <label className={cn('flex items-center gap-2', !canJoin && 'text-muted-foreground')}>
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={fix.join === true}
                 disabled={!canJoin}
-                onChange={(e) => {
+                onCheckedChange={(checked) => {
                   fixed('join', here);
-                  editRally(here, { join: e.target.checked ? true : undefined });
+                  editRally(here, { join: checked === true ? true : undefined });
                 }}
               />
               {t('review.reportJoin', { n: here + 2 })}

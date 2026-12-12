@@ -3,13 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { clock, useFormat } from '@/lib/format';
+import { clock } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { INPUT, call } from '@/lib/app';
+import { call } from '@/lib/app';
 import type { Explained } from '@/lib/errors';
 import { RecordingPlayer } from './RecordingPlayer';
 import { SourcePicker, type Found } from './SourcePicker';
 import { suggestedTeams, type ClubState } from '@/components/helpers/club';
+import { Input } from '@/components/ui/input';
+import { ColourInput } from '@/components/ColourInput';
+import { RecordingChoice } from '@/components/Setup/RecordingChoice';
 import { NET_RANGE, importError, parseTime, validName } from './helpers/setup';
 
 interface TeamField {
@@ -22,7 +25,6 @@ interface TeamField {
 export function ImportDialog({ onClose }: { onClose: (started: boolean) => void }) {
   const { t, i18n } = useTranslation();
   const metres = (x: number) => x.toLocaleString(i18n.language, { maximumFractionDigits: 2 });
-  const f = useFormat();
   const [found, setFound] = useState<Found | null>(null);
   const [recording, setRecording] = useState(0);
   const [teams, setTeams] = useState<[TeamField, TeamField]>([
@@ -103,17 +105,7 @@ export function ImportDialog({ onClose }: { onClose: (started: boolean) => void 
         {found && (
           <form onSubmit={submit} className="grid gap-4">
             {found.recordings.length > 1 && (
-              <fieldset className="grid gap-1.5">
-                <legend className="mb-1.5 font-medium">{t('app.import.recording')}</legend>
-                {found.recordings.map((r, k) => (
-                  <label key={k} className="flex items-center gap-2">
-                    <input type="radio" name="recording" checked={recording === k} onChange={() => (setRecording(k), setDate(r.date), setFrom(''), setTo(''), setPreviewAt(0))} />
-                    <span className="tabular-nums">
-                      {r.start ? f.when(r.start) : t('app.import.recordingN', { n: k + 1 })} · {clock(r.duration)}
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
+              <RecordingChoice recordings={found.recordings} value={recording} onChange={(k) => (setRecording(k), setDate(found.recordings[k].date), setFrom(''), setTo(''), setPreviewAt(0))} />
             )}
             <RecordingPlayer
               key={recording}
@@ -134,7 +126,7 @@ export function ImportDialog({ onClose }: { onClose: (started: boolean) => void 
               ).map(([key, value, set], k) => (
                 <label key={key} className="grid gap-1">
                   {t(`app.import.${key}`)}
-                  <input
+                  <Input
                     placeholder={key === 'from' ? '0:00' : clock(found.recordings[recording].duration)}
                     value={value}
                     aria-invalid={times[k] === null}
@@ -145,7 +137,7 @@ export function ImportDialog({ onClose }: { onClose: (started: boolean) => void 
                         setPreviewAt(Math.min(typed, found.recordings[recording].duration));
                       }
                     }}
-                    className={cn(INPUT, 'w-28 tabular-nums')}
+                    className="w-28 tabular-nums"
                   />
                 </label>
               ))}
@@ -159,7 +151,7 @@ export function ImportDialog({ onClose }: { onClose: (started: boolean) => void 
                       {t(k === 0 ? 'app.import.left' : 'app.import.right')}
                     </label>
                     <div className="flex gap-2">
-                      <input
+                      <Input
                         id={`team-${k}`}
                         list="team-names"
                         autoComplete="off"
@@ -167,14 +159,13 @@ export function ImportDialog({ onClose }: { onClose: (started: boolean) => void 
                         value={team.name}
                         aria-invalid={team.name !== '' && !validName(team.name)}
                         onChange={(e) => setTeams((all) => all.map((x, j) => (j === k ? { ...x, name: e.target.value } : x)) as [TeamField, TeamField])}
-                        className={cn(INPUT, 'min-w-0 flex-1')}
+                        className="flex-1"
                       />
-                      <input
-                        type="color"
+                      <ColourInput
                         aria-label={t('app.import.colour')}
                         value={team.colour ?? '#888888'}
                         onChange={(e) => setTeams((all) => all.map((x, j) => (j === k ? { ...x, colour: e.target.value } : x)) as [TeamField, TeamField])}
-                        className={cn('h-9 w-12 shrink-0 cursor-pointer rounded-md border border-input bg-transparent p-1', !team.colour && 'opacity-50')}
+                        className={cn(!team.colour && 'opacity-50')}
                       />
                     </div>
                     {/[,:]/.test(team.name) && <span className={cn('text-sm text-muted-foreground', k === 1 && 'sm:text-right')}>{t('app.import.nameChars')}</span>}
@@ -190,19 +181,19 @@ export function ImportDialog({ onClose }: { onClose: (started: boolean) => void 
             <div className="flex flex-wrap gap-3">
               <label className="grid gap-1 font-medium">
                 {t('app.import.date')}
-                <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} className={cn(INPUT, 'w-fit')} />
+                <Input type="date" required value={date} onChange={(e) => setDate(e.target.value)} className="w-fit" />
               </label>
               <label className="grid gap-1 font-medium">
                 {t('app.import.net')}
                 <span className="flex items-center gap-2 font-normal">
-                  <input
+                  <Input
                     inputMode="decimal"
                     required
                     placeholder={metres(2.43)}
                     value={net}
                     aria-invalid={net.trim() !== '' && !netOk}
                     onChange={(e) => setNet(e.target.value)}
-                    className={cn(INPUT, 'w-20 tabular-nums')}
+                    className="w-20 tabular-nums"
                   />
                   m
                 </span>

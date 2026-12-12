@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { LoaderCircle, Play, X } from 'lucide-react';
+import { Play, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { ClipVideo } from '@/components/Review/ClipVideo';
 import { frameTime } from '@/components/Review/helpers/scrub';
 import { ErrorNote } from '@/components/ErrorNote';
 import { PictureAction } from '@/components/Review/PictureBar';
+import { Spinner } from '@/components/ui/spinner';
 import { refusal, type Explained } from '@/lib/errors';
 import { match } from '@/lib/match';
 import { pieceClip, review, type Clip, type Piece } from '@/lib/review';
@@ -87,7 +88,7 @@ function Player({ piece, width, height, onClose }: { piece: Piece; width: number
           />
         ) : (
           <div className="grid aspect-video place-items-center rounded-lg bg-black text-white">
-            <LoaderCircle aria-hidden className="size-6 animate-spin" />
+            <Spinner className="size-6" />
           </div>
         )}
       </div>

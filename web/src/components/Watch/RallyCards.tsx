@@ -63,11 +63,11 @@ export function RallyCards() {
                     aria-current={current || undefined}
                     onClick={() => pick(k)}
                     className={cn(
-                      'grid h-full w-full content-start gap-1.5 rounded-lg border bg-card px-2.5 py-2 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
+                      'grid size-full content-start gap-1.5 rounded-lg border bg-card px-2.5 py-2 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
                       current && 'border-primary bg-primary/8 hover:bg-primary/12',
                     )}
                   >
-                    <span className="flex flex-wrap gap-x-2.5 text-[13px] text-muted-foreground tabular-nums">
+                    <span className="flex flex-wrap gap-x-2.5 text-xs text-muted-foreground tabular-nums">
                       <b className="font-semibold text-foreground">{t('rally', { n: r.i + 1 })}</b>
                       <span>{e.contact ? entryTime(e) : clock(r.start)}</span>
                       {!e.contact && <span>{f.secs(lasted(r))}</span>}
@@ -90,14 +90,14 @@ export function RallyCards() {
                           <span
                             key={c.i}
                             aria-hidden
-                            className={cn('rounded-[5px] px-1.5 text-[11px] leading-[18px] font-semibold', e.contact && c !== e.contact && 'opacity-35')}
+                            className={cn('rounded-[5px] px-1.5 text-xs leading-[18px] font-semibold', e.contact && c !== e.contact && 'opacity-35')}
                             style={{ background: `color-mix(in srgb, ${color(c.type)} 22%, transparent)`, boxShadow: `inset 2px 0 0 ${color(c.type)}` }}
                           >
                             {t(`short.${c.type}`)}
                           </span>
                         ))}
                         {r.contacts.length > LETTERS && (
-                          <span aria-hidden className="rounded-[5px] bg-muted px-1.5 text-[11px] leading-[18px] font-semibold text-muted-foreground tabular-nums">
+                          <span aria-hidden className="rounded-[5px] bg-muted px-1.5 text-xs leading-[18px] font-semibold text-muted-foreground tabular-nums">
                             +{r.contacts.length - LETTERS + 1}
                           </span>
                         )}

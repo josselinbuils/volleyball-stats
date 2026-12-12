@@ -11,6 +11,7 @@ import { Section } from '@/components/Coach/Section';
 import { Arrow, DOT, Glyph, HalfCourt } from '@/components/Coach/CourtMarks';
 import { deeper, DEPTHS, FORMATIONS, MODES, receivers, type Depth, type Formation, type Mode, type Taken } from '@/components/Coach/helpers/reception';
 import { Tip } from '@/components/Tip';
+import { cn } from '@/lib/utils';
 
 // The player select's value for nobody.
 const NOBODY = 'nobody';
@@ -113,7 +114,7 @@ function Card({ formation, taken, person, g }: { formation: Formation; taken: Ta
       </HalfCourt>
     </>
   );
-  const box = 'flex h-full w-full flex-col gap-1.5 rounded-lg border bg-card px-2.5 py-2 text-left';
+  const box = 'flex size-full flex-col gap-1.5 rounded-lg border bg-card px-2.5 py-2 text-left';
   return (
     <li>
       {off.length && person !== null ? (
@@ -126,7 +127,7 @@ function Card({ formation, taken, person, g }: { formation: Formation; taken: Ta
                 contactClips(off, match.duration, allContacts).map(({ player: _, name: __, ...clip }) => clip),
               )
             }
-            className={`${box} transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50`}
+            className={cn(box, 'transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50')}
           >
             {body}
           </button>

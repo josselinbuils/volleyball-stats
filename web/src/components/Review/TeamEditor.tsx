@@ -1,10 +1,13 @@
 import { useState, type FormEvent } from 'react';
+import { Pencil } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { teams, type Group } from '@/lib/match';
 import { reachedMatch } from '@/lib/openMatch';
 import { post } from '@/lib/review';
 import { Tip } from '@/components/Tip';
+import { ColourInput } from '@/components/ColourInput';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 
 /** A team's name and colour, saved to teams.json; the pages are rebuilt with them, then reloaded. */
 export function TeamEditor({ g, onError }: { g: Group; onError: (thrown: unknown) => void }) {
@@ -34,23 +37,25 @@ export function TeamEditor({ g, onError }: { g: Group; onError: (thrown: unknown
   };
 
   return (
-    <form onSubmit={(event) => void save(event)} className="flex flex-wrap items-center gap-2">
+    <form onSubmit={(event) => void save(event)} className="flex min-w-0 flex-wrap items-center gap-2">
       <Tip label={t('review.teamColour')}>
-        <input
-          type="color"
-          value={colour}
-          onChange={(event) => setColour(event.target.value)}
-          aria-label={t('review.teamColour')}
-          className="h-8 w-10 cursor-pointer rounded-md border border-input bg-card p-0.5"
-        />
+        <ColourInput dot value={colour} onChange={(event) => setColour(event.target.value)} aria-label={t('review.teamColour')} />
       </Tip>
-      <input
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-        placeholder={t('team', { n: g })}
-        aria-label={t('review.teamName')}
-        className="h-8 w-52 max-w-full rounded-md border border-input bg-card px-2 text-lg font-semibold text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-      />
+      {/* The name reads as a title: its field shows under the pointer and while typed in, the pencil says it can be. */}
+      <InputGroup className="h-9 w-fit max-w-full border-transparent hover:border-input dark:bg-transparent">
+        <InputGroupInput
+          value={name}
+          // Where the field does not size itself to its text.
+          size={Math.max(name.length, 4)}
+          onChange={(event) => setName(event.target.value)}
+          placeholder={t('team', { n: g })}
+          aria-label={t('review.teamName')}
+          className="field-sizing-content w-auto min-w-16 flex-none pr-1 pl-2 text-lg font-semibold md:text-lg"
+        />
+        <InputGroupAddon align="inline-end">
+          <Pencil aria-hidden />
+        </InputGroupAddon>
+      </InputGroup>
       {changed && (
         <Button type="submit" size="sm" busy={saving}>
           {t('review.saveTeam')}

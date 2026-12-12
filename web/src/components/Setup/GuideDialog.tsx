@@ -3,6 +3,7 @@ import { Camera, Frame } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Checkbox } from '@/components/ui/checkbox';
 import { CalibrateDialog } from './CalibrateDialog';
 
 // Texts under app.guide.<key>, app.guide.setting.<key> and app.guide.item.<key>.
@@ -151,8 +152,8 @@ export function GuideDialog({ onClose, onFraming }: { onClose: () => void; onFra
           <ul className="m-0 grid gap-2 sm:grid-cols-2">
             {PACK.map((item) => (
               <li key={item}>
-                <label className="flex h-full cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 has-checked:border-primary has-checked:bg-primary/5">
-                  <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-(--primary)" />
+                <label className="flex h-full cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/5">
+                  <Checkbox className="mt-0.5" />
                   {t(`app.guide.item.${item}`)}
                 </label>
               </li>

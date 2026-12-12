@@ -44,7 +44,7 @@ function Tile({ measure, values, played, best }: { measure: Shown; values: (numb
       <span className="flex items-baseline gap-2">
         <span className="text-2xl font-semibold tabular-nums">{unit(last.value)}</span>
         {Math.abs(delta) >= 0.05 && (
-          <span className={cn('flex items-center text-sm font-medium tabular-nums', delta > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground')}>
+          <span className={cn('flex items-center text-sm font-medium tabular-nums', delta > 0 ? 'text-success' : 'text-muted-foreground')}>
             {delta > 0 ? <ArrowUp aria-hidden className="size-3.5" /> : <ArrowDown aria-hidden className="size-3.5" />}
             {shown(Math.abs(Math.round(delta * 10) / 10))}
           </span>

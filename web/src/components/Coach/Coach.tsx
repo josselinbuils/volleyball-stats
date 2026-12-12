@@ -69,7 +69,7 @@ export function Coach() {
           className="bg-card"
         >
           {GROUPS.map((g) => (
-            <ToggleGroupItem key={g} value={String(g)} className="h-9 min-w-0 px-4 text-[15px] data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
+            <ToggleGroupItem key={g} value={String(g)} className="h-9 min-w-0 px-4 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
               <span className="truncate">{groupName(t, g)}</span>
             </ToggleGroupItem>
           ))}
@@ -110,7 +110,7 @@ function ThingRow({ thing, rank, g }: { thing: Thing; rank: number; g: Group }) 
           <span className="grid min-w-0 flex-1 gap-0.5">
             <b className="font-semibold">{title(t)}</b>
             <span className="text-sm font-medium tabular-nums">{t('coach.things.count', { count: thing.n, other: thing.other, team: groupName(t, (3 - g) as Group) })}</span>
-            <span className="text-[13px] text-muted-foreground">{t(`coach.things.tips.${thing.cause}`)}</span>
+            <span className="text-sm text-muted-foreground">{t(`coach.things.tips.${thing.cause}`)}</span>
           </span>
           <Play aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
         </button>

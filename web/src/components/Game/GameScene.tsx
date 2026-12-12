@@ -91,7 +91,7 @@ export function GameScene({
     <div className={cn('relative w-full overflow-hidden bg-muted/40', className)}>
       <div
         ref={box}
-        className={`absolute inset-0 touch-none [&>canvas]:block [&>canvas]:size-full ${onFloor ? 'cursor-crosshair' : ''}`}
+        className={cn('absolute inset-0 touch-none [&>canvas]:block [&>canvas]:size-full', onFloor && 'cursor-crosshair')}
         onPointerDown={(e) => (pressed.current = { x: e.clientX, y: e.clientY })}
         onPointerUp={(e) => {
           const from = pressed.current;

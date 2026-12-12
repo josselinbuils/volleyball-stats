@@ -20,7 +20,7 @@ export function Jumps({ jumpers }: { jumpers: Jumper[] }) {
               <button
                 type="button"
                 onClick={() => play((tr) => tr('coach.jumps.playing', { player: playerLabel(tr, j.person) }), contactClips(j.attacks, match.duration, allContacts))}
-                className="flex h-full w-full items-start gap-2.5 rounded-lg border bg-card px-2.5 py-2 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="flex size-full items-start gap-2.5 rounded-lg border bg-card px-2.5 py-2 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 <span className="grid min-w-0 flex-1 gap-0.5">
                   <b className="truncate font-semibold">{playerLabel(t, j.person)}</b>

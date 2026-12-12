@@ -115,7 +115,7 @@ export function PreparingCard({ item, onChange }: { item: Preparing; onChange: (
       )}
       {card && (
         <p className="flex items-center gap-1.5 text-sm">
-          {card.busy ? <HardDriveDownload aria-hidden className="size-4 shrink-0" /> : <CircleCheck aria-hidden className="size-4 shrink-0 text-emerald-700 dark:text-emerald-400" />}
+          {card.busy ? <HardDriveDownload aria-hidden className="size-4 shrink-0" /> : <CircleCheck aria-hidden className="size-4 shrink-0 text-success" />}
           {t(card.busy ? 'app.card.busy' : 'app.card.free', { card: card.name })}
         </p>
       )}

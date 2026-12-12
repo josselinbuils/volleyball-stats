@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 export const MODELS = ['order', 'play', 'gesture'] as const;
 // The weights a training tells apart, the oldest first.
 const WEIGHTS = ['none', 'previous', 'current', 'new'] as const;
-const TONES = { kept: 'text-emerald-700 dark:text-emerald-400', restored: 'text-destructive', refused: 'text-muted-foreground' };
+const TONES = { kept: 'text-success', restored: 'text-destructive', refused: 'text-muted-foreground' };
 
 /** Trainings' verdicts, a row each: the model, the match no weights had seen and what became of the training, then the
  * share of that match's answers right with each weights; `known`: the teams as the list writes them. */

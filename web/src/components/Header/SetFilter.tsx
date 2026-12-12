@@ -36,7 +36,7 @@ export function SetFilter() {
         className="min-w-0 overflow-x-auto bg-card [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {['all', ...sets.map(String)].map((v) => (
-          <ToggleGroupItem key={v} value={v} className="h-9 px-4 text-[15px] max-sm:px-3 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
+          <ToggleGroupItem key={v} value={v} className="h-9 px-4 max-sm:px-3 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
             {v === 'all' ? t('allSets') : t('set', { n: v })}
           </ToggleGroupItem>
         ))}
