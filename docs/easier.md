@@ -532,4 +532,4 @@ One line per session: date, what was done, what is next.
   matches moved on D:, to C: and back, into the app's folder and out; the app moved, with its matches or not; a move cut
   off then run again; refused on a folder with other matches or files, and while a job runs; uninstalled from the button
   with and without the matches; installed again over kept ones. The libraries and models were stood in for (those steps
-  did not change). `tests/test_relocate.py` cuts the move at each of its steps, here and on Windows' Python.
+  did not change). `tests/test_relocate.py` cuts the move at each of its steps, here and on Windows' Python. Released as `v1.5`.
