@@ -303,7 +303,7 @@ the card before, with the other matches' reports, 140 px in all).
   theirs): Space plays or pauses; the touch named over the video takes its action by
   its French name's letter (S service, R réception, P passe, A attaque, L relance, C contre, D défense, F faute de jeu, M balle manquée); V
   validates the rally on the video, N adds a touch at its moment, Enter opens the named touch's player field and
-  its list as in the questions (the video stopped; from a button it presses it), Delete or Backspace removes it, Up and Down stop the video on the touch before or after, T goes to the next
+  its list as in the questions, ↵ shown in that field (the video stopped; a button reached by Tab is pressed instead, one just clicked is not: after "Lire", Enter only paused the video, 13 Dec, `pressable`), Delete or Backspace removes it, Up and Down stop the video on the touch before or after, T goes to the next
   rally to check, Z switches the automatic zoom (the owner, 12 Dec), B plays the last action again, from just before it, and the one before when
   pressed again at once, into the rally before too (the owner, 13 Dec: going back to see an action again; `replayed`). A held key acts once. A player picked in a touch's field leaves it, for the keys to work again; a touch added focuses
   nothing, for them to work on it (the owner, 12 Dec: its player field took every key as a name; Enter was J).

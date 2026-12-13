@@ -723,7 +723,7 @@
     "soundOff": "Couper le son",
     "pinchNote": "Zoomez avec ces boutons, ⌘ ou Ctrl + molette, ou en pinçant le pavé tactile ; faites glisser la vidéo pour vous déplacer, maintenez un clic pour la ralentir.",
     "captionMove": "Glissez pour déplacer ; double-clic pour le remettre au centre",
-    "captionEdit": "Cliquez pour changer de joueur, glissez pour déplacer",
+    "captionEdit": "Cliquez ou Entrée pour changer de joueur, glissez pour déplacer",
     "fetch": "Charger les signalements",
     "fetchNote": "Récupère les signalements des spectateurs, puis vide le journal en ligne.",
     "fetched_zero": "Aucun nouveau signalement à {{at}}",

@@ -723,7 +723,7 @@
     "soundOff": "Turn the sound off",
     "pinchNote": "Zoom with these buttons, ⌘ or Ctrl + wheel, or by pinching the trackpad; drag the video to move around, hold a click to slow it down.",
     "captionMove": "Drag to move; double-click to centre it again",
-    "captionEdit": "Click to change the player, drag to move",
+    "captionEdit": "Click or Enter to change the player, drag to move",
     "fetch": "Load the reports",
     "fetchNote": "Fetches the viewers' reports, then empties the online log.",
     "fetched_zero": "No new report at {{at}}",

@@ -1448,20 +1448,27 @@ export function ReportEditor({
                                     {row.removed ? (
                                       <span className="min-w-0 flex-1 truncate px-1.5 text-sm text-muted-foreground line-through">{t(`types.${row.type}`)}</span>
                                     ) : (
-                                      <PlayerSelect
-                                        // Anyone of either team: the touch takes the player's team.
-                                        players={players}
-                                        nameOf={nameOf}
-                                        value={row.player}
-                                        empty={t('review.pickPlayer')}
-                                        label={t('review.reportPlayer')}
-                                        plain
-                                        className={cn('min-w-0 flex-1', row.frame === playing && '[&_input]:font-semibold')}
-                                        likely={likelyFor(row)}
-                                        // Done, the keys work again.
-                                        onDone={() => (document.activeElement as HTMLElement | null)?.blur()}
-                                        onChange={(who) => who && setPlayer(row, who)}
-                                      />
+                                      <span className="group/who relative min-w-0 flex-1">
+                                        <PlayerSelect
+                                          // Anyone of either team: the touch takes the player's team.
+                                          players={players}
+                                          nameOf={nameOf}
+                                          value={row.player}
+                                          empty={t('review.pickPlayer')}
+                                          label={t('review.reportPlayer')}
+                                          plain
+                                          className={cn(row.frame === playing && '[&_input]:font-semibold', row.frame === named?.frame && '[&_input]:pr-8')}
+                                          likely={likelyFor(row)}
+                                          // Done, the keys work again.
+                                          onDone={() => (document.activeElement as HTMLElement | null)?.blur()}
+                                          onChange={(who) => who && setPlayer(row, who)}
+                                        />
+                                        {row.frame === named?.frame && (
+                                          <span aria-hidden className="pointer-events-none absolute inset-y-0 right-2 flex items-center group-focus-within/who:hidden">
+                                            <KeyHint k="↵" />
+                                          </span>
+                                        )}
+                                      </span>
                                     )}
                                     {reported.has(row.frame) && iconOf(Flag, t('review.reportedTouch'), 'text-primary')}
                                     {savedFrames.has(row.frame) && iconOf(PenLine, t('review.reportSaved'), 'text-muted-foreground')}

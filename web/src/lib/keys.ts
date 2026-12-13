@@ -3,9 +3,22 @@ export function typing(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && !!target.closest('input:not([type=checkbox], [type=radio]), textarea, select, [contenteditable="true"]');
 }
 
-/** What Enter presses itself: a button or a link, but the open tab, which it would only open again. */
-export function pressable(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && !!target.closest('button:not([role="tab"][aria-selected="true"]), a[href], summary');
+// Whether the focus last came from the pointer: a button clicked keeps it, unseen (no ring), until Tab moves it.
+let clicked = false;
+
+/** Follows on `page` what moves the focus, the pointer or Tab, for `pressable`. */
+export function followFocus(page: EventTarget) {
+  page.addEventListener('pointerdown', () => (clicked = true), true);
+  page.addEventListener('keydown', (event) => (clicked &&= (event as KeyboardEvent).key !== 'Tab'), true);
+}
+if (typeof window !== 'undefined') {
+  followFocus(window);
+}
+
+/** What Enter presses itself: a button or a link reached by Tab, but the open tab, which it would only open again. One just clicked
+ * leaves Enter to the page: it would undo the click ("Lire") or do it twice. */
+export function pressable(target: Pick<Element, 'closest'> | EventTarget | null): boolean {
+  return !clicked && !!target && 'closest' in target && !!target.closest('button:not([role="tab"][aria-selected="true"]), a[href], summary');
 }
 
 /** A dialog or a menu over the page: it takes the keys, none acts behind it but in what it holds (`inside`). */
