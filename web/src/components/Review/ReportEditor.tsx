@@ -1378,9 +1378,7 @@ export function ReportEditor({
               }}
             >
               <li aria-hidden className="pointer-events-none absolute top-0 left-2 w-0.5 rounded-full bg-foreground/15" style={{ height: rail.height }}>
-                <div className="relative w-full rounded-full bg-primary" style={{ height: rail.at }}>
-                  {rail.on && <span className="absolute -bottom-1.25 -left-1 size-2.5 rounded-full bg-primary ring-2 ring-card" />}
-                </div>
+                <div className="w-full rounded-full bg-primary" style={{ height: rail.at }} />
               </li>
               {first === 0 && [...reportsAfter(-1), ...timeoutRows(-1)]}
               {Array.from({ length: last - first + 1 }, (_, n) => first + n).flatMap((k) => [

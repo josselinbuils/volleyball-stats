@@ -20,8 +20,8 @@ const heightOf = (box: HTMLElement) => {
  * while after the user scrolled it (`place`, where it stood, kept across its remounts). `first`, the first rally listed,
  * and `open`, the one shown whole: rallies joining the list, leaving it, opening or folding keep what is seen in place.
  * `going`: the video is on its way to `current`, the rail still elsewhere. `away`: not following now; `scrolling`: for the
- * user's scroll. `rail`: how far the time has come along the list, its height, and whether the video is among the rows
- * listed. `side`: where the open rally is (`data-open`) once the user scrolled it out of view. `onView`: told the part of the
+ * user's scroll. `rail`: how far the time has come along the list, and its height.
+ * `side`: where the open rally is (`data-open`) once the user scrolled it out of view. `onView`: told the part of the
  * match it shows once the user scrolled it (`end`, when its last rally ends), null when it follows the video again. */
 export function useFollowList(
   place: RefObject<{ top: number; scrolled: number }>,
@@ -82,7 +82,7 @@ export function useFollowList(
     }
   };
   // The rail along the list: how far the time has come, between rallies too, where no row is lit.
-  const [rail, setRail] = useState({ at: 0, height: 0, on: false });
+  const [rail, setRail] = useState({ at: 0, height: 0 });
   const placed = useRef({ first, open, tops: new Map<string, number>() });
   useLayoutEffect(() => {
     const box = list.current;
@@ -102,8 +102,7 @@ export function useFollowList(
       rows.map((r, n) => (n === rows.length - 1 ? { ...r, bottom: height } : r)),
       now,
     );
-    const on = rows.length > 0 && at > rows[0].top && at < height;
-    setRail((r) => (Math.abs(r.at - at) < 1 && r.height === height && r.on === on ? r : { at, height, on }));
+    setRail((r) => (Math.abs(r.at - at) < 1 && r.height === height ? r : { at, height }));
     look();
   });
   // Between rallies, no row is centred: the list follows the rail's end when it nears an edge.
