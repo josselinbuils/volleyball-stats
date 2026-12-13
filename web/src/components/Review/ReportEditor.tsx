@@ -27,7 +27,7 @@ import { Button } from '@/components/ui/button';
 import { useRunning } from '@/hooks/useRunning';
 import { useKeydown } from '@/hooks/useKeydown';
 import { useReported } from '@/hooks/useReported';
-import { listedAt } from '@/components/Review/helpers/timeline';
+import { listedAt, type View } from '@/components/Review/helpers/timeline';
 import { useFollowList } from '@/components/Review/hooks/useFollowList';
 import { useAutosave } from '@/components/Review/hooks/useAutosave';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -36,7 +36,7 @@ import { clock } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { contacts, GROUPS, groupName, hasTeams, match, rallies, teamColor, teamRing, type Contact, type Group } from '@/lib/match';
 import { nearestPlayers, type Edit, type Named, type Question, type ReportChanges, type Timeout, type TimeoutChange, type Was } from '@/lib/review';
-import { FoldedRally } from '@/components/Review/FoldedRally';
+import { CHECKED_BG, FoldedRally } from '@/components/Review/FoldedRally';
 import { PlayerSelect } from '@/components/Review/PlayerSelect';
 import { RallyComment } from '@/components/Review/RallyComment';
 import { ReportRow, autoReport } from '@/components/Review/ReportRow';
@@ -216,6 +216,7 @@ export function ReportEditor({
   checked,
   restorable,
   onCaption,
+  onView,
   onRallyLabel,
   questions,
   onHandled,
@@ -281,6 +282,8 @@ export function ReportEditor({
   onRallies?: (rallies: Span[]) => void;
   /** The touch the video is on in its rally, as it stands with the corrections: to show over the video. */
   onCaption?: (caption: Caption | null) => void;
+  /** The part of the match the list shows once the user scrolled it, null when it follows the video again. */
+  onView?: (view: View | null) => void;
   /** The video's rally, its number and times: the timeline's title. */
   onRallyLabel?: (label: string | null) => void;
   saved: Partial<ReportChanges>;
@@ -734,7 +737,13 @@ export function ReportEditor({
     now,
     TOUCH_LEAD_S,
   );
-  useEffect(() => () => onCaption?.(null), []);
+  useEffect(
+    () => () => {
+      onCaption?.(null);
+      onView?.(null);
+    },
+    [],
+  );
   const timeoutAt = (time: number) => timeouts.find((o) => o.start / match.fps <= time && time < o.end / match.fps);
   const inTimeout = timeoutAt(now);
   const listedTimeout = timeoutAt(at);
@@ -754,10 +763,10 @@ export function ReportEditor({
   const isOpen = (k: number) => joinStart(k, joins) === joinStart(open, joins);
   // The list follows the video, its touch (else its rally) centred, except while a field in it is
   // being filled or shortly after the user scrolled it.
-  const { list, rail, centre, away, scrolling, side, look } = useFollowList(place, current, first, open, now, editing, target !== undefined);
+  const { list, rail, centre, away, scrolling, side, look } = useFollowList(place, current, first, open, shown[last]?.end ?? 0, now, editing, target !== undefined, (view) => onView?.(view));
   const onScrolled = () => {
     const box = list.current;
-    look();
+    look(scrolling());
     if (!box || !scrolling()) {
       return;
     }
@@ -1357,6 +1366,7 @@ export function ReportEditor({
                     key={`g${k}`}
                     k={k}
                     at={headerAt(k)}
+                    checked={green.has(keyOf(k))}
                     onPlay={playFrom}
                     touches={(isDeleted(k) ? [] : (kept.get(k) ?? [])).map((row) => ({
                       frame: row.frame,
@@ -1371,10 +1381,10 @@ export function ReportEditor({
                     {headerOf(k, false)}
                   </FoldedRally>
                 ) : (
-                  <li key={`g${k}`} data-rally={k} data-open className="rounded-xl bg-card p-1 shadow-md ring-1 ring-foreground/10">
+                  <li key={`g${k}`} data-rally={k} data-open className={cn('rounded-xl p-1 shadow-md ring-1 ring-foreground/10', green.has(keyOf(k)) ? CHECKED_BG : 'bg-card')}>
                     <ol className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
                       {[
-                        <li key={`r${k}`} data-key={`r${k}`} data-at={headerAt(k)} className="sticky top-0 z-10 rounded-lg bg-card">
+                        <li key={`r${k}`} data-key={`r${k}`} data-at={headerAt(k)} className={cn('sticky top-0 z-10 rounded-lg', green.has(keyOf(k)) ? CHECKED_BG : 'bg-card')}>
                           {headerOf(k, true)}
                         </li>,
                         ...rallyWarning(k, 'start'),

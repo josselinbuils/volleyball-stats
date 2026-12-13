@@ -12,6 +12,7 @@ import { match, rallies } from '@/lib/match';
 import type { Edit, Named, Question, ReportChanges, Timeout, TimeoutChange, Was } from '@/lib/review';
 import type { NameOf } from '@/components/Review/helpers/players';
 import { keptPlace, liveReports, openingTime, pageSpans, REPORT_LEAD_S, type Span } from '@/components/Review/helpers/report';
+import type { View } from '@/components/Review/helpers/timeline';
 import { ClipVideo } from '@/components/Review/ClipVideo';
 import { MatchTimeline } from '@/components/Review/MatchTimeline';
 import { PlayerSelect } from '@/components/Review/PlayerSelect';
@@ -150,6 +151,8 @@ export function MatchTab({
     }
   }, [now, lead]);
   const listPlace = useRef({ top: 0, scrolled: 0 });
+  // Straight to the bar: the list scrolling renders nothing else.
+  const showView = useRef<((view: View | null) => void) | null>(null);
   const go = (time: number, play?: boolean, to = time) => {
     const from = Math.max(0, time);
     leading.current = { since: performance.now(), in: false };
@@ -301,6 +304,7 @@ export function MatchTab({
               comments={comments}
               timeouts={timeouts}
               title={rallyLabel}
+              showView={showView}
               onSeek={(time) => go(time)}
             />
           </div>
@@ -333,6 +337,7 @@ export function MatchTab({
             checked={new Set(checked)}
             restorable={restorable}
             onCaption={setCaption}
+            onView={(view) => showView.current?.(view)}
             onRallyLabel={setRallyLabel}
             questions={reports}
             onHandled={onHandled}

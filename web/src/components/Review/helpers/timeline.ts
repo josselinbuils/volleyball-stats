@@ -1,14 +1,22 @@
+/** A part of the match, in seconds. */
+export type View = { from: number; to: number };
+
+/** The moment each row is reached: a rally's first touch can light up before its header, reached by the time the next row is. */
+function reached(rows: { at: number }[]): number[] {
+  const ats = rows.map((r) => r.at);
+  for (let i = ats.length - 2; i >= 0; i--) {
+    ats[i] = Math.min(ats[i], ats[i + 1]);
+  }
+  return ats;
+}
+
 /** Where `now` falls on a list's rail, in pixels: it reaches a row's top at `at`, the moment the row
  * becomes active (in order), and the last row's bottom past it. */
 export function railAt(rows: { at: number; top: number; bottom: number }[], now: number): number {
   if (!rows.length) {
     return 0;
   }
-  // A rally's first touch can light up before its header: a row is reached by the time the next one is.
-  const ats = rows.map((r) => r.at);
-  for (let i = ats.length - 2; i >= 0; i--) {
-    ats[i] = Math.min(ats[i], ats[i + 1]);
-  }
+  const ats = reached(rows);
   const next = ats.findIndex((at) => at > now);
   if (next === 0) {
     return rows[0].top;
@@ -18,6 +26,31 @@ export function railAt(rows: { at: number; top: number; bottom: number }[], now:
   }
   const [a, b] = [rows[next - 1], rows[next]];
   return a.top + ((b.top - a.top) * (now - ats[next - 1])) / (ats[next] - ats[next - 1]);
+}
+
+/** The part of the match a list shows from `top` to `bottom`, in pixels: the rail's moments there (`railAt` the other way round). */
+export function viewAt(rows: { at: number; top: number }[], top: number, bottom: number): View | null {
+  if (!rows.length) {
+    return null;
+  }
+  const ats = reached(rows);
+  const timeAt = (y: number) => {
+    const next = rows.findIndex((r) => r.top > y);
+    if (next <= 0) {
+      return next ? ats[ats.length - 1] : ats[0];
+    }
+    const [a, b] = [rows[next - 1], rows[next]];
+    return ats[next - 1] + ((ats[next] - ats[next - 1]) * (y - a.top)) / (b.top - a.top);
+  };
+  return { from: timeAt(top), to: timeAt(bottom) };
+}
+
+/** Where a bar `width` wide scrolled to `left` goes to show `from` to `to`, in pixels: no further than needed, centred on one wider than it. */
+export function scrolledTo(left: number, width: number, from: number, to: number, margin = 16): number {
+  if (to - from + 2 * margin > width) {
+    return (from + to - width) / 2;
+  }
+  return Math.min(from - margin, Math.max(to + margin - width, left));
 }
 
 /** A row's place in its list: a stuck rally header's offsetTop follows the scroll, so its own comes from the row after it. */

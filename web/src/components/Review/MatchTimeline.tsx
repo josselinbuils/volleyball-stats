@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useKeydown } from '@/hooks/useKeydown';
 import { covered, keyName, typing } from '@/lib/keys';
@@ -9,7 +9,7 @@ import { contacts, groupName, match, playerLabel, teamColor, teamEdge, type Grou
 import type { Span } from '@/components/Review/helpers/report';
 import { isTouch, labelled, noBall } from '@/helpers/contacts';
 import type { ReportChanges, Timeout } from '@/lib/review';
-import { tickStep, zoomed } from '@/components/Review/helpers/timeline';
+import { scrolledTo, tickStep, zoomed, type View } from '@/components/Review/helpers/timeline';
 import { Hint, Tip } from '@/components/Tip';
 
 /** Goes to the next rally to check. */
@@ -27,7 +27,7 @@ const HEIGHT = 64;
  * to check (a warning, or not checked) before or after the video; each touch a tick in its team's colour (grey once removed), the viewers'
  * reports as red flags and the warnings as orange ones, the corrections saved and not applied as dots, the timeouts as grey dashed bands. A click moves the video there.
  * It zooms (buttons, or ctrl/⌘ and the wheel or a pinch, around the pointer) and scrolls sideways,
- * following the video unless just scrolled. */
+ * following the video unless just scrolled, or the part of the match the touches' list was scrolled to, framed. */
 export function MatchTimeline({
   rallies,
   now,
@@ -39,6 +39,7 @@ export function MatchTimeline({
   comments,
   timeouts,
   title,
+  showView,
   onSeek,
 }: {
   /** As they stand with the corrections. */
@@ -57,6 +58,8 @@ export function MatchTimeline({
   timeouts: Timeout[];
   /** The video's rally, else the match. */
   title?: string | null;
+  /** Set to what frames a part of the match, null for none. */
+  showView: RefObject<((view: View | null) => void) | null>;
   onSeek: (time: number) => void;
 }) {
   const { t } = useTranslation();
@@ -111,7 +114,7 @@ export function MatchTimeline({
   }, []);
   // Following the video: back in view a third from the left when it leaves it.
   const scrolled = useRef(0);
-  useEffect(() => {
+  const follow = () => {
     const el = box.current;
     if (!el || Date.now() - scrolled.current < HOLD_MS) {
       return;
@@ -120,7 +123,18 @@ export function MatchTimeline({
     if (x < el.scrollLeft || x > el.scrollLeft + el.clientWidth - 16) {
       el.scrollLeft = x - el.clientWidth / 3;
     }
-  }, [now, scale]);
+  };
+  useEffect(follow, [now, scale]);
+  const showPart = (view: View | null) => {
+    const el = box.current;
+    if (el && view) {
+      scrolled.current = Date.now();
+      el.scrollLeft = scrolledTo(el.scrollLeft, el.clientWidth, view.from * scale, view.to * scale);
+    } else {
+      scrolled.current = 0;
+      follow();
+    }
+  };
 
   const removed = new Set((saved.touches ?? []).filter((c) => c.player === 'none').map((c) => c.frame));
   const touches = [
@@ -274,11 +288,40 @@ export function MatchTimeline({
                 </text>
               </g>
             ))}
+            <Viewed show={showView} scale={scale} onShow={showPart} />
             <line x1={now * scale} x2={now * scale} y1={0} y2={HEIGHT} className="stroke-foreground" strokeWidth={2} />
           </svg>
         )}
       </div>
     </div>
+  );
+}
+
+/** The part of the match the touches' list shows, framed: on its own, for the bar not to render at each step of the scroll. */
+function Viewed({ show, scale, onShow }: { show: RefObject<((view: View | null) => void) | null>; scale: number; onShow: (view: View | null) => void }) {
+  const [view, setView] = useState<View | null>(null);
+  const onShowRef = useRef(onShow);
+  onShowRef.current = onShow;
+  useEffect(() => {
+    show.current = (next) => {
+      setView(next);
+      onShowRef.current(next);
+    };
+    return () => {
+      show.current = null;
+    };
+  }, [show]);
+  return (
+    view && (
+      <rect
+        x={view.from * scale}
+        y={1}
+        width={Math.max(6, (view.to - view.from) * scale)}
+        height={HEIGHT - 2}
+        rx={4}
+        className="pointer-events-none fill-foreground/8 stroke-foreground/70 stroke-[1.5]"
+      />
+    )
   );
 }
 

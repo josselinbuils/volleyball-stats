@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listedAt, railAt, shiftOf, tickStep, zoomed } from '@/components/Review/helpers/timeline';
+import { listedAt, railAt, scrolledTo, shiftOf, tickStep, viewAt, zoomed } from '@/components/Review/helpers/timeline';
 
 describe('tickStep', () => {
   it('spaces the labels at least 64 px apart, the longest step past it', () => {
@@ -80,6 +80,37 @@ describe('zoomed', () => {
     expect(railAt(rows, 5)).toBe(50);
     expect(railAt(rows, 10)).toBe(140);
     expect(railAt(rows, 15)).toBe(190);
+  });
+});
+
+describe('viewAt', () => {
+  const rows = [
+    { at: 10, top: 0, bottom: 40 },
+    { at: 20, top: 100, bottom: 140 },
+    { at: 60, top: 200, bottom: 240 },
+  ];
+
+  it('gives the moments at the top and the bottom of what is seen, as the rail places them', () => {
+    expect(viewAt(rows, 50, 150)).toEqual({ from: 15, to: 40 });
+    expect(railAt(rows, 15)).toBe(50);
+    expect(railAt(rows, 40)).toBe(150);
+  });
+
+  it('stops at the first and last rows', () => {
+    expect(viewAt(rows, -20, 900)).toEqual({ from: 10, to: 60 });
+    expect(viewAt([], 0, 100)).toBeNull();
+  });
+});
+
+describe('scrolledTo', () => {
+  it('moves the bar no further than needed', () => {
+    expect(scrolledTo(100, 600, 200, 300)).toBe(100);
+    expect(scrolledTo(100, 600, 50, 150)).toBe(34);
+    expect(scrolledTo(100, 600, 700, 800)).toBe(216);
+  });
+
+  it('centres on a part wider than the bar', () => {
+    expect(scrolledTo(0, 600, 1000, 3000)).toBe(1700);
   });
 });
 

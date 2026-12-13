@@ -3,19 +3,25 @@ import { useTranslation } from 'react-i18next';
 import { Play, TriangleAlert } from 'lucide-react';
 import { Swatch } from '@/components/Swatch';
 import { Tip } from '@/components/Tip';
+import { cn } from '@/lib/utils';
 import { teamColor, teamRing, type Group } from '@/lib/match';
+
+/** A rally checked, folded or open: light green, opaque for what scrolls under an open one's header. */
+export const CHECKED_BG = 'bg-[color-mix(in_srgb,var(--success-fill)_8%,var(--card))]';
 
 /** A rally of the touches' list the video is not in: its header (`children`), and under it an action per touch, a click
  * plays it. `at`: when the list's rail reaches it. */
 export function FoldedRally({
   k,
   at,
+  checked,
   touches,
   onPlay,
   children,
 }: {
   k: number;
   at: number;
+  checked: boolean;
   /** `about`: who and when, its tip; `warned`: something looks wrong in it. */
   touches: { frame: number; time: number; team: Group; type: string; result: string; about: string; warned: boolean }[];
   onPlay: (time: number) => void;
@@ -23,7 +29,7 @@ export function FoldedRally({
 }) {
   const { t } = useTranslation();
   return (
-    <li data-rally={k} className="rounded-xl bg-card/70 p-1">
+    <li data-rally={k} className={cn('rounded-xl p-1', checked ? CHECKED_BG : 'bg-card/70')}>
       <div data-key={`r${k}`} data-at={at}>
         {children}
       </div>

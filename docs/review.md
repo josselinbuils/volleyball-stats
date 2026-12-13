@@ -316,7 +316,7 @@ the card before, with the other matches' reports, 140 px in all).
   orange tick at each warning on the video's bar, and, played onto a touch that may be one seen twice (`doubleTouch`), the video
   stops on it, once until moved back.
 - The touches' list shows whole the rally the video is in, or last left between two, on a card; the others are folded
-  (`FoldedRally`): their header and a pill per action, its team's colour and its warning on it. A click on a pill plays it
+  (`FoldedRally`): their header and a pill per action, its team's colour and its warning on it. One checked is light green, folded or whole (the owner, 13 Dec). A click on a pill plays it
   and opens its rally, on a header the rally from its start. The current touch is on a light grey (the owner's pick, 13 Dec: a
   ring around the rally, a red or a bordered header were too aggressive, and all rallies whole left one or two seen).
   The red line on the left says what is played and what is to come, wherever the list is.
@@ -324,6 +324,7 @@ the card before, with the other matches' reports, 140 px in all).
   holds the eight around the video's, or those around where the user scrolled, twelve more joining at the edge come near and
   the far ones leaving (`listedAt`; all 120 whole at once made 39,000 elements, the video at 8 pictures a second), until it
   follows the video again, 3 s after the last scroll, or at once by the button "Échange n" shown while its rally is out of view.
+  Meanwhile the match's bar frames the part of the match it shows (`viewAt`), zoomed in going there too (the owner, 13 Dec).
   What is seen stays in place when rallies join, leave, open or fold (`shiftOf`). A field being filled keeps its rally open while
   the video goes on into the next.
 - A set's last rally stops the video so even checked, and its "Valider" plays nothing on (the owner, 12 Dec). Before a
@@ -371,7 +372,7 @@ the card before, with the other matches' reports, 140 px in all).
   other way round, a rally's last touch removed, the touch in play before it ends the rally as it ended: a point if its
   team won it, else a fault (the owner's, 19 Nov: 19 of the 27 results changed on the first ASPOM match came after a
   touch removed after them); put back, that touch is in play again. Each rally's
-  header shows the score after it, an orange sign with a warning, a green one once checked.
+  header shows the score after it, an orange sign with a warning, a green one once checked, its card light green then.
 - A rally's winner follows its last touch (`web.followed`).
 - "Faute de jeu" (`fault`): a fault without the ball (net, centre line, rotation), only added in the review: always a
   fault, no touch of the ball in the checks, counted in its player's faults, never put on a touch before it.
