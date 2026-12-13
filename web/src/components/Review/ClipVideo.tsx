@@ -84,7 +84,7 @@ function saveFlag(key: string, on: boolean) {
  * `pageKeys`: Space and the arrows work from anywhere on the page, always in free play.
  * `touches`: the ball's touches (times, sorted), which a button beside the speeds slows the video down at.
  * `spans`: in free play, the rallies drawn on the bar, as they stand with the corrections (the page's by default).
- * `caption`: its parts, shown with " · " between them, and `under` on a line of its own; with a `warning`, in the warning's colour, that warning under its parts.
+ * `caption`: its parts, shown with " · " between them, and `under` on a line of its own; a `warning` goes under its parts, the caption's look unchanged.
  * `captionEdit`: what a click on the caption opens under it, the video paused, until `close` is called or the caption changes;
  *   `part` is the one clicked.
  * `captionAction`: a button beside the caption, on its side with more room.
@@ -641,11 +641,7 @@ export function ClipVideo({
                       // Kept for this page only.
                     }
                   }}
-                  className={cn(
-                    'flex max-w-full cursor-grab touch-none flex-col items-center gap-1 rounded-2xl px-3 py-1.5 text-sm font-medium backdrop-blur-sm select-none active:cursor-grabbing',
-                    // A touch to check stands out from the others' captions.
-                    caption.warning ? 'bg-warning text-black' : 'bg-black/60 text-white',
-                  )}
+                  className="flex max-w-full cursor-grab touch-none flex-col items-center gap-1 rounded-2xl bg-black/60 px-3 py-1.5 text-sm font-medium text-white backdrop-blur-sm select-none active:cursor-grabbing"
                 >
                   <span className="flex max-w-full min-w-0 items-center gap-2">
                     {caption.team && <Swatch color={teamColor(caption.team)} ring={teamRing(caption.team)} />}
@@ -661,7 +657,7 @@ export function ClipVideo({
                   </span>
                   {caption.warning && (
                     <span className="flex max-w-full items-center gap-1.5 text-xs text-balance">
-                      <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
+                      <TriangleAlert aria-hidden className="size-3.5 shrink-0 text-warning" />
                       {caption.warning}
                     </span>
                   )}

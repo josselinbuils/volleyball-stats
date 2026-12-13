@@ -309,11 +309,12 @@ the card before, with the other matches' reports, 140 px in all).
   likely on court; then everyone, as before. A touch added lists first its team's players nearest the ball there.
 - Played past the end of a rally not checked, the video stops 1.5 s after it (the ball may still be up at the end found), once until moved back, to check it; "Valider" plays
   on from the next one.
-- A touch with a warning shows on the video too (the owner, 12 Dec: two touches that near pass unseen): its caption in
-  the warning's colour with the warning under it, an orange tick at each warning on the video's bar, and, played onto a
-  touch that may be one seen twice (`doubleTouch`), the video stops on it, once until moved back.
-- The list rings the rally the video is in, or last left between two (the owner, 12 Dec: nothing was lit there); its
-  header keeps its colour.
+- A touch with a warning shows on the video too (the owner, 12 Dec: two touches that near pass unseen): its usual
+  caption with the warning on a line inside, only its icon orange (the owner, 13 Dec: never the whole caption), an
+  orange tick at each warning on the video's bar, and, played onto a touch that may be one seen twice (`doubleTouch`), the video
+  stops on it, once until moved back.
+- The header of the rally the video is in, or last left between two (the owner, 12 Dec: nothing was lit there), is filled
+  with the main colour; the surface under its touches keeps its own (a ring around it all was ugly: the owner, 13 Dec).
 - A set's last rally stops the video so even checked, and its "Valider" plays nothing on (the owner, 12 Dec). Before a
   timeout nobody took, "Valider" first asks who took it (`TimeoutAsk`: a team or "Pas un temps mort", then the video
   goes on; closed, it stays there and the timeout as it was).
