@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { keyName } from '@/lib/keys';
+import { combined, keyName, typing } from '@/lib/keys';
 
 /** The review's one-character keys, by tab: each can be changed, and all turned off (WCAG 2.1.4: a voice typing or a key hit by
  * mistake would act). Space, Enter, the arrows and Delete are none of them and stay as they are. */
@@ -95,6 +95,15 @@ export function actionOf<T extends KeyedTab>(tab: T, event: Pick<KeyboardEvent, 
 
 /** Whether a letter or a digit does something outside the fields. */
 export const charactersOn = () => !current.off;
+
+// Firefox searches the page from "/", "'" or, as an option, any letter typed: not from a shortcut's key.
+if (typeof window !== 'undefined') {
+  window.addEventListener('keypress', (event) => {
+    if (!current.off && !combined(event) && !typing(event.target) && Object.values(current.keys).includes(keyName(event))) {
+      event.preventDefault();
+    }
+  });
+}
 
 /** The shortcuts as they are set; `shownKey` gives an action's key to write beside it, none while they are off. */
 export function useShortcuts() {

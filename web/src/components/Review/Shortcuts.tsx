@@ -8,7 +8,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { assign, assignable, DEFAULT_KEYS, saveShortcuts, useShortcuts, type Action } from '@/components/Review/helpers/shortcuts';
 import { TYPES } from '@/components/Review/ReportEditor';
-import { keyName } from '@/lib/keys';
+import { combined, keyName } from '@/lib/keys';
 import { cn } from '@/lib/utils';
 
 const KEY = 'inline-flex h-6 min-w-6 items-center justify-center rounded-md border px-1.5 font-sans text-xs font-medium';
@@ -87,16 +87,16 @@ export function Shortcuts({ tab }: { tab: 'match' | 'questions' | 'names' }) {
         setWaiting(null);
         return;
       }
-      // The browser's own, and Shift on its way to a letter.
-      if (event.ctrlKey || event.metaKey || event.altKey || event.key === 'Shift') {
+      // The browser's and the system's own (F5, the volume, Ctrl and a letter) keep working, none can be taken.
+      const key = keyName(event);
+      if (combined(event) || !(assignable(key) || /^( |Escape|Enter|Backspace|Delete|Arrow.*)$/.test(event.key))) {
         return;
       }
       event.preventDefault();
       event.stopPropagation();
-      const key = keyName(event);
       if (event.key === 'Escape') {
         setWaiting(null);
-      } else if (assignable(key) && !event.shiftKey && !event.repeat) {
+      } else if (assignable(key) && !event.repeat && (!event.shiftKey || /^[\p{L}\d]$/u.test(key))) {
         const next = assign(keys, waiting, key);
         saveShortcuts({ keys: next.keys });
         setSwapped(next.swapped ?? null);

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useKeydown } from '@/hooks/useKeydown';
-import { covered, typing } from '@/lib/keys';
+import { combined, covered, typing } from '@/lib/keys';
 import { actionOf, useShortcuts } from '@/components/Review/helpers/shortcuts';
 import { withKey } from '@/components/Review/KeyHint';
 import { ChevronLeft, ChevronRight, Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
@@ -152,7 +152,7 @@ export function MatchTimeline({
   const previous = toCheck.findLast((r) => r.end < now);
   const next = toCheck.find((r) => r.start > now + 0.5);
   useKeydown((event) => {
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.repeat || typing(event.target) || covered()) {
+    if (event.defaultPrevented || combined(event) || event.shiftKey || event.repeat || typing(event.target) || covered()) {
       return;
     }
     if (actionOf('match', event) === 'nextToCheck' && next) {

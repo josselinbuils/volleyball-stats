@@ -86,7 +86,7 @@ import { actionOf, useShortcuts } from '@/components/Review/helpers/shortcuts';
 import { Checkbox } from '@/components/ui/checkbox';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Toggle } from '@/components/ui/toggle';
-import { covered, keyName, pressable, typing } from '@/lib/keys';
+import { combined, covered, keyName, pressable, typing } from '@/lib/keys';
 
 export const TYPES = ['serve', 'pass', 'set', 'attack', 'relance', 'block', 'dig', 'fault', 'missed'] as const;
 const REMOVE_KEYS = ['delete', 'backspace'];
@@ -1061,7 +1061,7 @@ export function ReportEditor({
   }, [caption, asking, named?.team, named?.frame, named?.type, named?.result, named?.player, named && likelyFor(named).join(), named && describe(problemsOf(named)), closing, saving]);
   useKeydown((event) => {
     // A key held acts once: no touch added per repeat, no rally validated unseen.
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.repeat || typing(event.target) || covered()) {
+    if (event.defaultPrevented || combined(event) || event.shiftKey || event.repeat || typing(event.target) || covered()) {
       return;
     }
     const key = keyName(event);

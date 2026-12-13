@@ -15,8 +15,8 @@ import { LookChoice } from '@/components/Review/LookChoice';
 import { ErrorNote } from '@/components/ErrorNote';
 import { usePhotos } from '@/hooks/usePhotos';
 import { explain } from '@/lib/errors';
-import { covered, typing } from '@/lib/keys';
-import { actionOf, charactersOn } from '@/components/Review/helpers/shortcuts';
+import { combined, covered, typing } from '@/lib/keys';
+import { actionOf } from '@/components/Review/helpers/shortcuts';
 import { NameField } from '@/components/Review/NameField';
 import { goneName, offeredNames, unnamedFirst } from '@/components/Review/helpers/players';
 import { TeamEditor } from '@/components/Review/TeamEditor';
@@ -112,22 +112,20 @@ export function Names({
   const [order] = useState(() => new Map(unnamedFirst(players).map((p, k) => [keyOf(p), k])));
   // The names removed in this session, by `team:name`.
   const [absent, setAbsent] = useState<Set<string>>(() => new Set());
-  // The keyboard: arrows (or J/K) between cards and pictures, Space marks a picture, N names.
+  // The keyboard: arrows between cards and pictures, Space marks a picture, N names.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey || typing(event.target) || covered()) {
+      if (combined(event) || event.shiftKey || typing(event.target) || covered()) {
         return;
       }
       const card = document.activeElement?.closest<HTMLElement>('[data-card]') ?? null;
       const key = event.key.toLowerCase();
-      const letter = charactersOn() ? key : '';
-      // First: the key set for it may be J or K.
       if (card && actionOf('names', event) === 'name') {
         event.preventDefault();
         card.querySelector<HTMLInputElement>('input[data-name]')?.focus();
-      } else if (key === 'arrowdown' || letter === 'j' || key === 'arrowup' || letter === 'k') {
+      } else if (key === 'arrowdown' || key === 'arrowup') {
         event.preventDefault();
-        focusCard(card, key === 'arrowdown' || letter === 'j' ? 1 : -1);
+        focusCard(card, key === 'arrowdown' ? 1 : -1);
       } else if ((key === 'arrowright' || key === 'arrowleft') && card) {
         event.preventDefault();
         const pictures = [...card.querySelectorAll<HTMLElement>('[data-picture]')];

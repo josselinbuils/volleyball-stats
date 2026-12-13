@@ -71,7 +71,7 @@ import { useReviewTime } from '@/components/Review/hooks/useReviewTime';
 import { rallyAt } from '@/components/Review/helpers/beat';
 import { runGoing, useRunProgress } from '@/components/Review/hooks/useRunProgress';
 import { Spinner } from '@/components/ui/spinner';
-import { covered, keyName, pressable, typing } from '@/lib/keys';
+import { combined, covered, keyName, pressable, typing } from '@/lib/keys';
 import { charactersOn, useShortcuts } from '@/components/Review/helpers/shortcuts';
 import { Shortcuts } from '@/components/Review/Shortcuts';
 import { cn } from '@/lib/utils';
@@ -546,7 +546,7 @@ export function Review({
   const whoField = useRef<HTMLLabelElement>(null);
   useKeydown((event) => {
     // A dialog over the question (which copy, a confirmation) takes the keys: none answers behind it. A key held answers once.
-    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || !question || busy || conflict || tab !== 'questions' || covered()) {
+    if (combined(event) || event.repeat || !question || busy || conflict || tab !== 'questions' || covered()) {
       return;
     }
     if (typing(event.target)) {

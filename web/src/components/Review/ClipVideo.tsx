@@ -8,7 +8,7 @@ import { Swatch } from '@/components/Swatch';
 import { clock } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useKeydown } from '@/hooks/useKeydown';
-import { covered, pressable, typing } from '@/lib/keys';
+import { combined, covered, pressable, typing } from '@/lib/keys';
 import { actionOf, useShortcuts } from '@/components/Review/helpers/shortcuts';
 import { withKey } from '@/components/Review/KeyHint';
 import { match, rallies, teamColor, teamRing, type Group } from '@/lib/match';
@@ -383,7 +383,7 @@ export function ClipVideo({
     }
     const onKey = (event: KeyboardEvent) => {
       const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-      const ours = !event.defaultPrevented && !typing(event.target) && !covered(frame.current) && !event.ctrlKey && !event.metaKey && !event.altKey;
+      const ours = !event.defaultPrevented && !typing(event.target) && !covered(frame.current) && !combined(event) && !event.shiftKey;
       // Space plays or pauses, but in a field or on a button reached by the keyboard, which it presses.
       if (event.key === ' ' && video.current && ours && !pressable(event)) {
         event.preventDefault();
@@ -392,7 +392,7 @@ export function ClipVideo({
         }
         return;
       }
-      if (step && video.current && ours && !event.shiftKey) {
+      if (step && video.current && ours) {
         event.preventDefault();
         arrowDown(step, event.repeat);
       }
@@ -537,7 +537,7 @@ export function ClipVideo({
   };
   const autoShown = auto && !pinched;
   useKeydown((event) => {
-    const ours = !event.defaultPrevented && !event.repeat && !typing(event.target) && !covered(frame.current) && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
+    const ours = !event.defaultPrevented && !event.repeat && !typing(event.target) && !covered(frame.current) && !combined(event) && !event.shiftKey;
     if (views && ours && actionOf('match', event) === 'autoZoom') {
       event.preventDefault();
       toggleAuto();
@@ -697,6 +697,9 @@ export function ClipVideo({
             onDragStart={(event) => event.preventDefault()}
             onPointerMove={dragBar}
             onKeyDown={(event) => {
+              if (combined(event)) {
+                return;
+              }
               const next = keys[event.key];
               const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
               if (step && !event.shiftKey) {

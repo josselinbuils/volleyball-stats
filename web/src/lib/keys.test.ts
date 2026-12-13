@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { followFocus, keyName, pressable } from './keys';
+import { combined, followFocus, keyName, pressable } from './keys';
 
 describe('keyName', () => {
   it('reads a digit by the key pressed, an AZERTY one without Shift too', () => {
@@ -8,6 +8,19 @@ describe('keyName', () => {
     expect(keyName({ key: 'é', code: 'Digit2' })).toBe('2');
     expect(keyName({ key: '1', code: 'Numpad1' })).toBe('1');
     expect(keyName({ key: 'S', code: 'KeyS' })).toBe('s');
+  });
+
+  it('leaves the number pad its arrows when its lock is off', () => {
+    expect(keyName({ key: 'ArrowLeft', code: 'Numpad4' })).toBe('arrowleft');
+  });
+});
+
+describe('combined', () => {
+  const held = (...keys: string[]) => combined({ ctrlKey: keys.includes('Control'), metaKey: keys.includes('Meta'), altKey: keys.includes('Alt'), getModifierState: (key) => keys.includes(key) });
+
+  it("leaves the browser and the system their keys, AltGr's too, and Shift to the page", () => {
+    expect([held('Control'), held('Meta'), held('Alt'), held('AltGraph')]).toEqual([true, true, true, true]);
+    expect([held(), held('Shift')]).toEqual([false, false]);
   });
 });
 

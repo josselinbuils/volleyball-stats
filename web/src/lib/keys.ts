@@ -53,8 +53,15 @@ export function covered(inside?: Element | null): boolean {
   return [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog[open], [role="menu"]')].some((over) => !inside || !over.contains(inside));
 }
 
-/** The key's letter in lower case, a digit by the key pressed: an AZERTY keyboard's 1 gives "&" without Shift. */
+/** A key held with Ctrl, Alt, AltGr, Cmd or Windows: the browser's or the system's, never the page's. Linux tells AltGr apart from
+ * Alt, Windows as Ctrl and Alt. */
+export function combined(event: Pick<KeyboardEvent, 'ctrlKey' | 'metaKey' | 'altKey' | 'getModifierState'>): boolean {
+  return event.ctrlKey || event.metaKey || event.altKey || event.getModifierState('AltGraph');
+}
+
+/** The key's letter in lower case, a digit by the key pressed: an AZERTY keyboard's 1 gives "&" without Shift. The number pad's
+ * by what it types: its 4 is an arrow once its lock is off. */
 export function keyName(event: Pick<KeyboardEvent, 'code' | 'key'>): string {
-  const digit = /^(?:Digit|Numpad)(\d)$/.exec(event.code);
+  const digit = /^Digit(\d)$/.exec(event.code);
   return digit ? digit[1] : event.key.toLowerCase();
 }
