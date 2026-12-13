@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Play, X } from 'lucide-react';
+import { CircleCheck, Play, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Swatch } from '@/components/Swatch';
 import { clock } from '@/lib/format';
@@ -7,17 +7,20 @@ import { cn } from '@/lib/utils';
 import { GROUPS, groupName, match, teamColor, teamRing } from '@/lib/match';
 import type { Timeout, TimeoutChange } from '@/lib/review';
 import { Tip } from '@/components/Tip';
+import { CHECKED_BG, rallyRing } from '@/components/Review/FoldedRally';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Spinner } from '@/components/ui/spinner';
 
-/** A timeout among the rallies: its team to pick, its bounds to move to the video's moment, removed if it is none; one
- * line once its team is known, the video elsewhere. */
+/** A timeout among the rallies, as one of them: its sign plays it, its name opens it, the video stopped there. Its team to
+ * pick, its bounds to move to the video's moment, removed if it is none; light green once its team is known, and one line
+ * then, the video elsewhere. */
 export function TimeoutRow({
   timeout,
   current,
   now,
   saving,
   onPlay,
+  onOpen,
   onChange,
 }: {
   timeout: Timeout;
@@ -28,6 +31,7 @@ export function TimeoutRow({
   /** The editor's action running (`useRunning`): the button whose `key` it is shows a loader, every one waits. */
   saving: string | null;
   onPlay: (time: number) => void;
+  onOpen: (time: number) => void;
   /** `key`: `timeout:START:WHAT`, the button's. */
   onChange: (key: string, change: TimeoutChange) => void;
 }) {
@@ -40,27 +44,32 @@ export function TimeoutRow({
   const frame = Math.round(now * match.fps);
   const whole = current || !team;
   return (
-    <li
-      data-key={`o${start}`}
-      data-at={start / match.fps}
-      className={cn('grid grid-cols-[minmax(0,1fr)] gap-1.5 rounded-xl p-1.5 ring-1 ring-foreground/10', current ? 'bg-card shadow-md' : 'bg-card/70')}
-    >
-      <div className="flex items-center gap-1.5">
-        <Tip label={t('review.reportPlay')}>
+    <li data-key={`o${start}`} data-at={start / match.fps} className={cn('rounded-xl p-1', rallyRing(!!team), current && 'shadow-md', team ? CHECKED_BG : current ? 'bg-card' : 'bg-card/70')}>
+      <div className="flex min-h-8 items-center pr-1">
+        <Tip label={t('review.timeoutPlay')}>
           <button
             type="button"
-            aria-label={`${t('review.reportPlay')} ${clock(time)}`}
+            aria-label={t('review.timeoutPlay')}
             onClick={() => onPlay(time)}
-            className="flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-sm tabular-nums outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="grid h-8 w-7 shrink-0 place-items-center rounded-lg outline-none hover:bg-foreground/6 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
           >
-            <Play aria-hidden className="size-3.5 fill-current" />
-            {clock(time)} – {clock(endTime)}
+            <Play aria-hidden className={cn('size-3 fill-current', !current && 'text-muted-foreground')} />
           </button>
         </Tip>
-        <span className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium">
-          <span className="truncate">{t('review.timeout')}</span>
-          {!whole && <Swatch color={teamColor(team!)} ring={teamRing(team!)} />}
-        </span>
+        <Tip label={t('review.timeoutOpen')}>
+          <button
+            type="button"
+            onClick={() => onOpen(time)}
+            className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1 py-1.5 text-left text-sm outline-none hover:bg-foreground/6 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+          >
+            <span className={cn('shrink-0 font-medium', current && 'font-semibold')}>{t('review.timeout')}</span>
+            {team && <CircleCheck aria-hidden className="size-3.5 shrink-0 text-success" />}
+            <span className="truncate text-xs text-muted-foreground tabular-nums">
+              {clock(time)} – {clock(endTime)}
+            </span>
+            {!whole && <Swatch color={teamColor(team!)} ring={teamRing(team!)} />}
+          </button>
+        </Tip>
         <Tip label={t('review.timeoutRemove')}>
           <Button variant="ghost" size="icon-sm" aria-label={t('review.timeoutRemove')} {...on('remove')} onClick={() => onChange(key('remove'), { start, end, removed: true })}>
             <X aria-hidden />
@@ -68,7 +77,7 @@ export function TimeoutRow({
         </Tip>
       </div>
       {whole && (
-        <>
+        <div className="grid gap-1.5 p-1">
           <ToggleGroup
             type="single"
             variant="outline"
@@ -110,7 +119,7 @@ export function TimeoutRow({
               {t('review.timeoutEnd', { time: clock(now) })}
             </Button>
           </div>
-        </>
+        </div>
       )}
     </li>
   );

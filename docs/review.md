@@ -267,7 +267,7 @@ here changes there too.
   viewers' choices. The hosted page follows on its next upload, with a redirect from its old address
   (`matches.write_redirects`).
 - Timeouts (`timeouts.py`): found from the empty court or a long gap in a set (`timeouts.csv`), shown as dashed bands on
-  the Match tab's bar and in its list between the rallies. Pick the team, move its start or end to the video's moment,
+  the Match tab's bar (green once their team is known) and in its list between the rallies. Pick the team, move its start or end to the video's moment,
   remove one, add one (the whole gap of `rallies.csv` the video is in, the rallies added in the review not counted).
   Kept in `timeouts.json`, in frames: a rerun keeps them; a change waits for the apply. The page shows them
   ([match-page.md](match-page.md)).
@@ -331,7 +331,8 @@ the card before, with the other matches' reports, 140 px in all).
 - A set's last rally stops the video so even checked, and its "Valider" plays nothing on (the owner, 12 Dec). Before a
   timeout nobody took, it plays on into the timeout, the caption asking who took it ("Qui l'a pris ?"), the answer on
   the timeout's card in the list, the video then going on to the next rally (the owner, 13 Dec: a dialog asked before the
-  video showed who, and held it). A timeout answered takes one line, unless the video is in it.
+  video showed who, and held it). A timeout answered takes one line, light green as
+  a rally checked, unless the video is in it; its play sign and its name do as a rally's.
 - Under it, a zoomable bar of every rally, touch, report (red flag) and warning (orange flag: on its touch, else the
   rally's start; an automatic report only where the editor finds no warning on its rally, in orange too). It colours each rally (orange
   warning, green checked, grey to check) and its arrows go to the next one to check. Both bars show the rallies as

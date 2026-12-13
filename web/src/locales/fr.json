@@ -649,6 +649,8 @@
     "timeout": "Temps mort",
     "timeoutAdd": "Temps mort à {{time}}",
     "timeoutAsk": "Qui l'a pris ?",
+    "timeoutOpen": "Aller à ce temps mort, sans lancer la vidéo",
+    "timeoutPlay": "Revoir ce temps mort",
     "timeoutRemove": "Pas un temps mort",
     "timeoutStart": "Début à {{time}}",
     "timeoutEnd": "Fin à {{time}}",

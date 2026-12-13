@@ -1187,7 +1187,16 @@ export function ReportEditor({
   const reportsAfter = (k: number) => reportRows(openQuestions.filter((q) => rallyOfReport(q) < 0 && shown.findLastIndex((r) => r.start <= (q.reports?.[0]?.time ?? q.clip.start)) === k));
   const timeoutRows = (k: number) =>
     timeoutsAfter(shown, timeouts, k, match.fps).map((o) => (
-      <TimeoutRow key={`o${o.start}`} timeout={o} current={o === listedTimeout} now={now} saving={saving} onPlay={playFrom} onChange={(key, change) => void changeTimeout(o, key, change)} />
+      <TimeoutRow
+        key={`o${o.start}`}
+        timeout={o}
+        current={o === listedTimeout}
+        now={now}
+        saving={saving}
+        onPlay={playFrom}
+        onOpen={stopAt}
+        onChange={(key, change) => void changeTimeout(o, key, change)}
+      />
     ));
 
   /** When the list's rail reaches a rally's header: as the video comes to it, the one before over. */

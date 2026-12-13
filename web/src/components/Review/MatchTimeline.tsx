@@ -25,7 +25,7 @@ const HEIGHT = 64;
 /** The whole match on one bar under the video: each rally a band, its winner's colour along its
  * bottom, orange with a warning, else green once checked, the sets parted; buttons go to the rally
  * to check (a warning, or not checked) before or after the video; each touch a tick in its team's colour (grey once removed), the viewers'
- * reports as red flags and the warnings as orange ones, the corrections saved and not applied as dots, the timeouts as grey dashed bands. A click moves the video there.
+ * reports as red flags and the warnings as orange ones, the corrections saved and not applied as dots, the timeouts as dashed bands, green once their team is known. A click moves the video there.
  * It zooms (buttons, or ctrl/⌘ and the wheel or a pinch, around the pointer) and scrolls sideways,
  * following the video unless just scrolled, or the part of the match the touches' list was scrolled to, shaded. */
 export function MatchTimeline({
@@ -209,9 +209,9 @@ export function MatchTimeline({
                   y={14}
                   width={Math.max(3, ((o.end - o.start) / match.fps) * scale)}
                   height={26}
-                  fill="var(--muted-foreground)"
+                  fill={o.team ? 'var(--success-fill)' : 'var(--muted-foreground)'}
                   fillOpacity={0.2}
-                  stroke="var(--muted-foreground)"
+                  stroke={o.team ? 'var(--success)' : 'var(--muted-foreground)'}
                   strokeDasharray="3 2"
                 />
               </Tip>
@@ -311,7 +311,7 @@ function Viewed({ show, scale, onShow }: { show: RefObject<((view: View | null) 
       show.current = null;
     };
   }, [show]);
-  return view && <rect x={view.from * scale} y={1} width={Math.max(6, (view.to - view.from) * scale)} height={HEIGHT - 2} rx={4} className="pointer-events-none fill-foreground/10" />;
+  return view && <rect x={view.from * scale} y={1} width={Math.max(6, (view.to - view.from) * scale)} height={HEIGHT - 2} rx={4} className="pointer-events-none fill-foreground/6" />;
 }
 
 function Flag({ x, warning = false }: { x: number; warning?: boolean }) {

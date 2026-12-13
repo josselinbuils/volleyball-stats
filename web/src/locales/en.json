@@ -649,6 +649,8 @@
     "timeout": "Timeout",
     "timeoutAdd": "Timeout at {{time}}",
     "timeoutAsk": "Who called it?",
+    "timeoutOpen": "Go to this timeout without playing the video",
+    "timeoutPlay": "Replay this timeout",
     "timeoutRemove": "Not a timeout",
     "timeoutStart": "Start at {{time}}",
     "timeoutEnd": "End at {{time}}",
