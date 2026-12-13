@@ -196,7 +196,8 @@ def update_launcher() -> None:
 
 
 def key(pair: tuple[str, str]) -> str:
-    return f"{VERSION} {pair[0]} {pair[1]}"
+    # On Windows itself it starts the app's own start.ps1: made again once the app moved (setup.exe).
+    return f"{VERSION} {pair[0]} {pair[1]}" + (f" {START}" if native() else "")
 
 
 def make(pair: tuple[str, str] | None = None) -> list[Path]:

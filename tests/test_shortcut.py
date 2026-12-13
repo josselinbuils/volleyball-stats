@@ -80,6 +80,14 @@ class TestShortcut:
         shortcut.MADE.write_text(shortcut.key(PAIR), encoding="utf-8")
         assert shortcut.made(PAIR) and not shortcut.made(("#2c2b79", "#ffcc00"))
 
+    def test_is_made_again_on_windows_once_the_app_moved(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(shortcut, "MADE", tmp_path / "shortcut")
+        monkeypatch.setattr(shortcut, "native", lambda: True)
+        shortcut.MADE.write_text(shortcut.key(PAIR), encoding="utf-8")
+        assert shortcut.made(PAIR)
+        monkeypatch.setattr(shortcut, "START", "D:/elsewhere/start.ps1")
+        assert not shortcut.made(PAIR)
+
     def test_names_the_icon_after_its_colours(self):
         assert shortcut.icon_name(PAIR, ".ico") == "volleyball-stats-2c2b79-d01214.ico"
 

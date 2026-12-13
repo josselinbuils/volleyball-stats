@@ -304,7 +304,8 @@ Built (26 Nov), everything but what waits on the owner:
   PowerShell 5.1. A 32-bit PowerShell is refused (uv would take a 32-bit Python: no torch). Run again it only starts the
   app; `VOLLEYBALL_STATS_UNINSTALL` removes it (the matches kept unless asked).
 - `packaging/windows/setup.iss` (Inno Setup 7): `volleyball-stats-setup.exe`, 2.2 MB, French or English by Windows'
-  language, two pages on a first install (the app's folder, the matches'; none again): it runs `install.ps1` in a window showing its steps and uv's bars, then the app opens. Its
+  language, two pages (the app's folder, the matches'; run again they hold the install's own, moved when changed, with a
+  button to uninstall): it runs `install.ps1` in a window showing its steps and uv's bars, then the app opens. Its
   uninstaller (Paramètres > Applications) asks whether the matches go too. Two traps met: Setup is 32-bit (its
   PowerShell is taken from `{sysnative}`), and Inno 7's RedirectionGuard, inherited by a setup that is not elevated,
   made uv's links to its Python fail (`RedirectionGuard=no`).
@@ -524,3 +525,11 @@ One line per session: date, what was done, what is next.
   look at on the owner's move of their own install.
 - 6 Dec: the fresh-account tests of step 8 (a fresh Windows 11 account, a fresh Mac user, the friend's `setup.exe` run
   again) dropped by the owner.
+- 13 Dec, the folders again (the owner's ask: run on an older install, `setup.exe` showed no page): both pages always
+  show, a folder changed moves what it holds (`relocate.py`), "Désinstaller…" on the first page when an install is
+  there, the last page's button says "Installer". Tried on the PC with a build under another AppId (`/DId=`, so beside
+  the owner's own install) in a sandboxed profile, the pages seen and clicked: a first install; run again unchanged; the
+  matches moved on D:, to C: and back, into the app's folder and out; the app moved, with its matches or not; a move cut
+  off then run again; refused on a folder with other matches or files, and while a job runs; uninstalled from the button
+  with and without the matches; installed again over kept ones. The libraries and models were stood in for (those steps
+  did not change). `tests/test_relocate.py` cuts the move at each of its steps, here and on Windows' Python.

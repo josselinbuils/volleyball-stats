@@ -6,10 +6,11 @@
 # No admin rights, no git: uv (its own installer), the code from GitHub's archive (updates.py), the libraries, ffmpeg
 # and the models (Diagnostics' download), the launcher, then the app, which puts its shortcut on the desktop and in the
 # Start menu. setup.exe (packaging/windows) runs it. VOLLEYBALL_STATS_DIR: the folder (else ~\volleyball-stats);
-# VOLLEYBALL_STATS_MATCHES: the matches' own folder, `outputs` and `data` there its junctions (those already there
-# stay); VOLLEYBALL_STATS_UNINSTALL=1 removes the app and uv's cache (uv too, when it brought it), =matches the matches
-# too; VOLLEYBALL_STATS_PAUSE=1 waits for Enter on a failure (setup.exe's window would close on it). A failure sets
-# $VolleyballStatsFailed (`exit` would close the window of a PowerShell it was pasted in).
+# VOLLEYBALL_STATS_FROM: the one of an install it takes the place of, removed once this one is whole;
+# VOLLEYBALL_STATS_MATCHES: the matches' own folder, `outputs` and `data` there its junctions (an install's matches are
+# moved to it: relocate.py); VOLLEYBALL_STATS_UNINSTALL=1 removes the app and uv's cache (uv too, when it brought it),
+# =matches the matches too; VOLLEYBALL_STATS_PAUSE=1 waits for Enter on a failure (setup.exe's window would close on
+# it). A failure sets $VolleyballStatsFailed (`exit` would close the window of a PowerShell it was pasted in).
 #
 # Windows PowerShell 5.1 runs it: no `??`, no `&&`, native commands' failures checked by their exit code. Run in its own
 # scope: `iex` would leave its settings in the caller's session.
@@ -53,13 +54,43 @@ $global:VolleyballStatsFailed = $false
     return $path
   }
 
-  function StopApp {
+  function StopApp($dir) {
     if ((Test-Path -LiteralPath $uv) -and (Test-Path -LiteralPath "$dir\pyproject.toml")) {
-      Push-Location $dir
+      Push-Location -LiteralPath $dir
       # 5.1 throws on a native command's stderr redirected under 'Stop'.
       try { & $uv run --no-sync stats stop 2>$null | Out-Null } catch {}
       Pop-Location
     }
+  }
+
+  # The matches stay where they are while an analysis or an import still writes there.
+  function WaitForJobs($dir) {
+    $under = $dir.TrimEnd('\') + '\'
+    for ($n = 0; $n -lt 20; $n++) {
+      $running = Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($under, [StringComparison]::OrdinalIgnoreCase) }
+      if (-not $running) { return }
+      Start-Sleep -Milliseconds 500
+    }
+    throw $(if ($fr) { "$name travaille encore (analyse ou import) : attendez sa fin, ou arrêtez-le dans l'application" } else { "$name is still working (an analysis or an import): wait for its end, or stop it in the app" })
+  }
+
+  # What the installs put in their folder; the matches' folders stay.
+  function RemoveCode($dir) {
+    Remove "$dir\.venv"
+    Remove "$dir\models"
+    $installed = "$dir\.install.json"
+    if (Test-Path -LiteralPath $installed) {
+      foreach ($file in (Get-Content -Raw -Encoding UTF8 -LiteralPath $installed | ConvertFrom-Json).files) { Remove (Join-Path $dir $file) }
+      Remove $installed
+      $folders = Get-ChildItem -LiteralPath $dir -Directory | Where-Object { 'outputs', 'data' -notcontains $_.Name }
+      $folders | ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Directory -Recurse -Filter __pycache__ } | ForEach-Object { Remove $_.FullName }
+      $folders | ForEach-Object { $_; Get-ChildItem -LiteralPath $_.FullName -Directory -Recurse } | Sort-Object { $_.FullName.Length } -Descending |
+        Where-Object { -not (Get-ChildItem -LiteralPath $_.FullName -Force) } | ForEach-Object { Remove $_.FullName }
+    }
+  }
+
+  function RemoveEmpty($dir) {
+    if ((Test-Path -LiteralPath $dir) -and -not (Get-ChildItem -LiteralPath $dir -Force)) { Remove $dir }
   }
 
   $dir = if ($env:VOLLEYBALL_STATS_DIR) { $env:VOLLEYBALL_STATS_DIR } else { Join-Path $HOME 'volleyball-stats' }
@@ -79,14 +110,13 @@ $global:VolleyballStatsFailed = $false
     }
     if ($env:VOLLEYBALL_STATS_UNINSTALL) {
       Say "Désinstallation de $name…" "Uninstalling $name…"
-      StopApp
+      StopApp $dir
       # Before anything walks the folder: the matches' own folder (setup.exe's page) out of its reach.
       foreach ($part in 'outputs', 'data') {
         $target = Unlink (Join-Path $dir $part)
         if ($target -and $env:VOLLEYBALL_STATS_UNINSTALL -eq 'matches') {
           Remove $target
-          $parent = Split-Path $target
-          if ((Test-Path -LiteralPath $parent) -and -not (Get-ChildItem -LiteralPath $parent -Force)) { Remove $parent }
+          RemoveEmpty (Split-Path $target)
         }
       }
       $uvOurs = Test-Path -LiteralPath $ours
@@ -96,16 +126,7 @@ $global:VolleyballStatsFailed = $false
       }
       Remove $launcher
       Remove (Join-Path $HOME '.local\share\volleyball-stats')
-      Remove "$dir\.venv"
-      Remove "$dir\models"
-      $installed = "$dir\.install.json"
-      if (Test-Path -LiteralPath $installed) {
-        foreach ($file in (Get-Content -Raw -Encoding UTF8 -LiteralPath $installed | ConvertFrom-Json).files) { Remove (Join-Path $dir $file) }
-        Remove $installed
-        Get-ChildItem -LiteralPath $dir -Directory -Recurse -Filter __pycache__ | ForEach-Object { Remove $_.FullName }
-        Get-ChildItem -LiteralPath $dir -Directory -Recurse | Sort-Object { $_.FullName.Length } -Descending |
-          Where-Object { -not (Get-ChildItem -LiteralPath $_.FullName -Force) } | ForEach-Object { Remove $_.FullName }
-      }
+      RemoveCode $dir
       if ($env:VOLLEYBALL_STATS_UNINSTALL -eq 'matches') {
         Remove "$dir\outputs"
         Remove "$dir\data"
@@ -118,7 +139,7 @@ $global:VolleyballStatsFailed = $false
         if ($pythons) { Remove $pythons }
         foreach ($program in 'uv.exe', 'uvx.exe', 'uvw.exe') { Remove (Join-Path $bin $program) }
       }
-      if ((Test-Path -LiteralPath $dir) -and -not (Get-ChildItem -LiteralPath $dir -Force)) { Remove $dir }
+      RemoveEmpty $dir
       return
     }
 
@@ -130,32 +151,50 @@ $global:VolleyballStatsFailed = $false
       Set-Content -LiteralPath $ours ''
     }
 
+    $work = Join-Path ([IO.Path]::GetTempPath()) ('volleyball-stats-' + [guid]::NewGuid())
+    New-Item -ItemType Directory $work | Out-Null
+
+    $old = $env:VOLLEYBALL_STATS_FROM
+    if ($old -and (($old.TrimEnd('\') -eq $dir.TrimEnd('\')) -or -not (Test-Path -LiteralPath $old))) { $old = $null }
+
+    if ($env:VOLLEYBALL_STATS_MATCHES) {
+      $matchesDir = [IO.Path]::GetFullPath($env:VOLLEYBALL_STATS_MATCHES)
+      # A junction needs no admin rights, but a folder on this computer.
+      $drive = [IO.Path]::GetPathRoot($matchesDir)
+      if ($drive.StartsWith('\\') -or ([IO.DriveInfo]$drive).DriveType -eq 'Network') {
+        throw $(if ($fr) { 'choisissez pour les matchs un dossier de cet ordinateur, pas du réseau' } else { "choose a folder on this computer for the matches, not on the network" })
+      }
+      $app = if ($old) { $old } else { $dir }
+      $elsewhere = foreach ($part in 'outputs', 'data') {
+        $there = Get-Item -LiteralPath (Join-Path $app $part) -Force -ErrorAction SilentlyContinue
+        $now = if ($there -and $there.LinkType) { Split-Path @($there.Target)[0] } else { $app }
+        if ($there -and $now.TrimEnd('\') -ne $matchesDir.TrimEnd('\')) { $part }
+      }
+      if ($old -or $elsewhere) {
+        StopApp $app
+        WaitForJobs $app
+        Say 'Déplacement…' 'Moving…'
+      }
+      Invoke-WebRequest "$raw/src/volleyball_stats/relocate.py" -OutFile "$work\relocate.py" -UseBasicParsing
+      $env:VOLLEYBALL_STATS_LANG = if ($fr) { 'fr' } else { 'en' }
+      Set-Location -LiteralPath $work
+      & $uv run --no-project --python 3.12 -- python -I "$work\relocate.py" $app $matchesDir $dir
+      Check $(if ($fr) { 'déplacement des matchs' } else { 'moving the matches' })
+    }
+    # Not downloaded again.
+    if ($old -and (Test-Path -LiteralPath "$old\models") -and -not (Test-Path -LiteralPath "$dir\models")) {
+      New-Item -ItemType Directory -Force $dir | Out-Null
+      Copy-Item -Recurse -LiteralPath "$old\models" "$dir\models"
+    }
+
     if (-not (Test-Path -LiteralPath "$dir\.git")) {
       # Its libraries' files in use would stop uv.
-      StopApp
+      StopApp $dir
       Say "Téléchargement de $name…" "Downloading $name…"
-      $work = Join-Path ([IO.Path]::GetTempPath()) ('volleyball-stats-' + [guid]::NewGuid())
-      New-Item -ItemType Directory $work | Out-Null
       Invoke-WebRequest "$raw/src/volleyball_stats/updates.py" -OutFile "$work\updates.py" -UseBasicParsing
       Set-Location -LiteralPath $work
       & $uv run --no-project --python 3.12 -- python -I "$work\updates.py" install $dir
       Check 'download'
-    }
-
-    if ($env:VOLLEYBALL_STATS_MATCHES) {
-      # A junction needs no admin rights, but a folder on this computer.
-      $drive = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($env:VOLLEYBALL_STATS_MATCHES))
-      if ($drive.StartsWith('\\') -or ([IO.DriveInfo]$drive).DriveType -eq 'Network') {
-        throw $(if ($fr) { 'choisissez pour les matchs un dossier de cet ordinateur, pas du réseau' } else { "choose a folder on this computer for the matches, not on the network" })
-      }
-      foreach ($part in 'outputs', 'data') {
-        $link = Join-Path $dir $part
-        if (-not (Test-Path -LiteralPath $link)) {
-          $target = Join-Path $env:VOLLEYBALL_STATS_MATCHES $part
-          New-Item -ItemType Directory -Force $target | Out-Null
-          New-Item -ItemType Junction -Path $link -Target $target | Out-Null
-        }
-      }
     }
 
     Set-Location -LiteralPath $dir
@@ -169,6 +208,14 @@ $global:VolleyballStatsFailed = $false
     New-Item -ItemType Directory -Force $bin | Out-Null
     $text = "@echo off`r`ncd /d `"$(InCmd $dir)`"`r`n`"$(InCmd $uv)`" run stats %*`r`n"
     [IO.File]::WriteAllText($launcher, $text, (New-Object Text.UTF8Encoding $false))
+
+    # The launcher starts this one from now on.
+    if ($old) {
+      foreach ($part in 'outputs', 'data') { Unlink (Join-Path $old $part) | Out-Null }
+      RemoveCode $old
+      foreach ($file in 'unins000.exe', 'unins000.dat') { Remove (Join-Path $old $file) }
+      RemoveEmpty $old
+    }
 
     Say "Ouverture de $name : la prochaine fois, son raccourci sur le bureau." "Opening ${name}: next time, its shortcut on the desktop."
     # As its shortcut starts it (shortcut.windows_command): no window but the app's, a failed start said.
