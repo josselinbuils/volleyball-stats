@@ -304,7 +304,8 @@ the card before, with the other matches' reports, 140 px in all).
   its French name's letter (S service, R réception, P passe, A attaque, L relance, C contre, D défense, F faute de jeu, M balle manquée); V
   validates the rally on the video, N adds a touch at its moment, Enter opens the named touch's player field and
   its list as in the questions (the video stopped; from a button it presses it), Delete or Backspace removes it, Up and Down stop the video on the touch before or after, T goes to the next
-  rally to check, Z switches the automatic zoom (the owner, 12 Dec). A held key acts once. A player picked in a touch's field leaves it, for the keys to work again; a touch added focuses
+  rally to check, Z switches the automatic zoom (the owner, 12 Dec), B plays the last action again, from just before it, and the one before when
+  pressed again at once, into the rally before too (the owner, 13 Dec: going back to see an action again; `replayed`). A held key acts once. A player picked in a touch's field leaves it, for the keys to work again; a touch added focuses
   nothing, for them to work on it (the owner, 12 Dec: its player field took every key as a name; Enter was J).
 - A player field lists first the players with touches in the touch's set, its team's first, most touches first: those
   likely on court; then everyone, as before. A touch added lists first its team's players nearest the ball there.
@@ -314,16 +315,21 @@ the card before, with the other matches' reports, 140 px in all).
   caption with the warning on a line inside, only its icon orange (the owner, 13 Dec: never the whole caption), an
   orange tick at each warning on the video's bar, and, played onto a touch that may be one seen twice (`doubleTouch`), the video
   stops on it, once until moved back.
-- The header of the rally the video is in, or last left between two (the owner, 12 Dec: nothing was lit there), has its
-  border darker, in the rally's colour (green checked, orange with a warning, else grey), and the current touch a dark grey
-  one (the owner's pick, 13 Dec: a ring around the whole rally, red or not, and a red header were too aggressive).
-- The touches' list scrolls to any rally of the match (the owner, 13 Dec: it stopped two rallies from the video's): it
-  holds the two around the video's, or those around where the user scrolled, more joining at the edge come near and the
-  far ones leaving (`listedAt`; all 120 at once made 39,000 elements, the video at 8 pictures a second), until it follows the
-  video again, 3 s after the last scroll.
+- The touches' list shows whole the rally the video is in, or last left between two, on a card; the others are folded
+  (`FoldedRally`): their header and a pill per action, its team's colour and its warning on it. A click on a pill plays it
+  and opens its rally, on a header the rally from its start. The current touch is on a light grey (the owner's pick, 13 Dec: a
+  ring around the rally, a red or a bordered header were too aggressive, and all rallies whole left one or two seen).
+  The red line on the left says what is played and what is to come, wherever the list is.
+- The list scrolls to any rally of the match (the owner, 13 Dec: it stopped two rallies from the video's): it
+  holds the eight around the video's, or those around where the user scrolled, twelve more joining at the edge come near and
+  the far ones leaving (`listedAt`; all 120 whole at once made 39,000 elements, the video at 8 pictures a second), until it
+  follows the video again, 3 s after the last scroll, or at once by the button "Échange n" shown while its rally is out of view.
+  What is seen stays in place when rallies join, leave, open or fold (`shiftOf`). A field being filled keeps its rally open while
+  the video goes on into the next.
 - A set's last rally stops the video so even checked, and its "Valider" plays nothing on (the owner, 12 Dec). Before a
-  timeout nobody took, "Valider" first asks who took it (`TimeoutAsk`: a team or "Pas un temps mort", then the video
-  goes on; closed, it stays there and the timeout as it was).
+  timeout nobody took, it plays on into the timeout, the caption asking who took it ("Qui l'a pris ?"), the answer on
+  the timeout's card in the list, the video then going on to the next rally (the owner, 13 Dec: a dialog asked before the
+  video showed who, and held it). A timeout answered takes one line, unless the video is in it.
 - Under it, a zoomable bar of every rally, touch, report (red flag) and warning (orange flag: on its touch, else the
   rally's start; an automatic report only where the editor finds no warning on its rally, in orange too). It colours each rally (orange
   warning, green checked, grey to check) and its arrows go to the next one to check. Both bars show the rallies as
@@ -333,7 +339,7 @@ the card before, with the other matches' reports, 140 px in all).
 
 - A report about one touch (a record, a point without crossing the net, a relance played high, a viewer's on the touch
   replayed) sits under that touch, its card edged in red (an automatic one's in orange, "Vérification automatique" said once
-  in its header); a touch with a warning has an orange edge; an automatic report the editor's warnings find as well
+  in its header); a touch with a warning says it under its fields, its icon orange; an automatic report the editor's warnings find as well
   (`LIVE_PROBLEMS`, `unwarnedReports`: the rally's structure, serves, gap) shows only as that warning, gone once fixed,
   checking the rally handles it; "Ne commence pas par un service" offers "En faire le service"; the rally's warning
   sign says each warning's touch by its moment (the owner, 15 Nov: what a warning was about was hard to find).
@@ -364,8 +370,8 @@ the card before, with the other matches' reports, 140 px in all).
   the fault instead (the owner's, 19 Nov): after a point the losing team's, after a fault the ball touched on. The
   other way round, a rally's last touch removed, the touch in play before it ends the rally as it ended: a point if its
   team won it, else a fault (the owner's, 19 Nov: 19 of the 27 results changed on the first ASPOM match came after a
-  touch removed after them); put back, that touch is in play again. A line between rallies
-  shows the score after each one; a rally's whole surface turns orange with a warning, else light green once checked.
+  touch removed after them); put back, that touch is in play again. Each rally's
+  header shows the score after it, an orange sign with a warning, a green one once checked.
 - A rally's winner follows its last touch (`web.followed`).
 - "Faute de jeu" (`fault`): a fault without the ball (net, centre line, rotation), only added in the review: always a
   fault, no touch of the ball in the checks, counted in its player's faults, never put on a touch before it.

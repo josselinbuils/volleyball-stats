@@ -1,5 +1,26 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { Check, CircleCheck, CircleOff, CircleStop, Flag, Hand, MessageSquareText, PenLine, Play, Plus, RotateCcw, SquarePlus, Star, Trash2, TriangleAlert, Undo2, UserPlus } from 'lucide-react';
+import {
+  Check,
+  CircleCheck,
+  CircleOff,
+  ChevronDown,
+  ChevronUp,
+  CircleStop,
+  Flag,
+  Hand,
+  MessageSquareText,
+  PenLine,
+  Play,
+  Plus,
+  RotateCcw,
+  SquarePlus,
+  Star,
+  Trash2,
+  TriangleAlert,
+  Undo2,
+  UserPlus,
+  type LucideIcon,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Button } from '@/components/ui/button';
@@ -15,10 +36,10 @@ import { clock } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { contacts, GROUPS, groupName, hasTeams, match, rallies, teamColor, teamRing, type Contact, type Group } from '@/lib/match';
 import { nearestPlayers, type Edit, type Named, type Question, type ReportChanges, type Timeout, type TimeoutChange, type Was } from '@/lib/review';
+import { FoldedRally } from '@/components/Review/FoldedRally';
 import { PlayerSelect } from '@/components/Review/PlayerSelect';
 import { RallyComment } from '@/components/Review/RallyComment';
 import { ReportRow, autoReport } from '@/components/Review/ReportRow';
-import { TimeoutAsk } from '@/components/Review/TimeoutAsk';
 import { TimeoutRow } from '@/components/Review/TimeoutRow';
 import type { NameOf } from '@/components/Review/helpers/players';
 import {
@@ -41,6 +62,8 @@ import {
   pieceOf,
   rallyAt,
   rallyOf,
+  replayed,
+  REPORT_LEAD_S,
   restored,
   runningScores,
   settled,
@@ -71,10 +94,14 @@ export const TYPE_KEYS: Record<string, (typeof TYPES)[number]> = { s: 'serve', r
 /** Outside the fields, this key validates the rally on the video, this one adds a touch at its moment. */
 export const VALIDATE_KEY = 'v';
 export const ADD_KEY = 'n';
+/** Outside the fields, this key plays the last action again, pressed once more the one before it. */
+export const BACK_KEY = 'b';
 export const REMOVE_KEYS = ['delete', 'backspace'];
 const KEY_OF = Object.fromEntries(Object.entries(TYPE_KEYS).map(([key, type]) => [type, key.toUpperCase()]));
 /** A type's name with its key, for the touch the keys act on. */
 export const typeLabel = (t: TFunction, type: string) => (KEY_OF[type] ? t('review.withKey', { label: t(`types.${type}`), key: KEY_OF[type] }) : t(`types.${type}`));
+// The video takes about this long to get where it is sent.
+const SEEKING_MS = 700;
 // Between two touches a key moves past, a frame's doubt.
 const STEP_PAST_S = 0.04;
 export const RESULTS = ['play', 'point', 'error'] as const;
@@ -87,7 +114,7 @@ const REPORTED_S = 0.6;
 /** A fault may be put on this many of the team's touches just before it. */
 const CAUSE_TOUCHES = 2;
 /** The list shows this many rallies before and after the one the video is in, or those the user scrolled to. */
-const AROUND_RALLIES = 2;
+const AROUND_RALLIES = 8;
 /** A rally started this close to a serve already has its serve. */
 const SERVE_NEAR_S = 1;
 /** Played to a rally's end, the video stops there again only once moved back this far. */
@@ -96,13 +123,13 @@ const REPLAY_BACK_S = 0.5;
 // rally's start): a rally's end may come before the ball reaches the ground.
 const STOP_AFTER_S = 1.5;
 
-/** The touch named over the video: `setPlayer` changes its player, `likely` the players its list offers first. */
-/** The touch named over the video, which its editor (a click on it) changes: its action and result, its player. */
+/** The touch named over the video, which its editor (a click on it) changes: its action and result, its player, `likely` the
+ * players its list offers first; or, without a team nor a key, a timeout asking who took it. */
 export type Caption = {
-  team: Group;
+  team?: Group;
   /** The action, then the player. */
   parts: string[];
-  key: string;
+  key?: string;
   type: string;
   result: string;
   player: string;
@@ -167,8 +194,8 @@ const touches = contacts
 /** The same, by frame, as the corrections say a touch. */
 const pageTouches = new Map(touches.map(({ contact: c, frame, player, partner }) => [frame, { type: c.type, result: labelled(c), player, cause: c.cause ?? 0, partner }]));
 
-/** The match's touches beside its video: those of the rallies around where the video stands, the
- * one it plays centred, to correct (player of either team, action, result), remove or add at the
+/** The match's touches beside its video: the rallies around where the video stands, folded but the one it is in, its touches
+ * to correct (player of either team, action, result), remove or add at the
  * video's moment, or start a rally there (one missed, or the second of two taken for one), or delete a
  * rally; under it the winner or to replay, end and joining with the next one of the rally it is in (or just ended). It starts from the corrections saved and not applied yet (`saved`), marked as
  * such; saving sends them all, with the new ones. */
@@ -177,6 +204,7 @@ export function ReportEditor({
   players,
   nameOf,
   now,
+  target,
   timeOf,
   isPlaying,
   onPlay,
@@ -212,6 +240,8 @@ export function ReportEditor({
   nameOf: NameOf;
   /** Where the video stands: its touch's row is highlighted and kept in view. */
   now: number;
+  /** The moment the video was just sent to, before it gets there (its lead-in too): the list shows it at once. */
+  target?: number;
   /** Where the video stands, to the frame. */
   timeOf: () => number;
   /** Whether the video plays: played to the end of a rally not checked, it stops there. */
@@ -389,16 +419,19 @@ export function ReportEditor({
     return row.added ? editAdded(row.frame, { partner: who || 'none' }) : edit(row, { partner: who || 'none' });
   };
 
-  // The rally the video is in, or just ended, and those listed: around it, or those the user scrolled to (`scrolledTo`)
-  // until the list follows the video again.
-  const here = rallyAt(shown, now);
+  // The rally the video is in, or just ended, or on its way to, and those listed: around it, or those the user scrolled
+  // to (`scrolledTo`) until the list follows the video again.
+  const at = target ?? now;
+  const here = rallyAt(shown, at);
+  // The one on the video's picture, during its way to another still the one it leaves: what the keys act on.
+  const seen = rallyAt(shown, now);
   const [scrolledTo, setScrolledTo] = useState<{ first: number; last: number }>();
   const first = scrolledTo?.first ?? Math.max(0, here - AROUND_RALLIES);
   const last = Math.min(shown.length - 1, scrolledTo?.last ?? here + AROUND_RALLIES);
   // A player the list cannot offer is no one: the field and the video's caption show the same.
   const offered = new Set(players.map((p) => `${p.team}:${p.identity}`));
   const listed = (player: string) => (offered.has(player) ? player : '');
-  // Every touch, to check every rally; those of the rallies around listed.
+  // Every touch, to check every rally; those of the rally open listed.
   const allRows: Row[] = [
     ...touches.map(({ contact: c, frame, player, partner }) => {
       const fix = fixes[frame] ?? {};
@@ -419,7 +452,6 @@ export function ReportEditor({
     }),
     ...added.map((a) => ({ ...a, rally: rallyOf(shown, a.time, a.type), player: listed(a.player ?? ''), cause: a.cause ?? 0, partner: listed(a.partner ?? ''), removed: false, added: true })),
   ].sort((a, b) => a.time - b.time);
-  const rows = allRows.filter((row) => (row.rally >= first && row.rally <= last) || Math.abs(row.rally - here) <= AROUND_RALLIES);
   // The touches kept, by rally.
   const kept = new Map<number, Row[]>();
   for (const row of allRows) {
@@ -569,16 +601,17 @@ export function ReportEditor({
 
   // The touch the video is on: the last one started, highlighted until 3 s after it; a removed one
   // gives way to the touch still there.
-  const started = rows.filter((row) => !row.removed && row.time - TOUCH_LEAD_S <= now).at(-1);
+  const startedAt = (time: number) => allRows.findLast((row) => !row.removed && row.time - TOUCH_LEAD_S <= time);
+  const started = startedAt(now);
   const playing = started && now - started.time < 3 ? started.frame : undefined;
   // The touches a viewer reported from (the moment replayed then).
-  const reported = new Set(rows.filter((row) => reports.some((r) => Math.abs(r.time - row.time) <= REPORTED_S)).map((row) => row.frame));
+  const reported = new Set(allRows.filter((row) => reports.some((r) => Math.abs(r.time - row.time) <= REPORTED_S)).map((row) => row.frame));
   const canAdd = rallies.length > 0;
   const add = () => {
     const frame = freeFrame([...contacts.map((c) => c.f ?? frameOf(c.t)), ...added.map((a) => a.frame)], frameOf(timeOf()));
     const time = frame / match.fps;
     // What follows the touch before it in its rally; with none, a serve by the last rally's winner.
-    const before = rows.filter((row) => !row.removed && row.time <= time).at(-1);
+    const before = allRows.findLast((row) => !row.removed && row.time <= time);
     const follows = before && before.rally === rallyAt(shown, time) && time - before.time < NEXT_TOUCH_S;
     const guess = nextTouch(follows ? before : undefined, (before && winnerOf(before.rally)) ?? before?.team ?? GROUPS[0], before ? time - before.time : Infinity);
     // A serve far before the next rally: a rally the pipeline missed, started here.
@@ -690,7 +723,7 @@ export function ReportEditor({
     }
   };
 
-  const inHere = started && started.rally === here ? started : undefined;
+  const inHere = started && started.rally === seen ? started : undefined;
   const who = (player: string) => {
     const [team, n] = player.split(':').map(Number);
     return player ? (nameOf(team as Group, n) ?? t('player', { n })) : t('players.rest');
@@ -702,17 +735,30 @@ export function ReportEditor({
     TOUCH_LEAD_S,
   );
   useEffect(() => () => onCaption?.(null), []);
-  const isCurrent = (o: Timeout) => o.start / match.fps <= now && now < o.end / match.fps;
-  const inTimeout = timeouts.find(isCurrent);
+  const timeoutAt = (time: number) => timeouts.find((o) => o.start / match.fps <= time && time < o.end / match.fps);
+  const inTimeout = timeoutAt(now);
+  const listedTimeout = timeoutAt(at);
   // A serve can light up just before its rally starts: the list goes straight to it.
-  const followed = started && started.rally >= here ? started : undefined;
-  const current = inTimeout ? `o${inTimeout.start}` : followed ? `t${followed.frame}` : `r${here}`;
+  const begun = startedAt(at);
+  const followed = begun && begun.rally >= here ? begun : undefined;
+  const current = listedTimeout ? `o${listedTimeout.start}` : followed ? `t${followed.frame}` : `r${here}`;
+  // The rally shown whole, with those joined to it; the video playing on by itself leaves it open while a field in it is
+  // being filled.
+  const [editing, setEditing] = useState(false);
+  const lastNow = useRef(now);
+  const opened = useRef(followed?.rally ?? here);
+  if (!editing || target !== undefined || now < lastNow.current || now - lastNow.current > 1) {
+    opened.current = followed?.rally ?? here;
+  }
+  const open = Math.min(opened.current, shown.length - 1);
+  const isOpen = (k: number) => joinStart(k, joins) === joinStart(open, joins);
   // The list follows the video, its touch (else its rally) centred, except while a field in it is
   // being filled or shortly after the user scrolled it.
-  const { list, setEditing, rail, centre, away } = useFollowList(place, current, first, now);
+  const { list, rail, centre, away, scrolling, side, look } = useFollowList(place, current, first, open, now, editing, target !== undefined);
   const onScrolled = () => {
     const box = list.current;
-    if (!box || !away()) {
+    look();
+    if (!box || !scrolling()) {
       return;
     }
     // Its scroll goes on: the list does not follow the video meanwhile.
@@ -741,6 +787,30 @@ export function ReportEditor({
     setScrolledTo(undefined);
     (document.activeElement as HTMLElement | null)?.blur();
     setFresh({ key: `t${frame}` });
+  };
+
+  // Back to the rally open, its current row centred.
+  const comeBack = () => {
+    place.current.scrolled = 0;
+    setScrolledTo(undefined);
+    setFresh({ key: current });
+  };
+  // Played from the list, the list goes there too, wherever it was scrolled.
+  const playFrom = (time: number) => {
+    place.current.scrolled = 0;
+    onPlay(time);
+  };
+  // The touch BACK_KEY last played, and when: the video may not be there yet.
+  const back = useRef<{ time: number; since: number } | null>(null);
+  const playBack = () => {
+    const last = back.current;
+    const going = last && performance.now() - last.since < SEEKING_MS;
+    const times = allRows.filter((row) => !row.removed).map((row) => row.time);
+    const time = replayed(times, going ? last.time - REPORT_LEAD_S : timeOf(), TOUCH_LEAD_S, last?.time);
+    if (time !== undefined) {
+      back.current = { time, since: performance.now() };
+      playFrom(time);
+    }
   };
 
   const rally = shown[here];
@@ -880,11 +950,7 @@ export function ReportEditor({
     return row.removed ? [] : (found.get(k)?.touch.get(mine.indexOf(row)) ?? []);
   };
   const describe = (list: Problem[]) => list.map((p) => t(`feedback.kinds.auto.${p}`)).join(' · ');
-  const rallyProblems = (k: number) => {
-    const f = found.get(k);
-    return f ? [...f.rally, ...[...f.touch.values()].flat()] : [];
-  };
-  // The same said: each touch's warnings with its moment, to find it in the list.
+  // What a rally warns of, each touch's warnings with its moment, to find it in the list.
   const rallyNote = (k: number) => {
     const f = found.get(k);
     const mine = mineOf(k);
@@ -899,8 +965,6 @@ export function ReportEditor({
     scores,
     match.scores,
   );
-  // A warning outweighs the check: the rally needs another look.
-  const warnedAt = (k: number) => rallyProblems(k).length > 0 || off.has(k);
   const warningsAt = shown.map((_, k) => warningTimes(found.get(k), mineOf(k), startOf(k), endOfRally(joinEnd(k, joins)), off.has(k)));
   const joinedKeys = shown.flatMap((r, k) => (joins(k) || joins(k - 1) ? [r.key] : []));
   useReported(
@@ -911,8 +975,6 @@ export function ReportEditor({
     },
     onWarnings,
   );
-  // The timeout nobody took after the rally just checked: asked about before the video goes on from `rally`, if it does.
-  const [asked, setAsked] = useState<{ timeout: Timeout; rally?: number } | null>(null);
   // A set's last rally: the video stops after it, and nothing plays on from it by itself.
   const setEnds = (k: number) => shown[k + 1]?.set !== shown[k].set;
   // What still warns once a rally is checked (a doubt no longer does): asked about before checking it.
@@ -926,25 +988,32 @@ export function ReportEditor({
     }
     fixed('check', k);
     if ((await run(String(keyOf(k)), () => send({ changes, checked: [keyOf(k)] }))) && k === here) {
-      const last = joinEnd(k, joins);
-      const rally = setEnds(last) ? undefined : keyOf(k);
-      const untaken = timeoutsAfter(shown, timeouts, last, match.fps).find((o) => !o.team);
-      if (untaken) {
-        onPause(timeOf());
-        setAsked({ timeout: untaken, rally });
-      } else if (rally === undefined) {
-        onPause(timeOf());
-      } else {
-        onOnward(rally);
-      }
+      goOn(joinEnd(k, joins));
     }
   };
-  const answerTimeout = async (key: string, change: TimeoutChange) => {
-    const { rally } = asked!;
-    const saved = await run(key, () => onTimeout(change));
-    setAsked(null);
-    if (saved && rally !== undefined) {
-      onOnward(rally);
+  // The timeout nobody took the video plays after a rally checked, `last` its index: once answered, the video goes on.
+  const watched = useRef<{ start: number; last: number } | null>(null);
+  /** On from the rally checked, `last` (of those joined): a timeout nobody took plays first, to see who took it
+   * (`answered`: the one just said), then the next rally. */
+  const goOn = (last: number, answered?: number) => {
+    const untaken = timeoutsAfter(shown, timeouts, last, match.fps).find((o) => !o.team && o.start !== answered);
+    watched.current = untaken ? { start: untaken.start, last } : null;
+    place.current.scrolled = 0;
+    if (untaken) {
+      // From where the video stands once in it.
+      const at = timeOf() + REPORT_LEAD_S;
+      onPlay(at < untaken.end / match.fps ? Math.max(untaken.start / match.fps, at) : untaken.start / match.fps);
+    } else if (setEnds(last)) {
+      onPause(timeOf());
+    } else {
+      onOnward(keyOf(last));
+    }
+  };
+  const changeTimeout = async (o: Timeout, key: string, change: TimeoutChange) => {
+    const answer = ('team' in change && !!change.team && change.team !== o.team) || 'removed' in change;
+    const asked = watched.current?.start === o.start ? watched.current : null;
+    if ((await run(key, () => onTimeout(change))) && answer && asked && rallyAt(shown, timeOf()) === asked.last) {
+      goOn(asked.last, o.start);
     }
   };
   // Whether the rally's header offers "Valider".
@@ -952,7 +1021,9 @@ export function ReportEditor({
   // A rally to validate keeps its last touch named, its "Valider" with it, until the next rally's first touch: the video
   // stops after its end, past the automatic zoom's hold.
   const ending = inHere && !inHere.removed && lastOf(joinStart(inHere.rally, joins)) === inHere && validatable(inHere.rally);
-  const named = coming && !joins(coming.rally - 1) && !ending ? coming : inHere;
+  // A timeout nobody took asks its question there instead, the video playing on to see it.
+  const asking = !!inTimeout && !inTimeout.team;
+  const named = asking ? undefined : coming && !joins(coming.rally - 1) && !ending ? coming : inHere;
   // The action, then the player: a click on either opens its field.
   const parts = named && (named.removed ? [t(`types.${named.type}`), t('review.reportRemoved')] : [t(`actions.${named.type}.${named.result}`), who(named.player)]);
   const caption = parts && parts.join(' · ');
@@ -978,9 +1049,11 @@ export function ReportEditor({
             validate:
               closing === null ? undefined : { label: t('review.validateRally', { n: closing + 1 }), busy: busyOn(closing), disabled: saving !== null, run: () => void validateRef.current(closing) },
           }
-        : null,
+        : asking
+          ? { parts: [t('review.timeout')], warning: t('review.timeoutAsk'), type: '', result: '', player: '', likely: [] }
+          : null,
     );
-  }, [caption, named?.team, named?.frame, named?.type, named?.result, named?.player, named && likelyFor(named).join(), named && describe(problemsOf(named)), closing, saving]);
+  }, [caption, asking, named?.team, named?.frame, named?.type, named?.result, named?.player, named && likelyFor(named).join(), named && describe(problemsOf(named)), closing, saving]);
   useKeydown((event) => {
     // A key held acts once: no touch added per repeat, no rally validated unseen.
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.repeat || typing(event.target) || covered()) {
@@ -991,16 +1064,20 @@ export function ReportEditor({
     if (type && named && !named.removed) {
       event.preventDefault();
       setType(named, type);
-    } else if (key === VALIDATE_KEY && shown[here] && validatable(here) && saving === null) {
+    } else if (key === VALIDATE_KEY && shown[here] && here === seen && validatable(here) && saving === null) {
       event.preventDefault();
       void validate(here);
+    } else if (key === BACK_KEY) {
+      event.preventDefault();
+      playBack();
     } else if (key === ADD_KEY && canAdd) {
       event.preventDefault();
       add();
     } else if (key === 'enter' && named && !named.removed && !pressable(event.target)) {
       // As in the questions: the video stops on the touch, its player field ready to type in, its list open.
       event.preventDefault();
-      onPause(timeOf());
+      // One coming: on it, its rally open.
+      onPause(Math.max(timeOf(), named.time));
       setScrolledTo(undefined);
       setFresh({ key: `t${named.frame}`, focus: true });
     } else if (REMOVE_KEYS.includes(key) && named && !named.removed) {
@@ -1025,7 +1102,6 @@ export function ReportEditor({
   );
   useReported(spans, onRallies);
   // Played past the end of a rally not checked, or of a set, the video stops just after it: time to check it. Once, until moved back.
-  const lastNow = useRef(now);
   const stoppedAt = useRef<number | null>(null);
   // Played onto a touch that may be one seen twice, the video stops on it, once until moved back: two touches that near
   // pass too fast to tell.
@@ -1065,7 +1141,7 @@ export function ReportEditor({
       void autosave();
       await onHandled(q, changes, wrong);
     });
-  const reportRows = (list: Question[]) => list.map((q) => <ReportRow key={`q${q.id}`} question={q} saving={saving} onPlay={onPlay} onHandled={() => handled(q)} onWrong={() => handled(q, true)} />);
+  const reportRows = (list: Question[]) => list.map((q) => <ReportRow key={`q${q.id}`} question={q} saving={saving} onPlay={playFrom} onHandled={() => handled(q)} onWrong={() => handled(q, true)} />);
   const rallyOfReport = (q: Question) => shown.findIndex((r) => r.key === q.rally);
   // A report about one touch (a record, a point without crossing the net, a relance played high, a viewer's) sits under that
   // touch, not the rally's header: its touch, the nearest within REPORTED_S of its moment.
@@ -1075,7 +1151,7 @@ export function ReportEditor({
       return undefined;
     }
     const at = q.reports[0].at?.[0] ?? q.reports[0].time;
-    const near = rows.filter((row) => row.rally === k && !row.removed && Math.abs(row.time - at) <= REPORTED_S).sort((a, b) => Math.abs(a.time - at) - Math.abs(b.time - at))[0];
+    const near = allRows.filter((row) => row.rally === k && !row.removed && Math.abs(row.time - at) <= REPORTED_S).sort((a, b) => Math.abs(a.time - at) - Math.abs(b.time - at))[0];
     return near?.frame;
   };
   // What is wrong with a rally as a whole: no touch above its touches, no winner below them.
@@ -1097,8 +1173,118 @@ export function ReportEditor({
   const reportsAfter = (k: number) => reportRows(openQuestions.filter((q) => rallyOfReport(q) < 0 && shown.findLastIndex((r) => r.start <= (q.reports?.[0]?.time ?? q.clip.start)) === k));
   const timeoutRows = (k: number) =>
     timeoutsAfter(shown, timeouts, k, match.fps).map((o) => (
-      <TimeoutRow key={`o${o.start}`} timeout={o} current={isCurrent(o)} now={now} saving={saving} onPlay={onPlay} onChange={(key, change) => void run(key, () => onTimeout(change))} />
+      <TimeoutRow key={`o${o.start}`} timeout={o} current={o === listedTimeout} now={now} saving={saving} onPlay={playFrom} onChange={(key, change) => void changeTimeout(o, key, change)} />
     ));
+
+  /** When the list's rail reaches a rally's header: as the video comes to it, the one before over. */
+  const headerAt = (k: number) => Math.max(startOf(k) - LEAD_S, shown[k - 1]?.end ?? 0);
+  const iconOf = (Icon: LucideIcon, label: string, className?: string) => (
+    <Tip label={label}>
+      <span role="img" aria-label={label} className="shrink-0">
+        <Icon aria-hidden className={cn('size-3.5', className)} />
+      </span>
+    </Tip>
+  );
+  /** A button of a rally's header on that rally, waiting while anything saves. */
+  const headerButton = (k: number, label: string, Icon: LucideIcon, text: string, onClick: () => unknown, look?: string) => (
+    <Tip label={label}>
+      <Button variant="outline" size="xs" className="shrink-0 bg-card text-foreground" aria-label={label} busy={busyOn(k)} disabled={saving !== null} onClick={() => void onClick()}>
+        <Icon aria-hidden className={look} />
+        {text}
+      </Button>
+    </Tip>
+  );
+  /** A rally's header, open or folded: a click on its name plays it from its start; what is to know about it; its score,
+   * once over, and open its buttons. */
+  const headerOf = (k: number, whole: boolean) => {
+    const key = keyOf(k);
+    const n = k + 1;
+    const note = [rallyNote(k), off.has(k) ? t('review.reportScoreGiven', { given: off.get(k) }) : ''].filter(Boolean).join(' · ');
+    const asked = openQuestions.filter((q) => rallyOfReport(q) === k);
+    const about = [
+      // Open, its first touch says it.
+      !whole && clock(startOf(k)),
+      joins(k - 1) && t('review.reportJoinedTo', { n: k }),
+      splits.includes(key) && t('review.reportRallyNew'),
+      toReplay(k) && t('review.reportRedo'),
+      calledWrong(k) && t('review.reportWrongCall'),
+    ].filter(Boolean);
+    const score = joins(k) ? null : scores[joinStart(k, joins)];
+    const act = (what: (k: number) => Promise<unknown>) => () => run(String(key), () => what(k));
+    return (
+      <div className="flex min-h-8 items-center gap-1.5 pr-1">
+        <Tip label={t('review.reportRallyPlay')}>
+          <button
+            type="button"
+            onClick={() => playFrom(startOf(k))}
+            className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-sm outline-none hover:bg-foreground/6 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+          >
+            <Play aria-hidden className={cn('size-3 shrink-0 fill-current', !whole && 'text-muted-foreground')} />
+            <span className={cn('shrink-0 font-medium', whole && 'font-semibold', isDeleted(k) && 'text-muted-foreground line-through')}>{t('rally', { n })}</span>
+            {green.has(key) && iconOf(CircleCheck, t('review.rallyChecked'), 'text-success')}
+            {note && iconOf(TriangleAlert, note, 'text-warning')}
+            {!whole && asked.length > 0 && iconOf(Flag, t('review.reportedTouch'), asked.every(autoReport) ? 'text-warning' : 'text-primary')}
+            {comments[key] && iconOf(MessageSquareText, comments[key], 'text-muted-foreground')}
+            {savedStarts.has(key) && iconOf(PenLine, t('review.reportSaved'), 'text-muted-foreground')}
+            <span className="truncate text-xs text-muted-foreground tabular-nums">{about.join(' · ')}</span>
+          </button>
+        </Tip>
+        {score && (
+          <span className="flex shrink-0 items-center gap-1.5 px-1 text-sm font-medium tabular-nums">
+            <Swatch color={teamColor(1)} ring={teamRing(1)} className="size-2" />
+            {score[0]} – {score[1]}
+            <Swatch color={teamColor(2)} ring={teamRing(2)} className="size-2" />
+          </span>
+        )}
+        {isDeleted(k) ? (
+          headerButton(k, t('review.restoreRally', { n }), Undo2, t('review.restore'), act(restoreRally))
+        ) : whole ? (
+          <>
+            {!canDelete(k) && deletable(k) && (
+              <Tip label={t('review.deleteRally', { n })}>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  className="shrink-0"
+                  aria-label={t('review.deleteRally', { n })}
+                  busy={busyOn(k)}
+                  disabled={saving !== null}
+                  onClick={() => void act(deleteRally)()}
+                >
+                  <Trash2 aria-hidden />
+                </Button>
+              </Tip>
+            )}
+            {canPutBack(k) && headerButton(k, t('review.putBackRally', { n }), Undo2, t('review.putBack'), act(putBack))}
+            {isChecked(key) ? (
+              headerButton(k, t('review.uncheckRally', { n }), CircleOff, t('review.uncheck'), () => {
+                fixed('uncheck', k);
+                return run(String(key), () => send({ changes, unchecked: [key] }));
+              })
+            ) : canDelete(k) ? (
+              headerButton(k, t('review.deleteRally', { n }), Trash2, t('review.delete'), act(deleteRally))
+            ) : (
+              <Tip label={t('review.withKey', { label: t('review.validateRally', { n }), key: VALIDATE_KEY.toUpperCase() })}>
+                <Button
+                  variant="outline"
+                  size="xs"
+                  className="shrink-0 bg-card text-foreground"
+                  aria-label={t('review.validateRally', { n })}
+                  busy={busyOn(k)}
+                  disabled={saving !== null}
+                  onClick={() => void validate(k)}
+                >
+                  <Check aria-hidden className="text-success" />
+                  {t('review.validate')}
+                  {k === here && <KeyHint k={VALIDATE_KEY.toUpperCase()} />}
+                </Button>
+              </Tip>
+            )}
+          </>
+        ) : null}
+      </div>
+    );
+  };
 
   return (
     <>
@@ -1130,417 +1316,283 @@ export function ReportEditor({
               {t('review.timeoutAdd', { time: clock(now) })}
             </Button>
           </div>
-          <ol
-            ref={list}
-            aria-label={t('review.reportTouches')}
-            className="relative grid min-h-0 flex-1 auto-rows-max grid-cols-[minmax(0,1fr)] gap-1.5 overflow-y-auto overscroll-contain pr-1 pl-4"
-            onScroll={(e) => {
-              place.current.top = e.currentTarget.scrollTop;
-              onScrolled();
-            }}
-            onWheel={() => {
-              place.current.scrolled = Date.now();
-              onScrolled();
-            }}
-            onTouchMove={() => {
-              place.current.scrolled = Date.now();
-              onScrolled();
-            }}
-            // A press, or leaving a field, must not scroll the list: the button pressed would move from under the pointer.
-            onPointerDown={() => (place.current.scrolled = Date.now())}
-            onFocus={(event) => setEditing(event.target.matches('input, select'))}
-            onBlur={() => {
-              place.current.scrolled = Date.now();
-              setEditing(false);
-            }}
-          >
-            <li aria-hidden className="pointer-events-none absolute top-0 left-1 w-0.5 rounded-full bg-border" style={{ height: rail.height }}>
-              <div className="w-full rounded-full bg-primary" style={{ height: rail.at }} />
-            </li>
-            {first === 0 && [...reportsAfter(-1), ...timeoutRows(-1)]}
-            {Array.from({ length: last - first + 1 }, (_, n) => first + n).flatMap((k) => [
-              // The rally's whole surface: orange with a warning, else green once checked.
-              <li key={`g${k}`} data-rally={k} className={cn('rounded-lg', warnedAt(k) ? 'bg-warning/10' : green.has(keyOf(k)) && 'bg-success-fill/10')}>
-                <ol className="grid grid-cols-[minmax(0,1fr)] gap-1.5 p-1">
-                  {[
-                    <li key={`r${k}`} data-key={`r${k}`} data-at={Math.max(startOf(k) - LEAD_S, shown[k - 1]?.end ?? 0)} className="sticky top-0 z-10 rounded-md bg-card">
-                      <div
-                        className={cn(
-                          'flex items-center overflow-hidden rounded-md border bg-muted',
-                          warnedAt(k) ? 'border-warning/50 bg-warning/15' : green.has(keyOf(k)) && 'border-success-fill/60 bg-success-fill/20',
-                          // The rally the video is in: the same border, darker.
-                          k === here && (warnedAt(k) ? 'border-warning' : green.has(keyOf(k)) ? 'border-success' : 'border-foreground/60'),
-                        )}
-                      >
-                        <Tip label={t('review.reportRallyPlay')}>
-                          <button
-                            type="button"
-                            onClick={() => onPlay(startOf(k))}
-                            className={cn(
-                              'flex min-w-0 flex-1 items-center gap-1.5 px-2 py-1 text-left text-sm font-medium outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
-                              warnedAt(k) && 'hover:bg-warning/25',
-                              fixOf(k)?.play === false && 'line-through',
-                            )}
-                          >
-                            <Play aria-hidden className="size-3.5 shrink-0 fill-current" />
-                            <span className="truncate">{rallyLabel(k)}</span>
-                            {green.has(keyOf(k)) && <CircleCheck aria-label={t('review.rallyChecked')} className="size-3.5 shrink-0 text-success" />}
-                            {rallyProblems(k).length > 0 && (
-                              <Tip label={rallyNote(k)}>
-                                <span role="img" aria-label={rallyNote(k)} className="shrink-0">
-                                  <TriangleAlert aria-hidden className="size-3.5 text-warning" />
-                                </span>
-                              </Tip>
-                            )}
-                            {comments[keyOf(k)] && (
-                              <Tip label={comments[keyOf(k)]}>
-                                <span role="img" aria-label={comments[keyOf(k)]} className="shrink-0">
-                                  <MessageSquareText aria-hidden className="size-3.5 text-muted-foreground" />
-                                </span>
-                              </Tip>
-                            )}
-                            {savedStarts.has(keyOf(k)) && (
-                              <Tip label={t('review.reportSaved')}>
-                                <span role="img" aria-label={t('review.reportSaved')} className="ml-auto shrink-0">
-                                  <PenLine aria-hidden className="size-3.5" />
-                                </span>
-                              </Tip>
-                            )}
-                          </button>
-                        </Tip>
-                        {isDeleted(k) ? (
-                          <Tip label={t('review.restoreRally', { n: k + 1 })}>
-                            <Button
-                              variant="outline"
-                              size="xs"
-                              className="mr-1 shrink-0 bg-card text-foreground"
-                              aria-label={t('review.restoreRally', { n: k + 1 })}
-                              busy={busyOn(k)}
-                              disabled={saving !== null}
-                              onClick={() => void run(String(keyOf(k)), () => restoreRally(k))}
-                            >
-                              <Undo2 aria-hidden />
-                              {t('review.restore')}
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            <ol
+              ref={list}
+              aria-label={t('review.reportTouches')}
+              className={cn(
+                'relative grid min-h-0 flex-1 auto-rows-max grid-cols-[minmax(0,1fr)] gap-1.5 overflow-y-auto overscroll-contain rounded-xl bg-foreground/5 pr-2 pl-5 [overflow-anchor:none] before:h-0.5 dark:bg-black/30',
+                // Its end clear of the button over it.
+                side ? 'after:h-10' : 'after:h-0.5',
+              )}
+              onScroll={(e) => {
+                place.current.top = e.currentTarget.scrollTop;
+                onScrolled();
+              }}
+              onWheel={() => {
+                place.current.scrolled = Date.now();
+                onScrolled();
+              }}
+              onTouchMove={() => {
+                place.current.scrolled = Date.now();
+                onScrolled();
+              }}
+              // A press, or leaving a field, must not scroll the list: the button pressed would move from under the pointer.
+              onPointerDown={() => (place.current.scrolled = Date.now())}
+              onFocus={(event) => setEditing(event.target.matches('input, select'))}
+              onBlur={() => {
+                place.current.scrolled = Date.now();
+                setEditing(false);
+              }}
+            >
+              <li aria-hidden className="pointer-events-none absolute top-0 left-2 w-0.5 rounded-full bg-foreground/15" style={{ height: rail.height }}>
+                <div className="relative w-full rounded-full bg-primary" style={{ height: rail.at }}>
+                  {rail.on && <span className="absolute -bottom-1.25 -left-1 size-2.5 rounded-full bg-primary ring-2 ring-card" />}
+                </div>
+              </li>
+              {first === 0 && [...reportsAfter(-1), ...timeoutRows(-1)]}
+              {Array.from({ length: last - first + 1 }, (_, n) => first + n).flatMap((k) => [
+                !isOpen(k) ? (
+                  <FoldedRally
+                    key={`g${k}`}
+                    k={k}
+                    at={headerAt(k)}
+                    onPlay={playFrom}
+                    touches={(isDeleted(k) ? [] : (kept.get(k) ?? [])).map((row) => ({
+                      frame: row.frame,
+                      time: row.time,
+                      team: row.team,
+                      type: row.type,
+                      result: row.result,
+                      about: `${who(row.player)} · ${clock(row.time)}`,
+                      warned: problemsOf(row).length > 0,
+                    }))}
+                  >
+                    {headerOf(k, false)}
+                  </FoldedRally>
+                ) : (
+                  <li key={`g${k}`} data-rally={k} data-open className="rounded-xl bg-card p-1 shadow-md ring-1 ring-foreground/10">
+                    <ol className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
+                      {[
+                        <li key={`r${k}`} data-key={`r${k}`} data-at={headerAt(k)} className="sticky top-0 z-10 rounded-lg bg-card">
+                          {headerOf(k, true)}
+                        </li>,
+                        ...rallyWarning(k, 'start'),
+                        ...reportsIn(k),
+                        ...allRows
+                          .filter((row) => row.rally === k)
+                          .flatMap((row) => {
+                            // A fault may be put on one of the team's two touches just before it (and on one picked before, kept
+                            // shown). A playing fault is always its player's.
+                            const earlier = (
+                              row.removed || row.result !== 'error' || noBall(row) ? [] : mineOf(joinStart(row.rally, joins)).filter((r) => r.team === row.team && r.time < row.time && !noBall(r))
+                            ).sort((a, b) => a.time - b.time);
+                            const causes = earlier.filter((r, n) => n >= earlier.length - CAUSE_TOUCHES || r.frame === row.cause);
+                            const about = openOn(row);
+                            return [
+                              <li
+                                key={`t${row.frame}`}
+                                data-key={`t${row.frame}`}
+                                data-at={row.time - TOUCH_LEAD_S}
+                                // Its time, then what it is: who, and under it what they did.
+                                className={cn('grid grid-cols-[auto_minmax(0,1fr)] gap-1.5 rounded-lg p-1.5 transition-colors', row.frame === playing && 'bg-foreground/8')}
+                              >
+                                <Tip label={t('review.reportPlay')}>
+                                  <button
+                                    type="button"
+                                    aria-label={`${t('review.reportPlay')} ${clock(row.time)}`}
+                                    onClick={() => playFrom(row.time)}
+                                    className={cn(
+                                      'flex h-8 min-w-17 items-center gap-1.5 rounded-md px-1.5 text-sm tabular-nums outline-none hover:bg-foreground/6 focus-visible:ring-3 focus-visible:ring-ring/50',
+                                      row.frame === playing ? 'font-semibold' : 'text-muted-foreground',
+                                    )}
+                                  >
+                                    <Play aria-hidden className="size-3 shrink-0 fill-current" />
+                                    {clock(row.time)}
+                                  </button>
+                                </Tip>
+                                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5">
+                                  <div className="flex items-center gap-1.5">
+                                    <Swatch color={teamColor(row.team)} ring={teamRing(row.team)} />
+                                    {row.removed ? (
+                                      <span className="min-w-0 flex-1 truncate px-1.5 text-sm text-muted-foreground line-through">{t(`types.${row.type}`)}</span>
+                                    ) : (
+                                      <PlayerSelect
+                                        // Anyone of either team: the touch takes the player's team.
+                                        players={players}
+                                        nameOf={nameOf}
+                                        value={row.player}
+                                        empty={t('review.pickPlayer')}
+                                        label={t('review.reportPlayer')}
+                                        plain
+                                        className={cn('min-w-0 flex-1', row.frame === playing && '[&_input]:font-semibold')}
+                                        likely={likelyFor(row)}
+                                        // Done, the keys work again.
+                                        onDone={() => (document.activeElement as HTMLElement | null)?.blur()}
+                                        onChange={(who) => who && setPlayer(row, who)}
+                                      />
+                                    )}
+                                    {reported.has(row.frame) && iconOf(Flag, t('review.reportedTouch'), 'text-primary')}
+                                    {savedFrames.has(row.frame) && iconOf(PenLine, t('review.reportSaved'), 'text-muted-foreground')}
+                                    <span className="flex shrink-0">
+                                      {!row.removed && row.result === 'error' && !row.partner && !sharing.includes(row.frame) && (
+                                        <Tip label={t('review.partner')}>
+                                          <Button variant="ghost" size="icon" className="size-8" aria-label={t('review.partner')} onClick={() => setSharing((all) => [...all, row.frame])}>
+                                            <UserPlus aria-hidden />
+                                          </Button>
+                                        </Tip>
+                                      )}
+                                      {!row.removed && (
+                                        <Tip label={t('review.inHighlights')}>
+                                          <Toggle className="px-0" aria-label={t('review.inHighlights')} pressed={picks.has(row.frame)} onPressedChange={(on) => onPick(row.frame, on)}>
+                                            <Star aria-hidden className={cn(picks.has(row.frame) && 'fill-(--rally) text-(--rally)')} />
+                                          </Toggle>
+                                        </Tip>
+                                      )}
+                                      <Tip
+                                        label={
+                                          row.frame === named?.frame && !row.removed
+                                            ? t('review.withKey', { label: t('review.reportRemove'), key: t('review.deleteKey') })
+                                            : t(row.removed ? 'review.reportRestore' : 'review.reportRemove')
+                                        }
+                                      >
+                                        <Button
+                                          variant="ghost"
+                                          size="icon"
+                                          className="size-8"
+                                          aria-label={t(row.removed ? 'review.reportRestore' : 'review.reportRemove')}
+                                          onClick={() => (row.removed ? restore(row) : remove(row))}
+                                        >
+                                          {row.removed ? <Undo2 aria-hidden /> : <Trash2 aria-hidden />}
+                                        </Button>
+                                      </Tip>
+                                    </span>
+                                  </div>
+                                  {!row.removed && row.result === 'error' && (row.partner || sharing.includes(row.frame)) && (
+                                    <PlayerSelect
+                                      // A teammate: the fault is the team's once.
+                                      players={players.filter((p) => p.team === row.team)}
+                                      nameOf={nameOf}
+                                      exclude={row.player ? { team: teamOf(row.player), identity: Number(row.player.split(':')[1]) } : undefined}
+                                      value={row.partner}
+                                      empty={t('review.partner')}
+                                      label={t('review.partner')}
+                                      className="min-w-0"
+                                      autoFocus={!row.partner}
+                                      likely={likelyFor(row)}
+                                      onDone={() => (document.activeElement as HTMLElement | null)?.blur()}
+                                      onChange={(who) => setPartner(row, who)}
+                                    />
+                                  )}
+                                  {!row.removed && (
+                                    <div className="flex flex-wrap gap-1.5">
+                                      <NativeSelect
+                                        className="min-w-28 flex-1"
+                                        aria-label={t('review.reportType')}
+                                        value={row.type}
+                                        onChange={(e) => (setType(row, e.target.value), e.currentTarget.blur())}
+                                      >
+                                        {TYPES.map((type) => (
+                                          <NativeSelectOption key={type} value={type}>
+                                            {row.frame === named?.frame ? typeLabel(t, type) : t(`types.${type}`)}
+                                          </NativeSelectOption>
+                                        ))}
+                                      </NativeSelect>
+                                      <NativeSelect
+                                        className="min-w-28 flex-1"
+                                        aria-label={t('review.reportResult')}
+                                        value={row.result}
+                                        // A playing fault is always one.
+                                        disabled={noBall(row)}
+                                        onChange={(e) => {
+                                          setResult(row, { result: e.target.value });
+                                          e.currentTarget.blur();
+                                        }}
+                                      >
+                                        {RESULTS.map((result) => (
+                                          <NativeSelectOption key={result} value={result}>
+                                            {t(`results.${result}`)}
+                                          </NativeSelectOption>
+                                        ))}
+                                      </NativeSelect>
+                                      {causes.length > 0 && (
+                                        <NativeSelect
+                                          className="min-w-28 flex-1"
+                                          aria-label={t('review.cause')}
+                                          value={causes.some((r) => r.frame === row.cause) ? row.cause : 0}
+                                          onChange={(e) => (setResult(row, { cause: Number(e.target.value) }), e.currentTarget.blur())}
+                                        >
+                                          <NativeSelectOption value={0}>{t('review.causeSelf')}</NativeSelectOption>
+                                          {causes.map((r) => (
+                                            <NativeSelectOption key={r.frame} value={r.frame}>
+                                              {t('review.causeOf', { touch: `${t(`types.${r.type}`)} · ${who(r.player)}` })}
+                                            </NativeSelectOption>
+                                          ))}
+                                        </NativeSelect>
+                                      )}
+                                    </div>
+                                  )}
+                                  {problemsOf(row).length > 0 && (
+                                    <p className="m-0 flex items-center gap-1.5 text-xs">
+                                      <TriangleAlert aria-hidden className="size-3.5 shrink-0 text-warning" />
+                                      <span className="min-w-0 flex-1">{describe(problemsOf(row))}</span>
+                                      {problemsOf(row).includes('noServe') && (
+                                        <Button variant="outline" size="sm" className="shrink-0 text-foreground" onClick={() => setType(row, 'serve')}>
+                                          <PenLine aria-hidden />
+                                          {t('review.makeServe')}
+                                        </Button>
+                                      )}
+                                    </p>
+                                  )}
+                                </div>
+                              </li>,
+                              ...reportRows(about),
+                            ];
+                          }),
+                        // A touch lands at the video's moment: only the rally on the video takes it.
+                        <li key={`a${k}`} data-at={endOfRally(k)}>
+                          <Tip label={t('review.withKey', { label: t('review.reportAdd', { time: clock(now) }), key: ADD_KEY.toUpperCase() })}>
+                            <Button variant="ghost" size="xs" className="w-full text-muted-foreground" disabled={k !== seen} aria-label={t('review.reportAdd', { time: clock(now) })} onClick={add}>
+                              <Plus aria-hidden />
                             </Button>
                           </Tip>
-                        ) : (
-                          <>
-                            {!canDelete(k) && deletable(k) && (
-                              <Tip label={t('review.deleteRally', { n: k + 1 })}>
-                                <Button
-                                  variant="ghost"
-                                  size="icon-xs"
-                                  className="mr-1 shrink-0"
-                                  aria-label={t('review.deleteRally', { n: k + 1 })}
-                                  busy={busyOn(k)}
-                                  disabled={saving !== null}
-                                  onClick={() => void run(String(keyOf(k)), () => deleteRally(k))}
-                                >
-                                  <Trash2 aria-hidden />
-                                </Button>
-                              </Tip>
-                            )}
-                            {canPutBack(k) && (
-                              <Tip label={t('review.putBackRally', { n: k + 1 })}>
-                                <Button
-                                  variant="outline"
-                                  size="xs"
-                                  className="mr-1 shrink-0 bg-card text-foreground"
-                                  aria-label={t('review.putBackRally', { n: k + 1 })}
-                                  busy={busyOn(k)}
-                                  disabled={saving !== null}
-                                  onClick={() => void run(String(keyOf(k)), () => putBack(k))}
-                                >
-                                  <Undo2 aria-hidden />
-                                  {t('review.putBack')}
-                                </Button>
-                              </Tip>
-                            )}
-                            {isChecked(keyOf(k)) ? (
-                              <Tip label={t('review.uncheckRally', { n: k + 1 })}>
-                                <Button
-                                  variant="outline"
-                                  size="xs"
-                                  className="mr-1 shrink-0 bg-card text-foreground"
-                                  aria-label={t('review.uncheckRally', { n: k + 1 })}
-                                  busy={busyOn(k)}
-                                  disabled={saving !== null}
-                                  onClick={() => {
-                                    fixed('uncheck', k);
-                                    void run(String(keyOf(k)), () => send({ changes, unchecked: [keyOf(k)] }));
-                                  }}
-                                >
-                                  <CircleOff aria-hidden />
-                                  {t('review.uncheck')}
-                                </Button>
-                              </Tip>
-                            ) : canDelete(k) ? (
-                              <Tip label={t('review.deleteRally', { n: k + 1 })}>
-                                <Button
-                                  variant="outline"
-                                  size="xs"
-                                  className="mr-1 shrink-0 bg-card text-foreground"
-                                  aria-label={t('review.deleteRally', { n: k + 1 })}
-                                  busy={busyOn(k)}
-                                  disabled={saving !== null}
-                                  onClick={() => void run(String(keyOf(k)), () => deleteRally(k))}
-                                >
-                                  <Trash2 aria-hidden />
-                                  {t('review.delete')}
-                                </Button>
-                              </Tip>
-                            ) : (
-                              <Tip label={t('review.withKey', { label: t('review.validateRally', { n: k + 1 }), key: VALIDATE_KEY.toUpperCase() })}>
-                                <Button
-                                  variant="outline"
-                                  size="xs"
-                                  className="mr-1 shrink-0 bg-card text-foreground"
-                                  aria-label={t('review.validateRally', { n: k + 1 })}
-                                  busy={busyOn(k)}
-                                  disabled={saving !== null}
-                                  onClick={() => void validate(k)}
-                                >
-                                  <Check aria-hidden />
-                                  {t('review.validate')}
-                                  {k === here && <KeyHint k={VALIDATE_KEY.toUpperCase()} />}
-                                </Button>
-                              </Tip>
-                            )}
-                          </>
+                        </li>,
+                        ...rallyWarning(k, 'end'),
+                        ...reportsAtEnd(k),
+                      ]}
+                    </ol>
+                  </li>
+                ),
+                // Between two sets.
+                ...(!joins(k) && setEnds(k)
+                  ? [
+                      <li
+                        key={`s${k}`}
+                        className="flex items-center gap-2 px-1 py-0.5 text-xs font-medium text-muted-foreground before:h-px before:flex-1 before:bg-foreground/15 after:h-px after:flex-1 after:bg-foreground/15"
+                      >
+                        {t('review.reportScoreSet', { n: shown[k].set })}
+                        {off.has(joinStart(k, joins)) && (
+                          <span className="flex items-center gap-1 text-foreground">
+                            <TriangleAlert aria-hidden className="size-3.5 shrink-0 text-warning" />
+                            {t('review.reportScoreGiven', { given: off.get(joinStart(k, joins)) })}
+                          </span>
                         )}
-                      </div>
-                    </li>,
-                    ...rallyWarning(k, 'start'),
-                    ...reportsIn(k),
-                    ...rows
-                      .filter((row) => row.rally === k)
-                      .flatMap((row) => {
-                        // A fault may be put on one of the team's two touches just before it (and on one picked before, kept
-                        // shown). A playing fault is always its player's.
-                        const earlier = (
-                          row.removed || row.result !== 'error' || noBall(row) ? [] : mineOf(joinStart(row.rally, joins)).filter((r) => r.team === row.team && r.time < row.time && !noBall(r))
-                        ).sort((a, b) => a.time - b.time);
-                        const causes = earlier.filter((r, n) => n >= earlier.length - CAUSE_TOUCHES || r.frame === row.cause);
-                        const about = openOn(row);
-                        const mentioned = about.length > 0;
-                        const warned = problemsOf(row).length > 0;
-                        return [
-                          <li
-                            key={`t${row.frame}`}
-                            data-key={`t${row.frame}`}
-                            data-at={row.time - TOUCH_LEAD_S}
-                            className={cn(
-                              'grid grid-cols-[minmax(0,1fr)] gap-1.5 rounded-md border bg-card p-1.5 transition-colors',
-                              row.frame === playing && 'border-foreground/60',
-                              // Its reports' edge, else its warnings', marks the touch they are about.
-                              mentioned && !about.every(autoReport) ? 'border-l-4 border-l-primary' : (mentioned || warned) && 'border-l-4 border-l-warning',
-                              row.removed && 'bg-muted/50',
-                            )}
-                          >
-                            <div className="flex items-center gap-1.5">
-                              <Tip label={t('review.reportPlay')}>
-                                <button
-                                  type="button"
-                                  aria-label={`${t('review.reportPlay')} ${clock(row.time)}`}
-                                  onClick={() => onPlay(row.time)}
-                                  className="flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-sm tabular-nums outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
-                                >
-                                  <Play aria-hidden className="size-3.5 fill-current" />
-                                  <Swatch color={teamColor(row.team)} ring={teamRing(row.team)} />
-                                  {clock(row.time)}
-                                  {reported.has(row.frame) && <Flag aria-label={t('review.reportedTouch')} className="size-3.5 text-primary" />}
-                                  {savedFrames.has(row.frame) && (
-                                    <Tip label={t('review.reportSaved')}>
-                                      <span role="img" aria-label={t('review.reportSaved')}>
-                                        <PenLine aria-hidden className="size-3.5 text-muted-foreground" />
-                                      </span>
-                                    </Tip>
-                                  )}
-                                </button>
-                              </Tip>
-                              {row.removed ? (
-                                <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground line-through">{t(`types.${row.type}`)}</span>
-                              ) : (
-                                <>
-                                  <NativeSelect
-                                    className="min-w-0 flex-1"
-                                    aria-label={t('review.reportType')}
-                                    value={row.type}
-                                    onChange={(e) => (setType(row, e.target.value), e.currentTarget.blur())}
-                                  >
-                                    {TYPES.map((type) => (
-                                      <NativeSelectOption key={type} value={type}>
-                                        {row.frame === named?.frame ? typeLabel(t, type) : t(`types.${type}`)}
-                                      </NativeSelectOption>
-                                    ))}
-                                  </NativeSelect>
-                                  <NativeSelect
-                                    className="min-w-0 flex-1"
-                                    aria-label={t('review.reportResult')}
-                                    value={row.result}
-                                    // A playing fault is always one.
-                                    disabled={noBall(row)}
-                                    onChange={(e) => {
-                                      setResult(row, { result: e.target.value });
-                                      e.currentTarget.blur();
-                                    }}
-                                  >
-                                    {RESULTS.map((result) => (
-                                      <NativeSelectOption key={result} value={result}>
-                                        {t(`results.${result}`)}
-                                      </NativeSelectOption>
-                                    ))}
-                                  </NativeSelect>
-                                </>
-                              )}
-                              {!row.removed && (
-                                <Tip label={t('review.inHighlights')}>
-                                  <Toggle className="shrink-0 px-0" aria-label={t('review.inHighlights')} pressed={picks.has(row.frame)} onPressedChange={(on) => onPick(row.frame, on)}>
-                                    <Star aria-hidden className={cn(picks.has(row.frame) && 'fill-(--rally) text-(--rally)')} />
-                                  </Toggle>
-                                </Tip>
-                              )}
-                              <Tip
-                                label={
-                                  row.frame === named?.frame && !row.removed
-                                    ? t('review.withKey', { label: t('review.reportRemove'), key: t('review.deleteKey') })
-                                    : t(row.removed ? 'review.reportRestore' : 'review.reportRemove')
-                                }
-                              >
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="size-8 shrink-0"
-                                  aria-label={t(row.removed ? 'review.reportRestore' : 'review.reportRemove')}
-                                  onClick={() => (row.removed ? restore(row) : remove(row))}
-                                >
-                                  {row.removed ? <Undo2 aria-hidden /> : <Trash2 aria-hidden />}
-                                </Button>
-                              </Tip>
-                            </div>
-                            {problemsOf(row).length > 0 && (
-                              <p className="m-0 flex items-center gap-1.5 px-1 text-xs">
-                                <TriangleAlert aria-hidden className="size-3.5 shrink-0 text-warning" />
-                                <span className="min-w-0 flex-1">{describe(problemsOf(row))}</span>
-                                {problemsOf(row).includes('noServe') && (
-                                  <Button variant="outline" size="sm" className="h-7 shrink-0 text-foreground" onClick={() => setType(row, 'serve')}>
-                                    <PenLine aria-hidden />
-                                    {t('review.makeServe')}
-                                  </Button>
-                                )}
-                              </p>
-                            )}
-                            {!row.removed && (
-                              <div className="flex items-center gap-1.5">
-                                <PlayerSelect
-                                  // Anyone of either team: the touch takes the player's team.
-                                  players={players}
-                                  nameOf={nameOf}
-                                  value={row.player}
-                                  empty={t('review.pickPlayer')}
-                                  label={t('review.reportPlayer')}
-                                  className="min-w-0 flex-1"
-                                  likely={likelyFor(row)}
-                                  // Done, the keys work again.
-                                  onDone={() => (document.activeElement as HTMLElement | null)?.blur()}
-                                  onChange={(who) => who && setPlayer(row, who)}
-                                />
-                                {row.result === 'error' && !row.partner && !sharing.includes(row.frame) && (
-                                  <Tip label={t('review.partner')}>
-                                    <Button variant="ghost" size="icon" className="size-8 shrink-0" aria-label={t('review.partner')} onClick={() => setSharing((all) => [...all, row.frame])}>
-                                      <UserPlus aria-hidden />
-                                    </Button>
-                                  </Tip>
-                                )}
-                              </div>
-                            )}
-                            {!row.removed && row.result === 'error' && (row.partner || sharing.includes(row.frame)) && (
-                              <PlayerSelect
-                                // A teammate: the fault is the team's once.
-                                players={players.filter((p) => p.team === row.team)}
-                                nameOf={nameOf}
-                                exclude={row.player ? { team: teamOf(row.player), identity: Number(row.player.split(':')[1]) } : undefined}
-                                value={row.partner}
-                                empty={t('review.partner')}
-                                label={t('review.partner')}
-                                className="min-w-0"
-                                autoFocus={!row.partner}
-                                likely={likelyFor(row)}
-                                onDone={() => (document.activeElement as HTMLElement | null)?.blur()}
-                                onChange={(who) => setPartner(row, who)}
-                              />
-                            )}
-                            {causes.length > 0 && (
-                              <NativeSelect
-                                className="w-full"
-                                aria-label={t('review.cause')}
-                                value={causes.some((r) => r.frame === row.cause) ? row.cause : 0}
-                                onChange={(e) => (setResult(row, { cause: Number(e.target.value) }), e.currentTarget.blur())}
-                              >
-                                <NativeSelectOption value={0}>{t('review.causeSelf')}</NativeSelectOption>
-                                {causes.map((r) => (
-                                  <NativeSelectOption key={r.frame} value={r.frame}>
-                                    {t('review.causeOf', { touch: `${t(`types.${r.type}`)} · ${who(r.player)}` })}
-                                  </NativeSelectOption>
-                                ))}
-                              </NativeSelect>
-                            )}
-                          </li>,
-                          ...reportRows(about),
-                        ];
-                      }),
-                    // A touch lands at the video's moment: only the rally on the video takes it.
-                    <li key={`a${k}`}>
-                      <Tip label={t('review.withKey', { label: t('review.reportAdd', { time: clock(now) }), key: ADD_KEY.toUpperCase() })}>
-                        <Button variant="outline" size="xs" className="w-full bg-card" disabled={k !== here} aria-label={t('review.reportAdd', { time: clock(now) })} onClick={add}>
-                          <Plus aria-hidden />
-                        </Button>
-                      </Tip>
-                    </li>,
-                    ...rallyWarning(k, 'end'),
-                    ...reportsAtEnd(k),
-                  ]}
-                </ol>
-              </li>,
-              // The score once the rally is over, between it and the next one.
-              ...(!joins(k) && scores[joinStart(k, joins)]
-                ? [
-                    <li
-                      key={`s${k}`}
-                      data-at={endOfRally(k)}
-                      className={cn(
-                        'my-1 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5 rounded-md border-2 border-foreground/25 bg-secondary px-3 py-1.5 text-sm shadow-sm',
-                        off.has(joinStart(k, joins)) && 'border-warning bg-warning/15',
-                      )}
-                    >
-                      <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                        {t(shown[k + 1]?.set === shown[k].set ? 'review.reportScoreAfter' : 'review.reportScoreSet', { n: shown[k].set })}
-                      </span>
-                      <span className="flex items-center gap-1.5 font-medium tabular-nums">
-                        <Swatch color={teamColor(1)} ring={teamRing(1)} />
-                        {groupName(t, 1)}
-                        <span className="text-lg font-bold">
-                          {scores[joinStart(k, joins)]![0]} – {scores[joinStart(k, joins)]![1]}
-                        </span>
-                        {groupName(t, 2)}
-                        <Swatch color={teamColor(2)} ring={teamRing(2)} />
-                      </span>
-                      {off.has(joinStart(k, joins)) && (
-                        <span className="flex items-center gap-1">
-                          <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
-                          {t('review.reportScoreGiven', { given: off.get(joinStart(k, joins)) })}
-                        </span>
-                      )}
-                    </li>,
-                  ]
-                : []),
-              ...reportsAfter(k),
-              ...timeoutRows(k),
-            ])}
-          </ol>
+                      </li>,
+                    ]
+                  : []),
+                ...reportsAfter(k),
+                ...timeoutRows(k),
+              ])}
+            </ol>
+            {side && (
+              <Button variant="outline" size="sm" className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-card px-3 shadow-md" onClick={comeBack}>
+                {side === 'up' ? <ChevronUp aria-hidden className="text-primary" /> : <ChevronDown aria-hidden className="text-primary" />}
+                {t('rally', { n: open + 1 })}
+              </Button>
+            )}
+          </div>
         </div>
       </div>
-      <TimeoutAsk timeout={asked?.timeout ?? null} saving={saving} onChange={(key, change) => void answerTimeout(key, change)} onClose={() => setAsked(null)} />
       {rally && (
         <div className="grid gap-3">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">

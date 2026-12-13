@@ -24,6 +24,7 @@ import {
   pieceOf,
   rallyAt,
   rallyOf,
+  replayed,
   restored,
   runningScores,
   sliceOf,
@@ -57,6 +58,27 @@ describe('comingFirstTouch', () => {
     expect(comingFirstTouch(touches, rallies, 6, 0.2)).toBeUndefined();
     expect(comingFirstTouch(touches, rallies, 26, 0.2)).toBeUndefined();
     expect(comingFirstTouch(touches, rallies, 28, 0.2)).toBeUndefined();
+  });
+});
+
+describe('replayed', () => {
+  const times = [10, 12, 14, 30];
+
+  it('plays the last touch begun again', () => {
+    expect(replayed(times, 13, 0.3)).toBe(12);
+    expect(replayed(times, 13.8, 0.3)).toBe(14);
+    expect(replayed(times, 5, 0.3)).toBeUndefined();
+  });
+
+  it('goes one touch further back each time it is pressed before the video comes to the touch', () => {
+    expect(replayed(times, 28.5, 0.3, 30)).toBe(14);
+    expect(replayed(times, 12, 0.3, 14)).toBe(12);
+    expect(replayed(times, 8, 0.3, 10)).toBeUndefined();
+  });
+
+  it('starts over once the touch is played, or the video moved elsewhere', () => {
+    expect(replayed(times, 14.5, 0.3, 14)).toBe(14);
+    expect(replayed(times, 10.5, 0.3, 30)).toBe(10);
   });
 });
 

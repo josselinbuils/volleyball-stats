@@ -25,7 +25,6 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 /** The whole match to correct: its video, the bar of its rallies, touches and the viewers' reports
  * under it, the touches around where it stands beside it, each rally's reports left to handle under
  * its header. */
-/** Focuses a list and opens it, where the browser can (else focused, the keys open it). */
 // Where the Match tab's video stood when last left: the tab opens there again, not at the first rally to check.
 const placeKey = () => `review.at.${match.video}`;
 function placeKept(checked: number): number | null {
@@ -37,6 +36,11 @@ function placeKept(checked: number): number | null {
   }
 }
 
+// The video is where it was sent within this, in seconds; a seek may take this long.
+const SEEK_S = 0.15;
+const SEEK_WAIT_MS = 1500;
+
+/** Focuses a list and opens it, where the browser can (else focused, the keys open it). */
 const openList = (select: HTMLSelectElement | null) => {
   select?.focus();
   try {
@@ -131,11 +135,27 @@ export function MatchTab({
       keep();
     };
   }, []);
-  // During the video's lead-in to where it opened, the list already shows that rally.
-  const opened = clip.start + REPORT_LEAD_S;
-  const listNow = now >= clip.start && now < opened ? opened : now;
+  // Where the video goes (`from`) and what it goes there for (`to`, after a lead-in): the list shows `to` meanwhile.
+  const [lead, setLead] = useState<{ from: number; to: number } | null>({ from: clip.start, to: clip.start + REPORT_LEAD_S });
+  const leading = useRef({ since: performance.now(), in: false });
+  useEffect(() => {
+    if (!lead) {
+      return;
+    }
+    const inLead = now >= lead.from - SEEK_S && now < Math.max(lead.to, lead.from + SEEK_S);
+    leading.current.in ||= inLead;
+    // Passed, or left for elsewhere; the seek may still be under way before that.
+    if (leading.current.in ? !inLead || now >= lead.to : performance.now() - leading.current.since > SEEK_WAIT_MS) {
+      setLead(null);
+    }
+  }, [now, lead]);
   const listPlace = useRef({ top: 0, scrolled: 0 });
-  const go = (time: number, play?: boolean) => setSeek((s) => ({ time: Math.max(0, time), n: (s?.n ?? 0) + 1, play }));
+  const go = (time: number, play?: boolean, to = time) => {
+    const from = Math.max(0, time);
+    leading.current = { since: performance.now(), in: false };
+    setLead({ from, to: Math.max(from, to) });
+    setSeek((s) => ({ time: from, n: (s?.n ?? 0) + 1, play }));
+  };
   // The warnings as the editor finds them.
   const [touchTimes, setTouchTimes] = useState<number[]>([]);
   // For the video's loop, which keeps the first onTime given.
@@ -296,16 +316,17 @@ export function MatchTab({
             reports={seen}
             players={players}
             nameOf={nameOf}
-            now={listNow}
+            now={now}
+            target={lead?.to}
             timeOf={() => clipTime.current}
-            onPlay={(at) => go(at - REPORT_LEAD_S, true)}
+            onPlay={(at) => go(at - REPORT_LEAD_S, true, at)}
             onPause={(at) => go(at, false)}
             onSend={onSend}
             flush={flush}
             onOnward={(rally) => {
               const k = spans.findIndex((r) => r.key === rally);
               if (k >= 0 && spans[k + 1]) {
-                go(spans[k + 1].start - REPORT_LEAD_S, true);
+                go(spans[k + 1].start - REPORT_LEAD_S, true, spans[k + 1].start);
               }
             }}
             green={green}

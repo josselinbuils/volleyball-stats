@@ -25,6 +25,7 @@ export function PlayerSelect({
   autoFocus = false,
   tall = false,
   wanted = false,
+  plain = false,
   onDone,
   value,
   empty,
@@ -46,6 +47,8 @@ export function PlayerSelect({
   tall?: boolean;
   /** Still to answer: its field stands out. */
   wanted?: boolean;
+  /** Its player as text, the field's edge only under the pointer or the keys. */
+  plain?: boolean;
   /** Called once a player is picked or the typing given up, to move the focus back. */
   onDone?: () => void;
   value: string;
@@ -187,7 +190,12 @@ export function PlayerSelect({
               setText(current);
             }
           }}
-          className={cn('h-full px-1.5', wanted && 'border-warning bg-warning/15 dark:bg-warning/15', picture && (tall ? 'pl-10' : 'pl-8'))}
+          className={cn(
+            'h-full px-1.5',
+            wanted && 'border-warning bg-warning/15 dark:bg-warning/15',
+            plain && shown && 'border-transparent hover:border-input dark:bg-transparent',
+            picture && (tall ? 'pl-10' : 'pl-8'),
+          )}
         />
       </span>
       {open && place && found.length > 0 && <OptionList id={list} label={label} place={place} options={found} active={active} onPick={pick} onActive={setActive} />}

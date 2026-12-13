@@ -29,15 +29,13 @@ export function topOf(row: HTMLElement): number {
   return topOf(next) - parseFloat(getComputedStyle(row.parentElement!).rowGap) - row.offsetHeight;
 }
 
-/** How far the rows listed both `before` and `after` moved (their tops by key), 0 with none. */
-export function shiftOf(before: Map<string, number>, after: Map<string, number>): number {
-  for (const [key, top] of after) {
-    const was = before.get(key);
-    if (was !== undefined) {
-      return top - was;
-    }
-  }
-  return 0;
+/** How far the rows listed both `before` and `after` (their tops by key) moved, as one `seen` did (what the list showed
+ * before): `opened` first, the rally just opened, else the first of them, else the first still listed; 0 with none. */
+export function shiftOf(before: Map<string, number>, after: Map<string, number>, seen: { top: number; bottom: number }, opened?: string): number {
+  const still = [...after.keys()].filter((key) => before.has(key));
+  const inView = still.filter((key) => before.get(key)! >= seen.top && before.get(key)! < seen.bottom);
+  const key = opened !== undefined && inView.includes(opened) ? opened : (inView[0] ?? still[0]);
+  return key === undefined ? 0 : after.get(key)! - before.get(key)!;
 }
 
 /** The steps between the time labels, in seconds. */
@@ -56,7 +54,7 @@ export function zoomed(scale: number, factor: number, fit: number, max: number):
 // The list's edge nearer than this to what is seen lists more rallies, those further than that leave it, in pixels.
 const MORE_PX = 800;
 const KEEP_PX = 2400;
-const MORE_RALLIES = 4;
+const MORE_RALLIES = 12;
 
 /** The rallies to list as the user scrolls: of those listed (`groups`, in order, at their place), the ones near what is
  * seen (`top` to `bottom`), and more at an edge come near, of the match's `count`; undefined with nothing to add. */

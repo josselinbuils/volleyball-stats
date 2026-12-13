@@ -18,17 +18,33 @@ describe('shiftOf', () => {
       ['t5', 490],
     ]);
 
-    expect(
-      shiftOf(
-        before,
-        new Map([
-          ['r2', 0],
-          ['t5', 40],
-          ['r3', 90],
-        ]),
-      ),
-    ).toBe(-450);
-    expect(shiftOf(before, new Map([['r9', 0]]))).toBe(0);
+    const seen = { top: 0, bottom: 600 };
+    const after = new Map([
+      ['r2', 0],
+      ['t5', 40],
+      ['r3', 90],
+    ]);
+
+    expect(shiftOf(before, after, seen)).toBe(-450);
+    expect(shiftOf(before, new Map([['r9', 0]]), seen)).toBe(0);
+  });
+
+  it('holds what was seen in place, the rally just opened first', () => {
+    const before = new Map([
+      ['r1', 0],
+      ['r2', 300],
+      ['r3', 360],
+    ]);
+    const after = new Map([
+      ['r1', 0],
+      ['r2', 60],
+      ['r3', 130],
+    ]);
+
+    expect(shiftOf(before, after, { top: 200, bottom: 800 })).toBe(-240);
+    expect(shiftOf(before, after, { top: 200, bottom: 800 }, 'r3')).toBe(-230);
+    expect(shiftOf(before, after, { top: 200, bottom: 350 }, 'r3')).toBe(-240);
+    expect(shiftOf(before, after, { top: 900, bottom: 1200 })).toBe(0);
   });
 });
 
@@ -71,14 +87,14 @@ describe('listedAt', () => {
   const groups = (first: number, last: number, height = 500) => Array.from({ length: last - first + 1 }, (_, i) => ({ k: first + i, top: i * height, bottom: (i + 1) * height }));
 
   it('lists more rallies at the edge come near, up to the match ends', () => {
-    expect(listedAt(groups(50, 54), 1000, 1800, 120)).toEqual({ first: 50, last: 58 });
-    expect(listedAt(groups(50, 54), 700, 1400, 120)).toEqual({ first: 46, last: 54 });
+    expect(listedAt(groups(50, 54), 1000, 1800, 120)).toEqual({ first: 50, last: 66 });
+    expect(listedAt(groups(50, 54), 700, 1400, 120)).toEqual({ first: 38, last: 54 });
     expect(listedAt(groups(0, 4), 0, 700, 5)).toBeUndefined();
     expect(listedAt(groups(2, 9), 0, 700, 120)).toEqual({ first: 0, last: 8 });
   });
 
   it('drops those far from what is seen, never near enough to list them again', () => {
-    expect(listedAt(groups(10, 29), 100, 800, 120)).toEqual({ first: 6, last: 16 });
+    expect(listedAt(groups(10, 29), 100, 800, 120)).toEqual({ first: 0, last: 16 });
     expect(listedAt(groups(6, 16), 2100, 2800, 120)).toBeUndefined();
   });
 

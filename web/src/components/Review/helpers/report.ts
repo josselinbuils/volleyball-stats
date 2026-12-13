@@ -225,6 +225,13 @@ export function comingFirstTouch<T extends { time: number; rally: number }>(touc
   return before && time < before.end + HOLD_S ? undefined : touch;
 }
 
+/** The touch (of their `times`, sorted) a key plays again from `at`: the last one begun (`lead` before it counts), or the one
+ * before `last`, the touch the press just before played, until the video comes to it: pressed twice, two touches back. */
+export function replayed(times: number[], at: number, lead: number, last?: number): number | undefined {
+  const again = last !== undefined && at < last && at >= last - REPORT_LEAD_S - lead;
+  return times.findLast((time) => (again ? time < last : time <= at + lead));
+}
+
 /** A touch counts in its rally from this long before its start, as on the page (actions.LEAD_S). */
 export const LEAD_S = 0.33;
 
