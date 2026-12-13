@@ -609,6 +609,7 @@
     "reportRallyJoined": "Échanges {{n}} et {{m}} fusionnés · {{from}} – {{to}}",
     "reportRallyJoinedTo": "Échange {{n}} · {{from}} – {{to}} · Fusionné avec le {{m}}",
     "reportJoinedTo": "Fusionné avec le {{n}}",
+    "reportRallyOpen": "Aller à cet échange, sans lancer la vidéo",
     "reportRallyPlay": "Revoir cet échange depuis son début",
     "reportJoin": "Fusionner avec l'échange suivant ({{n}})",
     "timeline": "Le match",

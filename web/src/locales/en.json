@@ -609,6 +609,7 @@
     "reportRallyJoined": "Rallies {{n}} and {{m}} joined · {{from}} – {{to}}",
     "reportRallyJoinedTo": "Rally {{n}} · {{from}} – {{to}} · Joined to {{m}}",
     "reportJoinedTo": "Joined to {{n}}",
+    "reportRallyOpen": "Go to this rally without playing the video",
     "reportRallyPlay": "Replay this rally from its start",
     "reportJoin": "Join with the next rally ({{n}})",
     "timeline": "The match",

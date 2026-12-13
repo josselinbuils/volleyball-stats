@@ -317,7 +317,8 @@ the card before, with the other matches' reports, 140 px in all).
   stops on it, once until moved back.
 - The touches' list shows whole the rally the video is in, or last left between two, on a card; the others are folded
   (`FoldedRally`): their header and a pill per action, its team's colour and its warning on it. One checked is light green, folded or whole (the owner, 13 Dec). A click on a pill plays it
-  and opens its rally, on a header the rally from its start. The current touch is on a light grey (the owner's pick, 13 Dec: a
+  and opens its rally; on a header, the play sign plays the rally from its start, the name only goes there, the video stopped
+  (the owner, 13 Dec). The current touch is on a light grey (the owner's pick, 13 Dec: a
   ring around the rally, a red or a bordered header were too aggressive, and all rallies whole left one or two seen).
   The red line on the left says what is played and what is to come, wherever the list is.
 - The list scrolls to any rally of the match (the owner, 13 Dec: it stopped two rallies from the video's): it

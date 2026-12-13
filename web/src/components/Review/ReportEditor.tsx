@@ -809,6 +809,11 @@ export function ReportEditor({
     place.current.scrolled = 0;
     onPlay(time);
   };
+  // The same, the video stopped there.
+  const stopAt = (time: number) => {
+    place.current.scrolled = 0;
+    onPause(time);
+  };
   // The touch BACK_KEY last played, and when: the video may not be there yet.
   const back = useRef<{ time: number; since: number } | null>(null);
   const playBack = () => {
@@ -1203,8 +1208,8 @@ export function ReportEditor({
       </Button>
     </Tip>
   );
-  /** A rally's header, open or folded: a click on its name plays it from its start; what is to know about it; its score,
-   * once over, and open its buttons. */
+  /** A rally's header, open or folded: its sign plays it from its start, its name opens it there, the video stopped; what is to
+   * know about it; its score, once over, and open its buttons. */
   const headerOf = (k: number, whole: boolean) => {
     const key = keyOf(k);
     const n = k + 1;
@@ -1221,14 +1226,23 @@ export function ReportEditor({
     const score = joins(k) ? null : scores[joinStart(k, joins)];
     const act = (what: (k: number) => Promise<unknown>) => () => run(String(key), () => what(k));
     return (
-      <div className="flex min-h-8 items-center gap-1.5 pr-1">
+      <div className="flex min-h-8 items-center pr-1">
         <Tip label={t('review.reportRallyPlay')}>
           <button
             type="button"
+            aria-label={t('review.reportRallyPlay')}
             onClick={() => playFrom(startOf(k))}
-            className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-sm outline-none hover:bg-foreground/6 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+            className="grid h-8 w-7 shrink-0 place-items-center rounded-lg outline-none hover:bg-foreground/6 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
           >
-            <Play aria-hidden className={cn('size-3 shrink-0 fill-current', !whole && 'text-muted-foreground')} />
+            <Play aria-hidden className={cn('size-3 fill-current', !whole && 'text-muted-foreground')} />
+          </button>
+        </Tip>
+        <Tip label={t('review.reportRallyOpen')}>
+          <button
+            type="button"
+            onClick={() => stopAt(startOf(k))}
+            className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1 py-1.5 text-left text-sm outline-none hover:bg-foreground/6 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+          >
             <span className={cn('shrink-0 font-medium', whole && 'font-semibold', isDeleted(k) && 'text-muted-foreground line-through')}>{t('rally', { n })}</span>
             {green.has(key) && iconOf(CircleCheck, t('review.rallyChecked'), 'text-success')}
             {note && iconOf(TriangleAlert, note, 'text-warning')}
