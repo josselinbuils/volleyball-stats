@@ -22,7 +22,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
 import { Button } from '@/components/ui/button';
 import { useRunning } from '@/hooks/useRunning';
 import { useKeydown } from '@/hooks/useKeydown';
@@ -82,24 +81,15 @@ import { ask, choose } from '@/components/ask';
 import { fate, forget, keep, NONE_HELD, readKept, type Held } from '@/components/Review/helpers/kept';
 import { SLOW_BEFORE_S } from '@/helpers/slow';
 import { did, type Detail } from '@/components/Review/helpers/did';
-import { KeyHint } from '@/components/Review/KeyHint';
+import { KeyHint, withKey } from '@/components/Review/KeyHint';
+import { actionOf, useShortcuts } from '@/components/Review/helpers/shortcuts';
 import { Checkbox } from '@/components/ui/checkbox';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Toggle } from '@/components/ui/toggle';
 import { covered, keyName, pressable, typing } from '@/lib/keys';
 
 export const TYPES = ['serve', 'pass', 'set', 'attack', 'relance', 'block', 'dig', 'fault', 'missed'] as const;
-/** Outside the fields, a key gives the touch named over the video its action, by its French name's letter. */
-export const TYPE_KEYS: Record<string, (typeof TYPES)[number]> = { s: 'serve', r: 'pass', p: 'set', a: 'attack', l: 'relance', c: 'block', d: 'dig', f: 'fault', m: 'missed' };
-/** Outside the fields, this key validates the rally on the video, this one adds a touch at its moment. */
-export const VALIDATE_KEY = 'v';
-export const ADD_KEY = 'n';
-/** Outside the fields, this key plays the last action again, pressed once more the one before it. */
-export const BACK_KEY = 'b';
-export const REMOVE_KEYS = ['delete', 'backspace'];
-const KEY_OF = Object.fromEntries(Object.entries(TYPE_KEYS).map(([key, type]) => [type, key.toUpperCase()]));
-/** A type's name with its key, for the touch the keys act on. */
-export const typeLabel = (t: TFunction, type: string) => (KEY_OF[type] ? t('review.withKey', { label: t(`types.${type}`), key: KEY_OF[type] }) : t(`types.${type}`));
+const REMOVE_KEYS = ['delete', 'backspace'];
 // The video takes about this long to get where it is sent.
 const SEEKING_MS = 700;
 // Between two touches a key moves past, a frame's doubt.
@@ -299,6 +289,7 @@ export function ReportEditor({
   place: RefObject<{ top: number; scrolled: number }>;
 }) {
   const { t } = useTranslation();
+  const { shownKey } = useShortcuts();
   // A touch added and saved that the page now holds is listed once.
   const saved = useMemo(() => settled(given, pageTouches), [given]);
   // The corrections a reload, a closed window or the server stopping left unsaved: taken back, saved with the next save.
@@ -814,7 +805,7 @@ export function ReportEditor({
     place.current.scrolled = 0;
     onPause(time);
   };
-  // The touch BACK_KEY last played, and when: the video may not be there yet.
+  // The touch the replay's key last played, and when: the video may not be there yet.
   const back = useRef<{ time: number; since: number } | null>(null);
   const playBack = () => {
     const last = back.current;
@@ -1074,20 +1065,21 @@ export function ReportEditor({
       return;
     }
     const key = keyName(event);
-    const type = TYPE_KEYS[key];
+    const action = actionOf('match', event);
+    const type = TYPES.find((one) => one === action);
     if (type && named && !named.removed) {
       event.preventDefault();
       setType(named, type);
-    } else if (key === VALIDATE_KEY && shown[here] && here === seen && validatable(here) && saving === null) {
+    } else if (action === 'validate' && shown[here] && here === seen && validatable(here) && saving === null) {
       event.preventDefault();
       void validate(here);
-    } else if (key === BACK_KEY) {
+    } else if (action === 'replay') {
       event.preventDefault();
       playBack();
-    } else if (key === ADD_KEY && canAdd) {
+    } else if (action === 'add' && canAdd) {
       event.preventDefault();
       add();
-    } else if (key === 'enter' && named && !named.removed && !pressable(event.target)) {
+    } else if (key === 'enter' && named && !named.removed && !pressable(event)) {
       // As in the questions: the video stops on the touch, its player field ready to type in, its list open.
       event.preventDefault();
       // One coming: on it, its rally open.
@@ -1296,7 +1288,7 @@ export function ReportEditor({
             ) : canDelete(k) ? (
               headerButton(k, t('review.deleteRally', { n }), Trash2, t('review.delete'), act(deleteRally))
             ) : (
-              <Tip label={t('review.withKey', { label: t('review.validateRally', { n }), key: VALIDATE_KEY.toUpperCase() })}>
+              <Tip label={withKey(t, t('review.validateRally', { n }), shownKey('validate'))}>
                 <Button
                   variant="outline"
                   size="xs"
@@ -1308,7 +1300,7 @@ export function ReportEditor({
                 >
                   <Check aria-hidden className="text-success" />
                   {t('review.validate')}
-                  {k === here && <KeyHint k={VALIDATE_KEY.toUpperCase()} />}
+                  {k === here && <KeyHint k={shownKey('validate')} />}
                 </Button>
               </Tip>
             )}
@@ -1325,7 +1317,7 @@ export function ReportEditor({
       <div className="relative lg:row-span-2 lg:self-stretch lg:[[data-full]_&]:sticky lg:[[data-full]_&]:top-0 lg:[[data-full]_&]:h-[calc(100vh-(--spacing(8)))] lg:[[data-full]_&]:self-start">
         <div className="flex max-h-[70vh] flex-col gap-2 lg:absolute lg:inset-0 lg:max-h-none">
           <div className="flex shrink-0 flex-wrap gap-2">
-            <Tip label={t('review.withKey', { label: t('review.reportAdd', { time: clock(now) }), key: ADD_KEY.toUpperCase() })}>
+            <Tip label={withKey(t, t('review.reportAdd', { time: clock(now) }), shownKey('add'))}>
               <Button variant="outline" className="flex-1 bg-card" disabled={!canAdd} onClick={add}>
                 <Plus aria-hidden />
                 {t('review.reportAdd', { time: clock(now) })}
@@ -1532,7 +1524,7 @@ export function ReportEditor({
                                       >
                                         {TYPES.map((type) => (
                                           <NativeSelectOption key={type} value={type}>
-                                            {row.frame === named?.frame ? typeLabel(t, type) : t(`types.${type}`)}
+                                            {withKey(t, t(`types.${type}`), row.frame === named?.frame ? shownKey(type) : undefined)}
                                           </NativeSelectOption>
                                         ))}
                                       </NativeSelect>
@@ -1589,7 +1581,7 @@ export function ReportEditor({
                           }),
                         // A touch lands at the video's moment: only the rally on the video takes it.
                         <li key={`a${k}`} data-at={endOfRally(k)}>
-                          <Tip label={t('review.withKey', { label: t('review.reportAdd', { time: clock(now) }), key: ADD_KEY.toUpperCase() })}>
+                          <Tip label={withKey(t, t('review.reportAdd', { time: clock(now) }), shownKey('add'))}>
                             <Button variant="ghost" size="xs" className="w-full text-muted-foreground" disabled={k !== seen} aria-label={t('review.reportAdd', { time: clock(now) })} onClick={add}>
                               <Plus aria-hidden />
                             </Button>

@@ -303,10 +303,19 @@ the card before, with the other matches' reports, 140 px in all).
   theirs): Space plays or pauses; the touch named over the video takes its action by
   its French name's letter (S service, R réception, P passe, A attaque, L relance, C contre, D défense, F faute de jeu, M balle manquée); V
   validates the rally on the video, N adds a touch at its moment, Enter opens the named touch's player field and
-  its list as in the questions, ↵ shown in that field (the video stopped; a button reached by Tab is pressed instead, one just clicked is not: after "Lire", Enter only paused the video, 13 Dec, `pressable`), Delete or Backspace removes it, Up and Down stop the video on the touch before or after, T goes to the next
+  its list as in the questions, ↵ shown in that field (the video stopped), Delete or Backspace removes it, Up and Down stop the video on the touch before or after, T goes to the next
   rally to check, Z switches the automatic zoom (the owner, 12 Dec), B plays the last action again, from just before it, and the one before when
   pressed again at once, into the rally before too (the owner, 13 Dec: going back to see an action again; `replayed`). A held key acts once. A player picked in a touch's field leaves it, for the keys to work again; a touch added focuses
   nothing, for them to work on it (the owner, 12 Dec: its player field took every key as a name; Enter was J).
+- Space and Enter press the button that has the focus when it came there without the mouse (Tab, arrows, a screen reader), and do
+  their own action otherwise: after a click on a speed, Space still plays and Enter still opens the player field (`lib/keys.ts`,
+  `pressable`, 13 Dec).
+- The shortcuts are managed in the keyboard button's dialog, one for each of Noms, Questions and Match (`Shortcuts.tsx`,
+  `helpers/shortcuts.ts`, the owner, 13 Dec: WCAG 2.1.4, a one-character key must be changeable or turned off, as voice
+  control and an accidental press set them off): a click on a letter then a key changes it, a key already taken on that tab swaps with it;
+  "Lettres et chiffres" turns them all off (the questions' digits and Noms' J and K too) and hides their hints; "Touches par
+  défaut" puts them back. Kept in the browser (`review.shortcuts`). A new letter key goes in `DEFAULTS` and is read with
+  `actionOf`, never compared by hand; its hint comes from `shownKey`.
 - A player field lists first the players with touches in the touch's set, its team's first, most touches first: those
   likely on court; then everyone, as before. A touch added lists first its team's players nearest the ball there.
 - Played past the end of a rally not checked, the video stops 1.5 s after it (the ball may still be up at the end found), once until moved back, to check it; "Valider" plays

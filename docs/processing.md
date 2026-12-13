@@ -151,17 +151,17 @@ being processed greyed out; "Changer de match" goes back to it from a review. Ch
 of, most at stake first. Each question shows the player outlined on a looping video, zoomed on them ("Voir toute
 l'image" for the whole frame), and pictures of the players they could be, with the names already given.
 
-| Question | Keys |
+| Question | Answers (the keys 1, 2, 3… pick them in order) |
 | --- | --- |
-| Who the outlined player is (a name typed in the field) | X not a player, C the person changes here, S don't know |
-| Two numbers never on court together | 1 the same person, 2 two people, S don't know |
-| Who touched the ball | 1 the player proposed, X nobody in the frame, P not play, S don't know |
-| A stretch with no touch found | 1 a rally, P not play, S don't know |
+| Who the outlined player is (a name typed in the field) | not a player, the person changes here, don't know |
+| Two numbers never on court together | the same person, two people, don't know |
+| Who touched the ball | the player proposed, nobody in the frame, not play, don't know |
+| A stretch with no touch found | a rally, not play, don't know |
 
 - **Answers** are saved at once to `identity_answers.json` and hold as hard constraints. Undoing one
   not applied yet is instant.
 - **"Tapez son nom"** answers a question with any player of either team: type part of a
-  name, Enter picks the one left. **"La personne change ici"** (C), the clip paused when the outlined
+  name, Enter picks the one left. **"La personne change ici"**, the clip paused when the outlined
   person changes, cuts the piece of track there into two players.
 - Only doubts with 10 s or more at stake are asked (a touch counting as 10 s): the questions end.
 - **A warning** shows the players holding two names after an apply, with the answers joining them:
@@ -173,6 +173,8 @@ l'image" for the whole frame), and pictures of the players they could be, with t
   confirm, the rest are them.
 - **The keyboard** in "Noms": ↑ ↓ between cards, ← → between pictures, Space marks a picture (type the
   name, Enter), N names the player.
+- **The shortcuts** of each tab are listed by its keyboard button, where a letter can be changed and the letters and digits
+  turned off.
 - **Jersey numbers** (footage of 1440p or more) join the pieces read with one number and part two
   numbers: a step of `match`, about an hour on 4K, writes `jerseys.csv`, kept for the next runs and
   read by every apply. "Noms" fills the number read and suggests first the roster's player wearing

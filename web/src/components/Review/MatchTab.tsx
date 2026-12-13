@@ -16,8 +16,9 @@ import type { View } from '@/components/Review/helpers/timeline';
 import { ClipVideo } from '@/components/Review/ClipVideo';
 import { MatchTimeline } from '@/components/Review/MatchTimeline';
 import { PlayerSelect } from '@/components/Review/PlayerSelect';
-import { RESULTS, ReportEditor, TYPES, VALIDATE_KEY, typeLabel, type Caption } from '@/components/Review/ReportEditor';
-import { KeyHint } from '@/components/Review/KeyHint';
+import { RESULTS, ReportEditor, TYPES, type Caption } from '@/components/Review/ReportEditor';
+import { KeyHint, withKey } from '@/components/Review/KeyHint';
+import { useShortcuts } from '@/components/Review/helpers/shortcuts';
 import { NONE_HELD, type Held } from '@/components/Review/helpers/kept';
 import { Shortcuts } from '@/components/Review/Shortcuts';
 import { slowStarts } from '@/components/Review/helpers/scrub';
@@ -106,6 +107,7 @@ export function MatchTab({
   running: boolean;
 }) {
   const { t } = useTranslation();
+  const { shownKey } = useShortcuts();
   const [now, setNow] = useState(0);
   const [seek, setSeek] = useState<{ time: number; n: number; play?: boolean }>();
   const [caption, setCaption] = useState<Caption | null>(null);
@@ -224,7 +226,7 @@ export function MatchTab({
                       >
                         {TYPES.map((type) => (
                           <NativeSelectOption key={type} value={type}>
-                            {typeLabel(t, type)}
+                            {withKey(t, t(`types.${type}`), shownKey(type))}
                           </NativeSelectOption>
                         ))}
                       </NativeSelect>
@@ -258,7 +260,7 @@ export function MatchTab({
               }
               captionAction={
                 caption?.validate && (
-                  <Tip label={t('review.withKey', { label: caption.validate.label, key: VALIDATE_KEY.toUpperCase() })}>
+                  <Tip label={withKey(t, caption.validate.label, shownKey('validate'))}>
                     {/* As tall as the caption; on a phone its icon only, to stay on the video. */}
                     <Button
                       size="sm"
@@ -270,7 +272,7 @@ export function MatchTab({
                     >
                       <Check aria-hidden />
                       <span className="max-sm:sr-only">{t('review.validate')}</span>
-                      <KeyHint k={VALIDATE_KEY.toUpperCase()} />
+                      <KeyHint k={shownKey('validate')} />
                     </Button>
                   </Tip>
                 )
@@ -284,7 +286,7 @@ export function MatchTab({
               onTime={(at: number) => setNow((n) => (Math.abs(n - at) >= 0.1 || slowStarts(touchesNow.current, n, at) ? at : n))}
               extra={
                 <>
-                  <Shortcuts />
+                  <Shortcuts tab="match" />
                   {document.fullscreenEnabled && (
                     <VideoButton label={t(full ? 'review.exitFullScreen' : 'review.fullScreen')} onClick={toggleFull}>
                       {full ? <Minimize aria-hidden /> : <Maximize aria-hidden />}

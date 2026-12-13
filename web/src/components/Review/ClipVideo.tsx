@@ -8,7 +8,9 @@ import { Swatch } from '@/components/Swatch';
 import { clock } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useKeydown } from '@/hooks/useKeydown';
-import { covered, keyName, typing } from '@/lib/keys';
+import { covered, pressable, typing } from '@/lib/keys';
+import { actionOf, useShortcuts } from '@/components/Review/helpers/shortcuts';
+import { withKey } from '@/components/Review/KeyHint';
 import { match, rallies, teamColor, teamRing, type Group } from '@/lib/match';
 import type { Clip } from '@/lib/review';
 import { autoView, boxAt, exchangeAt, panView, viewAt, zoomView, type View } from '@/components/Review/helpers/box';
@@ -40,8 +42,6 @@ const THUMB_PX = 8;
 const MUTED_KEY = 'review.muted';
 /** Whether the automatic zoom is on, kept in this browser. */
 const AUTO_KEY = 'review.autoZoom';
-/** The key switching the automatic zoom, in free play. */
-export const AUTO_ZOOM_KEY = 'z';
 /** Whether the video slows down at each touch, kept in this browser. */
 const SLOW_KEY = 'review.slowTouches';
 /** A press on the caption moving this far drags it: no click. */
@@ -132,6 +132,7 @@ export function ClipVideo({
   extra?: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
+  const { shownKey } = useShortcuts();
   const video = useRef<HTMLVideoElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const [time, setTime] = useState(clip.at ?? clip.start);
@@ -383,8 +384,8 @@ export function ClipVideo({
     const onKey = (event: KeyboardEvent) => {
       const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
       const ours = !event.defaultPrevented && !typing(event.target) && !covered(frame.current) && !event.ctrlKey && !event.metaKey && !event.altKey;
-      // Space plays or pauses, wherever the focus is but in a field: a button focused is not pressed again.
-      if (event.key === ' ' && video.current && ours) {
+      // Space plays or pauses, but in a field or on a button reached by the keyboard, which it presses.
+      if (event.key === ' ' && video.current && ours && !pressable(event)) {
         event.preventDefault();
         if (!event.repeat) {
           playPause();
@@ -537,7 +538,7 @@ export function ClipVideo({
   const autoShown = auto && !pinched;
   useKeydown((event) => {
     const ours = !event.defaultPrevented && !event.repeat && !typing(event.target) && !covered(frame.current) && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
-    if (views && ours && keyName(event) === AUTO_ZOOM_KEY) {
+    if (views && ours && actionOf('match', event) === 'autoZoom') {
       event.preventDefault();
       toggleAuto();
     }
@@ -747,7 +748,7 @@ export function ClipVideo({
                       <ZoomOut aria-hidden />
                     </VideoButton>
                     {views && (
-                      <VideoButton label={t('review.autoZoom')} tip={t('review.withKey', { label: t('review.autoZoom'), key: AUTO_ZOOM_KEY.toUpperCase() })} pressed={autoShown} onClick={toggleAuto}>
+                      <VideoButton label={t('review.autoZoom')} tip={withKey(t, t('review.autoZoom'), shownKey('autoZoom'))} pressed={autoShown} onClick={toggleAuto}>
                         <ScanSearch aria-hidden />
                       </VideoButton>
                     )}

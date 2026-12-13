@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, CircleOff, CirclePause, HelpCircle, Keyboard, ListChecks, Maximize, Minimize, PenLine, Scissors, Square, Undo2, UserX, Users } from 'lucide-react';
+import { Check, CircleOff, CirclePause, HelpCircle, ListChecks, Maximize, Minimize, PenLine, Scissors, Square, Undo2, UserX, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { explain, type Explained } from '@/lib/errors';
@@ -72,6 +72,8 @@ import { rallyAt } from '@/components/Review/helpers/beat';
 import { runGoing, useRunProgress } from '@/components/Review/hooks/useRunProgress';
 import { Spinner } from '@/components/ui/spinner';
 import { covered, keyName, pressable, typing } from '@/lib/keys';
+import { charactersOn, useShortcuts } from '@/components/Review/helpers/shortcuts';
+import { Shortcuts } from '@/components/Review/Shortcuts';
 import { cn } from '@/lib/utils';
 
 /** A key's name on what it does, none where there is no keyboard. */
@@ -148,6 +150,7 @@ export function Review({
   running?: string;
 }) {
   const { t } = useTranslation();
+  const { off } = useShortcuts();
   const f = useFormat();
   const [questions, setQuestions] = useState(initial);
   const [answered, setAnswered] = useState(before);
@@ -549,7 +552,7 @@ export function Review({
     if (typing(event.target)) {
       return;
     }
-    const picked = choices[Number(keyName(event)) - 1];
+    const picked = charactersOn() && choices[Number(keyName(event)) - 1];
     if (picked) {
       event.preventDefault();
       void answer(picked.choice, {}, true);
@@ -557,7 +560,7 @@ export function Review({
     }
     // A letter goes to the player field, typed there by the browser once focused; Enter goes there too, but from a button it presses.
     const field = whoField.current?.control;
-    if (field && (/^\p{L}$/u.test(event.key) || (event.key === 'Enter' && !pressable(event.target)))) {
+    if (field && ((charactersOn() && /^\p{L}$/u.test(event.key)) || (event.key === 'Enter' && !pressable(event)))) {
       if (event.key === 'Enter') {
         event.preventDefault();
       }
@@ -640,7 +643,7 @@ export function Review({
     <div className="grid gap-3">
       <div className="flex flex-wrap gap-2 *:grow lg:grid lg:grid-cols-1">
         {choices.map((c, k) => (
-          <AnswerButton key={c.choice} {...c} hint={String(k + 1)} answering={answering} onAnswer={(choice) => void answer(choice)} />
+          <AnswerButton key={c.choice} {...c} hint={off ? undefined : String(k + 1)} answering={answering} onAnswer={(choice) => void answer(choice)} />
         ))}
       </div>
       {question.kind === 'piece' && <p className="m-0 text-sm text-muted-foreground">{t('review.cutNote')}</p>}
@@ -674,7 +677,7 @@ export function Review({
   const picked = shownAnswer?.choice === answering;
   const under = shownAnswer && (
     <span className={cn('inline-flex items-center gap-2 rounded-md px-2 py-0.5 max-sm:hidden', picked && 'bg-primary text-primary-foreground')}>
-      <kbd className={cn(KBD, KEY_OFF, 'border-current text-current')}>{choices.indexOf(shownAnswer) + 1}</kbd>
+      {!off && <kbd className={cn(KBD, KEY_OFF, 'border-current text-current')}>{choices.indexOf(shownAnswer) + 1}</kbd>}
       {shownAnswer.label}
     </span>
   );
@@ -701,11 +704,14 @@ export function Review({
       pageKeys
       caption={asked && { ...asked, under }}
       extra={
-        document.fullscreenEnabled && (
-          <VideoButton label={t(full ? 'review.exitFullScreen' : 'review.fullScreen')} onClick={toggleFull}>
-            {full ? <Minimize aria-hidden /> : <Maximize aria-hidden />}
-          </VideoButton>
-        )
+        <>
+          <Shortcuts tab="questions" />
+          {document.fullscreenEnabled && (
+            <VideoButton label={t(full ? 'review.exitFullScreen' : 'review.fullScreen')} onClick={toggleFull}>
+              {full ? <Minimize aria-hidden /> : <Maximize aria-hidden />}
+            </VideoButton>
+          )}
+        </>
       }
     />
   );
@@ -846,13 +852,7 @@ export function Review({
           <p className="px-1 text-muted-foreground">
             {t({ names: 'review.namesIntro', questions: reviewed ? 'review.introReviewed' : 'review.intro', rules: 'review.rulesIntro' }[tab])}
             {tab === 'names' && ` ${t('review.oddHint')}`}
-            {tab === 'names' && (
-              <Tip label={t('review.keys')}>
-                <span role="img" tabIndex={0} aria-label={t('review.keys')} className="ml-1.5 inline-flex rounded-sm align-middle outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-                  <Keyboard aria-hidden className="size-4" />
-                </span>
-              </Tip>
-            )}
+            {tab === 'names' && <Shortcuts tab="names" />}
           </p>
         )}
         <ReviewIntro />
@@ -1005,7 +1005,7 @@ function AnswerButton({
 }: {
   icon: React.ReactNode;
   label: string;
-  hint: string;
+  hint?: string;
   choice: string;
   answering: string | null;
   onAnswer: (choice: string) => void;
@@ -1017,7 +1017,7 @@ function AnswerButton({
         {picked ? <Spinner /> : icon}
         {label}
       </span>
-      <kbd className={cn(KBD, KEY_OFF, picked && 'text-current')}>{hint}</kbd>
+      {hint && <kbd className={cn(KBD, KEY_OFF, picked && 'text-current')}>{hint}</kbd>}
     </Button>
   );
 }

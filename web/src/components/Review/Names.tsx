@@ -16,6 +16,7 @@ import { ErrorNote } from '@/components/ErrorNote';
 import { usePhotos } from '@/hooks/usePhotos';
 import { explain } from '@/lib/errors';
 import { covered, typing } from '@/lib/keys';
+import { actionOf, charactersOn } from '@/components/Review/helpers/shortcuts';
 import { NameField } from '@/components/Review/NameField';
 import { goneName, offeredNames, unnamedFirst } from '@/components/Review/helpers/players';
 import { TeamEditor } from '@/components/Review/TeamEditor';
@@ -119,9 +120,14 @@ export function Names({
       }
       const card = document.activeElement?.closest<HTMLElement>('[data-card]') ?? null;
       const key = event.key.toLowerCase();
-      if (key === 'arrowdown' || key === 'j' || key === 'arrowup' || key === 'k') {
+      const letter = charactersOn() ? key : '';
+      // First: the key set for it may be J or K.
+      if (card && actionOf('names', event) === 'name') {
         event.preventDefault();
-        focusCard(card, key === 'arrowdown' || key === 'j' ? 1 : -1);
+        card.querySelector<HTMLInputElement>('input[data-name]')?.focus();
+      } else if (key === 'arrowdown' || letter === 'j' || key === 'arrowup' || letter === 'k') {
+        event.preventDefault();
+        focusCard(card, key === 'arrowdown' || letter === 'j' ? 1 : -1);
       } else if ((key === 'arrowright' || key === 'arrowleft') && card) {
         event.preventDefault();
         const pictures = [...card.querySelectorAll<HTMLElement>('[data-picture]')];
@@ -130,9 +136,6 @@ export function Names({
         // Shown whole: the focus alone leaves a picture cut by the strip's edge, or by the screen's.
         picture?.focus({ preventScroll: true });
         picture?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-      } else if (key === 'n' && card) {
-        event.preventDefault();
-        card.querySelector<HTMLInputElement>('input[data-name]')?.focus();
       }
     };
     window.addEventListener('keydown', onKey);

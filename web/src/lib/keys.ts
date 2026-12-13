@@ -3,22 +3,49 @@ export function typing(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && !!target.closest('input:not([type=checkbox], [type=radio]), textarea, select, [contenteditable="true"]');
 }
 
-// Whether the focus last came from the pointer: a button clicked keeps it, unseen (no ring), until Tab moves it.
-let clicked = false;
+// The buttons clicked: they keep the focus, unseen (no ring), until the keyboard brings it back to them.
+let clicked = new WeakSet<object>();
+const PRESSED = 'button, a[href], summary, input[type=checkbox], input[type=radio]';
+const closest = (target: EventTarget | null, selector: string) => (target && 'closest' in target ? (target as Element).closest(selector) : null);
 
-/** Follows on `page` what moves the focus, the pointer or Tab, for `pressable`. */
+/** Follows on `page` what brings the focus to a button, for `pressable`: the pointer, or Tab and the arrows. Put there by the page
+ * itself (a dialog closed gives it back), it changes nothing. */
 export function followFocus(page: EventTarget) {
-  page.addEventListener('pointerdown', () => (clicked = true), true);
-  page.addEventListener('keydown', (event) => (clicked &&= (event as KeyboardEvent).key !== 'Tab'), true);
+  let moving = false;
+  clicked = new WeakSet();
+  page.addEventListener(
+    'pointerdown',
+    (event) => {
+      moving = false;
+      const button = closest(event.target, PRESSED);
+      if (button) {
+        clicked.add(button);
+      }
+    },
+    true,
+  );
+  page.addEventListener('keydown', (event) => (moving = /^(Tab|Arrow.*)$/.test((event as KeyboardEvent).key)), true);
+  page.addEventListener(
+    'focusin',
+    (event) => {
+      const button = closest(event.target, PRESSED);
+      if (moving && button) {
+        clicked.delete(button);
+      }
+    },
+    true,
+  );
 }
 if (typeof window !== 'undefined') {
   followFocus(window);
 }
 
-/** What Enter presses itself: a button or a link reached by Tab, but the open tab, which it would only open again. One just clicked
- * leaves Enter to the page: it would undo the click ("Lire") or do it twice. */
-export function pressable(target: Pick<Element, 'closest'> | EventTarget | null): boolean {
-  return !clicked && !!target && 'closest' in target && !!target.closest('button:not([role="tab"][aria-selected="true"]), a[href], summary');
+/** What Enter or Space presses itself: a button or a link the focus got to without the pointer (Tab, a screen reader, voice control),
+ * but the open tab, which it would only open again. One just clicked leaves the key to the page: it would undo the click ("Lire")
+ * or do it twice. */
+export function pressable({ key, target }: Pick<KeyboardEvent, 'key' | 'target'>): boolean {
+  const button = closest(target, key === ' ' ? 'button, summary, input[type=checkbox], input[type=radio]' : 'button, a[href], summary');
+  return !!button && !clicked.has(button) && !button.matches('[role="tab"][aria-selected="true"]');
 }
 
 /** A dialog or a menu over the page: it takes the keys, none acts behind it but in what it holds (`inside`). */

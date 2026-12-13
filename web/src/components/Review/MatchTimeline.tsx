@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useKeydown } from '@/hooks/useKeydown';
-import { covered, keyName, typing } from '@/lib/keys';
+import { covered, typing } from '@/lib/keys';
+import { actionOf, useShortcuts } from '@/components/Review/helpers/shortcuts';
+import { withKey } from '@/components/Review/KeyHint';
 import { ChevronLeft, ChevronRight, Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { clock } from '@/lib/format';
@@ -12,8 +14,6 @@ import type { ReportChanges, Timeout } from '@/lib/review';
 import { scrolledTo, tickStep, zoomed, type View } from '@/components/Review/helpers/timeline';
 import { Hint, Tip } from '@/components/Tip';
 
-/** Goes to the next rally to check. */
-export const NEXT_KEY = 't';
 /** The closest zoom, in pixels a second: a touch a few pixels from the next. */
 const MAX_SCALE = 40;
 /** Each zoom button's step. */
@@ -63,6 +63,7 @@ export function MatchTimeline({
   onSeek: (time: number) => void;
 }) {
   const { t } = useTranslation();
+  const { shownKey } = useShortcuts();
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -154,7 +155,7 @@ export function MatchTimeline({
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.repeat || typing(event.target) || covered()) {
       return;
     }
-    if (keyName(event) === NEXT_KEY && next) {
+    if (actionOf('match', event) === 'nextToCheck' && next) {
       event.preventDefault();
       onSeek(next.start);
     }
@@ -175,7 +176,7 @@ export function MatchTimeline({
             </Button>
           </Tip>
           <span className="text-sm tabular-nums">{t('review.toCheck', { count: toCheck.length })}</span>
-          <Tip label={t('review.withKey', { label: t('review.nextToCheck'), key: NEXT_KEY.toUpperCase() })}>
+          <Tip label={withKey(t, t('review.nextToCheck'), shownKey('nextToCheck'))}>
             <Button variant="outline" size="icon" className="size-8 bg-card" aria-label={t('review.nextToCheck')} disabled={!next} onClick={() => next && onSeek(next.start)}>
               <ChevronRight aria-hidden />
             </Button>
