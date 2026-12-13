@@ -1127,15 +1127,8 @@ export function ReportEditor({
             </li>
             {first === 0 && [...reportsAfter(-1), ...timeoutRows(-1)]}
             {Array.from({ length: last - first + 1 }, (_, n) => first + n).flatMap((k) => [
-              // The rally's whole surface: orange with a warning, else green once checked; outlined in that colour when the video is in it.
-              <li
-                key={`g${k}`}
-                className={cn(
-                  'rounded-lg',
-                  k === here && 'ring-[1.5px] ring-foreground/60 ring-inset',
-                  warnedAt(k) ? 'bg-warning/10 ring-warning' : green.has(keyOf(k)) && 'bg-success-fill/10 ring-success',
-                )}
-              >
+              // The rally's whole surface: orange with a warning, else green once checked.
+              <li key={`g${k}`} className={cn('rounded-lg', warnedAt(k) ? 'bg-warning/10' : green.has(keyOf(k)) && 'bg-success-fill/10')}>
                 <ol className="grid grid-cols-[minmax(0,1fr)] gap-1.5 p-1">
                   {[
                     <li key={`r${k}`} data-key={`r${k}`} data-at={Math.max(startOf(k) - LEAD_S, shown[k - 1]?.end ?? 0)} className="sticky top-0 z-10 rounded-md bg-card">
@@ -1143,6 +1136,8 @@ export function ReportEditor({
                         className={cn(
                           'flex items-center overflow-hidden rounded-md border bg-muted',
                           warnedAt(k) ? 'border-warning/50 bg-warning/15' : green.has(keyOf(k)) && 'border-success-fill/60 bg-success-fill/20',
+                          // The rally the video is in: the same border, darker.
+                          k === here && (warnedAt(k) ? 'border-warning' : green.has(keyOf(k)) ? 'border-success' : 'border-foreground/60'),
                         )}
                       >
                         <Tip label={t('review.reportRallyPlay')}>

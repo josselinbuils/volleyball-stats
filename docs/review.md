@@ -313,9 +313,9 @@ the card before, with the other matches' reports, 140 px in all).
   caption with the warning on a line inside, only its icon orange (the owner, 13 Dec: never the whole caption), an
   orange tick at each warning on the video's bar, and, played onto a touch that may be one seen twice (`doubleTouch`), the video
   stops on it, once until moved back.
-- The rally the video is in, or last left between two (the owner, 12 Dec: nothing was lit there), has a thin border in its
-  own colour, darker (green checked, orange with a warning, else grey), and the current touch a dark grey one (the owner's
-  pick, 13 Dec: a red ring around it all, then a red header, were too aggressive).
+- The header of the rally the video is in, or last left between two (the owner, 12 Dec: nothing was lit there), has its
+  border darker, in the rally's colour (green checked, orange with a warning, else grey), and the current touch a dark grey
+  one (the owner's pick, 13 Dec: a ring around the whole rally, red or not, and a red header were too aggressive).
 - A set's last rally stops the video so even checked, and its "Valider" plays nothing on (the owner, 12 Dec). Before a
   timeout nobody took, "Valider" first asks who took it (`TimeoutAsk`: a team or "Pas un temps mort", then the video
   goes on; closed, it stays there and the timeout as it was).
