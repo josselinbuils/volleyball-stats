@@ -258,7 +258,9 @@ here changes there too.
   changed since (`web.review_kept`: the match's files, the other matches' looks, video, court, club, code; `review/built_from.txt`):
   a restart then serves it in about 3 s instead of 13. A file rewritten unchanged would look changed (`files.write_changed`).
   A card says how far its match is: its rallies checked and, once its page is on the hosting server, "En ligne" or
-  "En ligne, en retard" when the match changed since it went up (`online`, the review header's own state).
+  "En ligne, en retard" when the match changed since it went up (`online`, the review header's own state). The list left open reads its
+  cards again as it is come back to and as a task ends (`AppList`): until 13 Dec a match put online from its review stayed
+  "en retard" there.
 - The list's "Saison" tab reads each match's `review/data.js` (`/matches/NAME/data.js`); hosted, each match's `data.js`
   ([history.md](history.md)), shown there only with the video password's key, "Ma saison" first
   ([match-page.md](match-page.md#les-exercices-and-ma-saison)).

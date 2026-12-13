@@ -127,6 +127,11 @@ export function useShownTasks(): Set<string> {
   return shown;
 }
 
+/** Whether a task running in `before` no longer runs in `now`. */
+export function someEnded(before: Task[], now: Task[]): boolean {
+  return before.some((task) => task.running && !now.some((other) => other.id === task.id && other.running));
+}
+
 /** Where a task's own screen is, from any page of the app. */
 export function taskHref(task: Task): string {
   if (task.kind === 'review') {

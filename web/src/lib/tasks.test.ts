@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isHere, taskHref, type Task } from '@/lib/tasks';
+import { isHere, someEnded, taskHref, type Task } from '@/lib/tasks';
 
 const task = (kind: string): Task => ({ id: kind, kind, running: true });
 
@@ -15,5 +15,13 @@ describe('tasks', () => {
     expect(isHere('/matches/', { pathname: '/matches/', hash: '#site' } as Location)).toBe(false);
     expect(isHere('/review', { pathname: '/review', hash: '#match' } as Location)).toBe(true);
     expect(isHere('/review', { pathname: '/page', hash: '' } as Location)).toBe(false);
+  });
+
+  it('tells when one ends, gone or kept as ended', () => {
+    const hosting = task('hosting');
+    expect(someEnded([hosting], [])).toBe(true);
+    expect(someEnded([hosting], [{ ...hosting, running: false }])).toBe(true);
+    expect(someEnded([hosting], [hosting, task('backup')])).toBe(false);
+    expect(someEnded([{ ...hosting, running: false }], [])).toBe(false);
   });
 });
