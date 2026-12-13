@@ -43,7 +43,7 @@ export function TimeoutRow({
     <li
       data-key={`o${start}`}
       data-at={start / match.fps}
-      className={cn('grid grid-cols-[minmax(0,1fr)] gap-1.5 rounded-xl p-1.5', current ? 'bg-card shadow-md ring-1 ring-foreground/10' : 'bg-card/70')}
+      className={cn('grid grid-cols-[minmax(0,1fr)] gap-1.5 rounded-xl p-1.5 ring-1 ring-foreground/10', current ? 'bg-card shadow-md' : 'bg-card/70')}
     >
       <div className="flex items-center gap-1.5">
         <Tip label={t('review.reportPlay')}>

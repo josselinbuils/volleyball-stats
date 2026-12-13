@@ -8,6 +8,8 @@ import { teamColor, teamRing, type Group } from '@/lib/match';
 
 /** A rally checked, folded or open: light green, opaque for what scrolls under an open one's header. */
 export const CHECKED_BG = 'bg-[color-mix(in_srgb,var(--success-fill)_8%,var(--card))]';
+/** A rally's light border, for it to stand out on the list's grey. */
+export const rallyRing = (checked: boolean) => cn('ring-1', checked ? 'ring-success-fill/35' : 'ring-foreground/10');
 
 /** A rally of the touches' list the video is not in: its header (`children`), and under it an action per touch, a click
  * plays it. `at`: when the list's rail reaches it. */
@@ -29,7 +31,7 @@ export function FoldedRally({
 }) {
   const { t } = useTranslation();
   return (
-    <li data-rally={k} className={cn('rounded-xl p-1', checked ? CHECKED_BG : 'bg-card/70')}>
+    <li data-rally={k} className={cn('rounded-xl p-1', rallyRing(checked), checked ? CHECKED_BG : 'bg-card/70')}>
       <div data-key={`r${k}`} data-at={at}>
         {children}
       </div>

@@ -316,7 +316,7 @@ the card before, with the other matches' reports, 140 px in all).
   orange tick at each warning on the video's bar, and, played onto a touch that may be one seen twice (`doubleTouch`), the video
   stops on it, once until moved back.
 - The touches' list shows whole the rally the video is in, or last left between two, on a card; the others are folded
-  (`FoldedRally`): their header and a pill per action, its team's colour and its warning on it. One checked is light green, folded or whole (the owner, 13 Dec). A click on a pill plays it
+  (`FoldedRally`): their header and a pill per action, its team's colour and its warning on it. Each has a light border; one checked is light green, its border too, folded or whole (the owner, 13 Dec). A click on a pill plays it
   and opens its rally; on a header, the play sign plays the rally from its start, the name only goes there, the video stopped
   (the owner, 13 Dec). The current touch is on a light grey (the owner's pick, 13 Dec: a
   ring around the rally, a red or a bordered header were too aggressive, and all rallies whole left one or two seen).
@@ -325,7 +325,7 @@ the card before, with the other matches' reports, 140 px in all).
   holds the eight around the video's, or those around where the user scrolled, twelve more joining at the edge come near and
   the far ones leaving (`listedAt`; all 120 whole at once made 39,000 elements, the video at 8 pictures a second), until it
   follows the video again, 3 s after the last scroll, or at once by the button "Échange n" shown while its rally is out of view.
-  Meanwhile the match's bar frames the part of the match it shows (`viewAt`), zoomed in going there too (the owner, 13 Dec).
+  Meanwhile the match's bar shades the part of the match it shows (`viewAt`), zoomed in going there too (the owner, 13 Dec; no outline, too heavy).
   What is seen stays in place when rallies join, leave, open or fold (`shiftOf`). A field being filled keeps its rally open while
   the video goes on into the next.
 - A set's last rally stops the video so even checked, and its "Valider" plays nothing on (the owner, 12 Dec). Before a

@@ -27,7 +27,7 @@ const HEIGHT = 64;
  * to check (a warning, or not checked) before or after the video; each touch a tick in its team's colour (grey once removed), the viewers'
  * reports as red flags and the warnings as orange ones, the corrections saved and not applied as dots, the timeouts as grey dashed bands. A click moves the video there.
  * It zooms (buttons, or ctrl/⌘ and the wheel or a pinch, around the pointer) and scrolls sideways,
- * following the video unless just scrolled, or the part of the match the touches' list was scrolled to, framed. */
+ * following the video unless just scrolled, or the part of the match the touches' list was scrolled to, shaded. */
 export function MatchTimeline({
   rallies,
   now,
@@ -58,7 +58,7 @@ export function MatchTimeline({
   timeouts: Timeout[];
   /** The video's rally, else the match. */
   title?: string | null;
-  /** Set to what frames a part of the match, null for none. */
+  /** Set to what shades a part of the match, null for none. */
   showView: RefObject<((view: View | null) => void) | null>;
   onSeek: (time: number) => void;
 }) {
@@ -297,7 +297,7 @@ export function MatchTimeline({
   );
 }
 
-/** The part of the match the touches' list shows, framed: on its own, for the bar not to render at each step of the scroll. */
+/** The part of the match the touches' list shows, shaded: on its own, for the bar not to render at each step of the scroll. */
 function Viewed({ show, scale, onShow }: { show: RefObject<((view: View | null) => void) | null>; scale: number; onShow: (view: View | null) => void }) {
   const [view, setView] = useState<View | null>(null);
   const onShowRef = useRef(onShow);
@@ -311,18 +311,7 @@ function Viewed({ show, scale, onShow }: { show: RefObject<((view: View | null) 
       show.current = null;
     };
   }, [show]);
-  return (
-    view && (
-      <rect
-        x={view.from * scale}
-        y={1}
-        width={Math.max(6, (view.to - view.from) * scale)}
-        height={HEIGHT - 2}
-        rx={4}
-        className="pointer-events-none fill-foreground/8 stroke-foreground/70 stroke-[1.5]"
-      />
-    )
-  );
+  return view && <rect x={view.from * scale} y={1} width={Math.max(6, (view.to - view.from) * scale)} height={HEIGHT - 2} rx={4} className="pointer-events-none fill-foreground/10" />;
 }
 
 function Flag({ x, warning = false }: { x: number; warning?: boolean }) {

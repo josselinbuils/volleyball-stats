@@ -36,7 +36,7 @@ import { clock } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { contacts, GROUPS, groupName, hasTeams, match, rallies, teamColor, teamRing, type Contact, type Group } from '@/lib/match';
 import { nearestPlayers, type Edit, type Named, type Question, type ReportChanges, type Timeout, type TimeoutChange, type Was } from '@/lib/review';
-import { CHECKED_BG, FoldedRally } from '@/components/Review/FoldedRally';
+import { CHECKED_BG, FoldedRally, rallyRing } from '@/components/Review/FoldedRally';
 import { PlayerSelect } from '@/components/Review/PlayerSelect';
 import { RallyComment } from '@/components/Review/RallyComment';
 import { ReportRow, autoReport } from '@/components/Review/ReportRow';
@@ -1395,7 +1395,7 @@ export function ReportEditor({
                     {headerOf(k, false)}
                   </FoldedRally>
                 ) : (
-                  <li key={`g${k}`} data-rally={k} data-open className={cn('rounded-xl p-1 shadow-md ring-1 ring-foreground/10', green.has(keyOf(k)) ? CHECKED_BG : 'bg-card')}>
+                  <li key={`g${k}`} data-rally={k} data-open className={cn('rounded-xl p-1 shadow-md', rallyRing(green.has(keyOf(k))), green.has(keyOf(k)) ? CHECKED_BG : 'bg-card')}>
                     <ol className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
                       {[
                         <li key={`r${k}`} data-key={`r${k}`} data-at={headerAt(k)} className={cn('sticky top-0 z-10 rounded-lg', green.has(keyOf(k)) ? CHECKED_BG : 'bg-card')}>
@@ -1609,7 +1609,7 @@ export function ReportEditor({
               ])}
             </ol>
             {side && (
-              <Button variant="outline" size="sm" className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-card px-3 shadow-md" onClick={comeBack}>
+              <Button variant="outline" size="sm" className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-card px-3 shadow-md dark:bg-card dark:hover:bg-muted" onClick={comeBack}>
                 {side === 'up' ? <ChevronUp aria-hidden className="text-primary" /> : <ChevronDown aria-hidden className="text-primary" />}
                 {t('rally', { n: open + 1 })}
               </Button>
