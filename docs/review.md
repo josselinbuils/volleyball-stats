@@ -287,7 +287,8 @@ the card before, with the other matches' reports, 140 px in all).
 - Its seek bar goes frame by frame on a small drag (a frame every 3 px, ±12, the count above the thumb; it pauses the
   video), the bar stretched around the press meanwhile so the thumb stays under the pointer; past that it moves at the
   bar's scale from there, skipping no frames, until released. A press on the thumb grabs it where it stands
-  (`helpers/scrub.ts` `stretchedTime`).
+  (`helpers/scrub.ts` `stretchedTime`). The rallies are in yellow, 1.5 s at least (`bandsOf`): one added, of a serve fault
+  alone, starts and ends at that touch and showed nothing.
 - Zoom: buttons, ⌘ or Ctrl + wheel or a pinch, a drag moves the view; the wheel alone scrolls the page, zoomed or not. "Zoom auto" frames all the players: a view for the
   serve, from the rally before's end and showing the server by the ball (often too far back to be tracked), and one for
   the exchange, each kept while it fits (`framing.py`; on the two matches 1.1 changes a rally at 1.4× median). Zooming by

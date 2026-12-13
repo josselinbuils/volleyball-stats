@@ -10,6 +10,15 @@ export function nudgeOf(dx: number): number | null {
   return Math.abs(dx) > FINE_SPAN_PX ? null : Math.round(dx / FINE_PX);
 }
 
+/** The shortest a rally shows on the bar: one added to the list ends at its last touch, so a serve fault alone lasts 0 s.
+ * About a serve's flight. */
+export const SHORTEST_BAND_S = 1.5;
+
+/** The `rallies` to draw on a bar spanning `from` to `to`, each at least SHORTEST_BAND_S long. */
+export function bandsOf(rallies: readonly { start: number; end: number }[], from: number, to: number): [number, number][] {
+  return rallies.map((r): [number, number] => [r.start, Math.max(r.end, r.start + SHORTEST_BAND_S)]).filter(([a, b]) => b > from && a < to);
+}
+
 /** Whether the bar is coarser than the video: a pixel of it, `pxPerS` a second, spans more than a frame. */
 export function coarse(pxPerS: number, fps: number): boolean {
   return pxPerS > 0 && pxPerS < fps;

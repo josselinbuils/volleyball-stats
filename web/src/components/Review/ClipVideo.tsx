@@ -13,7 +13,7 @@ import { match, rallies, teamColor, teamRing, type Group } from '@/lib/match';
 import type { Clip } from '@/lib/review';
 import { autoView, boxAt, exchangeAt, panView, viewAt, zoomView, type View } from '@/components/Review/helpers/box';
 import { wheelZoom } from '@/components/helpers/zoom';
-import { coarse, frameTime, stepFrames, stretchedTime, stretchedX } from '@/components/Review/helpers/scrub';
+import { bandsOf, coarse, frameTime, stepFrames, stretchedTime, stretchedX } from '@/components/Review/helpers/scrub';
 import { nearTouch, SLOW_RATE } from '@/helpers/slow';
 import { pageRates } from '@/components/Review/helpers/did';
 import { Tip } from '@/components/Tip';
@@ -277,7 +277,7 @@ export function ClipVideo({
   // Where the bar stands, and the outlined parts of it: the clip, or in free play the rallies there.
   const from = free ? Math.max(0, anchor - FREE_SPAN[0]) : Math.max(0, clip.start - around);
   const to = free ? Math.min(match.duration, anchor + FREE_SPAN[1]) : clip.end + around;
-  const bands = free ? (spans ?? rallies).filter((r) => r.end > from && r.start < to).map((r) => [r.start, r.end]) : [[clip.start, clip.end]];
+  const bands = free ? bandsOf(spans ?? rallies, from, to) : [[clip.start, clip.end]];
   // Stretched by a drag going frame by frame, the bar keeps the thumb under the pointer.
   const share = (at: number) =>
     stretch

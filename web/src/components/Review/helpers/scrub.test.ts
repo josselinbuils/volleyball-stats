@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coarse, FINE_PX, FINE_SPAN_PX, frameTime, nudgeOf, stepFrames, slowStarts, stretchedTime, stretchedX } from '@/components/Review/helpers/scrub';
+import { bandsOf, coarse, FINE_PX, FINE_SPAN_PX, frameTime, nudgeOf, SHORTEST_BAND_S, stepFrames, slowStarts, stretchedTime, stretchedX } from '@/components/Review/helpers/scrub';
 import { SLOW_BEFORE_S } from '@/helpers/slow';
 
 describe('nudgeOf', () => {
@@ -11,6 +11,26 @@ describe('nudgeOf', () => {
     expect(nudgeOf(FINE_SPAN_PX)).toBe(FINE_SPAN_PX / FINE_PX);
     expect(nudgeOf(FINE_SPAN_PX + 1)).toBeNull();
     expect(nudgeOf(-FINE_SPAN_PX - 1)).toBeNull();
+  });
+});
+
+describe('bandsOf', () => {
+  it('shows a rally of a serve fault alone, which lasts 0 s, and leaves longer ones as they are', () => {
+    expect(
+      bandsOf(
+        [
+          { start: 5, end: 9 },
+          { start: 20, end: 20 },
+          { start: 40, end: 50 },
+          { start: 80, end: 85 },
+        ],
+        10,
+        70,
+      ),
+    ).toEqual([
+      [20, 20 + SHORTEST_BAND_S],
+      [40, 50],
+    ]);
   });
 });
 
