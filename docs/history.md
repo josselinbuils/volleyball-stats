@@ -373,7 +373,7 @@ next touch (dig, block, floor...), 0.06 s in from each contact, a flight of 0.25
 (serves 0.68-0.90: attacks mix spikes and tips). Under 0.25 s a frame off is 8%: one attack read 93 km/h at the 0.2 s floor.
 Serve speeds unchanged. On the augmented video's card, "Mon match", the trophies and the films (`speed` stays the serve's).
 Wrong readings (15 Nov, the owner: a 71 cm jump): a jump whose hips do not rise as its flight time says (0.2 m) is dropped
-([benchmarks/jumps](../benchmarks/jumps/README.md) "The hips' check"); and any serve or attack speed, jump or reach far
+([benchmarks/jumps](../benchmarks/jumps/README.md) "The hips' check"; since 13 Dec also one whose hips do not arc so, "The hips' arc"); and any serve or attack speed, jump or reach far
 from its player's other readings (3 spreads, from 5 of them) or from everyone's (4.5) leaves the page (`web.unlikely`): on
 the three matches 1 of 322 serve speeds, 7 of 312 attack speeds, 8 of 340 jumps, 10 of 381 reaches.
 

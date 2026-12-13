@@ -70,6 +70,22 @@ class TestJumps:
         rows, keypoints, calibration = self.attack(hips=False)
         assert measure(self.CONTACT, rows, keypoints, calibration, self.FPS) is None
 
+    def test_the_hips_arc_tells_a_flight_from_a_walk_away(self):
+        x = np.linspace(-1, 1, 30)
+        away = 900.0 - 60.0 * x  # px, at 100 px a metre: 1.2 m up the picture, without a jump
+        assert abs(jumps.hip_arc(away, 0, 30, 100.0)) < 0.01
+        flying = away - 44.0 * (1 - x * x)
+        flying[[4, 5, 20]] += 80.0  # misplaced hips
+        assert abs(jumps.hip_arc(flying, 0, 30, 100.0) - 0.44) < 0.02
+        assert jumps.hip_arc(np.full(30, np.nan), 0, 30, 100.0) is None
+
+    def test_no_jump_where_a_run_up_step_away_from_the_camera_joins_the_flight(self, monkeypatch):
+        rows, keypoints, calibration = self.attack()
+        monkeypatch.setattr(jumps, "hip_rise", lambda *_: None)
+        first = self.TAKEOFF - window(self.CONTACT, self.FPS)[0]
+        monkeypatch.setattr(jumps, "flight", lambda *_: (first - 12, first + 28, first + 14))
+        assert measure(self.CONTACT, rows, keypoints, calibration, self.FPS) is None
+
     def test_no_jump_without_a_flight(self):
         rows, keypoints, calibration = self.attack()
         flat = [k if k is None else [p if i not in (15, 16) else [p[0], keypoints[0][15][1], p[2]] for i, p in enumerate(k)] for k in keypoints]

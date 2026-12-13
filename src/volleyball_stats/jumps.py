@@ -34,6 +34,10 @@ HIT_S = 0.24
 # (`benchmarks/jumps`, 15 Nov: of 48 labelled jumps, 8 dropped; the height's 90% error 16.8 -> 10.5 cm, the worst 33 -> 17;
 # held out 2 of 24 dropped, worst 33 -> 13). Taking the half flight nearer the hips' instead brought none back right.
 AGREE_M = 0.2
+# A third one: how high the hips arc over the line from takeoff to landing. Moving away from the camera lifts the hips in the
+# picture as a jump does, but along a line: a run-up's step or a player standing, taken for a flight, gives no arc (a 75 cm
+# jump read on a 12 cm one). Over ARC_M from the flight time: no jump then. Asked of hips seen on ARC_FROM frames.
+ARC_M, ARC_FROM = 0.15, 6
 # Holes in the ankles or the track up to this long are bridged.
 HOLE_S = 0.1
 # The run-up: looked for over RUN_UP_S before takeoff, it starts where the player last came under STILL_M nearer the
@@ -227,9 +231,8 @@ def flight(y: np.ndarray, up: np.ndarray, contact: int, fps: float) -> tuple[int
     return first, after, top
 
 
-def hip_rise(keypoints: list, calibration: Calibration, first: int, after: int, metres_px: float) -> float | None:
-    """How far the hips rise in metres from the frame before index `first` (takeoff) to their highest before `after`
-    (landing); None where they are not seen then."""
+def hip_path(keypoints: list, calibration: Calibration) -> np.ndarray:
+    """The hips' undistorted picture y at each frame, NaN where they are not seen."""
     y = np.full(len(keypoints), np.nan)
     for k, points in enumerate(keypoints):
         if points is None:
@@ -238,9 +241,30 @@ def hip_rise(keypoints: list, calibration: Calibration, first: int, after: int, 
         hips = hips[hips[:, 2] >= KEYPOINT_CONF]
         if len(hips):
             y[k] = (undistort(hips[:, :2], calibration.lens) if calibration.lens else hips[:, :2])[:, 1].mean()
+    return y
+
+
+def hip_rise(y: np.ndarray, first: int, after: int, metres_px: float) -> float | None:
+    """How far the hips (`hip_path`) rise in metres from the frame before index `first` (takeoff) to their highest before
+    `after` (landing); None where they are not seen then."""
     if first < 1 or np.isnan(y[first - 1]) or np.isnan(y[first:after]).all():
         return None
     return float(y[first - 1] - np.nanmin(y[first:after])) / metres_px
+
+
+def hip_arc(y: np.ndarray, first: int, after: int, metres_px: float) -> float | None:
+    """How high the hips (`hip_path`) arc in metres over the straight line from takeoff to landing, from the parabola with
+    the least absolute error (a few misplaced hips do not move it); None where they are seen on too few frames."""
+    x = np.linspace(-1, 1, after - first)
+    seen = ~np.isnan(y[first:after])
+    if seen.sum() < ARC_FROM:
+        return None
+    x, v = x[seen], y[first:after][seen] / metres_px
+    weight = np.ones(len(v))
+    for _ in range(20):
+        fit = np.polyfit(x, v, 2, w=np.sqrt(weight))
+        weight = 1 / np.maximum(np.abs(v - np.polyval(fit, x)), 0.005)
+    return float(fit[0])
 
 
 def run_up(rows: Rows, takeoff: int, fps: float) -> int | None:
@@ -273,7 +297,7 @@ def hit(frame: int, keypoints: list, ball: dict[int, tuple[float, float]], fps: 
 def measure(frame: int, rows: Rows, keypoints: list, calibration: Calibration, fps: float, ball: dict[int, tuple[float, float]] | None = None) -> dict | None:
     """One attack's jump: `takeoff` (first frame airborne), `landing` (first back on the floor), `hit` (the frame of
     the hand on the ball, from the `ball`'s sightings), `late` (ms from the flight's top to it, negative before), `height`
-    (m, from the flight time, the hips' rise agreeing), the distances to the net in metres at takeoff (`takeoff_m`), at the run-up's start
+    (m, from the flight time, the hips' rise and arc agreeing), the distances to the net in metres at takeoff (`takeoff_m`), at the run-up's start
     (`start_m`, with its frame `start`) and how far the jump carried towards it (`drift_m`); None without a jump."""
     # ponytail: one camera on the sideline; a foot hidden at both ends of the flight, or the attacker behind another
     # player, loses the jump (about 30% of the labelled ones). A second camera, or the hips' parabola, would bring some back.
@@ -298,8 +322,9 @@ def measure(frame: int, rows: Rows, keypoints: list, calibration: Calibration, f
     if not SHORTEST_S <= (after - first) / fps <= LONGEST_S or first < 1 or after >= len(frames):
         return None
     height = G * ((after - first) / fps) ** 2 / 8
-    rise = hip_rise(keypoints, calibration, first, after, metres_px)
-    if rise is not None and abs(height - rise) > AGREE_M:
+    hips = hip_path(keypoints, calibration)
+    rise, arc = hip_rise(hips, first, after, metres_px), hip_arc(hips, first, after, metres_px)
+    if (rise is not None and abs(height - rise) > AGREE_M) or (arc is not None and abs(height - arc) > ARC_M):
         return None
     takeoff, landing = frames[first], frames[after]
     near = np.abs(track[:, 4])

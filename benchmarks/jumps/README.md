@@ -75,6 +75,18 @@ On the three matches' attacks, 112 -> 96, 138 -> 114 and 144 -> 130 jumps; the h
 the two part, the half flight from the hips' highest to the nearer edge that agrees with them (no jump brought back right,
 one 78 cm off).
 
+## The hips' arc (13 Dec)
+
+The owner found a 75 cm jump on a 12 cm one: a run-up's last step, away from the camera, was taken for the takeoff. Moving
+away lifts the ankles and the hips in the picture as a jump does, so the hips' rise agreed (58 cm). But it lifts them along a
+line, while a flight arcs: how high the hips arc over the line from takeoff to landing (a parabola fitted on the least
+absolute error, a few misplaced hips not moving it) is the height again, the depth aside (-8 cm on that jump). Over 0.15 m
+from the flight time, no jump (`jumps.ARC_M`). On the seven matches' 817 jumps the flight time is -5 to +10 cm over the arc
+(5-95%), and 26 are dropped (3%): 13 of them checked by eye, all wrong (feet on the floor, a step, another player; one a real
+jump whose landing is hidden). Three real jumps checked near the limit (12 to 15 cm apart) stay. The labelled jumps: the same
+but one, held out, a real jump whose takeoff was read 15 frames late (its height 8 cm off by luck): 11 -> 10 found on that
+match, height error median 6.1 -> 5.9 cm, 90% 9.2 -> 9.5, worst 12.2 as before.
+
 ## Held out (7 Nov)
 
 `ground_truth/heldout.csv`: a second draw of 40 attacks (seed 7, 20 per match, none of the first 40), labelled the same
