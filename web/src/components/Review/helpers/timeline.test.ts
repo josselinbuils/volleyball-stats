@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { railAt, shiftOf, tickStep, zoomed } from '@/components/Review/helpers/timeline';
+import { listedAt, railAt, shiftOf, tickStep, zoomed } from '@/components/Review/helpers/timeline';
 
 describe('tickStep', () => {
   it('spaces the labels at least 64 px apart, the longest step past it', () => {
@@ -64,5 +64,26 @@ describe('zoomed', () => {
     expect(railAt(rows, 5)).toBe(50);
     expect(railAt(rows, 10)).toBe(140);
     expect(railAt(rows, 15)).toBe(190);
+  });
+});
+
+describe('listedAt', () => {
+  const groups = (first: number, last: number, height = 500) => Array.from({ length: last - first + 1 }, (_, i) => ({ k: first + i, top: i * height, bottom: (i + 1) * height }));
+
+  it('lists more rallies at the edge come near, up to the match ends', () => {
+    expect(listedAt(groups(50, 54), 1000, 1800, 120)).toEqual({ first: 50, last: 58 });
+    expect(listedAt(groups(50, 54), 700, 1400, 120)).toEqual({ first: 46, last: 54 });
+    expect(listedAt(groups(0, 4), 0, 700, 5)).toBeUndefined();
+    expect(listedAt(groups(2, 9), 0, 700, 120)).toEqual({ first: 0, last: 8 });
+  });
+
+  it('drops those far from what is seen, never near enough to list them again', () => {
+    expect(listedAt(groups(10, 29), 100, 800, 120)).toEqual({ first: 6, last: 16 });
+    expect(listedAt(groups(6, 16), 2100, 2800, 120)).toBeUndefined();
+  });
+
+  it('changes nothing far from both edges', () => {
+    expect(listedAt(groups(10, 29), 4000, 4700, 120)).toBeUndefined();
+    expect(listedAt([], 0, 700, 120)).toBeUndefined();
   });
 });

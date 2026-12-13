@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useRunning } from '@/hooks/useRunning';
 import { useKeydown } from '@/hooks/useKeydown';
 import { useReported } from '@/hooks/useReported';
+import { listedAt } from '@/components/Review/helpers/timeline';
 import { useFollowList } from '@/components/Review/hooks/useFollowList';
 import { useAutosave } from '@/components/Review/hooks/useAutosave';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -85,7 +86,7 @@ const TOUCH_REPORTS = ['auto.record.', 'auto.notOver'];
 const REPORTED_S = 0.6;
 /** A fault may be put on this many of the team's touches just before it. */
 const CAUSE_TOUCHES = 2;
-/** The list shows this many rallies before and after the one the video is in. */
+/** The list shows this many rallies before and after the one the video is in, or those the user scrolled to. */
 const AROUND_RALLIES = 2;
 /** A rally started this close to a serve already has its serve. */
 const SERVE_NEAR_S = 1;
@@ -388,10 +389,12 @@ export function ReportEditor({
     return row.added ? editAdded(row.frame, { partner: who || 'none' }) : edit(row, { partner: who || 'none' });
   };
 
-  // The rally the video is in, or just ended, and those shown around it.
+  // The rally the video is in, or just ended, and those listed: around it, or those the user scrolled to (`scrolledTo`)
+  // until the list follows the video again.
   const here = rallyAt(shown, now);
-  const first = Math.max(0, here - AROUND_RALLIES);
-  const last = Math.min(shown.length - 1, here + AROUND_RALLIES);
+  const [scrolledTo, setScrolledTo] = useState<{ first: number; last: number }>();
+  const first = scrolledTo?.first ?? Math.max(0, here - AROUND_RALLIES);
+  const last = Math.min(shown.length - 1, scrolledTo?.last ?? here + AROUND_RALLIES);
   // A player the list cannot offer is no one: the field and the video's caption show the same.
   const offered = new Set(players.map((p) => `${p.team}:${p.identity}`));
   const listed = (player: string) => (offered.has(player) ? player : '');
@@ -416,7 +419,7 @@ export function ReportEditor({
     }),
     ...added.map((a) => ({ ...a, rally: rallyOf(shown, a.time, a.type), player: listed(a.player ?? ''), cause: a.cause ?? 0, partner: listed(a.partner ?? ''), removed: false, added: true })),
   ].sort((a, b) => a.time - b.time);
-  const rows = allRows.filter((row) => row.rally >= first && row.rally <= last);
+  const rows = allRows.filter((row) => (row.rally >= first && row.rally <= last) || Math.abs(row.rally - here) <= AROUND_RALLIES);
   // The touches kept, by rally.
   const kept = new Map<number, Row[]>();
   for (const row of allRows) {
@@ -706,7 +709,25 @@ export function ReportEditor({
   const current = inTimeout ? `o${inTimeout.start}` : followed ? `t${followed.frame}` : `r${here}`;
   // The list follows the video, its touch (else its rally) centred, except while a field in it is
   // being filled or shortly after the user scrolled it.
-  const { list, setEditing, rail, centre } = useFollowList(place, current, first, now);
+  const { list, setEditing, rail, centre, away } = useFollowList(place, current, first, now);
+  const onScrolled = () => {
+    const box = list.current;
+    if (!box || !away()) {
+      return;
+    }
+    // Its scroll goes on: the list does not follow the video meanwhile.
+    place.current.scrolled = Date.now();
+    const groups = [...box.querySelectorAll<HTMLElement>('[data-rally]')].map((e) => ({ k: Number(e.dataset.rally), top: e.offsetTop, bottom: e.offsetTop + e.offsetHeight }));
+    const next = listedAt(groups, box.scrollTop, box.scrollTop + box.clientHeight, shown.length);
+    if (next) {
+      setScrolledTo(next);
+    }
+  };
+  useEffect(() => {
+    if (!away()) {
+      setScrolledTo(undefined);
+    }
+  }, [current]);
   // A touch brought in view: one just added, or with `focus` the one whose player is asked, its field ready to type in.
   const [fresh, setFresh] = useState<{ key: string; focus?: boolean }>();
   useEffect(() => {
@@ -717,6 +738,7 @@ export function ReportEditor({
   }, [fresh]);
   // A touch added keeps the keys (the owner, 12 Dec): no field focused, nor the button that added it, which Enter would press again.
   const showAdded = (frame: number) => {
+    setScrolledTo(undefined);
     (document.activeElement as HTMLElement | null)?.blur();
     setFresh({ key: `t${frame}` });
   };
@@ -979,6 +1001,7 @@ export function ReportEditor({
       // As in the questions: the video stops on the touch, its player field ready to type in, its list open.
       event.preventDefault();
       onPause(timeOf());
+      setScrolledTo(undefined);
       setFresh({ key: `t${named.frame}`, focus: true });
     } else if (REMOVE_KEYS.includes(key) && named && !named.removed) {
       event.preventDefault();
@@ -1111,9 +1134,18 @@ export function ReportEditor({
             ref={list}
             aria-label={t('review.reportTouches')}
             className="relative grid min-h-0 flex-1 auto-rows-max grid-cols-[minmax(0,1fr)] gap-1.5 overflow-y-auto overscroll-contain pr-1 pl-4"
-            onScroll={(e) => (place.current.top = e.currentTarget.scrollTop)}
-            onWheel={() => (place.current.scrolled = Date.now())}
-            onTouchMove={() => (place.current.scrolled = Date.now())}
+            onScroll={(e) => {
+              place.current.top = e.currentTarget.scrollTop;
+              onScrolled();
+            }}
+            onWheel={() => {
+              place.current.scrolled = Date.now();
+              onScrolled();
+            }}
+            onTouchMove={() => {
+              place.current.scrolled = Date.now();
+              onScrolled();
+            }}
             // A press, or leaving a field, must not scroll the list: the button pressed would move from under the pointer.
             onPointerDown={() => (place.current.scrolled = Date.now())}
             onFocus={(event) => setEditing(event.target.matches('input, select'))}
@@ -1128,7 +1160,7 @@ export function ReportEditor({
             {first === 0 && [...reportsAfter(-1), ...timeoutRows(-1)]}
             {Array.from({ length: last - first + 1 }, (_, n) => first + n).flatMap((k) => [
               // The rally's whole surface: orange with a warning, else green once checked.
-              <li key={`g${k}`} className={cn('rounded-lg', warnedAt(k) ? 'bg-warning/10' : green.has(keyOf(k)) && 'bg-success-fill/10')}>
+              <li key={`g${k}`} data-rally={k} className={cn('rounded-lg', warnedAt(k) ? 'bg-warning/10' : green.has(keyOf(k)) && 'bg-success-fill/10')}>
                 <ol className="grid grid-cols-[minmax(0,1fr)] gap-1.5 p-1">
                   {[
                     <li key={`r${k}`} data-key={`r${k}`} data-at={Math.max(startOf(k) - LEAD_S, shown[k - 1]?.end ?? 0)} className="sticky top-0 z-10 rounded-md bg-card">

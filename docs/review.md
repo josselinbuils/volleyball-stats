@@ -317,6 +317,10 @@ the card before, with the other matches' reports, 140 px in all).
 - The header of the rally the video is in, or last left between two (the owner, 12 Dec: nothing was lit there), has its
   border darker, in the rally's colour (green checked, orange with a warning, else grey), and the current touch a dark grey
   one (the owner's pick, 13 Dec: a ring around the whole rally, red or not, and a red header were too aggressive).
+- The touches' list scrolls to any rally of the match (the owner, 13 Dec: it stopped two rallies from the video's): it
+  holds the two around the video's, or those around where the user scrolled, more joining at the edge come near and the
+  far ones leaving (`listedAt`; all 120 at once made 39,000 elements, the video at 8 pictures a second), until it follows the
+  video again, 3 s after the last scroll.
 - A set's last rally stops the video so even checked, and its "Valider" plays nothing on (the owner, 12 Dec). Before a
   timeout nobody took, "Valider" first asks who took it (`TimeoutAsk`: a team or "Pas un temps mort", then the video
   goes on; closed, it stays there and the timeout as it was).

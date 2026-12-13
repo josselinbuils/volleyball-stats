@@ -52,3 +52,21 @@ export function tickStep(scale: number, gap = 64): number {
 export function zoomed(scale: number, factor: number, fit: number, max: number): number {
   return Math.min(max, Math.max(fit, scale * factor));
 }
+
+// The list's edge nearer than this to what is seen lists more rallies, those further than that leave it, in pixels.
+const MORE_PX = 800;
+const KEEP_PX = 2400;
+const MORE_RALLIES = 4;
+
+/** The rallies to list as the user scrolls: of those listed (`groups`, in order, at their place), the ones near what is
+ * seen (`top` to `bottom`), and more at an edge come near, of the match's `count`; undefined with nothing to add. */
+export function listedAt(groups: { k: number; top: number; bottom: number }[], top: number, bottom: number, count: number): { first: number; last: number } | undefined {
+  const near = groups.filter((g) => g.bottom >= top - KEEP_PX && g.top <= bottom + KEEP_PX);
+  if (!near.length) {
+    return undefined;
+  }
+  const [a, b] = [near[0], near[near.length - 1]];
+  const up = a.k > 0 && a.top > top - MORE_PX;
+  const down = b.k < count - 1 && b.bottom < bottom + MORE_PX;
+  return up || down ? { first: Math.max(0, a.k - (up ? MORE_RALLIES : 0)), last: Math.min(count - 1, b.k + (down ? MORE_RALLIES : 0)) } : undefined;
+}
