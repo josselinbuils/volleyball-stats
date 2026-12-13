@@ -1127,8 +1127,15 @@ export function ReportEditor({
             </li>
             {first === 0 && [...reportsAfter(-1), ...timeoutRows(-1)]}
             {Array.from({ length: last - first + 1 }, (_, n) => first + n).flatMap((k) => [
-              // The rally's whole surface: orange with a warning, else green once checked.
-              <li key={`g${k}`} className={cn('rounded-lg', warnedAt(k) ? 'bg-warning/10' : green.has(keyOf(k)) && 'bg-success-fill/10')}>
+              // The rally's whole surface: orange with a warning, else green once checked; outlined in that colour when the video is in it.
+              <li
+                key={`g${k}`}
+                className={cn(
+                  'rounded-lg',
+                  k === here && 'ring-[1.5px] ring-foreground/60 ring-inset',
+                  warnedAt(k) ? 'bg-warning/10 ring-warning' : green.has(keyOf(k)) && 'bg-success-fill/10 ring-success',
+                )}
+              >
                 <ol className="grid grid-cols-[minmax(0,1fr)] gap-1.5 p-1">
                   {[
                     <li key={`r${k}`} data-key={`r${k}`} data-at={Math.max(startOf(k) - LEAD_S, shown[k - 1]?.end ?? 0)} className="sticky top-0 z-10 rounded-md bg-card">
@@ -1136,8 +1143,6 @@ export function ReportEditor({
                         className={cn(
                           'flex items-center overflow-hidden rounded-md border bg-muted',
                           warnedAt(k) ? 'border-warning/50 bg-warning/15' : green.has(keyOf(k)) && 'border-success-fill/60 bg-success-fill/20',
-                          // The rally the video is in: filled, as what is picked elsewhere.
-                          k === here && 'border-primary bg-primary text-primary-foreground dark:**:data-[variant=outline]:bg-card',
                         )}
                       >
                         <Tip label={t('review.reportRallyPlay')}>
@@ -1147,24 +1152,23 @@ export function ReportEditor({
                             className={cn(
                               'flex min-w-0 flex-1 items-center gap-1.5 px-2 py-1 text-left text-sm font-medium outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
                               warnedAt(k) && 'hover:bg-warning/25',
-                              k === here && 'hover:bg-primary-foreground/15',
                               fixOf(k)?.play === false && 'line-through',
                             )}
                           >
                             <Play aria-hidden className="size-3.5 shrink-0 fill-current" />
                             <span className="truncate">{rallyLabel(k)}</span>
-                            {green.has(keyOf(k)) && <CircleCheck aria-label={t('review.rallyChecked')} className={cn('size-3.5 shrink-0', k !== here && 'text-success')} />}
+                            {green.has(keyOf(k)) && <CircleCheck aria-label={t('review.rallyChecked')} className="size-3.5 shrink-0 text-success" />}
                             {rallyProblems(k).length > 0 && (
                               <Tip label={rallyNote(k)}>
                                 <span role="img" aria-label={rallyNote(k)} className="shrink-0">
-                                  <TriangleAlert aria-hidden className={cn('size-3.5', k !== here && 'text-warning')} />
+                                  <TriangleAlert aria-hidden className="size-3.5 text-warning" />
                                 </span>
                               </Tip>
                             )}
                             {comments[keyOf(k)] && (
                               <Tip label={comments[keyOf(k)]}>
                                 <span role="img" aria-label={comments[keyOf(k)]} className="shrink-0">
-                                  <MessageSquareText aria-hidden className={cn('size-3.5', k !== here && 'text-muted-foreground')} />
+                                  <MessageSquareText aria-hidden className="size-3.5 text-muted-foreground" />
                                 </span>
                               </Tip>
                             )}
@@ -1199,7 +1203,7 @@ export function ReportEditor({
                                 <Button
                                   variant="ghost"
                                   size="icon-xs"
-                                  className={cn('mr-1 shrink-0', k === here && 'hover:bg-primary-foreground/15 hover:text-primary-foreground dark:hover:bg-primary-foreground/15')}
+                                  className="mr-1 shrink-0"
                                   aria-label={t('review.deleteRally', { n: k + 1 })}
                                   busy={busyOn(k)}
                                   disabled={saving !== null}
@@ -1300,9 +1304,9 @@ export function ReportEditor({
                             data-at={row.time - TOUCH_LEAD_S}
                             className={cn(
                               'grid grid-cols-[minmax(0,1fr)] gap-1.5 rounded-md border bg-card p-1.5 transition-colors',
+                              row.frame === playing && 'border-foreground/60',
                               // Its reports' edge, else its warnings', marks the touch they are about.
                               mentioned && !about.every(autoReport) ? 'border-l-4 border-l-primary' : (mentioned || warned) && 'border-l-4 border-l-warning',
-                              row.frame === playing && 'border-primary bg-primary/10',
                               row.removed && 'bg-muted/50',
                             )}
                           >
