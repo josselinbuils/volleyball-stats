@@ -2,7 +2,6 @@ import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Tabs } from '@/components/Tabs';
 import { Badge } from '@/components/ui/badge';
-import { combined } from '@/lib/keys';
 
 type Tab = 'questions' | 'names' | 'match' | 'rules';
 
@@ -32,27 +31,24 @@ export function ReviewTabs({
     { id: 'rules', label: t('review.tabRules') },
   ];
   return (
-    // Alt and an arrow is the browser's own (back), on a tab too.
-    <div className="contents" onKeyDownCapture={(event) => combined(event) && event.stopPropagation()}>
-      <Tabs
-        label={t('review.tabs')}
-        value={tab}
-        onChange={show}
-        tabs={tabs.map(({ id, label, left, done }) => ({
-          id,
-          label: (
-            <>
-              {label}
-              {done && <Check aria-hidden className="size-4 text-muted-foreground" />}
-              {left !== undefined && (
-                <Badge variant="secondary" className="px-1.5 tabular-nums">
-                  {left}
-                </Badge>
-              )}
-            </>
-          ),
-        }))}
-      />
-    </div>
+    <Tabs
+      label={t('review.tabs')}
+      value={tab}
+      onChange={show}
+      tabs={tabs.map(({ id, label, left, done }) => ({
+        id,
+        label: (
+          <>
+            {label}
+            {done && <Check aria-hidden className="size-4 text-muted-foreground" />}
+            {left !== undefined && (
+              <Badge variant="secondary" className="px-1.5 tabular-nums">
+                {left}
+              </Badge>
+            )}
+          </>
+        ),
+      }))}
+    />
   );
 }

@@ -317,7 +317,7 @@ the card before, with the other matches' reports, 140 px in all).
   défaut" puts them back. Kept in the browser (`review.shortcuts`). A new letter key goes in `DEFAULTS` and is read with
   `actionOf`, never compared by hand; its hint comes from `shownKey`.
 - Shortcuts leave the browser and the system theirs (the owner, 13 Dec): a key held with Ctrl, Alt, AltGr, Cmd or Windows is never
-  the page's (`combined`, on every key listener of the review), nor can it or F5, F11… be taken as a shortcut, and they work while
+  the page's (`combined`, on every key listener of the review; `Tabs`, the match list's too, on its own), nor can it or F5, F11… be taken as a shortcut, and they work while
   the dialog waits for a key; the number pad's arrows (its lock off) are arrows, not answers; Firefox's search from "/", "'"
   or any letter does not open on a shortcut's key. Between the review's own, one key does one thing per tab: Noms' hidden J and K
   (↓ and ↑) are gone, as N changed to J took one over.

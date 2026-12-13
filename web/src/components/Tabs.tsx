@@ -17,7 +17,8 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs:
   const clicked = useRef(false);
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const move = MOVES[e.key];
-    if (!move || clicked.current) {
+    // With Alt, Ctrl or Cmd, the browser's own (Alt and an arrow goes back).
+    if (!move || clicked.current || e.altKey || e.ctrlKey || e.metaKey) {
       return;
     }
     e.preventDefault();
