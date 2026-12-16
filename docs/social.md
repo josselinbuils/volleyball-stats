@@ -72,3 +72,6 @@ external AI through the endpoint. For other clubs, later: their own Meta app, or
   on the 4K frame around the view at 1.5x the film's scale: 5.5% (16 of 934 player heads), 91 ms a view, blur where no
   head is 0.36% of the picture. What is left is mostly heads from behind or from above and heads 70-80% covered. YuNet
   (MIT) joins the models Diagnostics fetches.
+- 16 Dec: blurred samples for the owner (a player's film, the highlights). They showed faces found on a body (red shorts,
+  a jersey's number in a replay's zoom) and a missed head held 0.2 s grown 3x: both fixed (the same heads, blur where no
+  head is 0.31% down to 0.22%; a held head grows linearly, 1.6x at most).

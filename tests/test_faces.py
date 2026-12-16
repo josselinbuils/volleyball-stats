@@ -104,3 +104,28 @@ def test_find_in_view_gives_the_heads_in_the_film_frame_pixels():
     x, y = m @ np.array([3000, 1000, 1])
     assert abs(head.x - x) < 2 and abs(head.y - y) < 2
     assert (head.w, head.h) == (30, 36) and abs(head.box[0] - (head.x - 15 / faces.SCALE)) < 1e-6
+
+
+def test_held_grows_a_head_by_its_age_not_compounding():
+    held = Held(frames=10)
+    held([Head(50, 50, 10, 12)])
+    for _ in range(9):
+        held([])
+
+    (last,) = held([])
+    assert last.w == 10 * (1 + 10 * faces.HOLD_GROWTH)
+
+
+def test_a_face_on_a_body_is_dropped_but_not_a_small_one_behind_it():
+    person = Head(100, 30, 40, 50, (60, 0, 140, 300))
+
+    assert faces.on_body(Head(100, 200, 40, 48), [person])
+    assert not faces.on_body(Head(100, 200, 12, 15), [person])
+    assert not faces.on_body(Head(300, 200, 40, 48), [person])
+
+
+def test_a_face_wider_than_a_head_of_the_tallest_person_is_dropped():
+    person = Head(100, 30, 40, 50, (60, 0, 140, 300))
+
+    assert faces.on_body(Head(400, 100, 120, 150), [person])
+    assert not faces.on_body(Head(400, 100, 120, 150), [])

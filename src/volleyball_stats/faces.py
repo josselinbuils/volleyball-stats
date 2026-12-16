@@ -30,6 +30,11 @@ PERSON_CONF = 0.1
 KEYPOINT_CONF = 0.3
 FACE_CONF = 0.6
 FACE_SCALE = 0.5
+# A face found alone is dropped when it is a person's body read as a face (red shorts, a jersey's number, in a replay's zoom):
+# on a box below its top BODY share and ON_BODY of its head's width at least, or wider than FACE_MAX of the tallest person.
+BODY = 0.35
+ON_BODY = 0.6
+FACE_MAX = 0.35
 # Around the head found, its share of the head's width on each side; a head is this much taller than wide.
 MARGIN = 0.4
 TALL = 1.25
@@ -37,9 +42,10 @@ TALL = 1.25
 FEATHER = 0.15
 # A detected person is a kept one when their boxes overlap this much, the best of the detections.
 KEEP_IOU = 0.6
-# A head missed is held where it was last seen, growing, this many frames (0.2 s at 50 fps).
+# A head missed is held where it was last seen this many frames (0.2 s at 50 fps), its width grown by this share of it a
+# frame: a person moving keeps their face in it, never a blur swallowing the frame (it compounded at first: 3x in 0.2 s).
 HOLD = 10
-HOLD_GROWTH = 0.12
+HOLD_GROWTH = 0.06
 
 
 @dataclass(frozen=True)
@@ -144,10 +150,23 @@ class Finder:
             small = cv2.resize(frame, None, fx=FACE_SCALE, fy=FACE_SCALE, interpolation=cv2.INTER_AREA) if FACE_SCALE != 1 else frame
             for face in faces_in(self.faces, small):
                 head = head_of_face(np.concatenate([face[:4] / FACE_SCALE, face[4:]]))
-                if not any(h.holds(head.x, head.y) for h in heads):
+                if not any(h.holds(head.x, head.y) for h in heads) and not on_body(head, heads):
                     heads.append(head)
             out.append(heads)
         return out
+
+
+def on_body(face: Head, heads: list[Head]) -> bool:
+    """Whether a face found alone is a person's body: on a box below its head, as wide as that head or near, or wider than
+    a head of the tallest person can be."""
+    people = [h for h in heads if h.box]
+    if people and face.w > FACE_MAX * max(h.box[3] - h.box[1] for h in people):
+        return True
+    for h in people:
+        x1, y1, x2, y2 = h.box
+        if x1 <= face.x <= x2 and y1 + BODY * (y2 - y1) <= face.y <= y2 and face.w >= ON_BODY * h.w:
+            return True
+    return False
 
 
 def iou(a, b) -> float:
@@ -181,10 +200,10 @@ class Held:
         carried = []
         for head, age in self.last:
             if age < self.frames and not any(math.hypot(h.x - head.x, h.y - head.y) < head.w for h in heads):
-                grown = 1 + HOLD_GROWTH
-                carried.append((replace(head, w=head.w * grown, h=head.h * grown), age + 1))
+                carried.append((head, age + 1))
         self.last = [(h, 0) for h in heads] + carried
-        return heads + [h for h, _ in carried]
+        grown = [replace(h, w=h.w * (1 + HOLD_GROWTH * age), h=h.h * (1 + HOLD_GROWTH * age)) for h, age in carried]
+        return heads + grown
 
 
 def covered(shape: tuple[int, ...], heads: list[Head]) -> np.ndarray:
