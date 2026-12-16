@@ -49,7 +49,9 @@ it stands.
 1. Consent: the switch, its dates and the handles in "Équipes" (`roster.py`, `PlayerDialog.tsx`).
 2. `faces.py` (the heads of a film's frames, who is blurred) and `benchmarks/faces/`.
    Before going on, the owner judges blurred films beside the same films unblurred (16 Dec): a blur that makes them look
-   dirty stops the plan here, or changes it.
+   dirty stops the plan here, or changes it. Verdict (16 Dec): the heads blurred look very dirty on a player's film; the
+   highlights may keep them. A player's film tries a lens's bokeh instead: only its player sharp, everything else out of
+   focus (samples waiting on the owner).
 3. Shared copies of the films and highlights: `film.py`'s map, the blur pass, the checks, the clips held in the app, the
    clips a consent changed made again by hand.
 4. The outbox: per clip `clip.mp4`, `clip.json` (the facts in words, consented names and handles, the caption rules), key
@@ -75,3 +77,10 @@ external AI through the endpoint. For other clubs, later: their own Meta app, or
 - 16 Dec: blurred samples for the owner (a player's film, the highlights). They showed faces found on a body (red shorts,
   a jersey's number in a replay's zoom) and a missed head held 0.2 s grown 3x: both fixed (the same heads, blur where no
   head is 0.31% down to 0.22%; a held head grows linearly, 1.6x at most).
+- 16 Dec: the owner found the heads blurred very dirty on a player's film and asked for a bokeh keeping only its player
+  sharp, made with the best models. Sample: the player cut by SAM 2.1 large (Apache 2.0) from the box the film's YOLO
+  cut-out finds (or where a person stands at their feet), its edges by a guided filter on the frame; the rest through a
+  lens's disc in linear light, without the player's own pixels, its radius 0.15 m at the player's distance (a face is
+  gone), up to twice that with Depth Anything V2 base's depth (CC BY-NC 4.0) away from the player's; the camera's grain
+  put back. About 0.3 s a frame on the 5080 (SAM 122 ms, the lens 127 ms, depth 24 ms): 8 min for a 35 s film, against
+  1.5 min unblurred. The ball stays out of focus: a sharp disc where the ball is thought to be could show a face.
