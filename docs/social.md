@@ -23,6 +23,9 @@ it stands.
   frame, 5.5% so), so the pass reads the video at the frames the map names: about 0.1 s a film frame on the 5080, 1.5 min
   for a 20 s clip at 50 fps, less if heads found every other frame hold (to measure); the Mac unmeasured. +120 MB a
   match at most; a consent changed costs the blur and the encoding only, the heads kept.
+- A consent changed marks the shared clips it touches (those where that player's head is) as out of date, only those: the
+  app lists them with a button to make each again, and one for them all (the owner, 16 Dec). Turned off, they leave the
+  outbox at once all the same.
 - A club reel per match (a derby of two club teams included): 30-60 s of our team's best points, framed on our half, with
   the commentary voice; a player who did not agree is never named, on screen or aloud.
 - An outbox (the AI endpoint): on our own server only (Netlify and the export cannot check a token), behind time-limited
@@ -45,7 +48,10 @@ it stands.
 
 1. Consent: the switch, its dates and the handles in "Équipes" (`roster.py`, `PlayerDialog.tsx`).
 2. `faces.py` (the heads of a film's frames, who is blurred) and `benchmarks/faces/`.
-3. Shared copies of the films and highlights: `film.py`'s map, the blur pass, the checks, the clips held in the app.
+   Before going on, the owner judges blurred films beside the same films unblurred (16 Dec): a blur that makes them look
+   dirty stops the plan here, or changes it.
+3. Shared copies of the films and highlights: `film.py`'s map, the blur pass, the checks, the clips held in the app, the
+   clips a consent changed made again by hand.
 4. The outbox: per clip `clip.mp4`, `clip.json` (the facts in words, consented names and handles, the caption rules), key
    frames; `feed.json` (newest first, the withdrawn ones listed). Read through nginx's `secure_link` (signature and expiry
    checked by the server, the app off too) and a list of the allowed tokens the app writes (revoked at once), served
