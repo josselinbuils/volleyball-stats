@@ -5,29 +5,35 @@ import { ask } from '@/components/ask';
 import { ErrorNote } from '@/components/ErrorNote';
 import { Face } from '@/components/SquadCard';
 import { Hint } from '@/components/Tip';
-import { pictureUrl, type Edited, type SquadPicture, type SquadPlayer } from '@/components/Teams/helpers/squads';
+import { NETWORKS, pictureUrl, type Edited, type Handles, type SquadPicture, type SquadPlayer } from '@/components/Teams/helpers/squads';
 import { shrink } from '@/components/helpers/club';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group';
 import { Checkbox } from '@/components/ui/checkbox';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useRunning } from '@/hooks/useRunning';
 import { call } from '@/lib/app';
 import { explain, type Explained } from '@/lib/errors';
+import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 // As the matches' pictures.
 const PICTURE_PX = 480;
 
 /** A player of `team`, null for one to add: their picture, name, jersey number, the `others` of the club's teams they
- * also play in and which of these is their own. A name or picture changes in all of them, and the name in every match. */
+ * also play in and which of these is their own, their consent to appear unblurred on social networks and their accounts
+ * there. A name, picture or consent changes in all of them, and the name in every match. */
 export function PlayerDialog({ team, others, player, onClose, onEdited }: { team: string; others: string[]; player: SquadPlayer | null; onClose: () => void; onEdited: (edited: Edited) => void }) {
   const { t } = useTranslation();
   const [name, setName] = useState(player?.name ?? '');
   const [jersey, setJersey] = useState(player?.jersey == null ? '' : String(player.jersey));
   const [also, setAlso] = useState(player?.also ?? []);
   const [home, setHome] = useState(player?.home ?? null);
+  const [social, setSocial] = useState(player?.social ?? false);
+  const [handles, setHandles] = useState<Handles>(player?.handles ?? {});
+  const fmt = useFormat();
   const homeId = useId();
   // The one picked or imported here: undefined, unchanged.
   const [picture, setPicture] = useState<SquadPicture | string | undefined>(undefined);
@@ -49,7 +55,16 @@ export function PlayerDialog({ team, others, player, onClose, onEdited }: { team
     const r = await call<Edited & { name?: string }>('teams/player', {
       team,
       name: player?.name ?? null,
-      to: { name: name.trim(), jersey: jersey === '' ? null : Number(jersey), teams: apart ? [team] : [team, ...also], home: theirs, apart, ...(picture !== undefined && { picture }) },
+      to: {
+        name: name.trim(),
+        jersey: jersey === '' ? null : Number(jersey),
+        teams: apart ? [team] : [team, ...also],
+        home: theirs,
+        apart,
+        social,
+        handles,
+        ...(picture !== undefined && { picture }),
+      },
       merge,
     });
     if (r.ok) {
@@ -59,6 +74,8 @@ export function PlayerDialog({ team, others, player, onClose, onEdited }: { team
       if (await ask({ title: t('squads.mergeTitle', { name: name.trim() }), text: t('squads.mergeText'), confirm: t('squads.merge') })) {
         await send(true);
       }
+    } else if (r.error === 'handle') {
+      setError({ text: t('squads.badHandle'), detail: null, log: false });
     } else {
       setError(explain(t, r.error));
     }
@@ -187,6 +204,37 @@ export function PlayerDialog({ team, others, player, onClose, onEdited }: { team
               <Hint label={t('squads.apartHint')} />
             </div>
           )}
+          <div className="grid gap-1.5">
+            <div className="flex items-center gap-2">
+              <label className="flex items-center gap-2 font-medium">
+                <Checkbox checked={social} onCheckedChange={(checked) => setSocial(checked === true)} />
+                {t('squads.social')}
+              </label>
+              <Hint label={t('squads.socialHint')} />
+            </div>
+            {social && player?.social && player.since && <span className="text-sm text-muted-foreground">{t('squads.since', { date: fmt.date(player.since.slice(0, 10)) })}</span>}
+            {social && (
+              <div className="grid grid-cols-2 gap-3">
+                {NETWORKS.map((network) => (
+                  <label key={network} className="grid gap-1 font-medium">
+                    {t(`squads.${network}`)}
+                    <InputGroup>
+                      <InputGroupAddon>
+                        <InputGroupText>@</InputGroupText>
+                      </InputGroupAddon>
+                      <InputGroupInput
+                        autoComplete="off"
+                        spellCheck={false}
+                        pattern="@?[A-Za-z0-9._]{1,30}"
+                        value={handles[network] ?? ''}
+                        onChange={(e) => setHandles((h) => ({ ...h, [network]: e.target.value.replace(/^@/, '') }))}
+                      />
+                    </InputGroup>
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
           {error && <ErrorNote {...error} />}
           <div className="flex flex-wrap justify-between gap-2">
             {player && (

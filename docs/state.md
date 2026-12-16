@@ -21,6 +21,8 @@ The pipeline's weak spots and what is left to do, most useful first.
 0. Easier for anyone (agreed 25 Nov): the plan, its order and where it stands are in [easier.md](easier.md). Step 8's
    PC checks were done on 28 Nov (two Windows bugs fixed, `start.ps1` switched on). The fresh-account
    tests were dropped (the owner, 6 Dec). Step 9 waits on Netlify's client id.
+0b. Sharing on social networks (agreed 16 Dec): faces blurred but those of the club's players who agreed, an outbox
+   for an AI, posting to Facebook, Instagram and TikTok; the plan, its order and where it stands are in [social.md](social.md).
 1. The camera's shutter (5 Dec, in [recording.md](recording.md)): 1/250 to 1/320 at the lowest ISO that exposes it. The 3 Dec
    match at 1/500 ISO 6400 kept about half the fine detail of the earlier ones at 1/200 ISO 3200 (Laplacian variance 24
    against 42-52), the camera's grain cleanup making it waxy, and the ball was found in 62% of rally frames against 69-75%.

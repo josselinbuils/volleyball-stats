@@ -21,7 +21,15 @@ export interface SquadPlayer {
   home: string | null;
   /** The club's other teams with someone else of their name. */
   namesakes: string[];
+  /** Whether they agreed to appear unblurred in the clips shared on social networks, and since when (local time). */
+  social: boolean;
+  since: string | null;
+  /** Their accounts there, without the @. */
+  handles: Handles;
 }
+
+export type Handles = { instagram?: string; tiktok?: string };
+export const NETWORKS = ['instagram', 'tiktok'] as const;
 
 export interface Squad {
   name: string;

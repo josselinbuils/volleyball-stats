@@ -9,6 +9,9 @@ The user's edits add, each with the time of the last one (`edited`):
     apart       not the player of the same name in the club's other teams
     home        their own team among the club's they play in (`home`)
     was         the names it had, for another machine's older roster (`sync.merged`)
+    social      their consent to appear unblurred in the clips shared on social networks: each change [time, on], the last
+                one standing (the club must be able to show when it was given; docs/social.md)
+    handles     their accounts there, {"instagram", "tiktok"} without the @
 and beside the players `teams`, those an older version added by hand: {name: {"edited", "removed"}}.
 
 Entries of one name in two teams of a club (`same_club`) are one person playing in both, unless `apart`: a name or picture
@@ -32,7 +35,10 @@ FILE = "roster.json"
 # Beside it, the pictures chosen.
 PICTURES = "players"
 # What the user's edits say of an entry, the newest kept between machines.
-BY_HAND = ("edited", "jerseyHand", "picture", "removed", "apart", "home", "was")
+BY_HAND = ("edited", "jerseyHand", "picture", "removed", "apart", "home", "was", "social", "handles")
+# The networks a handle is kept for, and what one may hold.
+NETWORKS = ("instagram", "tiktok")
+HANDLE = re.compile(r"[A-Za-z0-9._]{1,30}")
 # The review, the app's screens and a match brought from the server change the same file.
 LOCK = threading.RLock()
 
@@ -190,6 +196,9 @@ def state(outputs: Path) -> dict:
             "also": sorted(o["team"] for o in same if o is not p),
             "home": theirs,
             "namesakes": sorted(o["team"] for o in found if not any(o is q for q in same) and o["name"].casefold() == p["name"].casefold() and same_club(o["team"], p["team"], club)),
+            "social": agreed(p),
+            "since": p["social"][-1][0] if agreed(p) else None,
+            "handles": p.get("handles", {}),
         })
     others = [t for t in by_team if t not in ours]
     return {
@@ -248,9 +257,27 @@ def stored(outputs: Path, value) -> str | None:
     return club_settings.picture(value, folder, "player", {p.name for p in folder.iterdir()})
 
 
+def agreed(player: dict) -> bool:
+    """Whether the player's consent to appear unblurred on social networks stands."""
+    return bool(player.get("social")) and bool(player["social"][-1][1])
+
+
+def handles_of(value: dict) -> dict[str, str]:
+    """The handles the app sent, without their @ nor spaces, the empty ones left out; ValueError for one no network takes."""
+    out = {}
+    for network in NETWORKS:
+        handle = str(value.get(network) or "").strip().lstrip("@").strip()
+        if handle and not HANDLE.fullmatch(handle):
+            raise ValueError("handle")
+        if handle:
+            out[network] = handle
+    return out
+
+
 def save_player(outputs: Path, team: str, name: str | None, to: dict, merge: bool = False) -> list[str]:
     """The player `name` of `team` (None: a new one) as `to` says: name, jersey (worn in `team`), teams (those of the club
-    they play in), home (their own among these; left out, unchanged), picture (`stored`; left out, unchanged) and apart.
+    they play in), home (their own among these; left out, unchanged), picture (`stored`; left out, unchanged), apart, social
+    (their consent, a change of it dated; left out, unchanged) and handles (left out, unchanged).
     Out of a team whose matches name them, the one named there is someone else, who stays; so is a new player's namesake
     in a team not given. Exists for a name one of their teams has, unless `merge`: the two are then one. Returns the
     matches whose names changed."""
@@ -258,6 +285,7 @@ def save_player(outputs: Path, team: str, name: str | None, to: dict, merge: boo
     jersey = None if to.get("jersey") in (None, "") else int(to["jersey"])
     if not new or likeness.NUMBERED.fullmatch(new) or (jersey is not None and not 0 <= jersey <= 99):
         raise ValueError("player")
+    handles = handles_of(to["handles"]) if isinstance(to.get("handles"), dict) else None
     with changing(outputs / FILE) as data:
         club = club_teams(data)
         if any(t != team and not same_club(t, team, club) for t in teams):
@@ -280,6 +308,12 @@ def save_player(outputs: Path, team: str, name: str | None, to: dict, merge: boo
         theirs = to["home"] if "home" in to else next((p["home"] for p in group.values() if p.get("home")), None)
         theirs = theirs if theirs in teams and len(teams) > 1 else None
         when, entries = now(), {key(p.get("team"), p["name"]): p for p in data["players"]}
+        # One person's consent and accounts, whichever of their teams they were set in.
+        social = max((p.get("social") or [] for p in group.values()), key=len, default=[])
+        if "social" in to and bool(to["social"]) != (bool(social) and bool(social[-1][1])):
+            social = [*social, [when, bool(to["social"])]]
+        if handles is None:
+            handles = next((p["handles"] for p in group.values() if p.get("handles")), {})
         strangers = [t for t in group if t not in teams and matches_naming(group[t], seen)]
         for t in strangers:
             entry_of(data, group.pop(t)).update(apart=True, edited=when)
@@ -300,7 +334,7 @@ def save_player(outputs: Path, team: str, name: str | None, to: dict, merge: boo
             entry.update(name=new, edited=when)
             if t == team and jersey != entry["jersey"]:
                 entry.update(jersey=jersey, jerseyHand=when[:10])
-            for field, value in (("picture", file), ("apart", apart), ("home", theirs)):
+            for field, value in (("picture", file), ("apart", apart), ("home", theirs), ("social", social), ("handles", handles)):
                 entry.pop(field, None)
                 if value:
                     entry[field] = value

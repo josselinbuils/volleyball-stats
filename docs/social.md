@@ -1,0 +1,60 @@
+# Sharing on social networks
+
+Match clips posted on Facebook, Instagram and TikTok with every face blurred but those of the club's players who agreed
+(GDPR), with no one checking them once made. Agreed with the owner on 16 Dec; this file holds the plan, its order and where
+it stands.
+
+## Decided
+
+- Only the shared copies are blurred: the pages and films behind the password stay as they are. A shared copy is its own file.
+- Blurred by default: opponents, referee, bench, public, any player the tracking is unsure of; never a club player whose
+  "D'accord pour les réseaux sociaux" is on. Opponents have no such switch.
+- The consent is the person's, not a match's: one switch per player in the app's "Équipes" (a player of two of the club's
+  teams is one person), the dates it was turned on and off kept (the club must be able to show when it was given), with their
+  Instagram and TikTok handles beside it. Turned off, their shared clips leave the outbox and their posts are deleted.
+- The head is blurred, not the body: the whole head with a margin, hair included, pixelated then softly blurred (not undone
+  by sharpening). Taken from the person's box (tracked, or a person detector), refined by pose keypoints: as reliable as the
+  person's detection. A blurred face lowers how identifiable someone is, it does not remove it (number, club, date): the
+  consent stays the clean answer, the blur covers the people who cannot be asked.
+- No one checks a clip: it goes out only when every check passes (below), else the app holds it and says why.
+- Shared copies are made from the films already made, not from the 4K video: `film.py` keeps a map of each film frame (the
+  video frame shown, its crop and zoom, the opaque overlays); one pass over the 720x1280 film blurs, checks and encodes.
+  Estimated 10-20 s a clip on the 5080, 30-60 s on the Mac, +120 MB a match at most; a consent changed costs that pass only.
+- A club reel per match (a derby of two club teams included): 30-60 s of our team's best points, framed on our half, with
+  the commentary voice; a player who did not agree is never named, on screen or aloud.
+- An outbox (the AI endpoint): on our own server only (Netlify and the export cannot check a token), behind time-limited
+  tokens. Its own section in the Site tab, "Réseaux sociaux": on/off (off refuses every token), the tokens (a name, 7, 30 or
+  90 days, the link shown once, expiry, last use, revoke), the accounts connected, the clips held and why, how many players
+  agreed.
+- Posting: Facebook Page and Instagram Reels fully automatic through a Meta app the owner owns (no review for accounts they
+  manage; Instagram needs a professional account); TikTok only to the club's drafts (posting public needs TikTok's audit).
+  A button per clip and per platform, and an optional "Publier automatiquement" per platform. Only in the local app.
+
+## Checks before a clip goes out
+
+1. `benchmarks/faces/`: heads labelled by hand (near, far, from behind, bench, public) on frames of several matches; the
+   automatic mode stays off until it misses no head.
+2. Per clip: every person detected on every frame has their head blurred unless a consented player; a second face detector
+   run on the finished clip finds no face outside them; its caption, `clip.json` and voice name only consented players.
+3. Only matches whose review is applied (the caption's facts must be right).
+
+## Steps
+
+1. Consent: the switch, its dates and the handles in "Équipes" (`roster.py`, `PlayerDialog.tsx`).
+2. `faces.py` (the heads of a film's frames, who is blurred) and `benchmarks/faces/`.
+3. Shared copies of the films and highlights: `film.py`'s map, the blur pass, the checks, the clips held in the app.
+4. The outbox: per clip `clip.mp4`, `clip.json` (the facts in words, consented names and handles, the caption rules), key
+   frames; `feed.json` (newest first, the withdrawn ones listed). Read through nginx's `secure_link` (signature and expiry
+   checked by the server, the app off too) and a list of the allowed tokens the app writes (revoked at once), served
+   `private, no-store`.
+5. The Site tab's "Réseaux sociaux" section.
+6. Posting: accounts connected (OAuth, as Netlify's), the buttons, the automatic switch.
+7. The club reel.
+
+Open: who writes the captions, the app through the Claude API (proposed; the endpoint then optional) or the owner's
+external AI through the endpoint. For other clubs, later: their own Meta app, or ours through Meta's review once.
+
+## Log
+
+- 16 Dec: plan agreed. Step 1 done: the switch, its dated changes (`roster.py` `social`, `agreed`) and the handles
+  (`handles`, without the @) in a player's dialog; they never go online (`matches.write_teams` copies the card only).
