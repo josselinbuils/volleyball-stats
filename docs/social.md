@@ -17,9 +17,12 @@ it stands.
   person's detection. A blurred face lowers how identifiable someone is, it does not remove it (number, club, date): the
   consent stays the clean answer, the blur covers the people who cannot be asked.
 - No one checks a clip: it goes out only when every check passes (below), else the app holds it and says why.
-- Shared copies are made from the films already made, not from the 4K video: `film.py` keeps a map of each film frame (the
-  video frame shown, its crop and zoom, the opaque overlays); one pass over the 720x1280 film blurs, checks and encodes.
-  Estimated 10-20 s a clip on the 5080, 30-60 s on the Mac, +120 MB a match at most; a consent changed costs that pass only.
+- Shared copies are made from the films already made: `film.py` keeps a map of each film frame (the video frame shown, its
+  crop and zoom, the opaque overlays); one pass over the 720x1280 film blurs, checks and encodes. The heads are found on
+  the 4K frame around the film frame's view, not on the film frame (benchmarks/faces: 24% of the heads missed on the film
+  frame, 5.5% so), so the pass reads the video at the frames the map names: about 0.1 s a film frame on the 5080, 1.5 min
+  for a 20 s clip at 50 fps, less if heads found every other frame hold (to measure); the Mac unmeasured. +120 MB a
+  match at most; a consent changed costs the blur and the encoding only, the heads kept.
 - A club reel per match (a derby of two club teams included): 30-60 s of our team's best points, framed on our half, with
   the commentary voice; a player who did not agree is never named, on screen or aloud.
 - An outbox (the AI endpoint): on our own server only (Netlify and the export cannot check a token), behind time-limited
@@ -58,3 +61,8 @@ external AI through the endpoint. For other clubs, later: their own Meta app, or
 
 - 16 Dec: plan agreed. Step 1 done: the switch, its dated changes (`roster.py` `social`, `agreed`) and the handles
   (`handles`, without the @) in a player's dialog; they never go online (`matches.write_teams` copies the card only).
+- 16 Dec: step 2. `faces.py` and [benchmarks/faces](../benchmarks/faces/README.md) (596 heads labelled on 21 frames of
+  7 matches, cut into 189 views as the films frame them). Found on the film frame: 23.6% of the heads from 12 px missed;
+  on the 4K frame around the view at 1.5x the film's scale: 5.5% (16 of 934 player heads), 91 ms a view, blur where no
+  head is 0.36% of the picture. What is left is mostly heads from behind or from above and heads 70-80% covered. YuNet
+  (MIT) joins the models Diagnostics fetches.
