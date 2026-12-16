@@ -836,11 +836,11 @@ class TestPublish:
         built = []
         monkeypatch.setattr(web, "build", lambda *args, **kwargs: built.append(args[4:]) or {})
 
-        publish(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json", "aspom", {"footage": "blur-opponents", "club": 1, "pictures": True})
+        publish(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json", "aspom", {"footage": "full", "club": 1, "pictures": True})
         publish(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json", "aspom", {"footage": None, "pictures": False})
 
         # copy, theme, footage, club, pictured teams
-        assert built == [(False, "aspom", "blur-opponents", 1, {1}), (False, "aspom", "blur-opponents", 1, set())]
+        assert built == [(False, "aspom", "full", 1, {1}), (False, "aspom", "full", 1, set())]
 
     def test_a_page_to_host_shows_only_what_it_is_given_and_saves_nothing(self, tmp_path, monkeypatch):
         built = []
@@ -854,7 +854,7 @@ class TestPublish:
 
     def test_plays_a_lighter_copy_of_the_full_footage_only(self, tmp_path, monkeypatch):
         with pytest.raises(ValueError):
-            web.build(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json", tmp_path / "site", footage="blur-all", light=tmp_path / "v_1080p.mp4")
+            web.build(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json", tmp_path / "site", footage="none", light=tmp_path / "v_1080p.mp4")
         built = []
         monkeypatch.setattr(web, "build", lambda *args, **kwargs: built.append(kwargs) or {})
 
@@ -869,8 +869,6 @@ class TestPublish:
         publish(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json", "aspom", {"club": "both", "pictures": True}, tmp_path / "hosted")
 
         assert built == [{1, 2}]
-        with pytest.raises(ValueError):
-            publish(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json", "aspom", {"club": "both", "footage": "blur-opponents"}, tmp_path / "hosted")
 
     def test_only_the_review_keeps_its_screens(self, tmp_path, monkeypatch):
         built = []
@@ -905,7 +903,7 @@ class TestPublish:
         (tmp_path / "matches" / "other" / likeness.CHOICES).write_text("{}", encoding="utf-8")
         assert not kept()
 
-    def test_refuses_pictures_or_a_blurred_opponent_without_a_club(self, tmp_path):
+    def test_refuses_pictures_without_a_club(self, tmp_path):
         with pytest.raises(ValueError):
             publish(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json", "aspom", {"pictures": True})
 

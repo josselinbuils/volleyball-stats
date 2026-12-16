@@ -7,11 +7,9 @@ a script rather than fetched JSON so it opens from the disk by double-clicking i
 players' positions from a file per 5 minutes (positions/N.js), which it loads as the replay reaches them. Every
 path is relative: the site directory serves as plain static files. The page holds no footage by
 default (`--footage none`): its moments replay on the top view of the court. `--footage full` adds
-the video, `blur-opponents` the video with the team other than the `--club` one blurred (blur.py),
-`blur-all` the video with both teams blurred. The cards show a silhouette, the `--club` team's
+the video. The cards show a silhouette, the `--club` team's
 players (both teams' with `--club both`) their picture with `--pictures`. MATCH/page.json remembers these choices: a later build
-without them keeps them, a flag changes only its own (`--no-pictures` takes the pictures off); the
-blurred copy is kept beside the outputs and made again only when the player tracks change. The video is symlinked unless --copy-video, for hosting; a
+without them keeps them, a flag changes only its own (`--no-pictures` takes the pictures off). The video is symlinked unless --copy-video, for hosting; a
 poster frame stands in for it until it plays. Teams (names, colours,
 sets, the match's date and title, the sets' final scores) come from teams.json, written by match.py
 --players, with each player's identity for the whole match (identities.csv) and the score
@@ -67,8 +65,8 @@ SERVE_M, SIDE_M = 3.0, 1.0
 BALL_STEP_S = 0.08
 BALL_CORNER = 0.004
 POSTER_WIDTH = 800
-# What the page shows of the video: nothing, all of it, or the video with some players blurred.
-FOOTAGE = ("none", "full", "blur-opponents", "blur-all")
+# What the page shows of the video: nothing or all of it.
+FOOTAGE = ("none", "full")
 # Video files a previous build may have left in the site folder, by lowercase extension.
 VIDEOS = (".mp4", ".mov", ".m4v")
 # The club logo shows at most 64 px tall: kept at twice that for sharp high-density screens, never enlarged.
@@ -1525,20 +1523,6 @@ def versioned(path: Path, folder: str = "") -> str:
     return f"{folder}/{path.name}?v={v}" if folder else f"{path.name}?v={v}"
 
 
-def footage_video(match: Path, video: Path, blurred: set[int]) -> Path:
-    """The video to publish: `video` itself, or its copy with the `blurred` teams' players blurred,
-    made again when the player tracks are newer."""
-    if not blurred:
-        return video
-    from volleyball_stats import blur
-
-    out = match / f"{video.stem}_blurred_{''.join(map(str, sorted(blurred)))}.mp4"
-    tracks = max((match / name).stat().st_mtime for name in ("players.csv", "tracks.csv"))
-    if not out.exists() or out.stat().st_mtime < tracks:
-        blur.write(match, video, blurred, out)
-    return out
-
-
 def build(
     match: Path,
     video: Path,
@@ -1563,8 +1547,8 @@ def build(
     the page to play with the full footage, `small` a 720p one played in a small player, and `link`, on a page without footage, where the same
     page with it is (behind a password); `feedback` where viewers report what is wrong in a moment
     (none: they are not asked); `review` keeps the review's screens (review-app.js) beside it; `made` the match's data
-    (`computed`) when another page took it already; returns data.js's match. The share done told as it goes (`share`). ValueError for `light` or `small` with a footage to blur (blurring
-    works on the tracked video)."""
+    (`computed`) when another page took it already; returns data.js's match. The share done told as it goes (`share`). ValueError for `light` or `small`
+    without the video."""
     if (light or small) and footage != "full":
         raise ValueError("--light-video and --small-video go with --footage full")
     # Its parts' shares of the time, measured on the second match (15 Nov): players.csv read for the samples, the rest of
@@ -1578,14 +1562,13 @@ def build(
     part("data")(1.0)
     from volleyball_stats.pictures import PHOTO_SHOWN, kept_photos, photos
 
-    blurred = {3 - (club or 1)} if footage == "blur-opponents" else {"none": None, "full": set(), "blur-all": {1, 2}}[footage]
+    shown = footage == "full"
     if pictures:
         shutil.rmtree(site / "players", ignore_errors=True)
         photos(match, video, data["people"], site / "players", pictured, match / PHOTO_SHOWN if review else None)
     else:
         kept_photos(data["people"], site, match, ("photo",), match / PHOTO_SHOWN if review else None)
-    # The looks the review made and corrected; only beside the video (the hosted one behind its password),
-    # never for a blurred team.
+    # The looks the review made and corrected; only beside the video (the hosted one behind its password).
     if not review:
         for person in data["people"].values():
             person.pop("look", None)
@@ -1593,25 +1576,25 @@ def build(
     elif not pictures:
         # The looks from the card pictures kept: no new picture needed (a few seconds, each parsed once).
         likeness.dress(match, data["people"], {key: site / p["photo"].split("?")[0] for key, p in data["people"].items() if p.get("photo") and (site / p["photo"].split("?")[0]).exists()})
-    hide_looks(data["people"], blurred)
+    hide_looks(data["people"], shown)
     part("photos")(1.0)
     # The logo's folder, and the one older builds named brand/.
     for folder in ("club", "brand"):
         shutil.rmtree(site / folder, ignore_errors=True)
     data["club"] = club_page(theme, site)
-    data["videoPage"] = link if blurred is None else None
+    data["videoPage"] = None if shown else link
     data["feedback"] = feedback
     ball = None
-    if blurred is not None and (match / "ball.csv").exists():
+    if shown and (match / "ball.csv").exists():
         from volleyball_stats.ball_path import frame_times
 
         ball = ball_track(match, decode.size(video), data["fps"], frame_times(video))
     part("ball")(1.0)
-    if blurred is not None and (match / "players.csv").exists():
+    if shown and (match / "players.csv").exists():
         samples = np.array(ball["samples"] if ball else [], dtype=float).reshape(-1, 3)
         data["views"] = framing.views(framing.read_boxes(match / "players.csv", decode.size(video), data["fps"]), data["rallies"], [c for c in data["contacts"] if c["type"] not in NO_PLAYER], samples)
     pieces = None
-    if blurred is not None:
+    if shown:
         # The automatic zoom: the copies are cut by the camera recorded with them (`zoomed`), on their own shorter time
         # (`timeline.py`), which the page draws on them with; on the source (the review's page) the page zooms by the
         # camera of the views now.
@@ -1627,8 +1610,7 @@ def build(
     part("views")(1.0)
     # The commentary placed on the time the video plays, none of it over a cut, which fades the sound out.
     voice = voice_index(match, timeline.retimed(data, pieces), tuple(at + side * timeline.CUT_FADE_S for at in timeline.cuts(pieces) for side in (-1, 1))) if pieces else voice_index(match, data)
-    # The films show every player unblurred: only beside the full footage.
-    write_site(data, players, None if blurred is None else light or footage_video(match, video, blurred), site, copy, ball, small, voice, None if blurred else match / "films", pieces)
+    write_site(data, players, (light or video) if shown else None, site, copy, ball, small, voice, match / "films", pieces)
     part("write")(1.0)
     if not review:
         (site / "review-app.js").unlink(missing_ok=True)
@@ -1724,11 +1706,11 @@ def shown(match: Path, log: list[dict]) -> set[str]:
     return (set(built) | {e["id"] for e in log if e.get("applied", True)}) & ids
 
 
-def hide_looks(people: dict[int, dict], blurred: set[int] | None) -> None:
-    """`people` without their looks (hair, skin: taken from the video) on a page without the video (`blurred` None: the
-    open hosted one) and for a blurred team: the video goes online behind its password only."""
-    for person in people.values():
-        if blurred is None or person["team"] in blurred:
+def hide_looks(people: dict[int, dict], shown: bool) -> None:
+    """`people` without their looks (hair, skin: taken from the video) on a page without the video (the open hosted one):
+    the video goes online behind its password only."""
+    if not shown:
+        for person in people.values():
             person.pop("look", None)
 
 
@@ -1753,10 +1735,11 @@ def publish(match: Path, video: Path, court: Path, theme: str, given: dict, site
     saved = json.loads(path.read_text(encoding="utf-8")) if path.exists() and site is None else {}
     settings = {"footage": "none", "club": None, "pictures": False, "copy": False, "light": None, "small": None, "link": None, "feedback": None, **saved}
     settings.update({k: v for k, v in given.items() if v is not None})
-    if settings["club"] is None and (settings["footage"] == "blur-opponents" or settings["pictures"]):
-        raise ValueError("--footage blur-opponents and --pictures need --club 1, 2 or both")
-    if settings["club"] == "both" and settings["footage"] == "blur-opponents":
-        raise ValueError("--club both leaves no opponents to blur")
+    # A page saved with a blur, an option since removed, shows no video.
+    if settings["footage"] not in FOOTAGE:
+        settings["footage"] = "none"
+    if settings["club"] is None and settings["pictures"]:
+        raise ValueError("--pictures needs --club 1, 2 or both")
     if site is None:
         path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
     pictured = ({1, 2} if settings["club"] == "both" else {settings["club"]}) if settings["pictures"] else set()
@@ -1789,7 +1772,7 @@ def main() -> None:
         parser.error(str(error))
     site = args.out or args.match / "site"
     sizes = ", ".join(f"{name} {(site / name).stat().st_size / 1e3:.0f} KB" for name in ("data.js",) if (site / name).exists())
-    shown = {"none": "no video", "full": "video", "blur-opponents": "video, opponents blurred", "blur-all": "video, both teams blurred"}[settings["footage"]]
+    shown = {"none": "no video", "full": "video"}[settings["footage"]]
     print(f"{len(data['contacts'])} contacts, {len(data['rallies'])} rallies, {sizes}, {shown}{', pictures' if settings['pictures'] else ''} -> {site / 'index.html'}")
 
 

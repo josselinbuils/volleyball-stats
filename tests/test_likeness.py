@@ -76,18 +76,15 @@ def test_dress_parses_each_card_once(tmp_path, monkeypatch):
     assert "look" not in people[1] and "look" not in people[2]
 
 
-def test_looks_go_only_beside_the_video_and_never_for_a_blurred_team():
+def test_looks_go_only_beside_the_video():
     from volleyball_stats.web import hide_looks
 
     def people():
         return {0: {"team": 1, "look": {"hair": "blond"}}, 1: {"team": 2, "look": {"skin": 5}}}
 
-    shown = people()
-    hide_looks(shown, set())
-    assert all("look" in p for p in shown.values())
-    for blurred, kept in ((None, []), ({2}, [0]), ({1, 2}, [])):
+    for video, kept in ((True, [0, 1]), (False, [])):
         shown = people()
-        hide_looks(shown, blurred)
+        hide_looks(shown, video)
         assert [k for k, p in shown.items() if "look" in p] == kept
 
 

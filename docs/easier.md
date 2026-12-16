@@ -235,7 +235,7 @@ Every point of the audit fixed but 13 and git (step 8's: the installers bring th
 - `transfer.py`: rsync's options the app uses (`-rtcn`, `--delete` (`--delete-after`), `--update`, `--delay-updates`, `--backup-dir`,
   filters, `--itemize-changes`, its exit codes) in the standard library, its other side the server's python3 through
   ssh, chosen only where rsync is missing; `test_transfer.py` runs rsync and it on the same 12 cases (24 with dry runs).
-- `decode.popen`: the frames' pipes of 1 MB on Windows (decode, blur, films, the ball's path, the play's pass, the video
+- `decode.popen`: the frames' pipes of 1 MB on Windows (decode, films, the ball's path, the play's pass, the video
   copies); Linux's and macOS's unchanged.
 - `onnxruntime-gpu` on Windows too (torch's CUDA, `preload_dlls`); UTF-8 everywhere; `files.replace` retries a file
   another process holds; the server's paths with `/` (`feedback`, the ssh key); `source.json` and ffmpeg's concat list

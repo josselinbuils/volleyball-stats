@@ -236,7 +236,7 @@ which the page then shows instead of the match number.
 ## 4. Build the match page
 
 ```bash
-uv run python -m volleyball_stats.web outputs/matches/VIDEO --video VIDEO --court CALIBRATION_JSON [--club 1|2|both] [--footage none|full|blur-opponents|blur-all] [--pictures] [--copy-video] [--theme NAME] [--out DIR]
+uv run python -m volleyball_stats.web outputs/matches/VIDEO --video VIDEO --court CALIBRATION_JSON [--club 1|2|both] [--footage none|full] [--pictures] [--copy-video] [--theme NAME] [--out DIR]
 ```
 
 `web` builds the page in `outputs/matches/VIDEO/site/`: open `index.html` (French by default). What it shows
@@ -246,12 +246,7 @@ is described in [The match page](match-page.md).
 | --- | --- |
 | `none` (default with `--out`, else the previous build's) | No video: every moment replays on an animated top view of the court |
 | `full` | The video |
-| `blur-opponents` | The video, with the team other than `--club` (your team, 1 or 2; `both`: two teams of your club) pixelated |
-| `blur-all` | The video, with both teams pixelated |
 
-- **Blurring** (`volleyball_stats.blur`) pixelates the tracked players' boxes, carried across
-  tracking gaps. People never tracked, such as the bench or the public, stay visible. The blurred
-  copy is kept beside the outputs.
 - **The hosted copies' options** (`--light-video`, `--small-video`, `--feedback`, `--video-page`) are in
   [hosting.md](hosting.md#the-video-and-its-password).
 - **`--pictures`** puts your team's players' pictures on their cards. Without it, the cards show a
