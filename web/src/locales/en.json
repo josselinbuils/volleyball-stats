@@ -1360,7 +1360,7 @@
     "apart": "In {{teams}}, {{name}} is someone else",
     "apartHint": "Two people of one name: each keeps their name, pictures and team.",
     "social": "Agrees to appear on social media",
-    "socialHint": "Otherwise their face is blurred in the shared videos.",
+    "socialHint": "Otherwise their name stays out of the posts.",
     "since": "Since {{date}}",
     "instagram": "Instagram",
     "tiktok": "TikTok",

@@ -9,7 +9,7 @@ The user's edits add, each with the time of the last one (`edited`):
     apart       not the player of the same name in the club's other teams
     home        their own team among the club's they play in (`home`)
     was         the names it had, for another machine's older roster (`sync.merged`)
-    social      their consent to appear unblurred in the clips shared on social networks: each change [time, on], the last
+    social      their consent to be named in the club's posts on social networks: each change [time, on], the last
                 one standing (the club must be able to show when it was given; docs/social.md)
     handles     their accounts there, {"instagram", "tiktok"} without the @
 and beside the players `teams`, those an older version added by hand: {name: {"edited", "removed"}}.
@@ -258,7 +258,7 @@ def stored(outputs: Path, value) -> str | None:
 
 
 def agreed(player: dict) -> bool:
-    """Whether the player's consent to appear unblurred on social networks stands."""
+    """Whether the player's consent to be named on social networks stands."""
     return bool(player.get("social")) and bool(player["social"][-1][1])
 
 

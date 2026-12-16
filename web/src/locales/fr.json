@@ -1360,7 +1360,7 @@
     "apart": "En {{teams}}, {{name}} est quelqu'un d'autre",
     "apartHint": "Deux personnes du même nom : chacune garde son nom, ses photos et son équipe.",
     "social": "D'accord pour les réseaux sociaux",
-    "socialHint": "Sinon, son visage est flouté dans les vidéos partagées.",
+    "socialHint": "Sinon, son nom n'apparaît pas dans les publications.",
     "since": "Depuis le {{date}}",
     "instagram": "Instagram",
     "tiktok": "TikTok",

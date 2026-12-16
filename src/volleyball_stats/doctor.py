@@ -155,9 +155,9 @@ def disk(data: Path) -> dict:
 
 
 def model_files() -> list[Path]:
-    from volleyball_stats import actions, ball, faces, film, identity, pictures, players
+    from volleyball_stats import actions, ball, film, identity, pictures, players
 
-    return [ball.WEIGHTS_PATH, players.MODEL, actions.POSE_MODEL, identity.REID, film.SEG_S, film.SEG_M, pictures.UPSCALER, faces.FACES]
+    return [ball.WEIGHTS_PATH, players.MODEL, actions.POSE_MODEL, identity.REID, film.SEG_S, film.SEG_M, pictures.UPSCALER]
 
 
 def models() -> dict:
@@ -220,7 +220,7 @@ def fetch_models() -> None:
     """ffmpeg where the app installs it and it is missing or another version (`tools.wanted`), then each model missing, downloaded where the
     pipeline looks for it. The share told as it goes is the items done of those missing, ffmpeg's by its bytes (the
     libraries downloading the models show none)."""
-    from volleyball_stats import ball, faces, identity, jobs, pictures, tools as fetched
+    from volleyball_stats import ball, identity, jobs, pictures, tools as fetched
 
     missing = [p for p in model_files() if not p.exists()]
     ffmpeg = fetched.wanted()
@@ -235,8 +235,6 @@ def fetch_models() -> None:
             ball.load_model("cpu")
         elif path == identity.REID:
             identity.load_reid("cpu")
-        elif path == faces.FACES:
-            faces.face_detector()
         elif path == pictures.UPSCALER:
             if pictures.upscaler() is None:
                 raise SystemExit(f"Could not download {path.name}")

@@ -23,7 +23,7 @@ import { cn } from '@/lib/utils';
 const PICTURE_PX = 480;
 
 /** A player of `team`, null for one to add: their picture, name, jersey number, the `others` of the club's teams they
- * also play in and which of these is their own, their consent to appear unblurred on social networks and their accounts
+ * also play in and which of these is their own, their consent to be named on social networks and their accounts
  * there. A name, picture or consent changes in all of them, and the name in every match. */
 export function PlayerDialog({ team, others, player, onClose, onEdited }: { team: string; others: string[]; player: SquadPlayer | null; onClose: () => void; onEdited: (edited: Edited) => void }) {
   const { t } = useTranslation();
