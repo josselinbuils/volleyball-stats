@@ -394,6 +394,33 @@ class TestApp:
         assert app.handle("POST", "/app/server/password", "", {"password": "other-one"}, list)[2] == 409
         assert set_ == ["new-password"]
 
+    def test_the_social_endpoint_s_tokens_and_switch(self, place, monkeypatch):
+        from volleyball_stats import social
+
+        done = []
+        monkeypatch.setattr(social, "view", lambda outputs: {"on": True})
+        monkeypatch.setattr(social, "switch", lambda outputs, on: done.append(on))
+        monkeypatch.setattr(social, "create", lambda outputs, name, days: f"https://x.org/social/{name}/{days}")
+        monkeypatch.setattr(social, "revoke", lambda outputs, token: done.append(token))
+        assert json.loads(app.handle("POST", "/app/social/token", "", {"name": "IA", "days": 7}, list)[0]) == {"link": "https://x.org/social/IA/7", "on": True}
+        assert app.handle("POST", "/app/social/on", "", {"on": "yes"}, list)[2] == 400
+        assert app.handle("POST", "/app/social/revoke", "", {"id": "a"}, list)[2] == 200
+        assert app.handle("POST", "/app/social/on", "", {"on": False}, list)[2] == 200
+        monkeypatch.setattr(app.jobs, "is_running", lambda outputs, job: job == app.HOSTING)
+        assert app.handle("POST", "/app/social/on", "", {"on": True}, list)[2] == 409
+        assert done == ["a", False]
+
+    def test_a_consent_changed_puts_the_social_posts_online_again(self, place, monkeypatch):
+        from volleyball_stats import social
+
+        pushed = []
+        monkeypatch.setattr(social, "refresh", lambda outputs: pushed.append(outputs))
+        monkeypatch.setattr(app.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
+        app.handle("POST", "/app/teams/player", "", {"team": "ASPOM 1", "name": None, "to": {"name": "Maeva"}}, list)
+        assert pushed == []
+        app.handle("POST", "/app/teams/player", "", {"team": "ASPOM 1", "name": "Maeva", "to": {"name": "Maeva", "social": True, "handles": {"instagram": "m"}}}, list)
+        assert pushed == [place / "outputs"]
+
     def test_the_update_starts_unless_answers_are_being_applied(self, monkeypatch):
         started = []
         monkeypatch.setattr(app.jobs, "start", lambda outputs, job_id, kind, steps: started.append(steps[0][1]))

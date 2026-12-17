@@ -1319,6 +1319,28 @@
     "deploys_other": "{{count}} publications in 30 days: the free plan allows about {{free}} a month, then pauses the site.",
     "signedOut": "Netlify refused access: sign out, then sign in again."
   },
+  "social": {
+    "title": "Social networks",
+    "intro": "A private address where your AI finds, for each reviewed match, a picture and its highlights to write and post. Only players who agreed are named.",
+    "on": "On",
+    "agreed_zero": "No player agreed to be named",
+    "agreed_one": "{{count}} player agreed to be named",
+    "agreed_other": "{{count}} players agreed to be named",
+    "pushFailed": "The posts could not be put online.",
+    "until": "until {{day}}",
+    "expired": "Expired",
+    "used": "used {{at}}",
+    "unused": "never used",
+    "revoke": "Revoke",
+    "revokeTitle": "Revoke “{{name}}”?",
+    "revokeText": "Its link will stop working.",
+    "made": "Link for “{{name}}”, shown only once:",
+    "name": "For whom",
+    "length": "Length",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "create": "Create a link"
+  },
   "passwords": {
     "title": "Video password",
     "loading": "Loading the password…",

@@ -1319,6 +1319,28 @@
     "deploys_other": "{{count}} publications en 30 jours : la formule gratuite en permet environ {{free}} par mois, puis met le site en pause.",
     "signedOut": "Netlify a refusé l'accès : déconnectez-vous puis reconnectez-vous."
   },
+  "social": {
+    "title": "Réseaux sociaux",
+    "intro": "Une adresse privée où votre IA trouve, pour chaque match relu, une image et ses faits marquants pour écrire et publier ses posts. Seuls les joueurs d'accord y sont nommés.",
+    "on": "Activé",
+    "agreed_zero": "Aucun joueur d'accord pour être nommé",
+    "agreed_one": "{{count}} joueur d'accord pour être nommé",
+    "agreed_other": "{{count}} joueurs d'accord pour être nommés",
+    "pushFailed": "Les posts n'ont pas pu être mis en ligne.",
+    "until": "jusqu'au {{day}}",
+    "expired": "Expiré",
+    "used": "utilisé le {{at}}",
+    "unused": "jamais utilisé",
+    "revoke": "Révoquer",
+    "revokeTitle": "Révoquer « {{name}} » ?",
+    "revokeText": "Son lien ne marchera plus.",
+    "made": "Lien pour « {{name}} », affiché une seule fois :",
+    "name": "Pour qui",
+    "length": "Durée",
+    "days_one": "{{count}} jour",
+    "days_other": "{{count}} jours",
+    "create": "Créer un lien"
+  },
   "passwords": {
     "title": "Mot de passe des vidéos",
     "loading": "Chargement du mot de passe…",

@@ -69,8 +69,9 @@ refused without its key then opened with it (`matches.protected`, `key_command`,
 
    ```bash
    sudo apt install nginx rsync
-   sudo mkdir -p /srv/volleyball/site /srv/volleyball/feedback
+   sudo mkdir -p /srv/volleyball/site /srv/volleyball/feedback /srv/volleyball/social
    sudo touch /srv/volleyball/video_key.conf          # the videos' password's key, written by the app
+   sudo touch /srv/volleyball/social_tokens.conf      # the social networks' tokens, written by the app
    sudo chown www-data /srv/volleyball/feedback       # the viewers' reports, written by nginx
    sudo cp nginx.conf /etc/nginx/conf.d/volleyball.conf   # this repository's docs/nginx.conf, its names changed
    sudo nginx -t && sudo systemctl reload nginx
@@ -93,7 +94,8 @@ the limits see the proxy's address, every visitor sharing one: give nginx the vi
 addresses>;` and `real_ip_header X-Forwarded-For;` (Cloudflare: `CF-Connecting-IP`) in the `server` block.
 
 The app never rewrites `nginx.conf`: a server set up from an older copy takes its new lines by hand (6 Dec: the limits for
-all visitors together, `feedback_all` and `video_all`, against a sender with many addresses, and `X-Content-Type-Options`).
+all visitors together, `feedback_all` and `video_all`, against a sender with many addresses, and `X-Content-Type-Options`;
+17 Dec: the social networks' endpoint, its maps and `location ~ ^/social/`, with `social/` and `social_tokens.conf`).
 
 ## The Site tab
 
@@ -427,7 +429,28 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
   colours, score and date: never footage or a player.
 - The service's nginx answers 403 to the user agents of its `$blocked_bot` list (search engines, AI scrapers, SEO tools;
   link previews stay) and sends `X-Robots-Tag: noindex` on all; the pages carry the same meta tag. A bot lying about its
-  name gets through; the domain's `robots.txt` has no rule, Cloudflare's bot settings are the owner's.
+  name gets through; the domain's `robots.txt` has no rule, Cloudflare's bot settings are the owner's. `/volleyball/social/`
+  is left out of that block (`$blocked_bot` maps the URI and `$blocked_bot_agent`): an AI reads it with a token.
+
+## Social networks
+
+The Site tab's "Réseaux sociaux" (`SocialCard.tsx`, `social.py`, docs/social.md), shown once a server with a public address
+is saved: an endpoint where the owner's AI reads, for each match online whose review is applied, a picture (`post.jpg`,
+`poster.py`) and its facts (`post.json`), and their list (`feed.json`). The AI writes the captions and posts; the app does
+neither.
+
+- On, the app puts the posts in `social/` beside the site's folder (rsync `--delete`, `social.upload`): at each upload, and
+  when a player's consent or handles change in Équipes (`roster.consented`). Off, every token is refused at once and kept
+  for a turn back on. A failed push shows in the card with "Réessayer".
+- A link per reader: a name, 7, 30 or 90 days. The link (`<site>/social/<id>/<expires>/<signature>/feed.json`) is shown
+  once: its key is only in `social_tokens.conf` on the server, the tokens' one record, so both machines see the same
+  ones. nginx checks the signature (`secure_link`, the md5 of the expiry, the id and the key) and the expiry: 404 for an
+  unknown or wrong one (10 a minute per visitor), 410 once expired. The JSON files' links name the token asked with
+  (`sub_filter`). Each use is logged in `feedback/social.log` (the card's "utilisé le"); the tokens stay out of the access
+  log, and `Cache-Control: private, no-store` keeps Cloudflare from keeping anything.
+- The players named are ours, named in the review (not by a number) and agreed in Équipes, with their handles; the
+  opponents never.
+
 
 ## Backup
 

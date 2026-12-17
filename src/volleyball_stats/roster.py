@@ -262,6 +262,11 @@ def agreed(player: dict) -> bool:
     return bool(player.get("social")) and bool(player["social"][-1][1])
 
 
+def consented(outputs: Path) -> list:
+    """Who may be named on social networks, with their handles: what the endpoint's posts give of the players."""
+    return sorted((p.get("team") or "", p["name"], sorted((p.get("handles") or {}).items())) for p in read(outputs / "roster.json")["players"] if agreed(p))
+
+
 def handles_of(value: dict) -> dict[str, str]:
     """The handles the app sent, without their @ nor spaces, the empty ones left out; ValueError for one no network takes."""
     out = {}

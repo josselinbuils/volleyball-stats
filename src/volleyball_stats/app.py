@@ -1223,6 +1223,10 @@ def handle(
                 return reply(export_state(listed()))
             if route == "netlify":
                 return reply(netlify_state())
+            if route == "social":
+                from volleyball_stats import social
+
+                return reply(social.view(OUTPUTS))
             if route == "netlify/qr":
                 url = netlify.account(OUTPUTS).get("url")
                 if not url:
@@ -1337,11 +1341,17 @@ def handle(
             return reply({"club": club_settings.read()})
         if route in ("teams/player", "teams/player/remove"):
             team, renamed = str(body["team"]), []
+            before = roster.consented(OUTPUTS)
             with naming():
                 if route == "teams/player":
                     renamed = roster.save_player(OUTPUTS, team, body.get("name"), body["to"], body.get("merge") is True)
                 else:
                     roster.remove_player(OUTPUTS, team, str(body["name"]))
+            if roster.consented(OUTPUTS) != before:
+                # The names the social networks' posts give changed: theirs put online again, when the endpoint is on.
+                from volleyball_stats import social
+
+                threading.Thread(target=social.refresh, args=(OUTPUTS,), daemon=True).start()
             # `here`: the match open shows a name changed.
             return reply({**roster.state(OUTPUTS), "roster": offered(), "here": open_match in renamed})
         if route == "server":
@@ -1396,6 +1406,22 @@ def handle(
                 return reply({"error": "running"}, 409)
             matches.set_password(OUTPUTS, body.get("password"))
             return reply(server_state())
+        if route in ("social/on", "social/token", "social/revoke"):
+            from volleyball_stats import social
+
+            if route == "social/on":
+                if not isinstance(body.get("on"), bool):
+                    raise ValueError("on")
+                # The posts are built from the site's folder, which an upload rewrites.
+                if body["on"] and jobs.is_running(OUTPUTS, HOSTING):
+                    raise jobs.Running(HOSTING)
+                social.switch(OUTPUTS, body["on"])
+            elif route == "social/token":
+                # Shown once: only the server keeps the token's key.
+                return reply({"link": social.create(OUTPUTS, body.get("name"), body.get("days")), **social.view(OUTPUTS)})
+            else:
+                social.revoke(OUTPUTS, body.get("id"))
+            return reply(social.view(OUTPUTS))
         if route == "netlify/connect":
             return reply({"url": netlify.connect(OUTPUTS)})
         if route == "netlify/disconnect":

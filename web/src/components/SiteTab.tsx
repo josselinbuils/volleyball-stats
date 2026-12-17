@@ -10,6 +10,7 @@ import { JobLine, type Told } from '@/components/JobLine';
 import { ExportSite } from '@/components/ExportSite';
 import { NetlifyCard } from '@/components/NetlifyCard';
 import { LateCauses } from '@/components/LateCauses';
+import { SocialCard } from '@/components/SocialCard';
 import { VideoPassword } from '@/components/VideoPassword';
 import { HostChoice, type HostBody } from '@/components/Review/HostChoice';
 import { call } from '@/lib/app';
@@ -677,6 +678,7 @@ export function SiteTab() {
           <h2 className="text-lg font-semibold">{t('export.title')}</h2>
           <ExportSite />
         </Card>
+        {saved?.url && <SocialCard />}
         {saved && state.netlify && <NetlifyCard />}
       </div>
       {choosing && (
