@@ -727,3 +727,23 @@ saw, from the weights in place and the ones they replaced. Run there on the two 
 - Its cost: the match's clips read once more by the weights in place, twice with the ones aside (`PARTS`' `current`
   and `previous`, the gesture's `known`): to time against the training itself.
 - The matches trained on before 12 Dec were all seen by the weights in place: none is told again.
+
+## Fewer touch questions, a better player for an added touch (17 Dec)
+
+The 10 Dec review (4 h 37): its 156 "close" touch questions kept the proposal 142 times (18 min), and 34 of its 84
+touches added had their guessed player changed.
+
+- **Touch questions from the learned order's doubt**: the boxes' gap (`attribution.DOUBT`) is measured before the
+  learned order reorders the candidates. A run with the order now writes its share for each pick (actions.csv's `sure`)
+  and the review asks those under 0.7 ("Joueur incertain"). Held out by match on the 7 reviewed matches (6,714 touches,
+  633 picked wrong): 426 asked, 171 wrong (40%), against 994 and 124 (12%) for the gap
+  (`benchmarks/attribution/doubts.py`). Matches run before keep the gap until run again.
+- **An added touch's player** (`benchmarks/attribution/added.py`, 1,027 added touches but serves): right first 639 ->
+  680. Of the 101 whose player was in no list, 81 had their track lost at the touch and seen within 2 s: such players
+  now count, by their box nearest in time up to 1 s (`review_questions.LOST_S`; 15 frames +6, 25 frames +8, 50 frames
+  +13, a penalty on their distance only loses). The players of the touches either side come last (no one plays twice in
+  a row, a block aside: the truth was never the next touch's player, 0 of 304, and 2 of 539 the previous one's): +23.
+- Not kept for an added touch: the learned order without the wrists (+5 over the distance, not worth a model in the
+  server); with the wrists, poses made at the added frames, +25 more (688 against 663 on the same touches) but a pose model
+  in the review server for each touch added; the ball between the two seen either side when none is within 12 frames
+  (68 of the 107 with no ball: 26 right, 27 wrong, a field filled wrong more often than right).

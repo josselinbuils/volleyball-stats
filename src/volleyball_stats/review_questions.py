@@ -26,6 +26,9 @@ BOX_STEP, PIECE_CROPS, IDENTITY_CROPS, CANDIDATES = 2, 3, 8, 12
 ALONE = 0.05
 # A touch added in the review is looked for near the ball seen up to BALL_NEAR frames from it (`Questions.nearest`).
 BALL_NEAR = 12
+# A player whose track is lost at it, seen up to LOST_S before or after, is as near as their nearest box: the blocker at the
+# net, the attacker in the air (reviewed matches: 81 of the 104 added touches whose player was on no track there).
+LOST_S = 1.0
 CROP_PX, CROP_MARGIN = 448, 0.15
 # Named players on court during more than TOGETHER of a card's time are not suggested for it: on
 # the first ASPOM match, the right name overlapped 0-7%, the others 18-99%.
@@ -150,8 +153,8 @@ class Questions:
 
     def nearest(self, frame: int, kind: str) -> list[str]:
         """The named players ("TEAM:IDENTITY") nearest the ball at `frame` (seen within BALL_NEAR frames), nearest
-        first, as the pipeline picks a touch's player (`attribution.ranked`) on either side of the net: who likely made
-        a touch added there (first ASPOM match: the right one first 107 of 147, against 32 by touches in the set)."""
+        first, as the pipeline picks a touch's player (`attribution.ranked`) on either side of the net, with those whose
+        track is lost there (LOST_S): who likely made a touch added there (`benchmarks/attribution/added.py`)."""
         if self.ball is None:
             b = tables.ball(self.match / "ball.csv")
             seen = b["visible"] & ~np.isnan(b["x"])
@@ -161,13 +164,22 @@ class Questions:
         if not len(near):
             return []
         x, y = places[near[np.argmin(np.abs(frames[near] - frame))]]
-        gap = round(attribution.GAP_S * self.fps)
-        rows = range(np.searchsorted(self.frame_of, frame - gap), np.searchsorted(self.frame_of, frame + gap, side="right"))
+        gap, lost = round(attribution.GAP_S * self.fps), round(LOST_S * self.fps)
+        rows = range(np.searchsorted(self.frame_of, frame - lost), np.searchsorted(self.frame_of, frame + lost, side="right"))
         boxes = [Row(int(self.frame_of[r]), int(self.track_of[r]), tuple(map(float, self.box_of[r])), 1.0, (0.0, 0.0), tuple(map(float, self.court_of[r])), "left" if self.left_of[r] else "right") for r in rows]
         best: dict[int, float] = {}
         for side in ("left", "right"):
             for d, _, track in attribution.ranked([(frame, float(x), float(y), kind, side)], boxes, self.fps)[0]:
                 best[track] = min(d, best.get(track, d))
+        if kind not in attribution.NO_PLAYER:
+            # The tracks with no box near the touch: their box nearest it in time.
+            seen = {b.track for b in boxes if abs(b.frame - frame) <= gap}
+            nearest: dict[int, Row] = {}
+            for b in boxes:
+                if b.track not in seen and (b.track not in nearest or abs(b.frame - frame) < abs(nearest[b.track].frame - frame)):
+                    nearest[b.track] = b
+            reach = attribution.REACH if kind in attribution.ABOVE_HEAD else 0.0
+            best |= {track: attribution.distance((float(x), float(y)), b.box, reach) for track, b in nearest.items()}
         out = []
         for track in sorted(best, key=best.get):
             found = identity.lookup(self.table, track, frame)

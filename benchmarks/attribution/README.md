@@ -211,6 +211,21 @@ candidate's share of its softmax (`ranker.sure`, actions.csv's `sure`) under `re
 uv run --group bench python benchmarks/attribution/doubts.py   # about 2 min
 ```
 
+## Touches added in the review
+
+The review guesses a touch added in its Match tab's player (`Questions.nearest`, then the editor's `notTwice`).
+`added.py` scores it on every reviewed match's added touches but serves (whose player comes from the rotation): its
+team's first player against the one the review kept, before 17 Dec and as it stands.
+
+| 1,027 added touches | First | Listed lower | Not listed | No ball within 12 frames |
+| --- | --- | --- | --- | --- |
+| Before 17 Dec | 639 | 180 | 101 | 107 |
+| Lost tracks (`LOST_S`), the touches either side last | 680 | 191 | 49 | 107 |
+
+```bash
+uv run python benchmarks/attribution/added.py   # about 10 min
+```
+
 ## The first match's answers
 
 `answers.py --rerank` runs `attribution.ranked` as it stands on `actions.csv`'s contacts and

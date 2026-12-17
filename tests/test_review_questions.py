@@ -235,6 +235,23 @@ class TestNearest:
         # No ball seen near the frame: no one.
         assert q.nearest(25, "pass") == []
 
+    def test_a_player_whose_track_is_lost_at_the_touch_is_as_near_as_their_nearest_box(self):
+        q = Questions.__new__(Questions)
+        q.fps = 50.0
+        # Track 1 (team 1's 4) at the touch, 60 px from the ball; track 2 (team 1's 5) lost 20 frames before it, its last
+        # box 10 px from the ball; track 3 (team 1's 6) last seen 2.8 s before.
+        q.frame_of = np.array([-90, 30, 50])
+        q.track_of = np.array([3, 2, 1])
+        q.box_of = np.array([[150, 100, 200, 300], [150, 100, 200, 300], [100, 100, 150, 300]])
+        q.court_of = np.array([[-3.0, 2.0], [-2.0, 2.0], [-3.0, 2.0]])
+        q.left_of = np.array([True, True, True])
+        q.table = [(1, 0, 99, 1, 4), (2, 0, 99, 1, 5), (3, -99, 0, 1, 6)]
+        q.ball = (np.array([50]), np.array([[210.0, 200.0]]))
+
+        assert q.nearest(50, "block") == ["1:5", "1:4"]
+        # The floor is no one's.
+        assert q.nearest(50, "floor") == []
+
 
 def test_likely_gives_each_player_a_chance_less_for_one_on_court_meanwhile():
     q = Questions.__new__(Questions)

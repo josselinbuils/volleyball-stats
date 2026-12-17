@@ -56,6 +56,7 @@ import {
   LEAD_S,
   NEXT_TOUCH_S,
   nextServer,
+  notTwice,
   nextTouch,
   offGiven,
   pieceOf,
@@ -633,9 +634,13 @@ export function ReportEditor({
     return nextServer(serves, team) || undefined;
   };
   // The players nearest the ball where a touch is added; the nearest of its team made it, unless one was picked meanwhile.
-  const guessPlayer = (frame: number, type: string) =>
+  const guessPlayer = (frame: number, type: string) => {
+    const mine = allRows.filter((row) => !row.removed && row.rally === rallyAt(shown, frame / match.fps));
+    const before = mine.findLast((row) => row.frame < frame);
+    const after = mine.find((row) => row.frame > frame);
     void nearestPlayers(frame, type)
-      .then((found) => {
+      .then((nearest) => {
+        const found = notTwice(nearest, type, before, after);
         setNear((all) => ({ ...all, [frame]: found }));
         setAdded((all) =>
           all.map((a) => {
@@ -646,6 +651,7 @@ export function ReportEditor({
       })
       // No guess leaves the field to fill, as without one.
       .catch(() => undefined);
+  };
   // A rally's last touch removed, the touch now last ends it as it ended: a point if its team won it, else a fault
   // (a touch in play said none: the rally's winner given).
   const remove = (row: Row) => {

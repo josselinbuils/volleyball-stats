@@ -18,6 +18,7 @@ import {
   firstStep,
   matchFinished,
   nextServer,
+  notTwice,
   nextTouch,
   offGiven,
   openingTime,
@@ -560,5 +561,19 @@ describe('cutChanges', () => {
     expect(cutChanges(64272, 64156, [64260], 17)).toBe(true);
     expect(cutChanges(64272, undefined, [64092], 17)).toBe(true);
     expect(cutChanges(64272, 64300, [64092], 17)).toBe(true);
+  });
+});
+
+describe('notTwice', () => {
+  const nearest = ['1:4', '1:7', '1:2'];
+
+  it('puts the players of the touches either side last', () => {
+    expect(notTwice(nearest, 'set', { type: 'pass', player: '1:4' }, { player: '1:7' })).toEqual(['1:2', '1:4', '1:7']);
+  });
+
+  it('keeps the blocker, who may play the ball again, and the order with no touch around', () => {
+    expect(notTwice(nearest, 'dig', { type: 'block', player: '1:4' })).toEqual(nearest);
+    expect(notTwice(nearest, 'block', undefined, { player: '1:4' })).toEqual(nearest);
+    expect(notTwice(nearest, 'set')).toEqual(nearest);
   });
 });

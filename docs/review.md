@@ -387,7 +387,10 @@ the card before, with the other matches' reports, 140 px in all).
   82 and 41 of 43), else the nearest named player of its team to the ball (`Questions.nearest`, `GET /nearest`, as the
   pipeline picks a touch's player, the ball seen up to 12 frames from it: on that match the right one first for 117 of
   the 193 touches added, against 32 for the field's first name), never over a player picked meanwhile; the field is
-  empty when the ball is not seen.
+  empty when the ball is not seen. Since 17 Dec a player whose track is lost at the touch, seen up to 1 s from it, counts as
+  near as their nearest box (`LOST_S`: the blocker at the net, the attacker in the air), and the players of the touches
+  either side in its rally come last (`notTwice`, a block aside): on the seven reviewed matches' 1,027 added touches but
+  serves, the right one first 639 -> 680 times, not listed 101 -> 49 (`benchmarks/attribution/added.py`).
 - Rallies are named by their `rallies.csv` start (`key` on the page). A rally starts at its first touch kept, its serve
   (`web.started`, never before the one before ends; the editor's `startOf` as the touches are removed or added): on the
   three matches, 55 of 444 started 0.5-11 s before their serve (touches removed in the review), most others 0.33 s after

@@ -194,6 +194,13 @@ export function nextTouch(before: { type: string; team: Group; result?: string }
   }
 }
 
+/** `nearest`, the players nearest the ball where a touch of `type` is added, those of the touches `before` and `after` it
+ * in its rally last: no one plays the ball twice in a row, a block aside (`benchmarks/attribution/added.py`). */
+export function notTwice(nearest: string[], type: string, before?: { type: string; player?: string }, after?: { player?: string }): string[] {
+  const again = new Set([before?.type === 'block' ? undefined : before?.player, type === 'block' ? undefined : after?.player]);
+  return [...nearest.filter((player) => !again.has(player)), ...nearest.filter((player) => again.has(player))];
+}
+
 /** `frame`, else the next one no touch holds: the answers name a touch by its frame. */
 export function freeFrame(taken: number[], frame: number): number {
   const held = new Set(taken);
