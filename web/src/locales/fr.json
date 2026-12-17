@@ -1333,7 +1333,7 @@
     "revokeText": "Son lien ne marchera plus.",
     "made": "Lien pour « {{name}} », affiché une seule fois :",
     "whenOn": "Il marchera une fois « Activé » coché.",
-    "name": "Pour qui",
+    "name": "Nom du lien (ex. : Mon IA)",
     "length": "Durée",
     "days_one": "{{count}} jour",
     "days_other": "{{count}} jours",
