@@ -1,8 +1,6 @@
 """A match's picture for the social networks (1080x1350, Instagram's and Facebook's feed): the teams' colours and names,
 the sets won and their points, the date, four numbers of our team, in the films' look. Drawn, never footage nor a
-player's picture: it needs no one's consent (docs/social.md).
-
-ponytail: one design (the films' "broadcast") until the owner picks among the samples (16 Dec); swap `draw` then.
+player's picture: it needs no one's consent (docs/social.md). The films' "broadcast" design, the owner's pick (17 Dec).
 """
 
 from pathlib import Path
@@ -77,13 +75,44 @@ def _slant(g: np.ndarray, middle: float, top: int, wide: int, tall: int, colour,
     g[:] = (g * (1 - a) + np.array(colour, np.float32) * a).astype(np.uint8)
 
 
+# OKLab's matrices (Björn Ottosson): from linear sRGB to LMS, and from its cube root to Lab.
+_LMS = np.array([[0.4122214708, 0.5363325363, 0.0514459929], [0.2119034982, 0.6806995451, 0.1073969566], [0.0883024619, 0.2817188376, 0.6299787005]])
+_LAB = np.array([[0.2104542553, 0.7936177850, -0.0040720468], [1.9779984951, -2.4285922050, 0.4505937099], [0.0259040371, 0.7827717662, -0.8086757660]])
+
+
+def _lab(bgr) -> np.ndarray:
+    rgb = np.array(bgr[::-1], float) / 255
+    linear = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+    return _LAB @ np.cbrt(_LMS @ linear)
+
+
+def _bgr(lab: np.ndarray) -> np.ndarray:
+    """Each row of `lab` back to BGR, 0-255."""
+    linear = np.clip((np.linalg.inv(_LAB) @ lab.T).T ** 3 @ np.linalg.inv(_LMS).T, 0, 1)
+    rgb = np.where(linear <= 0.0031308, linear * 12.92, 1.055 * linear ** (1 / 2.4) - 0.055)
+    return rgb[:, ::-1] * 255
+
+
+def ramp(a, b, steps: int = 256) -> np.ndarray:
+    """The colours from `a` to `b` (BGR) in OKLCH: lightness and chroma straight, the hue the short way round (a grey end
+    takes the other's), so the middle is never darker nor greyer than its ends, as a plain mix of red and green is."""
+    (la, *ab_a), (lb, *ab_b) = _lab(a), _lab(b)
+    ca, cb = np.hypot(*ab_a), np.hypot(*ab_b)
+    ha, hb = np.arctan2(ab_a[1], ab_a[0]), np.arctan2(ab_b[1], ab_b[0])
+    ha, hb = (hb if ca < 0.02 else ha), (ha if cb < 0.02 else hb)
+    t = np.linspace(0, 1, steps)
+    lightness, chroma = la + (lb - la) * t, ca + (cb - ca) * t
+    hue = ha + ((hb - ha + np.pi) % (2 * np.pi) - np.pi) * t
+    return _bgr(np.stack([lightness, chroma * np.cos(hue), chroma * np.sin(hue)], 1)).astype(np.float32)
+
+
 def _background(colours: list) -> np.ndarray:
-    """The teams' colours split on a diagonal, dimmed, lit from the top."""
+    """The teams' colours on either side of a wide diagonal gradient, dimmed, lit from the top."""
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    side = np.clip(((xx - W / 2) * 0.9 + (yy - H / 2) * 0.35) / 80 + 0.5, 0, 1)[..., None]
-    a, b = (np.array(c, np.float32) for c in colours)
+    side = np.clip(((xx - W / 2) * 0.9 + (yy - H / 2) * 0.35) / 420 + 0.5, 0, 1)
+    g = ramp(*colours)[np.round(side * 255).astype(int)]
     glow = np.exp(-(((xx - W / 2) / 700) ** 2 + ((yy - 120) / 650) ** 2))
-    return np.clip((a * (1 - side) + b * side) * 0.3 * (0.55 + 0.9 * glow)[..., None], 0, 255).astype(np.uint8)
+    return np.clip(g * 0.3 * (0.55 + 0.9 * glow)[..., None], 0, 255).astype(np.uint8)
 
 
 def draw(data: dict, logo: Path | None) -> np.ndarray:

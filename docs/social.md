@@ -9,7 +9,7 @@ and where it stands.
 - No video is shared (the owner, 16 Dec): the films blurred, heads or a lens's bokeh around their player, looked too dirty.
   The films stay behind the password.
 - A picture per match, 1080x1350 (4:5, Instagram's and Facebook's feed), in the films' look (their fonts, slanted panels,
-  red and gold): the teams' colours, the club's logo, the date, the sets won and their points, four numbers of our team
+  red and gold; the owner's pick, 17 Dec): the teams' colours meeting in a wide diagonal gradient, the club's logo, the date, the sets won and their points, four numbers of our team
   (attacks or blocks won, the fastest serve, the longest run of points, the longest rally); no address (the owner, 17 Dec).
   Drawn, never footage nor a player's picture: it needs no one's consent.
 - A player is named (on the picture, in the facts the AI reads) only with "D'accord pour les réseaux sociaux" on, in
@@ -27,7 +27,7 @@ and where it stands.
 
 1. Consent: the switch, its dates and the handles in "Équipes" (`roster.py`, `PlayerDialog.tsx`). Done.
 2. The picture: drawn as the match is put online, beside the link's `preview.png`; shown in the app with a download
-   button. Four designs wait on the owner's pick (17 Dec); the endpoint draws the first meanwhile (`poster.draw`).
+   button. The design is chosen (`poster.draw`, 17 Dec); left: drawing it at upload and showing it in the app.
 3. The endpoint: `post.json`, `feed.json`, the tokens (`social.py`, docs/hosting.md#data-for-ais-and-apps). Done.
 4. The Site tab's "Données pour IA et applis" section (named "Réseaux sociaux" until 17 Dec): on/off (off refuses every token), the tokens (a name, 7, 30 or 90 days, the
    link shown once, expiry, last use, revoke), how many players agreed (`SocialCard.tsx`). Done.
@@ -43,6 +43,9 @@ and where it stands.
 - 16 Dec: the owner chose a picture per match, like the link's preview, and kept the endpoint; a first sample drawn.
 - 17 Dec: the picture's "RÉSULTAT"/"DERBY" became "MATCH", its address removed, its sets' panel aligned; four designs
   drawn for the owner to pick (broadcast, split, scoreboard, court).
+- 17 Dec: the owner picked "broadcast". Its two colours met in a plain mix, dark halfway (red and green: a brown at OKLab
+  lightness 0.50 between ends at 0.64); they now meet in OKLCH (`poster.ramp`, the middle as light as the ends) over a band
+  five times wider. A clean cut, stripes along it and a fade to dark were drawn too, and not kept.
 - 17 Dec: steps 3 and 4. The tokens live only in `social_tokens.conf` on the server (both machines see the same ones, a
   key never kept here); the link is shown once. The posts are pushed at each upload while on and when a consent changes;
   a failed push shows in the card. The owner's nginx: the social block and the crawler block's exemption for

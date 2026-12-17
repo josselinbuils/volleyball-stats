@@ -6,6 +6,7 @@ import shutil
 import subprocess
 from pathlib import PurePosixPath
 
+import numpy as np
 import pytest
 
 from volleyball_stats import matches, poster, social
@@ -150,6 +151,16 @@ def test_the_picture_is_drawn_for_the_feed():
 
     assert picture.shape == (poster.H, poster.W, 3)
     assert poster.featured(page()) == 1 and poster.featured(page(teams=("GRADIGNAN 2", "ASPOM 1"))) == 2
+
+
+def test_the_teams_colours_meet_without_a_dark_band():
+    green, red = (0, 168, 20), (0, 0, 255)
+    colours = poster.ramp(green, red)
+
+    assert np.abs(colours[0] - green).max() < 1.5 and np.abs(colours[-1] - red).max() < 1.5
+    # A plain mix is a dark brown halfway (0, 84, 137); this one keeps the ends' lightness, through orange.
+    middle = colours[128]
+    assert middle.sum() > 1.3 * (84 + 137) and middle[2] > middle[1] > middle[0]
 
 
 # The server: the app's commands run by a shell here, nginx a fake.
