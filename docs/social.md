@@ -28,8 +28,8 @@ and where it stands.
 1. Consent: the switch, its dates and the handles in "Équipes" (`roster.py`, `PlayerDialog.tsx`). Done.
 2. The picture: drawn as the match is put online, beside the link's `preview.png`; shown in the app with a download
    button. Four designs wait on the owner's pick (17 Dec); the endpoint draws the first meanwhile (`poster.draw`).
-3. The endpoint: `post.json`, `feed.json`, the tokens (`social.py`, docs/hosting.md#social-networks). Done.
-4. The Site tab's "Réseaux sociaux" section: on/off (off refuses every token), the tokens (a name, 7, 30 or 90 days, the
+3. The endpoint: `post.json`, `feed.json`, the tokens (`social.py`, docs/hosting.md#data-for-ais-and-apps). Done.
+4. The Site tab's "Données pour IA et applis" section (named "Réseaux sociaux" until 17 Dec): on/off (off refuses every token), the tokens (a name, 7, 30 or 90 days, the
    link shown once, expiry, last use, revoke), how many players agreed (`SocialCard.tsx`). Done.
 
 ## Log

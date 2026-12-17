@@ -1320,13 +1320,13 @@
     "signedOut": "Netlify a refusé l'accès : déconnectez-vous puis reconnectez-vous."
   },
   "social": {
-    "title": "Réseaux sociaux",
-    "intro": "Une adresse privée où votre IA trouve, pour chaque match relu, une image et ses faits marquants pour écrire et publier ses posts. Seuls les joueurs d'accord y sont nommés.",
+    "title": "Données pour IA et applis",
+    "intro": "Une adresse privée où une IA ou une appli lit les données de chaque match relu (une image, le score, les chiffres), par exemple pour écrire des posts. Seuls les joueurs d'accord pour les réseaux sociaux y sont nommés.",
     "on": "Activé",
     "agreed_zero": "Aucun joueur d'accord pour être nommé",
     "agreed_one": "{{count}} joueur d'accord pour être nommé",
     "agreed_other": "{{count}} joueurs d'accord pour être nommés",
-    "pushFailed": "Les posts n'ont pas pu être mis en ligne.",
+    "pushFailed": "Les données n'ont pas pu être mises en ligne.",
     "until": "jusqu'au {{day}}",
     "expired": "Expiré",
     "used": "utilisé le {{at}}",

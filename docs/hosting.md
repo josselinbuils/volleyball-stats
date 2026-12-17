@@ -432,9 +432,9 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
   name gets through; the domain's `robots.txt` has no rule, Cloudflare's bot settings are the owner's. `/volleyball/social/`
   is left out of that block (`$blocked_bot` maps the URI and `$blocked_bot_agent`): an AI reads it with a token.
 
-## Social networks
+## Data for AIs and apps
 
-The Site tab's "Réseaux sociaux" (`SocialCard.tsx`, `social.py`, docs/social.md), shown once a server with a public address
+The Site tab's "Données pour IA et applis" (`SocialCard.tsx`, `social.py`, docs/social.md), shown once a server with a public address
 is saved: an endpoint where the owner's AI reads, for each match online whose review is applied, a picture (`post.jpg`,
 `poster.py`) and its facts (`post.json`), and their list (`feed.json`). The AI writes the captions and posts; the app does
 neither.

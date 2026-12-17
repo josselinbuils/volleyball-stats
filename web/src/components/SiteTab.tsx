@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Tip } from '@/components/Tip';
 import { JobLine, type Told } from '@/components/JobLine';
 import { ExportSite } from '@/components/ExportSite';
+import { Masonry } from '@/components/Masonry';
 import { NetlifyCard } from '@/components/NetlifyCard';
 import { LateCauses } from '@/components/LateCauses';
 import { SocialCard } from '@/components/SocialCard';
@@ -397,9 +398,9 @@ export function SiteTab() {
   }
 
   return (
-    <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
-      {/* Two columns of their own, each card its own height; on a phone one list, the backups last. */}
-      <div className="contents lg:grid lg:gap-3">
+    <div>
+      {/* The cards packed in two columns from lg; on a phone one list, the backups last. */}
+      <Masonry className="gap-3">
         {/* Without a server of one's own, the free site first. */}
         {!saved && state.netlify && <NetlifyCard />}
         <Card className="gap-3 px-4 py-3.5">
@@ -435,7 +436,106 @@ export function SiteTab() {
             {note && !note.ok && <ErrorNote {...note.error} />}
           </form>
         </Card>
-        <Card className="gap-3 px-4 py-3.5 max-lg:order-last">
+        <Card className="gap-3 px-4 py-3.5">
+          <h2 className="text-lg font-semibold">{t('server.online')}</h2>
+          {state.matches.length ? (
+            <ul className="grid max-h-80 auto-rows-max divide-y overflow-y-auto overscroll-contain rounded-md border text-sm">
+              {state.code && (
+                <li className="flex min-w-0 items-center gap-3 px-3 py-2">
+                  <Checkbox
+                    aria-label={t('server.code')}
+                    checked={codeDue && (codeAlone || chosen.length > 0)}
+                    disabled={hosting || !codeDue || chosen.length > 0}
+                    onCheckedChange={(checked) => pick(CODE, checked === true)}
+                  />
+                  <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{t('server.code')}</span>
+                  <Tip label={codeDue ? <LateCauses changes={[state.code.change]} /> : undefined}>
+                    <span className={cn('inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap', !codeDue && 'text-muted-foreground')}>
+                      {codeDue ? <span aria-hidden className="size-2 rounded-full bg-primary" /> : <CircleCheck aria-hidden className="size-4" />}
+                      {t(codeDue ? 'server.late' : 'server.upToDate')}
+                    </span>
+                  </Tip>
+                </li>
+              )}
+              {state.matches.map((m) => {
+                const name = nameOf(m);
+                return (
+                  <li key={m.name} className="flex min-w-0 items-center gap-3 px-3 py-2">
+                    <Checkbox aria-label={name} checked={due(m) && !!picked?.has(m.name)} disabled={hosting || !due(m)} onCheckedChange={(checked) => pick(m.name, checked === true)} />
+                    {/* The date goes under the match when the row is narrow. */}
+                    <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3">
+                      {m.url ? (
+                        <a href={m.url} target="_blank" rel="noreferrer" className="min-w-0 font-medium [overflow-wrap:anywhere] hover:underline">
+                          {name}
+                          <ExternalLink aria-hidden className="ml-1.5 inline size-3.5 align-[-2px] text-muted-foreground" />
+                        </a>
+                      ) : (
+                        <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{name}</span>
+                      )}
+                      {m.date && <span className="whitespace-nowrap text-muted-foreground">{f.date(m.date)}</span>}
+                    </span>
+                    <Tip
+                      label={
+                        m.at || m.changes?.length ? (
+                          <div className="grid gap-1">
+                            {m.at && <p className="m-0">{m.day ? t('review.hostedDay', { day: f.date(m.day), at: m.at }) : t('review.hosted', { at: m.at })}</p>}
+                            {m.behind && <LateCauses changes={m.changes} />}
+                          </div>
+                        ) : undefined
+                      }
+                    >
+                      <span className={cn('inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap', !due(m) && 'text-muted-foreground')}>
+                        {due(m) ? <span aria-hidden className="size-2 rounded-full bg-primary" /> : <CircleCheck aria-hidden className="size-4" />}
+                        {t(m.new ? 'server.notOnline' : m.behind ? 'server.late' : 'server.upToDate')}
+                      </span>
+                    </Tip>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground">{t('server.noneOnline')}</p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button busy={hosting} disabled={!saved || !(chosen.length || codeAlone) || serverBusy} onClick={host}>
+              <CloudUpload aria-hidden />
+              {(chosen.length || codeAlone) && allPicked ? t(fresh.length ? 'server.putAllOnline' : 'server.hostAll') : t(fresh.length ? 'server.putOnline' : 'server.host', { count: chosen.length })}
+            </Button>
+            {pickable.length > 1 && (
+              <Button variant="outline" className="bg-card" disabled={hosting} onClick={() => setPicked(new Set(allPicked ? [] : pickable))}>
+                {allPicked ? <Square aria-hidden /> : <SquareCheck aria-hidden />}
+                {t(allPicked ? 'server.pickNone' : 'server.pickAll')}
+              </Button>
+            )}
+            {saved?.url && (
+              <Button variant="outline" className="bg-card" asChild>
+                <a href={saved.url} target="_blank" rel="noreferrer">
+                  <ExternalLink aria-hidden />
+                  {t('server.openOnline')}
+                </a>
+              </Button>
+            )}
+          </div>
+          {waitsFor && <p className="text-muted-foreground">{t(`server.waits.${waitsFor}`)}</p>}
+          {hostError && <ErrorNote {...hostError} />}
+          <JobLine job={state.hosting} running={t('server.hosting')} />
+        </Card>
+        <Card className="gap-3 px-4 py-3.5">
+          <h2 className="text-lg font-semibold">{t('passwords.title')}</h2>
+          <VideoPassword
+            matches={state.matches.flatMap((m) => (m.video && m.url ? [{ name: m.name, label: nameOf(m), url: m.url }] : []))}
+            list={saved?.url || null}
+            busy={hosting}
+            onState={(next) => newer()(next as ServerState)}
+          />
+        </Card>
+        <Card className="gap-3 px-4 py-3.5">
+          <h2 className="text-lg font-semibold">{t('export.title')}</h2>
+          <ExportSite />
+        </Card>
+        {saved?.url && <SocialCard />}
+        {saved && state.netlify && <NetlifyCard />}
+        <Card className="gap-3 px-4 py-3.5">
           <h2 className="text-lg font-semibold">{t('server.backups')}</h2>
           <label className="flex items-center gap-2">
             <Checkbox checked={!!state.auto} disabled={!saved || doing !== null} onCheckedChange={(checked) => void setAuto(checked === true)} />
@@ -579,108 +679,7 @@ export function SiteTab() {
             </div>
           )}
         </Card>
-      </div>
-      <div className="contents lg:grid lg:gap-3">
-        <Card className="gap-3 px-4 py-3.5">
-          <h2 className="text-lg font-semibold">{t('server.online')}</h2>
-          {state.matches.length ? (
-            <ul className="grid max-h-80 auto-rows-max divide-y overflow-y-auto overscroll-contain rounded-md border text-sm">
-              {state.code && (
-                <li className="flex min-w-0 items-center gap-3 px-3 py-2">
-                  <Checkbox
-                    aria-label={t('server.code')}
-                    checked={codeDue && (codeAlone || chosen.length > 0)}
-                    disabled={hosting || !codeDue || chosen.length > 0}
-                    onCheckedChange={(checked) => pick(CODE, checked === true)}
-                  />
-                  <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{t('server.code')}</span>
-                  <Tip label={codeDue ? <LateCauses changes={[state.code.change]} /> : undefined}>
-                    <span className={cn('inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap', !codeDue && 'text-muted-foreground')}>
-                      {codeDue ? <span aria-hidden className="size-2 rounded-full bg-primary" /> : <CircleCheck aria-hidden className="size-4" />}
-                      {t(codeDue ? 'server.late' : 'server.upToDate')}
-                    </span>
-                  </Tip>
-                </li>
-              )}
-              {state.matches.map((m) => {
-                const name = nameOf(m);
-                return (
-                  <li key={m.name} className="flex min-w-0 items-center gap-3 px-3 py-2">
-                    <Checkbox aria-label={name} checked={due(m) && !!picked?.has(m.name)} disabled={hosting || !due(m)} onCheckedChange={(checked) => pick(m.name, checked === true)} />
-                    {/* The date goes under the match when the row is narrow. */}
-                    <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3">
-                      {m.url ? (
-                        <a href={m.url} target="_blank" rel="noreferrer" className="min-w-0 font-medium [overflow-wrap:anywhere] hover:underline">
-                          {name}
-                          <ExternalLink aria-hidden className="ml-1.5 inline size-3.5 align-[-2px] text-muted-foreground" />
-                        </a>
-                      ) : (
-                        <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{name}</span>
-                      )}
-                      {m.date && <span className="whitespace-nowrap text-muted-foreground">{f.date(m.date)}</span>}
-                    </span>
-                    <Tip
-                      label={
-                        m.at || m.changes?.length ? (
-                          <div className="grid gap-1">
-                            {m.at && <p className="m-0">{m.day ? t('review.hostedDay', { day: f.date(m.day), at: m.at }) : t('review.hosted', { at: m.at })}</p>}
-                            {m.behind && <LateCauses changes={m.changes} />}
-                          </div>
-                        ) : undefined
-                      }
-                    >
-                      <span className={cn('inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap', !due(m) && 'text-muted-foreground')}>
-                        {due(m) ? <span aria-hidden className="size-2 rounded-full bg-primary" /> : <CircleCheck aria-hidden className="size-4" />}
-                        {t(m.new ? 'server.notOnline' : m.behind ? 'server.late' : 'server.upToDate')}
-                      </span>
-                    </Tip>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="text-muted-foreground">{t('server.noneOnline')}</p>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <Button busy={hosting} disabled={!saved || !(chosen.length || codeAlone) || serverBusy} onClick={host}>
-              <CloudUpload aria-hidden />
-              {(chosen.length || codeAlone) && allPicked ? t(fresh.length ? 'server.putAllOnline' : 'server.hostAll') : t(fresh.length ? 'server.putOnline' : 'server.host', { count: chosen.length })}
-            </Button>
-            {pickable.length > 1 && (
-              <Button variant="outline" className="bg-card" disabled={hosting} onClick={() => setPicked(new Set(allPicked ? [] : pickable))}>
-                {allPicked ? <Square aria-hidden /> : <SquareCheck aria-hidden />}
-                {t(allPicked ? 'server.pickNone' : 'server.pickAll')}
-              </Button>
-            )}
-            {saved?.url && (
-              <Button variant="outline" className="bg-card" asChild>
-                <a href={saved.url} target="_blank" rel="noreferrer">
-                  <ExternalLink aria-hidden />
-                  {t('server.openOnline')}
-                </a>
-              </Button>
-            )}
-          </div>
-          {waitsFor && <p className="text-muted-foreground">{t(`server.waits.${waitsFor}`)}</p>}
-          {hostError && <ErrorNote {...hostError} />}
-          <JobLine job={state.hosting} running={t('server.hosting')} />
-        </Card>
-        <Card className="gap-3 px-4 py-3.5">
-          <h2 className="text-lg font-semibold">{t('passwords.title')}</h2>
-          <VideoPassword
-            matches={state.matches.flatMap((m) => (m.video && m.url ? [{ name: m.name, label: nameOf(m), url: m.url }] : []))}
-            list={saved?.url || null}
-            busy={hosting}
-            onState={(next) => newer()(next as ServerState)}
-          />
-        </Card>
-        <Card className="gap-3 px-4 py-3.5">
-          <h2 className="text-lg font-semibold">{t('export.title')}</h2>
-          <ExportSite />
-        </Card>
-        {saved?.url && <SocialCard />}
-        {saved && state.netlify && <NetlifyCard />}
-      </div>
+      </Masonry>
       {choosing && (
         <HostChoice
           onCancel={() => setChoosing(false)}

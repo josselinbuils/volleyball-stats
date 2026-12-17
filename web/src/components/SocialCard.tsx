@@ -39,7 +39,7 @@ interface SocialState {
 
 const DAYS = [7, 30, 90];
 
-/** The Site tab's "Réseaux sociaux": the endpoint where the owner's AI reads each match's picture and facts (social.py),
+/** The Site tab's "Données pour IA et applis": the endpoint where an AI or an app reads each match's picture and facts (social.py),
  * on or off, and its links, each with its own token. */
 export function SocialCard() {
   const { t } = useTranslation();

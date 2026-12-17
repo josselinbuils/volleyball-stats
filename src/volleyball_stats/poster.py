@@ -77,6 +77,15 @@ def _slant(g: np.ndarray, middle: float, top: int, wide: int, tall: int, colour,
     g[:] = (g * (1 - a) + np.array(colour, np.float32) * a).astype(np.uint8)
 
 
+def _background(colours: list) -> np.ndarray:
+    """The teams' colours split on a diagonal, dimmed, lit from the top."""
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    side = np.clip(((xx - W / 2) * 0.9 + (yy - H / 2) * 0.35) / 80 + 0.5, 0, 1)[..., None]
+    a, b = (np.array(c, np.float32) for c in colours)
+    glow = np.exp(-(((xx - W / 2) / 700) ** 2 + ((yy - 120) / 650) ** 2))
+    return np.clip((a * (1 - side) + b * side) * 0.3 * (0.55 + 0.9 * glow)[..., None], 0, 255).astype(np.uint8)
+
+
 def draw(data: dict, logo: Path | None) -> np.ndarray:
     """The picture of the page `data`: dark, the teams' colours split on a diagonal, slanted panels, red and gold."""
     teams = (data.get("teams") or [{}, {}])[:2]
@@ -84,11 +93,7 @@ def draw(data: dict, logo: Path | None) -> np.ndarray:
     colours = [matches._bgr(t.get("colour"), (70, 70, 70)) for t in teams]
     won = won_sets(data)
     winner = 1 if won[0] > won[1] else 2 if won[1] > won[0] else 0
-    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    side = np.clip(((xx - W / 2) * 0.9 + (yy - H / 2) * 0.35) / 80 + 0.5, 0, 1)[..., None]
-    a, b = (np.array(c, np.float32) for c in colours)
-    glow = np.exp(-(((xx - W / 2) / 700) ** 2 + ((yy - 120) / 650) ** 2))
-    g = np.clip((a * (1 - side) + b * side) * 0.3 * (0.55 + 0.9 * glow)[..., None], 0, 255).astype(np.uint8)
+    g = _background(colours)
     if logo and logo.exists():
         cv2.circle(g, (W // 2, 140), 101, (18, 18, 18), -1, cv2.LINE_AA)
         matches._logo(g, logo, W // 2, 70, 140)

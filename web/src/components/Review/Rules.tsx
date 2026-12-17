@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { Masonry } from '@/components/Masonry';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 // The owner's labelling rules (docs/review.md, "The statistics' reading" and the Match tab), each with its reason.
@@ -13,7 +14,7 @@ const SECTIONS = [
 export function Rules() {
   const { t } = useTranslation();
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-2">
+    <Masonry className="gap-6">
       {SECTIONS.map(([section, rules]) => (
         <Card key={section}>
           <CardHeader>
@@ -34,6 +35,6 @@ export function Rules() {
           </CardContent>
         </Card>
       ))}
-    </div>
+    </Masonry>
   );
 }

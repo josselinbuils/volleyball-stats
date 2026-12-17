@@ -1320,13 +1320,13 @@
     "signedOut": "Netlify refused access: sign out, then sign in again."
   },
   "social": {
-    "title": "Social networks",
-    "intro": "A private address where your AI finds, for each reviewed match, a picture and its highlights to write and post. Only players who agreed are named.",
+    "title": "Data for AIs and apps",
+    "intro": "A private address where an AI or an app reads each reviewed match's data (a picture, the score, the numbers), for instance to write posts. Only players who agreed to social media are named.",
     "on": "On",
     "agreed_zero": "No player agreed to be named",
     "agreed_one": "{{count}} player agreed to be named",
     "agreed_other": "{{count}} players agreed to be named",
-    "pushFailed": "The posts could not be put online.",
+    "pushFailed": "The data could not be put online.",
     "until": "until {{day}}",
     "expired": "Expired",
     "used": "used {{at}}",
