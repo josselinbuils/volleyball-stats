@@ -154,11 +154,10 @@ def build(outputs: Path, config: dict) -> Path:
         data = matches.page_of(folder)
         if not applied(outputs, data):
             continue
-        logo = (data.get("club") or {}).get("logo")
         club = club or (data.get("club") or {}).get("name")
         facts = post(data, f"{url}/{folder.name}/", f"{base}{folder.name}/")
         _save(out / folder.name / "post.json", (json.dumps(facts, ensure_ascii=False, indent=1) + "\n").encode())
-        _save(out / folder.name / "post.jpg", poster.jpeg(data, folder / logo if logo else None))
+        _save(out / folder.name / "post.jpg", poster.of(folder, data))
         made.add(folder.name)
         feed.append({"match": data["name"], "date": data.get("date"), "title": data.get("title"), "teams": [t["name"] for t in facts["teams"]], "result": facts["result"], "post": f"{base}{folder.name}/post.json", "picture": facts["picture"]})
     feed.sort(key=lambda m: (m["date"] or "", m["match"]), reverse=True)

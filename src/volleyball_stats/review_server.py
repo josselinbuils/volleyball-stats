@@ -27,7 +27,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 import cv2
 
-from volleyball_stats import app, applog, awake, decode, feedback, film, files, first_steps, git_check, hosted, identity, jobs, matches, netlify, network, pictures, presence, rename, review_time, roster as rosters, sync, timeouts, web
+from volleyball_stats import app, applog, awake, decode, feedback, film, files, first_steps, git_check, hosted, identity, jobs, matches, netlify, network, pictures, poster, presence, rename, review_time, roster as rosters, sync, timeouts, web
 from volleyball_stats.review import APPLIED, STALE_PHOTOS, TIMINGS, TOOK, applied_too, commented, due, eta, locked, pinned, read_comments, undo, undo_lost, unlocked, waiting, write_comments
 from volleyball_stats.review_answers import (
     ROSTER,
@@ -453,6 +453,7 @@ class Review:
             "/piece": self.get_piece,
             "/nearest": lambda q: reply(self.questions.nearest(int(q["f"][0]), q["type"][0])),
             "/crop": self.get_crop,
+            "/social.jpg": lambda q: Reply(poster.of(self.site), "image/jpeg"),
             "/review": lambda q: Reply(with_review((self.site / "index.html").read_text(encoding="utf-8")).encode(), "text/html; charset=utf-8"),
             "/page": lambda q: Reply((self.site / "index.html").read_bytes(), "text/html; charset=utf-8"),
         }

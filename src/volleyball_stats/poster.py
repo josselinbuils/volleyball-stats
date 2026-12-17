@@ -150,3 +150,10 @@ def draw(data: dict, logo: Path | None) -> np.ndarray:
 
 def jpeg(data: dict, logo: Path | None) -> bytes:
     return cv2.imencode(".jpg", draw(data, logo), [cv2.IMWRITE_JPEG_QUALITY, 92])[1].tobytes()
+
+
+def of(folder: Path, data: dict | None = None) -> bytes:
+    """The picture of the match page in `folder` (its data.js, `data` when already read), with its club's logo."""
+    data = data or matches.page_of(folder)
+    logo = (data.get("club") or {}).get("logo")
+    return jpeg(data, folder / logo if logo else None)

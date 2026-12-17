@@ -238,3 +238,13 @@ def test_nginx_refusing_the_tokens_keeps_the_former_ones(tmp_path, server):
 def test_writes_several_lines_or_none():
     assert "printf '%s\\n' a 'b c' >" in matches.conf_command(PurePosixPath("/srv/vbs"), "x.conf", ["a", "b c"])
     assert "printf '' >" in matches.conf_command(PurePosixPath("/srv/vbs"), "x.conf", [])
+
+
+def test_a_page_s_picture_is_drawn_with_its_club_s_logo(tmp_path, monkeypatch):
+    drawn = []
+    monkeypatch.setattr(poster, "jpeg", lambda data, logo: drawn.append((data["name"], logo)) or b"jpg")
+    write_page(tmp_path, "m", {**page(), "club": {"name": "ASPOM Bègles", "logo": "club/logo.png"}})
+    write_page(tmp_path, "n", page("n"))
+
+    assert poster.of(tmp_path / "m") == b"jpg" and poster.of(tmp_path / "n") == b"jpg"
+    assert drawn == [("2026-12-03-aspom-1-vs-blanquefort-2", tmp_path / "m" / "club/logo.png"), ("n", None)]

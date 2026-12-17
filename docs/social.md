@@ -25,8 +25,8 @@ and where it stands.
 ## Steps
 
 1. Consent: the switch, its dates and the handles in "Équipes". Done 16 Dec, removed 17 Dec (no player named).
-2. The picture: drawn as the match is put online, beside the link's `preview.png`; shown in the app with a download
-   button. The design is chosen (`poster.draw`, 17 Dec); left: drawing it at upload and showing it in the app.
+2. The picture: its design chosen (`poster.draw`, 17 Dec); drawn by the endpoint's push and, in the review's "..."
+   menu, "Image du match" with "Télécharger" (`PosterDialog.tsx`, drawn on asking from the page as it stands). Done.
 3. The endpoint: `post.json`, `feed.json`, the tokens (`social.py`, docs/hosting.md#data-for-ais-and-apps). Done.
 4. The Site tab's "Données pour IA et applis" section (named "Réseaux sociaux" until 17 Dec): on/off (off refuses every token), the tokens (a name, 7, 30 or 90 days or a year, the
    link shown once, expiry, last use, revoke) (`SocialCard.tsx`). Done.
@@ -52,3 +52,5 @@ and where it stands.
 - 17 Dec: no player named nor tagged (the owner): `post.json` lost its `players` (names, handles, their best numbers),
   the roster its consent switch and handles (`social`, `handles`), the Site tab its count of players who agreed. The
   facts stay the match's and our team's.
+- 17 Dec: step 2. The review's "..." menu shows the picture ("Image du match", 0.26 s to draw) with its download,
+  named after the match.

@@ -80,7 +80,9 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   ([the pages' code](hosting.md#the-pages-code)); the button's tip, once late, lists why: the match's data alone,
   the code shared by all the pages late only on the Site tab's "Code des pages" (the owner's rule, 7 Dec). "Mettre à jour tous les matchs en ligne" (the "..." menu) rebuilds
   every match online and uploads them at once. "Exporter le site" (the same menu, a server set or not) zips the pages for
-  any host ([hosting.md](hosting.md#without-a-server-the-export)).
+  any host ([hosting.md](hosting.md#without-a-server-the-export)). "Image du match" (the same menu) shows the match's
+  picture for social networks, drawn from its page as it stands (`poster.of`, `/social.jpg`), with "Télécharger"
+  ([social.md](social.md)).
 - A card of the list (`MatchCard`, online too) shows its teams as a scoreboard: the sets each won and each set's points
   once every set has its score, the winner in bold. A match known by its folder alone (one to download) gets its teams'
   names from it, written as the list's other matches write them (`helpers/listed.ts`). In the app it adds how many

@@ -22,7 +22,7 @@ The pipeline's weak spots and what is left to do, most useful first.
    PC checks were done on 28 Nov (two Windows bugs fixed, `start.ps1` switched on). The fresh-account
    tests were dropped (the owner, 6 Dec). Step 9 waits on Netlify's client id.
 0b. Sharing on social networks (16 Dec): no video (blurred, they looked dirty); a picture per match and an endpoint for
-   the owner's AI (done 17 Dec, the Site tab's "Données pour IA et applis"); the picture's design chosen; it waits to be shown in the app. The plan,
+   the owner's AI (done 17 Dec, the Site tab's "Données pour IA et applis"); the picture in the review's "..." menu ("Image du match", downloadable). The plan,
    its order and where it stands are in [social.md](social.md).
 1. The camera's shutter (5 Dec, in [recording.md](recording.md)): 1/250 to 1/320 at the lowest ISO that exposes it. The 3 Dec
    match at 1/500 ISO 6400 kept about half the fine detail of the earlier ones at 1/200 ISO 3200 (Laplacian variance 24

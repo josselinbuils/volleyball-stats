@@ -14,6 +14,7 @@ import {
   FolderDown,
   ExternalLink,
   History,
+  ImageIcon,
   RefreshCw,
   Shield,
   Sparkles,
@@ -32,6 +33,7 @@ import { cn } from '@/lib/utils';
 import { review, type Backup, type FilmCounts, type Hosted, type ToApply } from '@/lib/review';
 import { ClubDialog } from '@/components/ClubDialog';
 import { ExportDialog } from '@/components/ExportSite';
+import { PosterDialog } from '@/components/Review/PosterDialog';
 import { HostChoice } from '@/components/Review/HostChoice';
 import { LateCauses } from '@/components/LateCauses';
 import { Hint, Tip } from '@/components/Tip';
@@ -293,6 +295,7 @@ export function ReviewHeader({
   // The menu's groups: the match's end on the Match tab, the uploads, export and films, the copies.
   const [clubOpen, setClubOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [posterOpen, setPosterOpen] = useState(false);
   return (
     <header className="grid gap-1.5 px-1">
       <BackLink href="/matches/" label={t('allMatches')} className="mb-1.5">
@@ -374,6 +377,10 @@ export function ReviewHeader({
               <DropdownMenuItem onSelect={() => setExportOpen(true)}>
                 <FolderDown aria-hidden />
                 {t('export.title')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setPosterOpen(true)}>
+                <ImageIcon aria-hidden />
+                {t('review.poster')}
               </DropdownMenuItem>
               {films.players.total > 0 && (
                 <DropdownMenuItem disabled={!films.players.stale.length} onSelect={() => run('films')}>
@@ -466,6 +473,7 @@ export function ReviewHeader({
       )}
       {clubOpen && <ClubDialog onClose={() => setClubOpen(false)} />}
       {exportOpen && <ExportDialog onClose={() => setExportOpen(false)} />}
+      {posterOpen && <PosterDialog onClose={() => setPosterOpen(false)} />}
     </header>
   );
 }
