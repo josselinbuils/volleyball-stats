@@ -1335,6 +1335,7 @@
     "revokeTitle": "Revoke “{{name}}”?",
     "revokeText": "Its link will stop working.",
     "made": "Link for “{{name}}”, shown only once:",
+    "whenOn": "It works once “On” is ticked.",
     "name": "For whom",
     "length": "Length",
     "days_one": "{{count}} day",

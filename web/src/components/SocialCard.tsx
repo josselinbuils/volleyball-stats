@@ -50,7 +50,7 @@ export function SocialCard() {
   const [name, setName] = useState('');
   const [days, setDays] = useState(30);
   // The link just made, shown once.
-  const [made, setMade] = useState<{ name: string; link: string } | null>(null);
+  const [made, setMade] = useState<{ id: string; name: string; link: string } | null>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
   const [doing, run] = useRunning();
   const refresh = useCallback(async () => {
@@ -65,10 +65,10 @@ export function SocialCard() {
   useEffect(() => void refresh(), [refresh]);
 
   const title = (
-    <h2 className="flex items-center gap-2 text-lg font-semibold">
-      {t('social.title')}
+    <div className="flex items-center gap-2">
+      <h2 className="text-lg font-semibold">{t('social.title')}</h2>
       <Hint label={t('social.intro')} />
-    </h2>
+    </div>
   );
   if (!state) {
     return (
@@ -107,7 +107,7 @@ export function SocialCard() {
   const create = async () => {
     const r = await send('create', 'social/token', { name, days });
     if (r.ok && r.link) {
-      setMade({ name: name.trim(), link: r.link });
+      setMade({ id: /\/social\/([0-9a-f]+)\//.exec(r.link)?.[1] ?? '', name: name.trim(), link: r.link });
       setCopied(null);
       setName('');
     }
@@ -126,6 +126,8 @@ export function SocialCard() {
     }
   };
   const switching = doing === 'on' || doing === 'retry';
+  // Gone once revoked.
+  const shown = made && state.tokens.some((token) => token.id === made.id) ? made : null;
 
   return (
     <Card className="gap-3 px-4 py-3.5">
@@ -167,18 +169,19 @@ export function SocialCard() {
           ))}
         </ul>
       )}
-      {made && (
+      {shown && (
         <div className="grid gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm">
-          <p className="font-medium">{t('social.made', { name: made.name })}</p>
+          <p className="font-medium">{t('social.made', { name: shown.name })}</p>
           <div className="flex min-w-0 items-center gap-2">
-            <code className="min-w-0 flex-1 font-mono text-xs [overflow-wrap:anywhere]">{made.link}</code>
+            <code className="min-w-0 flex-1 font-mono text-xs [overflow-wrap:anywhere]">{shown.link}</code>
             <Tip label={t(copied ? 'passwords.copied' : 'passwords.copy')}>
-              <Button variant="ghost" size="icon-sm" aria-label={t(copied ? 'passwords.copied' : 'passwords.copy')} onClick={() => void copy(made.link)}>
+              <Button variant="ghost" size="icon-sm" aria-label={t(copied ? 'passwords.copied' : 'passwords.copy')} onClick={() => void copy(shown.link)}>
                 {copied ? <CircleCheck aria-hidden /> : <Copy aria-hidden />}
               </Button>
             </Tip>
           </div>
           {copied === false && <ErrorNote text={t('passwords.copyFailed')} />}
+          {!state.on && <p className="text-muted-foreground">{t('social.whenOn')}</p>}
         </div>
       )}
       <form

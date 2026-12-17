@@ -1335,6 +1335,7 @@
     "revokeTitle": "Révoquer « {{name}} » ?",
     "revokeText": "Son lien ne marchera plus.",
     "made": "Lien pour « {{name}} », affiché une seule fois :",
+    "whenOn": "Il marchera une fois « Activé » coché.",
     "name": "Pour qui",
     "length": "Durée",
     "days_one": "{{count}} jour",
