@@ -235,32 +235,3 @@ def test_a_player_s_own_team_is_the_one_of_most_matches_until_said(outputs, monk
     # One of the club's, when her other team is not.
     monkeypatch.setattr(club_settings, "read", lambda: {"name": "ASPOM", "teams": ["ASPOM 2"]})
     assert (one(outputs, "ASPOM 2", "Ana")["home"], one(outputs, "ASPOM 2", "Ana")["also"]) == ("ASPOM 2", ["ASPOM 3"])
-
-
-
-def test_a_player_s_consent_is_dated_and_shared_by_their_teams(outputs, monkeypatch):
-    times = iter(["2026-12-16T10:00:00", "2026-12-17T10:00:00", "2026-12-18T10:00:00", "2026-12-19T10:00:00"])
-    monkeypatch.setattr(roster, "now", lambda: next(times))
-    both = ["ASPOM 3", "ASPOM 2"]
-    assert not one(outputs, "ASPOM 3", "Ana")["social"] and one(outputs, "ASPOM 3", "Ana")["since"] is None
-
-    roster.save_player(outputs, "ASPOM 3", "Ana", to("Ana", 7, teams=both, social=True, handles={"instagram": " @ana.v ", "tiktok": ""}))
-    for where in both:
-        ana = one(outputs, where, "Ana")
-        assert ana["social"] and ana["since"] == "2026-12-16T10:00:00" and ana["handles"] == {"instagram": "ana.v"}
-
-    # Saved again unchanged, or without saying: the date and the handles stay.
-    roster.save_player(outputs, "ASPOM 2", "Ana", to("Ana", 12, teams=both, social=True))
-    roster.save_player(outputs, "ASPOM 3", "Ana", to("Ana", 7, teams=both))
-    assert one(outputs, "ASPOM 2", "Ana")["since"] == "2026-12-16T10:00:00" and one(outputs, "ASPOM 2", "Ana")["handles"] == {"instagram": "ana.v"}
-
-    roster.save_player(outputs, "ASPOM 2", "Ana", to("Ana", 12, teams=both, social=False))
-    assert not one(outputs, "ASPOM 3", "Ana")["social"]
-    kept = {p["team"]: p["social"] for p in roster.read(outputs / roster.FILE)["players"] if p["name"] == "Ana"}
-    assert kept == {t: [["2026-12-16T10:00:00", True], ["2026-12-19T10:00:00", False]] for t in both}
-
-
-@pytest.mark.parametrize("handle", ["ana v", "ana@v", "a" * 31])
-def test_refuses_a_handle_no_network_takes(outputs, handle):
-    with pytest.raises(ValueError, match="handle"):
-        roster.save_player(outputs, "ASPOM 3", "Bob", to("Bob", 4, handles={"tiktok": handle}))

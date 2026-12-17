@@ -410,17 +410,6 @@ class TestApp:
         assert app.handle("POST", "/app/social/on", "", {"on": True}, list)[2] == 409
         assert done == ["a", False]
 
-    def test_a_consent_changed_puts_the_social_posts_online_again(self, place, monkeypatch):
-        from volleyball_stats import social
-
-        pushed = []
-        monkeypatch.setattr(social, "refresh", lambda outputs: pushed.append(outputs))
-        monkeypatch.setattr(app.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
-        app.handle("POST", "/app/teams/player", "", {"team": "ASPOM 1", "name": None, "to": {"name": "Maeva"}}, list)
-        assert pushed == []
-        app.handle("POST", "/app/teams/player", "", {"team": "ASPOM 1", "name": "Maeva", "to": {"name": "Maeva", "social": True, "handles": {"instagram": "m"}}}, list)
-        assert pushed == [place / "outputs"]
-
     def test_the_update_starts_unless_answers_are_being_applied(self, monkeypatch):
         started = []
         monkeypatch.setattr(app.jobs, "start", lambda outputs, job_id, kind, steps: started.append(steps[0][1]))

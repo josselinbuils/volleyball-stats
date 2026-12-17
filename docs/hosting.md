@@ -439,8 +439,7 @@ is saved: an endpoint where the owner's AI reads, for each match online whose re
 `poster.py`) and its facts (`post.json`), and their list (`feed.json`). The AI writes the captions and posts; the app does
 neither.
 
-- On, the app puts the posts in `social/` beside the site's folder (rsync `--delete`, `social.upload`): at each upload, and
-  when a player's consent or handles change in Équipes (`roster.consented`). Off, every token is refused at once and kept
+- On, the app puts the posts in `social/` beside the site's folder (rsync `--delete`, `social.upload`): at each upload. Off, every token is refused at once and kept
   for a turn back on. A failed push shows in the card with "Réessayer".
 - A link per reader: a name, 7, 30 or 90 days. The link (`<site>/social/<id>/<expires>/<signature>/feed.json`) is shown
   once: its key is only in `social_tokens.conf` on the server, the tokens' one record, so both machines see the same
@@ -448,8 +447,7 @@ neither.
   unknown or wrong one (10 a minute per visitor), 410 once expired. The JSON files' links name the token asked with
   (`sub_filter`). Each use is logged in `feedback/social.log` (the card's "utilisé le"); the tokens stay out of the access
   log, and `Cache-Control: private, no-store` keeps Cloudflare from keeping anything.
-- The players named are ours, named in the review (not by a number) and agreed in Équipes, with their handles; the
-  opponents never.
+- No player is named: the facts are the match's and our team's (the owner, 17 Dec).
 
 
 ## Backup

@@ -31,8 +31,6 @@ interface SocialToken {
 interface SocialState {
   on: boolean;
   tokens: SocialToken[];
-  /** Players who agreed to be named. */
-  agreed: number;
   /** The last push of the posts, failed. */
   error: string | null;
 }
@@ -137,7 +135,6 @@ export function SocialCard() {
         {t('social.on')}
         {switching && <Spinner className="text-muted-foreground" />}
       </label>
-      <p className="text-muted-foreground">{t('social.agreed', { count: state.agreed })}</p>
       {state.error && (
         <ErrorNote
           {...failedAs(t, t('social.pushFailed'), state.error)}

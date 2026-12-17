@@ -42,10 +42,6 @@ def page(name="2026-12-03-aspom-1-vs-blanquefort-2", date="2026-12-03", teams=("
     }
 
 
-def consent(team, name, handles=None, agreed=True):
-    return {"team": team, "name": name, "social": [["2026-12-16T10:00:00", agreed]], "handles": handles or {}}
-
-
 def test_the_signature_is_nginx_secure_links():
     expires, token_id, key = 1767225600, "0123456789abcdef", "k" * 32
     digest = hashlib.md5(f"{expires} {token_id} {key}".encode()).digest()
@@ -70,34 +66,20 @@ def test_tokens_kept_on_the_server_off_comments_them_out_and_expired_ones_go():
     assert social.parse("") == {"on": False, "tokens": []}
 
 
-def test_names_only_our_players_who_agreed_with_their_best_numbers():
-    entries = {(e["team"], e["name"].casefold()): e for e in (consent("ASPOM 1", "Maeva", {"instagram": "maeva.v"}), consent("ASPOM 1", "Alexandre", agreed=False), consent("BLANQUEFORT 2", "Zoé"), consent("ASPOM 1", "Joueur 3"))}
+def test_a_post_names_no_player():
+    facts = json.dumps(social.post(page(), "https://e.org/m/", "https://e.org/social/__TOKEN__/m/"), ensure_ascii=False)
 
-    found = social.players(page(), entries)
-
-    assert found == [
-        {
-            "name": "Maeva",
-            "team": "ASPOM 1",
-            "handles": {"instagram": "maeva.v"},
-            "facts": [
-                {"key": "points", "label": "Points marqués", "value": 2},
-                {"key": "aces", "label": "Aces", "value": 1},
-                {"key": "serve", "label": "Service le plus rapide", "value": 52, "unit": "km/h"},
-                {"key": "attack", "label": "Attaque la plus rapide", "value": 70, "unit": "km/h"},
-            ],
-        }
-    ]
+    assert not any(name in facts for name in ("Maeva", "Alexandre", "Zoé"))
 
 
 def test_a_derby_gives_both_teams_numbers_and_no_result():
     data = page(teams=("ASPOM 1", "ASPOM 2"))
 
-    facts = social.post(data, "https://e.org/m/", "https://e.org/social/__TOKEN__/m/", {})
+    facts = social.post(data, "https://e.org/m/", "https://e.org/social/__TOKEN__/m/")
 
     assert facts["result"] == "derby" and all(t["ours"] and len(t["facts"]) == 4 for t in facts["teams"])
-    assert social.post(page(), "p", "b/", {})["result"] == "won"
-    assert [t.get("facts") is None for t in social.post(page(), "p", "b/", {})["teams"]] == [False, True]
+    assert social.post(page(), "p", "b/")["result"] == "won"
+    assert [t.get("facts") is None for t in social.post(page(), "p", "b/")["teams"]] == [False, True]
 
 
 def write_page(site, folder, data):
@@ -115,7 +97,6 @@ def outputs(tmp_path, monkeypatch):
     for name in ("2026-12-03-aspom-1-vs-blanquefort-2", "2026-12-07-gradignan-2-vs-aspom-1"):
         (out / "matches" / name).mkdir(parents=True)
         (out / "matches" / name / social.APPLIED).write_text("{}", encoding="utf-8")
-    (out / "roster.json").write_text(json.dumps({"players": [consent("ASPOM 1", "Maeva")]}), encoding="utf-8")
     monkeypatch.setattr(poster, "jpeg", lambda data, logo: data["name"].encode())
     return out
 
@@ -137,7 +118,7 @@ def test_builds_a_post_per_applied_match_and_their_feed_newest_first(outputs):
     post = json.loads((out / "2026-12-03-aspom-1-vs-blanquefort-2" / "post.json").read_text(encoding="utf-8"))
     assert post["page"] == "https://example.org/volleyball/2026-12-03-aspom-1-vs-blanquefort-2/"
     assert post["picture"].endswith("/social/__TOKEN__/2026-12-03-aspom-1-vs-blanquefort-2/post.jpg")
-    assert [p["name"] for p in post["players"]] == ["Maeva"] and post["sets"] == ["25-20", "25-18", "25-10"]
+    assert "players" not in post and post["sets"] == ["25-20", "25-18", "25-10"]
     assert (out / "2026-12-03-aspom-1-vs-blanquefort-2" / "post.jpg").read_bytes() == b"2026-12-03-aspom-1-vs-blanquefort-2"
     assert sorted(p.name for p in out.iterdir()) == ["2026-12-03-aspom-1-vs-blanquefort-2", "2026-12-07-gradignan-2-vs-aspom-1", "feed.json"]
     # Unchanged, its files keep their time: the push skips them.
@@ -203,7 +184,7 @@ def test_a_token_made_used_and_revoked_on_the_server(tmp_path, server, monkeypat
     assert (tmp_path / "nginx.log").read_text(encoding="utf-8").count("-s reload") == 2
     (server / social.USES).write_text(f"2026-12-17T09:00:00+00:00 {token['id']}\n2026-12-17T10:00:00+00:00 {token['id']}\n", encoding="utf-8")
     shown = social.view(tmp_path / "outputs")
-    assert shown["on"] and shown["agreed"] == 0 and shown["error"] is None
+    assert shown["on"] and "agreed" not in shown and shown["error"] is None
     assert [(t["name"], t["used"], t["expired"]) for t in shown["tokens"]] == [("Mon IA", "2026-12-17T10:00:00+00:00", False)]
     assert "key" not in shown["tokens"][0] and token["key"] not in json.dumps(shown)
 

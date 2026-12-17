@@ -1,6 +1,6 @@
 """The social networks' endpoint (docs/social.md): for every match online whose review is applied, its picture
-(`post.jpg`, poster.py) and its facts in words (`post.json`: the teams, the sets, our team's numbers, the players who
-agreed to be named with their handles, the caption's rules), and their list newest first (`feed.json`). The owner's AI
+(`post.jpg`, poster.py) and its facts in words (`post.json`: the teams, the sets, our team's numbers, the caption's rules; no player named, the owner's
+call, 17 Dec), and their list newest first (`feed.json`). The owner's AI
 reads them, writes the captions and posts; the app does neither.
 
 They go on our own server beside the site's folder (`social/`), read only through a token's link,
@@ -23,7 +23,7 @@ import time
 from pathlib import Path, PurePosixPath
 
 
-from volleyball_stats import files, likeness, matches, poster, roster, sync, transfer
+from volleyball_stats import files, matches, poster, sync, transfer
 
 FOLDER = "social"
 TOKENS = "social_tokens.conf"
@@ -36,15 +36,14 @@ PLACEHOLDER = "__TOKEN__"
 HEADER = "# volleyball-stats social: {}"
 LINE = re.compile(r'^(#?)"([0-9a-f]{16})" "([A-Za-z0-9_-]{32})"; # (\d+) (\d+) (.*)$')
 NAME_LONGEST = 40
-# One push at a time from the app (consents changed in a row).
+# One push at a time from the app.
 LOCK = threading.Lock()
 # What review.APPLIED names: the review's answers applied once (review.py loads the models' code).
 APPLIED = "identity_applied.json"
 RULES = [
     "Write the caption in French, for the club's followers.",
-    "Name only the players listed in `players`; never name anyone else, the opponents' players above all.",
-    "Tag a player only with the handles given here.",
-    "Stay positive: never single out a player for a fault or a weak number.",
+    "Name no player: speak of the teams only.",
+    "Stay positive.",
     "Post `picture` as the image: no other picture nor video of the match.",
     "Link the match's page (`page`).",
 ]
@@ -116,40 +115,7 @@ def applied(outputs: Path, data: dict) -> bool:
     return any((outputs / "matches" / name / APPLIED).exists() for name in [data["name"], *(data.get("aliases") or [])])
 
 
-def player_facts(contacts: list[dict]) -> list[dict]:
-    """A player's best numbers, those worth a mention only: their points, aces, fastest serve and attack."""
-    points = sum(c["type"] in ("serve", "attack", "block") and c.get("result") == "point" for c in contacts)
-    aces = sum(c["type"] == "serve" and c.get("result") == "point" for c in contacts)
-    serve = max((c["speed"] for c in contacts if c["type"] == "serve" and c.get("speed")), default=0)
-    attack = max((c["attackSpeed"] for c in contacts if c["type"] == "attack" and c.get("attackSpeed")), default=0)
-    found = [
-        {"key": "points", "label": "Points marqués", "value": points},
-        {"key": "aces", "label": "Aces", "value": aces},
-        {"key": "serve", "label": "Service le plus rapide", "value": serve, "unit": "km/h"},
-        {"key": "attack", "label": "Attaque la plus rapide", "value": attack, "unit": "km/h"},
-    ]
-    return [fact for fact in found if fact["value"]]
-
-
-def players(data: dict, entries: dict) -> list[dict]:
-    """Our players who played and agreed to be named (`entries`: the roster's, by `roster.key`): their name, team,
-    handles and best numbers. A player never named (NUMBERED) has no one's consent."""
-    teams, mine = data.get("teams") or [], poster.ours(data)
-    named: dict[tuple, list[int]] = {}
-    for person, p in (data.get("people") or {}).items():
-        if p.get("team") in mine and p.get("name") and not likeness.NUMBERED.fullmatch(p["name"]):
-            named.setdefault((teams[p["team"] - 1]["name"], p["name"]), []).append(int(person))
-    out = []
-    for (team, name), people in named.items():
-        entry = entries.get(roster.key(team, name))
-        if not entry or not roster.agreed(entry):
-            continue
-        touched = [c for c in data["contacts"] if c.get("person") in people]
-        out.append({"name": name, "team": team, "handles": entry.get("handles") or {}, "facts": player_facts(touched)})
-    return sorted(out, key=lambda p: (p["team"], p["name"].casefold()))
-
-
-def post(data: dict, page: str, base: str, entries: dict) -> dict:
+def post(data: dict, page: str, base: str) -> dict:
     """The facts of the page `data`, online at `page`, its files' links under `base`."""
     teams, mine = data.get("teams") or [{}, {}], poster.ours(data)
     won = poster.won_sets(data)
@@ -166,7 +132,6 @@ def post(data: dict, page: str, base: str, entries: dict) -> dict:
         "result": result,
         "page": page,
         "picture": f"{base}post.jpg",
-        "players": players(data, entries),
         "rules": RULES,
     }
 
@@ -182,7 +147,6 @@ def build(outputs: Path, config: dict) -> Path:
     """outputs/social/: a post per match of the site whose review is applied, and their feed."""
     site, url = Path(config["site"]).expanduser(), config["url"].rstrip("/")
     base = f"{url}/{FOLDER}/{PLACEHOLDER}/"
-    entries = {roster.key(p.get("team"), p["name"]): p for p in roster.read(outputs / "roster.json")["players"]}
     out = outputs / FOLDER
     feed, made, club = [], set(), None
     for path in sorted(site.glob("*/data.js")):
@@ -192,7 +156,7 @@ def build(outputs: Path, config: dict) -> Path:
             continue
         logo = (data.get("club") or {}).get("logo")
         club = club or (data.get("club") or {}).get("name")
-        facts = post(data, f"{url}/{folder.name}/", f"{base}{folder.name}/", entries)
+        facts = post(data, f"{url}/{folder.name}/", f"{base}{folder.name}/")
         _save(out / folder.name / "post.json", (json.dumps(facts, ensure_ascii=False, indent=1) + "\n").encode())
         _save(out / folder.name / "post.jpg", poster.jpeg(data, folder / logo if logo else None))
         made.add(folder.name)
@@ -223,7 +187,7 @@ def failed(outputs: Path, error: str | None) -> None:
 
 
 def refresh(outputs: Path) -> str | None:
-    """The posts put online again when the endpoint is on (after an upload, a consent changed). A failure is recorded for
+    """The posts put online again when the endpoint is on (after an upload). A failure is recorded for
     the Site tab and returned, never raised: what triggered it went through."""
     with LOCK:
         try:
@@ -240,14 +204,9 @@ def refresh(outputs: Path) -> str | None:
         return None
 
 
-def agreed_count(outputs: Path) -> int:
-    """How many players agreed to be named: one each, whatever the teams they played in."""
-    return len({p["name"].strip().casefold() for p in roster.read(outputs / "roster.json")["players"] if roster.agreed(p)})
-
-
 def view(outputs: Path) -> dict:
-    """The Site tab's "Réseaux sociaux": on or off, the tokens without their key (newest first, with their last use), how
-    many players agreed, the last push's failure."""
+    """The Site tab's "Données pour IA et applis": on or off, the tokens without their key (newest first, with their last use), the
+    last push's failure."""
     config = config_of(outputs)
     state, uses = read(config)
     now = time.time()
@@ -257,7 +216,7 @@ def view(outputs: Path) -> dict:
         for t in sorted(state["tokens"], key=lambda t: -t["created"])
     ]
     last = files.read_json(outputs / STATE, {}) or {}
-    return {"on": state["on"], "tokens": tokens, "agreed": agreed_count(outputs), "error": last.get("error") if state["on"] else None}
+    return {"on": state["on"], "tokens": tokens, "error": last.get("error") if state["on"] else None}
 
 
 def switch(outputs: Path, on: bool) -> None:

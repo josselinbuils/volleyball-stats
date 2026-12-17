@@ -1341,17 +1341,11 @@ def handle(
             return reply({"club": club_settings.read()})
         if route in ("teams/player", "teams/player/remove"):
             team, renamed = str(body["team"]), []
-            before = roster.consented(OUTPUTS)
             with naming():
                 if route == "teams/player":
                     renamed = roster.save_player(OUTPUTS, team, body.get("name"), body["to"], body.get("merge") is True)
                 else:
                     roster.remove_player(OUTPUTS, team, str(body["name"]))
-            if roster.consented(OUTPUTS) != before:
-                # The names the social networks' posts give changed: theirs put online again, when the endpoint is on.
-                from volleyball_stats import social
-
-                threading.Thread(target=social.refresh, args=(OUTPUTS,), daemon=True).start()
             # `here`: the match open shows a name changed.
             return reply({**roster.state(OUTPUTS), "roster": offered(), "here": open_match in renamed})
         if route == "server":

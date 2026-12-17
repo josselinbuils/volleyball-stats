@@ -12,11 +12,10 @@ and where it stands.
   red and gold; the owner's pick, 17 Dec): the teams' colours meeting in a wide diagonal gradient (a black one kept black, the owner, 17 Dec), the club's logo, the date, the sets won and their points, four numbers of our team
   (attacks or blocks won, the fastest serve, the longest run of points, the longest rally); no address (the owner, 17 Dec).
   Drawn, never footage nor a player's picture: it needs no one's consent.
-- A player is named (on the picture, in the facts the AI reads) only with "D'accord pour les réseaux sociaux" on, in
-  "Équipes": one switch per person, its changes dated (the club must be able to show when it was given), their Instagram
-  and TikTok handles beside it for the caption to tag. Opponents are never named.
+- No player is named nor tagged, so no consent is asked (the owner, 17 Dec): the facts are the match's and our team's
+  only, the caption's rules forbid naming a player.
 - The endpoint: on our own server only (Netlify and the export cannot check a token), behind time-limited tokens. Per match
-  `post.jpg` and `post.json` (the facts in words, the consented names and handles, the caption rules); `feed.json`, newest
+  `post.jpg` and `post.json` (the facts in words, the caption rules); `feed.json`, newest
   first. Read through nginx's `secure_link` (signature and expiry checked by the server) and a list of the allowed tokens
   the app writes (revoked at once), served `private, no-store`.
 - The captions and the posting are the owner's AI's, through the endpoint (the owner, 16 Dec): the app neither writes nor
@@ -25,12 +24,12 @@ and where it stands.
 
 ## Steps
 
-1. Consent: the switch, its dates and the handles in "Équipes" (`roster.py`, `PlayerDialog.tsx`). Done.
+1. Consent: the switch, its dates and the handles in "Équipes". Done 16 Dec, removed 17 Dec (no player named).
 2. The picture: drawn as the match is put online, beside the link's `preview.png`; shown in the app with a download
    button. The design is chosen (`poster.draw`, 17 Dec); left: drawing it at upload and showing it in the app.
 3. The endpoint: `post.json`, `feed.json`, the tokens (`social.py`, docs/hosting.md#data-for-ais-and-apps). Done.
 4. The Site tab's "Données pour IA et applis" section (named "Réseaux sociaux" until 17 Dec): on/off (off refuses every token), the tokens (a name, 7, 30 or 90 days, the
-   link shown once, expiry, last use, revoke), how many players agreed (`SocialCard.tsx`). Done.
+   link shown once, expiry, last use, revoke) (`SocialCard.tsx`). Done.
 
 ## Log
 
@@ -47,6 +46,9 @@ and where it stands.
   lightness 0.50 between ends at 0.64); they now meet in OKLCH (`poster.ramp`, the middle as light as the ends) over a band
   five times wider. A clean cut, stripes along it and a fade to dark were drawn too, and not kept.
 - 17 Dec: steps 3 and 4. The tokens live only in `social_tokens.conf` on the server (both machines see the same ones, a
-  key never kept here); the link is shown once. The posts are pushed at each upload while on and when a consent changes;
+  key never kept here); the link is shown once. The posts are pushed at each upload while on;
   a failed push shows in the card. The owner's nginx: the social block and the crawler block's exemption for
   `/volleyball/social/`.
+- 17 Dec: no player named nor tagged (the owner): `post.json` lost its `players` (names, handles, their best numbers),
+  the roster its consent switch and handles (`social`, `handles`), the Site tab its count of players who agreed. The
+  facts stay the match's and our team's.

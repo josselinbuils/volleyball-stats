@@ -134,9 +134,7 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   One name in two of the club's teams is one person (name and picture shared, a number per team) unless "c'est quelqu'un
   d'autre" is ticked. Only their own team lists them (the owner, 12 Dec): the one picked as "Son équipe" in their
   dialog, else the one naming them in the most matches, each of them on a tie (`roster.home`); the review still offers
-  them in every team they play in. "D'accord pour les réseaux sociaux" (the person's, shared by their teams) lets the club's
-  posts on social networks name them, each change dated in the roster (`social`), their Instagram and
-  TikTok accounts beside it ([social.md](social.md)). A player removed keeps their name in their matches and stays out, whatever a later
+  them in every team they play in. A player removed keeps their name in their matches and stays out, whatever a later
   match names, until added again (the owner, 12 Dec: some only come to help; before, back at their next match, or at a
   sync with a machine holding another of their matches). A team unticked in "Joue aussi en" whose matches name them
   keeps the one named there, as someone else; so is a player added under a name another team has, unless that team is
