@@ -9,7 +9,7 @@ and where it stands.
 - No video is shared (the owner, 16 Dec): the films blurred, heads or a lens's bokeh around their player, looked too dirty.
   The films stay behind the password.
 - A picture per match, 1080x1350 (4:5, Instagram's and Facebook's feed), in the films' look (their fonts, slanted panels,
-  red and gold; the owner's pick, 17 Dec): the teams' colours meeting in a wide diagonal gradient, the club's logo, the date, the sets won and their points, four numbers of our team
+  red and gold; the owner's pick, 17 Dec): the teams' colours meeting in a wide diagonal gradient (a black one kept black, the owner, 17 Dec), the club's logo, the date, the sets won and their points, four numbers of our team
   (attacks or blocks won, the fastest serve, the longest run of points, the longest rally); no address (the owner, 17 Dec).
   Drawn, never footage nor a player's picture: it needs no one's consent.
 - A player is named (on the picture, in the facts the AI reads) only with "D'accord pour les réseaux sociaux" on, in
