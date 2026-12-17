@@ -24,7 +24,11 @@ The source is the card, a folder of chapters, or one or more videos; `--recordin
 It joins the camera's chapters, cut at the times given in the joined video, into
 `data/matches/MATCH/MATCH.mp4`, where `MATCH` is the name of the match's hosted page (date and teams), and starts
 `outputs/matches/MATCH/` with `teams.json`. The first team is the one on the left at the first rally: check
-`outputs/matches/MATCH/start.jpg`. The card is only read.
+`outputs/matches/MATCH/start.jpg`. The card is only read. All its files say of themselves is kept in
+`outputs/matches/MATCH/recording/` (since 17 Dec; the joined video keeps only its video and sound): `metadata.json` with,
+for each chapter, its name, size and date, ffprobe's every field and tag, and the camera's own MP4 boxes (`udta`, `meta`,
+`uuid`, base64), beside its data streams gzipped (a camera's per-frame metadata, its timecode). For later questions, such
+as the shutter and ISO a match was filmed with, never read from the video again. About a second for an hour's card.
 
 On an NVIDIA GPU a video above 40 Mb/s (the camera's 4K is 95) is re-encoded in HEVC at the same size, frames and
 timestamps (`decode.compact`): 7.5x smaller, 2.6x quicker than the match lasts on an RTX 5080, the analysis as good (4 Dec,

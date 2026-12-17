@@ -1,3 +1,5 @@
+import base64
+import gzip
 import json
 import subprocess
 import sys
@@ -124,6 +126,25 @@ class TestImport:
 
         filmed = json.loads((tmp_path / "outputs" / "2026-11-02-a-vs-b" / lens.CAMERA).read_text(encoding="utf-8"))
         assert filmed == {"model": "Apple iPhone 15", "size": [64, 36], "fps": 25.0}
+
+    def test_keeps_all_the_card_s_files_say_of_themselves(self, tmp_path, monkeypatch):
+        card = self.card(tmp_path)
+        first = sorted((card / "DCIM" / "DJI_001").glob("DJI_*.MP4"))[0]
+        tags = ["-timecode", "21:04:30:00", "-metadata", "comment=ISO 400 1/250"]
+        subprocess.run(["ffmpeg", "-v", "error", "-i", str(first), "-c", "copy", *tags, "-y", str(tmp_path / "tagged.mp4")], check=True)
+        (tmp_path / "tagged.mp4").replace(first)
+        self.run(monkeypatch, tmp_path, str(card), "--teams", "A,B", "--from", "0:01")
+
+        folder = tmp_path / "outputs" / "2026-11-02-a-vs-b" / import_match.RECORDING
+        kept = json.loads((folder / "metadata.json").read_text(encoding="utf-8"))
+        assert kept["from"] == 1.0
+        assert [c["file"] for c in kept["chapters"]] == [f"DJI_2026110221043{k * 2}_000{k + 2}_D.MP4" for k in range(3)]
+        assert kept["chapters"][0]["probe"]["format"]["tags"]["comment"] == "ISO 400 1/250"
+        assert "/moov/udta" in [b["box"] for b in kept["chapters"][0]["boxes"]]
+        assert b"ISO 400 1/250" in base64.b64decode(kept["chapters"][0]["boxes"][0]["bytes"])
+        [timecode] = kept["chapters"][0]["data"]
+        assert gzip.decompress((folder / timecode["file"]).read_bytes())
+        assert kept["chapters"][1]["data"] == []
 
     def test_refuses_a_team_without_a_name(self, tmp_path, monkeypatch):
         with pytest.raises(SystemExit):

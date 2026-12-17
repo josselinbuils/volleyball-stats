@@ -4,12 +4,16 @@
 
 Joins a recording's chapters, from --from to --to in the joined video, into data/matches/MATCH/MATCH.mp4, re-encoded smaller on
 an NVIDIA GPU (`decode.compact`), else as they are, and starts
-outputs/matches/MATCH/ with teams.json, start.jpg to check the sides and the camera that filmed it (lens.CAMERA). The first team is
-the one on the left at the first rally. The cut starts on the keyframe before --from. SOURCE is only read.
+outputs/matches/MATCH/ with teams.json, start.jpg to check the sides, the camera that filmed it (lens.CAMERA) and all the
+card's files said of themselves (RECORDING: the joined copy keeps only its video and sound). The first team is the one on the
+left at the first rally. The cut starts on the keyframe before --from. SOURCE is only read.
 """
 
 import argparse
+import base64
+import gzip
 import json
+import struct
 import re
 import subprocess
 from dataclasses import dataclass
@@ -27,6 +31,14 @@ CUT_TOLERANCE_S = 2.0
 PREVIEW_WIDTH = 640
 # A net's height in metres: from children's (1.80) to men's (2.43) with room for a net set a little high.
 NET_RANGE = (1.6, 2.6)
+
+
+# The card's own metadata, kept in the match's folder for later questions (the exposure, the camera's clock, its settings).
+RECORDING = "recording"
+# The MP4 boxes a camera writes its own tags in, which ffprobe does not show (DJI's, GoPro's), kept as they are.
+TAGGED_BOXES = {b"udta", b"meta", b"uuid", b"camd"}
+# ponytail: a box or a data stream past this is left out, named in metadata.json; none measured yet comes near.
+KEPT_MAX = 64 * 1024 * 1024
 
 
 @dataclass
@@ -197,6 +209,65 @@ def join(chapters: list[Chapter], target: Path, start: float | None, end: float 
         listing.unlink(missing_ok=True)
 
 
+def boxes(path: Path) -> list[dict]:
+    """The camera's own MP4 boxes in `path` (TAGGED_BOXES, at the top, in moov and its tracks): where each is and its bytes."""
+    found: list[dict] = []
+    with path.open("rb") as file:
+
+        def walk(start: int, end: int, where: str) -> None:
+            at = start
+            while at + 8 <= end:
+                file.seek(at)
+                head = file.read(16)
+                if len(head) < 8:
+                    return
+                size, kind = struct.unpack(">I4s", head[:8])
+                header = 8
+                if size == 1 and len(head) == 16:
+                    size, header = struct.unpack(">Q", head[8:16])[0], 16
+                elif size == 0:
+                    size = end - at
+                if size < header:
+                    return
+                name = f"{where}/{kind.decode('latin-1')}"
+                if kind in TAGGED_BOXES:
+                    if size > KEPT_MAX:
+                        found.append({"box": name, "size": size})
+                    else:
+                        file.seek(at)
+                        found.append({"box": name, "size": size, "bytes": base64.b64encode(file.read(size)).decode()})
+                elif kind in (b"moov", b"trak"):
+                    walk(at + header, at + size, name)
+                at += size
+
+        walk(0, path.stat().st_size, "")
+    return found
+
+
+def keep_recording(chapters: list[Chapter], folder: Path, start: float | None, end: float | None) -> None:
+    """Keeps in `folder` what each chapter says of itself: ffprobe's every field and tag, the camera's own boxes (`boxes`)
+    and its data streams (a camera's per-frame metadata, its timecode), gzipped; with the cut asked, in the joined video's
+    seconds."""
+    folder.mkdir(parents=True, exist_ok=True)
+    kept = []
+    for number, chapter in enumerate(chapters):
+        stat = chapter.path.stat()
+        probed = json.loads(decode.probe(chapter.path, "-show_format", "-show_streams", "-show_chapters", "-show_programs", "-of", "json", check=True))
+        streams = []
+        for stream in probed.get("streams", []):
+            if stream.get("codec_type") in ("video", "audio"):
+                continue
+            index = stream["index"]
+            data = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(chapter.path), "-map", f"0:{index}", "-c", "copy", "-f", "data", "-"], capture_output=True, check=True).stdout
+            entry = {"index": index, "size": len(data)}
+            if len(data) <= KEPT_MAX:
+                entry["file"] = f"{number:03d}_{index}.bin.gz"
+                (folder / entry["file"]).write_bytes(gzip.compress(data))
+            streams.append(entry)
+        kept.append({"file": chapter.path.name, "size": stat.st_size, "modified": datetime.fromtimestamp(stat.st_mtime).isoformat(timespec="seconds"), "probe": probed, "boxes": boxes(chapter.path), "data": streams})
+    files.write_text(folder / "metadata.json", json.dumps({"from": start, "to": end, "chapters": kept}, indent=1, ensure_ascii=False) + "\n")
+
+
 def named(chapters: list[Chapter], names: list[str], date: str | None = None) -> tuple[str, str]:
     """The match's name, its hosted page's, and its day: `date` (any form `teams.parse_date` reads), else the camera's."""
     first = chapters[0]
@@ -258,12 +329,17 @@ def main() -> None:
     filmed = lens.camera(chapters[0].path)
     from volleyball_stats.app import release
 
+    out = args.out / name
     try:
         join(chapters, target, start, end, args.out.parent / TIMINGS if args.out.name == "matches" else None)
+        try:
+            keep_recording(chapters, out / RECORDING, start, end)
+        except (OSError, ValueError, subprocess.CalledProcessError) as error:
+            # Only kept for later questions: the match imports without it.
+            print(f"The card's metadata could not be kept: {error}", flush=True)
     finally:
         # The card is no longer needed, copied or not: Windows can eject it.
         release(list(args.source))
-    out = args.out / name
     out.mkdir(parents=True, exist_ok=True)
     files.write_text(out / lens.CAMERA, json.dumps(filmed, indent=2) + "\n")
     files.write_text(out / "teams.json", json.dumps({"teams": [{"name": n, "colour": c} for n, c in names], "date": day, **({"net": args.net} if args.net else {})}, indent=2, ensure_ascii=False) + "\n")
