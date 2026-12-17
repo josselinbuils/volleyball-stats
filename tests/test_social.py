@@ -200,7 +200,7 @@ def test_a_token_made_used_and_revoked_on_the_server(tmp_path, server, monkeypat
 
 def test_a_token_needs_a_name_and_a_known_length(tmp_path, server):
     with pytest.raises(ValueError, match="days"):
-        social.create(tmp_path, "IA", 365)
+        social.create(tmp_path, "IA", 366)
     with pytest.raises(ValueError, match="name"):
         social.create(tmp_path, "   ", 7)
     assert not (server / social.TOKENS).exists()

@@ -28,7 +28,7 @@ and where it stands.
 2. The picture: drawn as the match is put online, beside the link's `preview.png`; shown in the app with a download
    button. The design is chosen (`poster.draw`, 17 Dec); left: drawing it at upload and showing it in the app.
 3. The endpoint: `post.json`, `feed.json`, the tokens (`social.py`, docs/hosting.md#data-for-ais-and-apps). Done.
-4. The Site tab's "Données pour IA et applis" section (named "Réseaux sociaux" until 17 Dec): on/off (off refuses every token), the tokens (a name, 7, 30 or 90 days, the
+4. The Site tab's "Données pour IA et applis" section (named "Réseaux sociaux" until 17 Dec): on/off (off refuses every token), the tokens (a name, 7, 30 or 90 days or a year, the
    link shown once, expiry, last use, revoke) (`SocialCard.tsx`). Done.
 
 ## Log

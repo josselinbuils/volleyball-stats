@@ -31,7 +31,7 @@ TOKENS = "social_tokens.conf"
 USES = "feedback/social.log"
 # The last push's failure, for the Site tab.
 STATE = "social.json"
-DAYS = (7, 30, 90)
+DAYS = (7, 30, 90, 365)
 PLACEHOLDER = "__TOKEN__"
 HEADER = "# volleyball-stats social: {}"
 LINE = re.compile(r'^(#?)"([0-9a-f]{16})" "([A-Za-z0-9_-]{32})"; # (\d+) (\d+) (.*)$')

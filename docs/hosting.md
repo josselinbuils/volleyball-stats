@@ -441,7 +441,7 @@ neither.
 
 - On, the app puts the posts in `social/` beside the site's folder (rsync `--delete`, `social.upload`): at each upload. Off, every token is refused at once and kept
   for a turn back on. A failed push shows in the card with "Réessayer".
-- A link per reader: a name, 7, 30 or 90 days. The link (`<site>/social/<id>/<expires>/<signature>/feed.json`) is shown
+- A link per reader: a name, 7, 30 or 90 days or a year. The link (`<site>/social/<id>/<expires>/<signature>/feed.json`) is shown
   once: its key is only in `social_tokens.conf` on the server, the tokens' one record, so both machines see the same
   ones. nginx checks the signature (`secure_link`, the md5 of the expiry, the id and the key) and the expiry: 404 for an
   unknown or wrong one (10 a minute per visitor), 410 once expired. The JSON files' links name the token asked with

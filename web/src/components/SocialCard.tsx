@@ -35,7 +35,7 @@ interface SocialState {
   error: string | null;
 }
 
-const DAYS = [7, 30, 90];
+const DAYS = [7, 30, 90, 365];
 
 /** The Site tab's "Données pour IA et applis": the endpoint where an AI or an app reads each match's picture and facts (social.py),
  * on or off, and its links, each with its own token. */
@@ -192,7 +192,7 @@ export function SocialCard() {
         <NativeSelect aria-label={t('social.length')} value={String(days)} onChange={(e) => setDays(Number(e.target.value))}>
           {DAYS.map((d) => (
             <NativeSelectOption key={d} value={d}>
-              {t('social.days', { count: d })}
+              {d === 365 ? t('social.year') : t('social.days', { count: d })}
             </NativeSelectOption>
           ))}
         </NativeSelect>

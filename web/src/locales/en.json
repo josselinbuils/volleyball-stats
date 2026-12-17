@@ -1337,6 +1337,7 @@
     "length": "Length",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
+    "year": "1 year",
     "create": "Create a link"
   },
   "passwords": {
