@@ -16,6 +16,8 @@ uv run --group bench python benchmarks/actions/bench.py \
 uv run python -m volleyball_stats.actions CONTACTS_CSV NET_CSV RALLIES_CSV --fps 29.97 --court COURT_JSON
 ```
 
+`over.py` replays the sent-over sets (rule 8) on the reviewed matches: `uv run python benchmarks/actions/over.py`.
+
 The CLI reads the outputs of `contacts.py` and `rallies.py` and a calibration from `court.py`
 (or `--net-x`, without floor detection), and writes `<clip>_actions.csv`: `frame,x,y,type,side`.
 
@@ -71,6 +73,15 @@ In frame order, within a rally window (`rallies.py` windows start 0.33 s earlier
 7. After the relances (`mark_relances`, `by_flight`): a **relance** as a team's first touch (after the other side's touch but
    a serve, or after a block) is a **dig**; both hands on its second make a **relance** when the other side plays next, a
    **set** when its own plays on (`relances_by_touch`, the owner's rule of 14 Nov: by what follows, never by intent).
+
+8. Last, after the gesture's types (`sent_over`, 17 Dec): a **set** whose ball crosses the net once before the next touch,
+   which the other side plays in the same rally, was sent over: an **attack** under 0.3 s after it (the setter's push),
+   a **relance** under 1 s. A set kept on its side crosses, when it does, 1.3-1.7 s after. Replayed on the seven reviewed
+   matches' actions.csv against the review's types (`over.py`): 55 types gained (34 attacks, 21 relances), 3 lost (sets),
+   21 wrong either way (8 relances called attacks, 7 the reverse, 4 touches the review deleted, 2 others). Without the serve and one-crossing
+   conditions, 62 gained and 10 lost. The gesture typed only the last three matches (with weights that never saw them):
+   there, 7 gained and 1 lost; the rest comes from the four older matches, typed by the rules alone. Plateau: 0.25-0.35 s
+   and 0.9-1.2 s give 51-54 net; from 1.3 s, sets turn relances.
 
 **Side**: left or right of the net's image line, the line through the calibrated net feet on both
 sidelines (`--net-x` without a calibration). The camera stands (nearly) in the net plane, so the plane

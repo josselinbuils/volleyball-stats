@@ -607,6 +607,7 @@ def main() -> None:
     else:
         (out / gesture.FILE).unlink(missing_ok=True)
     crossings = in_rallies(crossings, windows, lead)
+    typed = actions.sent_over(typed, sorted(crossings), fps)
     write_csv(out / "net.csv", ["frame"], [[f] for f in crossings])
     if args.players:
         stage("teams")

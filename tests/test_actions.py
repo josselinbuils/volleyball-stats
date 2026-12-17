@@ -1,7 +1,7 @@
 import numpy as np
 
 from volleyball_stats import actions
-from volleyball_stats.actions import by_flight, classify, relances_by_touch, classify_rally, late_serves, mark_dead, no_play, player_under, relance_cues, serve_starts, served
+from volleyball_stats.actions import by_flight, classify, relances_by_touch, sent_over, classify_rally, late_serves, mark_dead, no_play, player_under, relance_cues, serve_starts, served
 from volleyball_stats.court import Calibration
 
 FPS = 30.0
@@ -409,3 +409,25 @@ def test_relances_tell_their_share_done_at_once_without_attacks():
 
     assert mark_relances(Path("none.mp4"), [(10, 1, 1, "serve", "left")], 30.0, share=told.append) == [(10, 1, 1, "serve", "left")]
     assert told == [1.0]
+
+
+class TestSentOver:
+    FPS = 50.0
+
+    def kind(self, crossings, after="dig"):
+        typed = [(0, 0, 0, "dig", "left"), (50, 0, 0, "set", "left"), (150, 0, 0, after, "right")]
+        return sent_over(typed, crossings, self.FPS)[1][3]
+
+    def test_a_set_crossing_the_net_fast_was_hit(self):
+        assert self.kind([60]) == "attack"
+
+    def test_within_a_second_it_was_sent_over(self):
+        assert self.kind([80]) == "relance"
+
+    def test_a_set_crossing_late_stays(self):
+        assert self.kind([120]) == "set"
+
+    def test_the_next_rally_s_serve_or_crossings_back_tell_nothing(self):
+        assert self.kind([80], after="serve") == "set"
+        assert self.kind([70, 75, 80]) == "set"
+        assert self.kind([]) == "set"

@@ -747,3 +747,19 @@ touches added had their guessed player changed.
   server); with the wrists, poses made at the added frames, +25 more (688 against 663 on the same touches) but a pose model
   in the review server for each touch added; the ball between the two seen either side when none is within 12 frames
   (68 of the 107 with no ball: 26 right, 27 wrong, a field filled wrong more often than right).
+- Touch questions with no player ("unknown", 41 of 63 on 10 Dec): the field's first is the review's player 43 -> 49 of
+  101 with the lost tracks above (`benchmarks/attribution/unknown.py`); a proposed player not added (right 55 of 101 at
+  best, the button wrong nearly half the time).
+
+## Sets sent over, Names tab proposals (17 Dec)
+
+- **A set whose ball crosses the net within 1 s**, the other side playing next in the same rally, the net crossed
+  once: an attack under 0.3 s, a relance under 1 s (`actions.sent_over`, after the gesture's types). Replayed on the 7
+  reviewed matches (`benchmarks/actions/over.py`): 55 types made right (34 attacks, 21 relances), 3 sets made wrong. On
+  the 3 matches typed by the gesture model (weights that never saw them) 7 and 1; the 10 Dec review fixed set -> relance
+  9 times, set -> attack 5. Matches run before keep their types until run again.
+- **Names proposed with a low likeness: no floor.** Held out by match (`benchmarks/identity/names.py`'s proposals), the
+  proposals under 0.8 were right 15 times and wrong 2, those over 0.95 33 and 0; wrong ones sit at 0.7-0.95 among the
+  right ones. The 10 Dec Names tab (52 min) went to marking pictures of someone else on the cards (94 marks, 19 min),
+  typing the names of a team new to the roster (28, 10 min) and picking the player of a marked picture (90, 7 min: the
+  list had them first 38 times of 82, under 20% 36 times; on 7 Dec 48 and 22).

@@ -434,8 +434,9 @@ def relances_by_touch(typed: list[Typed]) -> list[Typed]:
     """`typed` with the relances played as a team's first touch (after the other side's touch but a serve, or after a block)
     retyped "dig", those on its second touch its own side plays on "set": the owner's rule (14 Nov), both hands on a team's
     second touch make a relance when the other team plays next, a set when its own plays on. A set the other side plays next
-    stays (the review asks): its 3rd touch is often missed, and retyped "relance" corrections went 282 -> 291 and 350 -> 361
-    against the answers with the rule applied, on play-main's output."""
+    stays (the review asks; one sent over is retyped after the gesture, `sent_over`): its 3rd touch is often missed, and
+    retyped "relance" corrections went 282 -> 291 and 350 -> 361 against the answers with the rule applied, on play-main's
+    output."""
     out, before, count = list(typed), None, 0
     played = [k for k, t in enumerate(typed) if t[3] != "floor"]
     for n, k in enumerate(played):
@@ -447,6 +448,27 @@ def relances_by_touch(typed: list[Typed]) -> list[Typed]:
         elif kind == "relance" and count == 2 and after and after[4] == side:
             out[k] = (frame, x, y, "set", side)
         before = typed[k]
+    return out
+
+
+# A set whose ball crosses the net before the next touch, which the other side plays, was sent over: an attack when it
+# crosses under HIT_S after it (the setter's push), a relance under OVER_S. A set goes up and comes down on its side (its
+# crossing, when there is one, 1.3-1.7 s after). Replayed on the seven reviewed matches (`benchmarks/actions/over.py`).
+HIT_S, OVER_S = 0.3, 1.0
+
+
+def sent_over(typed: list[Typed], crossings: list[int], fps: float) -> list[Typed]:
+    """`typed` with the sets sent over the net retyped "attack" or "relance" by the time their ball takes to cross it
+    (HIT_S, OVER_S). Runs on the last types (after the gesture's), the crossings sorted."""
+    out = list(typed)
+    played = [k for k, t in enumerate(typed) if t[3] not in ("floor", "net")]
+    for k, after in zip(played, played[1:]):
+        frame, x, y, kind, side = typed[k]
+        if kind != "set" or typed[after][3] == "serve" or typed[after][4] == side:
+            continue
+        cross = [c for c in crossings if frame < c <= typed[after][0]]
+        if len(cross) == 1 and (cross[0] - frame) / fps < OVER_S:
+            out[k] = (frame, x, y, "attack" if (cross[0] - frame) / fps < HIT_S else "relance", side)
     return out
 
 

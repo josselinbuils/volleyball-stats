@@ -226,6 +226,16 @@ team's first player against the one the review kept, before 17 Dec and as it sta
 uv run python benchmarks/attribution/added.py   # about 10 min
 ```
 
+A touch question on a touch the run gave no player ("unknown": no one near the ball) lists in its field the players
+nearest first, the same way (`unknown.py`: the first against the player the review kept, on every reviewed match):
+101 such touches, 43 right first without the lost tracks, 49 with them. A proposed player (its button, key 1) was not
+added: the best way tried (the team's nearest, not the player of the touch before or after) was right 55 times of 101;
+leaving out the run's players either side 48.
+
+```bash
+uv run python benchmarks/attribution/unknown.py
+```
+
 ## The first match's answers
 
 `answers.py --rerank` runs `attribution.ranked` as it stands on `actions.csv`'s contacts and
