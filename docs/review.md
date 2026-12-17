@@ -57,6 +57,11 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   notes why it was asked (`review_questions.doubtful`) and whether it kept the player proposed: a kind kept 95% of the time
   fixes little the Match tab would not, and goes. Estimated before (the track's player now): touches with another player
   as near kept 87% (92/106, Gradignan) and 75% (139/185, Blanquefort), the others 38% and 29%: none goes yet.
+  The 10 Dec match's 156 "close" questions kept the proposal 142 times (18 min): since 17 Dec a run with the learned order
+  asks instead the picks it gives under 70% of its softmax share ("Joueur incertain", `unsure`, `review_questions.SURE`,
+  actions.csv's `sure`); held out by match on the seven reviewed matches, 426 touches asked, 171 picked wrong (40%), against
+  994 and 124 (12%) for another player as near (`benchmarks/attribution/doubts.py`). A run before it, or without the
+  learned order (footage under 1440 rows), keeps "close".
   The Names tab's too (5 Dec): each picture marked or unmarked with its card and how many are left, the player picked
   by their rank in its list and the chance shown, each name as proposed, a suggestion (its rank) or typed; each apply's
   seconds, cards and cards left unnamed (`"applied"` lines). A beat keeps the page's time: those sent during an apply

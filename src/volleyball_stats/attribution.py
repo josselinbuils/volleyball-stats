@@ -207,12 +207,14 @@ def by_wrists(
     widths: dict[int, float] | None = None,
     calibration: Calibration | None = None,
     share: jobs.Share = jobs.quiet,
+    sure: dict[int, float] | None = None,
 ) -> list[list[Candidate]]:
     """`candidates` reordered by the wrists for touches below the head (see WRIST_VETO), or, with a
     `learned` ranker (ranker.py), every touch's by its scores, the ball's 3D `places` by frame and
     its `widths` in the picture (ballsize.py, with the `calibration`) among them; YOLO pose on a crop
     around the ball, kept in `cache` (JSON, by frame and ball place) for the next runs. First ASPOM
-    match: 97 -> 104 of the 135 touches answered. The share of the frames the poses need read is told to `share` as it goes."""
+    match: 97 -> 104 of the 135 touches answered. The share of the frames the poses need read is told to `share` as it goes.
+    With a `learned` ranker, `sure` gets each ranked touch's first candidate's softmax share, by frame (`ranker.sure`)."""
     from volleyball_stats import ballsize, ranker
 
     by_track, gap = tracks(rows), round(GAP_S * fps)
@@ -249,7 +251,10 @@ def by_wrists(
             ranker.features((x, y), kind, c, found[0][0], k, boxes[c[2]], tallest, wrists[c[2]], by_track[c[2]][0] == side, (frame - min(by_track[c[2]][1])) / fps, metres[c[2]], sized and sized[c[2]])
             for k, c in enumerate(found)
         ])
-        out.append([found[k] for k in np.argsort(-ranker.scores(learned, x_), kind="stable")])
+        scored = ranker.scores(learned, x_)
+        if sure is not None:
+            sure[frame] = ranker.sure(scored)
+        out.append([found[k] for k in np.argsort(-scored, kind="stable")])
     return out
 
 

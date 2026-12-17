@@ -563,6 +563,8 @@ def main() -> None:
     timings["actions"] = time.perf_counter() - start
 
     tracks, touchers, gaps, found_teams, settled = None, [None] * len(typed), [None] * len(typed), None, None
+    # The learned order's confidence in each touch's pick, by frame (`ranker.sure`): the review's doubts with it.
+    sure: dict[int, float] = {}
     lead = round(actions.LEAD_S * fps)
     if args.players:
         candidates = attribution.ranked(typed, rows, fps)
@@ -581,7 +583,7 @@ def main() -> None:
         sized = learned and ranker.reads_width(learned) and calibration.lens
         widths = ballsize.widths(args.video, [t for t, c in zip(typed, candidates) if len(c) >= 2], track_path, fps, out / ballsize.FILE, part("widths")) if sized else None
         part("widths")(1.0)
-        candidates = attribution.by_wrists(args.video, typed, candidates, rows, fps, out / "wrists.json", learned, places, widths, calibration, part("poses"))
+        candidates = attribution.by_wrists(args.video, typed, candidates, rows, fps, out / "wrists.json", learned, places, widths, calibration, part("poses"), sure)
         part("poses")(1.0)
         timings["wrists"] = time.perf_counter() - start
         touchers = [None if a[3] != b[3] or not c else c[0][2] for a, b, c in zip(typed, dead, candidates)]
@@ -657,12 +659,12 @@ def main() -> None:
         timings["jumps"] = time.perf_counter() - start
         who = [identity.touch_identity(known, k, t[0], fps) if k is not None else None for t, k in zip(typed, touchers)]
         # A track swapping players across the net can hold an identity of the other team.
-        # `gap`: box heights from the toucher to the next candidate, the doubt about the pick.
+        # `gap`: box heights from the toucher to the next candidate; `sure`: the learned order's share for it. The doubt about the pick.
         rows_out = [
-            [*t, "" if k is None else k, "" if k is None or d is None else round(d, 3), "" if g is None else g, "" if w is None or w[0] != g else w[1]]
+            [*t, "" if k is None else k, "" if k is None or d is None else round(d, 3), "" if k is None or t[0] not in sure else round(sure[t[0]], 3), "" if g is None else g, "" if w is None or w[0] != g else w[1]]
             for t, k, d, g, w in zip(typed, touchers, gaps, contact_teams, who)
         ]
-        write_csv(out / "actions.csv", ["frame", "x", "y", "type", "side", "track", "gap", "team", "identity"], rows_out)
+        write_csv(out / "actions.csv", ["frame", "x", "y", "type", "side", "track", "gap", "sure", "team", "identity"], rows_out)
         # ponytail: a rally with unknown sides counts team 1 on the left, as points.main does.
         found_points = points.points(typed, crossings, windows, [g or 1 for g in found_teams.left], sets, fps, calibration)
         points.write_points(out / "points.csv", windows, found_points)

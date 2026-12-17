@@ -36,6 +36,16 @@ class TestDoubtful:
         assert sorted(r["frame"] for r, why in found[2:5]) == ["10", "100", "60"] and {why for _, why in found[2:5]} == {"check"}
         assert [(r["frame"], why) for r, why in found[5:]] == [("230", "close"), ("200", "close"), ("110", "close")]
 
+    def test_a_run_with_the_learned_order_doubts_its_unsure_picks_instead_of_the_gap(self):
+        def row(frame, gap, sure):
+            return {"frame": str(frame), "type": "pass", "team": "1", "identity": str(frame), "gap": gap, "sure": sure}
+
+        actions = [row(10, "0.01", "0.95"), row(20, "0.5", "0.55"), row(30, "0.3", "0.4"), row(40, "0.2", "0.69"), row(50, "", "")]
+
+        found = doubtful(actions, [(0, 100)])
+
+        assert [(r["frame"], why) for r, why in found if why != "check"] == [("30", "unsure"), ("20", "unsure"), ("40", "unsure")]
+
 
 class TestUnnamed:
     def test_asks_each_touch_the_page_credits_to_no_named_player_of_its_team(self, tmp_path):

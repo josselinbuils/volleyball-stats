@@ -71,6 +71,12 @@ def scores(model: dict, x: np.ndarray) -> np.ndarray:
     return ((x[:, : len(w)] - np.array(model["mean"])) / np.array(model["std"])) @ w
 
 
+def sure(scored: np.ndarray) -> float:
+    """The first candidate's share of the softmax over a touch's `scores`, as `fit` trains them: how sure the pick is."""
+    p = np.exp(scored - scored.max())
+    return float(p.max() / p.sum())
+
+
 def reads_width(model: dict) -> bool:
     """Whether `model` was fit with the ball's width among its columns."""
     return len(model["w"]) > 34

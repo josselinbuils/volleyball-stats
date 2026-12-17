@@ -53,6 +53,11 @@ ACE_FLIGHT_S = 1.5
 ACE_BEFORE_S, ACE_AFTER_S, ACE_AROUND_S = 0.75, 0.5, 0.25
 # Touches not doubted asked too, the same ones each time: how many wrong picks the doubts miss.
 SPOT_CHECKS = 20
+# A pick the learned order gives under SURE of its softmax share is doubted ("unsure"; actions.csv's `sure`, a run since
+# 17 Dec). Held out by match on the 7 reviewed ones (`benchmarks/attribution/doubts.py`): under 0.7, 426 touches doubted,
+# 40% wrong, 171 of the 633 wrong picks; the boxes' gap it replaces (attribution.DOUBT) 994, 12%, 124. Runs without the
+# learned order (footage under ranker.MIN_HEIGHT, a run before) keep the gap.
+SURE = 0.7
 # A rally window asked about is played whole with RALLY_AROUND_S on both sides, unzoomed.
 RALLY_AROUND_S = 1.0
 
@@ -1008,10 +1013,15 @@ def doubtful(actions: list[dict], windows: list[tuple[int, int]], unnamed: dict[
     first: no player of the touch's team known for it ("unknown"), or none named on the page
     (`unnamed`, by frame, with its reason); one player touching twice in a
     row in a rally, blocks aside ("twice", the less sure touch of the two); SPOT_CHECKS of the others
-    picked at random, the same each run ("check"); another player about as near the ball
-    (attribution.DOUBT, "close", the nearest first)."""
+    picked at random, the same each run ("check"); a pick the learned order is unsure of ("unsure", SURE), else, a run
+    without its `sure`, another player about as near the ball ("close", attribution.DOUBT): the least sure first."""
     touch = lambda r: r["type"] not in web.NO_PLAYER and bool(r.get("team"))  # noqa: E731
-    gap = lambda r: float(r["gap"]) if r.get("gap") else float("inf")  # noqa: E731
+    learned = any(r.get("sure") for r in actions)
+    # How sure each pick is, under 1 doubted.
+    if learned:
+        gap = lambda r: float(r["sure"]) / SURE if r.get("sure") else float("inf")  # noqa: E731
+    else:
+        gap = lambda r: float(r["gap"]) / attribution.DOUBT if r.get("gap") else float("inf")  # noqa: E731
     rally = lambda r: next((k for k, (a, b) in enumerate(windows) if a <= int(r["frame"]) <= b), None)  # noqa: E731
     found = {r["frame"]: (r, "unknown") for r in actions if touch(r) and r.get("identity") in UNKNOWN}
     for r in actions:
@@ -1022,10 +1032,10 @@ def doubtful(actions: list[dict], windows: list[tuple[int, int]], unnamed: dict[
         if same and "block" not in (a["type"], b["type"]) and rally(a) is not None and rally(a) == rally(b):
             r = min(a, b, key=gap)
             found.setdefault(r["frame"], (r, "twice"))
-    close = sorted((r for r in actions if touch(r) and gap(r) < attribution.DOUBT and r["frame"] not in found), key=gap)
-    rest = [r for r in actions if touch(r) and r["frame"] not in found and gap(r) >= attribution.DOUBT]
+    close = sorted((r for r in actions if touch(r) and gap(r) < 1 and r["frame"] not in found), key=gap)
+    rest = [r for r in actions if touch(r) and r["frame"] not in found and gap(r) >= 1]
     checks = sorted(rest, key=lambda r: hashlib.sha256(r["frame"].encode()).hexdigest())[:SPOT_CHECKS]
-    return list(found.values()) + [(r, "check") for r in checks] + [(r, "close") for r in close]
+    return list(found.values()) + [(r, "check") for r in checks] + [(r, "unsure" if learned else "close") for r in close]
 
 
 def untaught(match: Path, table: list) -> tuple[dict[int, tuple[tuple[int, int], set[tuple[int, int]]]], dict[int, tuple[int, int]]]:

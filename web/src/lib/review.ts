@@ -42,7 +42,7 @@ export interface Question {
   set?: number | null;
   action?: string;
   time?: number;
-  reason?: 'unknown' | 'brief' | 'twice' | 'check' | 'close' | 'ace';
+  reason?: 'unknown' | 'brief' | 'twice' | 'check' | 'close' | 'unsure' | 'ace';
   proposed?: number | null;
   /** An ace's question (`reason` "ace"): the frame where the ball lands, those nearest it listed first. */
   landing?: number;

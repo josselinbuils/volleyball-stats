@@ -27,7 +27,7 @@ MAX_EVENTS = 500
 SAVE_ACTS = ("mark", "unmark", "pick", "clear", "discard")
 NAME_HOWS = ("proposed", "suggested", "typed", "cleared")
 # Why a touch question is asked (`review_questions.doubtful`, an ace's receiver): its answers kept the proposal how often.
-TOUCH_REASONS = ("unknown", "brief", "twice", "check", "close", "ace")
+TOUCH_REASONS = ("unknown", "brief", "twice", "check", "close", "unsure", "ace")
 _lock = threading.Lock()
 _name = re.compile(r"[A-Za-z]{1,24}")
 # A fix's values before and after (a type, a result, a player's key): short words only.

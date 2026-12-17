@@ -133,7 +133,7 @@ def from_match(match: Path, video: Path, court: Path | None = None, share: jobs.
             continue
         right = [identity.lookup(by_track[k[2]], k[2], t[0]) == truth[t[0]] for k in c]
         group = f"{match.name} set {max((s for s0, s in sets if s0 - 50 <= t[0]), default='1')}"
-        out.append({"group": group, "tracks": [k[2] for k in c], "x": x, "right": right, "rule": ru[0][2]})
+        out.append({"group": group, "frame": t[0], "tracks": [k[2] for k in c], "x": x, "right": right, "rule": ru[0][2]})
     return out
 
 

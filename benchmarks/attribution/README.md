@@ -194,6 +194,23 @@ On the first ASPOM match (4K, 649 touches), the 138 touches asked were all answe
 pick was right for 10 of the 10 spot checks, 59 of the 86 close calls and 6 of the 33 players twice
 in a row; 22 of the touches asked were no touch at all (mostly the ball flying out of the frame).
 
+Since 17 Dec a run with the learned order (below) doubts instead the picks it is unsure of: the first
+candidate's share of its softmax (`ranker.sure`, actions.csv's `sure`) under `review_questions.SURE`
+= 0.7. `gap` is measured before that order, which often picks another player than the nearest.
+`doubts.py` fits the order with each reviewed match held out and compares the two on its answers
+(7 matches, 6714 touches answered, 633 picked wrong):
+
+| Rule | Doubted | Wrong among them | Of all wrong picks |
+| --- | --- | --- | --- |
+| gap under 0.05 | 994 | 124 (12%) | 20% |
+| sure under 0.6 | 218 | 99 (45%) | 16% |
+| sure under 0.7 | 426 | 171 (40%) | 27% |
+| sure under 0.8 | 720 | 243 (34%) | 38% |
+
+```bash
+uv run --group bench python benchmarks/attribution/doubts.py   # about 2 min
+```
+
 ## The first match's answers
 
 `answers.py --rerank` runs `attribution.ranked` as it stands on `actions.csv`'s contacts and
