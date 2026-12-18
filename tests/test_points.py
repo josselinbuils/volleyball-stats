@@ -1,7 +1,7 @@
 import numpy as np
 
 from volleyball_stats.court import Calibration
-from volleyball_stats.points import by_rally, combine, landing, next_servers, points, running_score, server_side, set_drift, side_lost
+from volleyball_stats.points import by_rally, combine, landing, next_servers, points, running_score, server_side, set_drift, set_winners, side_lost
 
 # Court meters to pixels: 40 px per meter along the length, the net at x = 612.
 CAL = Calibration(np.array([[40.0, 0.0, 612.0], [0.0, 20.0, 400.0], [0.0, 0.0, 1.0]]))
@@ -74,6 +74,17 @@ def test_scores_each_set_from_0_0_with_the_missed_rallies_and_without_unknown_wi
     found = [(1, None), (2, 1), (None, None), (1, None), (2, None)]
 
     assert running_score(found, [1, 1, 1, 1, 2]) == [(1, 0), (1, 1), (2, 1), (3, 1), (0, 1)]
+
+
+def test_a_set_s_last_rally_goes_to_the_set_s_winner_given_or_ahead():
+    ahead = [(1, None)] * 18 + [(2, None)]
+
+    assert set_winners(ahead, [1] * 19, [])[-1] == (1, None)
+    assert set_winners(ahead, [1] * 19, ["23-25"])[-1] == (2, None)
+    # Too few points: the recording may have stopped mid-set.
+    assert set_winners(ahead[8:], [1] * 11, [None])[-1] == (2, None)
+    # Each set by itself, the rallies before its last one left as they were.
+    assert set_winners([*ahead, (2, None)], [1] * 19 + [2], []) == [*ahead[:-1], (1, None), (2, None)]
 
 
 def test_compares_the_estimated_set_totals_with_the_given_scores():

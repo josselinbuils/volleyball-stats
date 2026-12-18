@@ -11,7 +11,8 @@ touch, foot fault, rotation) leave no trace in the ball's path.
 
 The team serving the next rally won the previous one (the sideout rule). It only holds when the
 next rally found is the next one played: a missed rally in between breaks it. `combine` weighs the
-two; see benchmarks/points/README.md for the numbers.
+two; see benchmarks/points/README.md for the numbers. A set's last rally has no next one: the team
+that won the set won it.
 
     uv run python -m volleyball_stats.points outputs/matches/VIDEO --fps FPS --court COURT_JSON
 
@@ -38,6 +39,10 @@ IN_M = 0.3
 # shortest gap between consecutive rallies of the tuning clips (12-51 s).
 NEXT_S = 25.0
 NOT_TOUCHES = ("floor", "net")
+# Points of the team ahead from which a set's last rally ended the set, its winner the team ahead; under
+# it, the recording may have stopped mid-set. A set's 25, less the rallies missed (22 to 34 found on seven matches).
+# ponytail: a fifth set, to 15, keeps its last rally's own end unless its score is given.
+SET_OVER = 18
 
 
 def other(side: str) -> str:
@@ -121,6 +126,24 @@ def combine(ends: list[int | None], nexts: list[int | None], windows: list[tuple
     return out
 
 
+def set_winners(found: list[tuple[int | None, int | None]], sets: list[int], given: list[str | None]) -> list[tuple[int | None, int | None]]:
+    """`found` (`combine`'s), each set's last rally won by the set's winner: from its final score when
+    `given` (teams.json's scores), else the team ahead before it, from SET_OVER points."""
+    out = list(found)
+    for k, number in enumerate(sets):
+        if k + 1 < len(sets) and sets[k + 1] == number:
+            continue
+        final = parse_score((given[number - 1] if number <= len(given) else None) or "")
+        before = [j for j in range(k) if sets[j] == number]
+        one, two = map(int, final.split("-")) if final else (0, 0)
+        if not final and before:
+            one, two = running_score([found[j] for j in before], [number] * len(before))[-1]
+            one, two = (one + (found[k - 1][1] == 1), two + (found[k - 1][1] == 2)) if max(one, two) >= SET_OVER else (0, 0)
+        if one != two:
+            out[k] = (1 if one > two else 2, None)
+    return out
+
+
 def running_score(found: list[tuple[int | None, int | None]], sets: list[int]) -> list[tuple[int, int]]:
     """Score (team 1, team 2) after each rally, from 0-0 at each set's first rally, from `combine`'s
     winners and missed rallies; a rally without a winner leaves it."""
@@ -172,22 +195,23 @@ def by_rally(frames: list, windows: list[tuple[int, int]], lead: int) -> list[li
     return out
 
 
-def points(typed: list[Typed], crossings: list[int], windows: list[tuple[int, int]], lefts: list[int], sets: list[int], fps: float, calibration: Calibration | None) -> list[dict]:
+def points(typed: list[Typed], crossings: list[int], windows: list[tuple[int, int]], lefts: list[int], sets: list[int], fps: float, calibration: Calibration | None, given: list[str | None] | None = None) -> list[dict]:
     """Per rally: its server, the end-of-rally winner and reason, the next rally's server, the
-    winner, the team credited with a rally missed after it, its set and the score after it."""
+    winner, the team credited with a rally missed after it, its set and the score after it.
+    `given`: the sets' final scores (teams.json's)."""
     lead = round(LEAD_S * fps)
     rallies = by_rally(typed, windows, lead)
     lost = [side_lost(r, c, calibration) for r, c in zip(rallies, by_rally(crossings, windows, lead))]
     servers = [team(server_side(r), left) for r, left in zip(rallies, lefts)]
     ends = [team(None if side is None else other(side), left) for (side, _), left in zip(lost, lefts)]
     nexts = next_servers(servers, sets)
-    found = combine(ends, nexts, windows, fps)
+    found = set_winners(combine(ends, nexts, windows, fps), sets, given or [])
     out = []
     for (_, reason), server, end, following, (winner, missed), number, score in zip(lost, servers, ends, nexts, found, sets, running_score(found, sets)):
         if winner is None:
             reason = "unknown"
         elif winner != end:
-            reason = "next_serve"
+            reason = "next_serve" if winner == following else "set_end"
         out.append({"server": server, "end": end, "next": following, "winner": winner, "missed": missed, "reason": reason, "set": number, "score": score})
     return out
 
@@ -229,10 +253,10 @@ def main() -> None:
     with open(args.match / "net.csv", encoding="utf-8") as f:
         crossings = [int(r["frame"]) for r in csv.DictReader(f)]
     calibration = Calibration.load(args.court) if args.court else None
-    found = points(typed, crossings, windows, lefts, sets, args.fps, calibration)
-    write_points(args.match / "points.csv", windows, found)
     teams_path = args.match / "teams.json"
     given = json.loads(teams_path.read_text(encoding="utf-8")).get("scores") or [] if teams_path.exists() else []
+    found = points(typed, crossings, windows, lefts, sets, args.fps, calibration, given)
+    write_points(args.match / "points.csv", windows, found)
     print("\n".join(summary(found, given)))
     print(args.match / "points.csv")
 

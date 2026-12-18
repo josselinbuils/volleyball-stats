@@ -682,7 +682,7 @@ def main() -> None:
         ]
         write_csv(out / "actions.csv", ["frame", "x", "y", "type", "side", "track", "gap", "sure", "team", "identity"], rows_out)
         # ponytail: a rally with unknown sides counts team 1 on the left, as points.main does.
-        found_points = points.points(typed, crossings, windows, [g or 1 for g in found_teams.left], sets, fps, calibration)
+        found_points = points.points(typed, crossings, windows, [g or 1 for g in found_teams.left], sets, fps, calibration, settled["scores"])
         points.write_points(out / "points.csv", windows, found_points)
         names = [team["name"] or teams.default_name(k) for k, team in enumerate(settled["teams"], 1)]
         counts = Counter(found_teams.tracks.values())

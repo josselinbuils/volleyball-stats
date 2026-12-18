@@ -72,7 +72,8 @@ seen); scores start at 0-0 at each clip's first rally, the clips starting mid-se
    25 s of the rally's end, the next server wins: no rally fits in so short a gap (the shortest
    between two rallies is 12 s on the tuning clips, the longest 51 s across a timeout). After a longer
    gap a rally was likely missed: the end rule keeps this rally, and the missed one counts for the
-   next server. Without an end-of-rally winner, the next server.
+   next server. Without an end-of-rally winner, the next server. A set's last rally goes to the set's
+   winner (`set_winners`): the final score given, else the team ahead from 18 points.
 4. **Score**: per set from 0-0, sets from `teams.py`'s set starts. The final scores the user gives
    (`scores` in `teams.json`, team 1 first, e.g. `["25-21", "18-25"]`, asked at the naming step or
    passed to `teams.settle`) give the drift per set (`points.set_drift`): estimated minus given.

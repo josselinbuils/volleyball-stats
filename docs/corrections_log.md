@@ -844,3 +844,11 @@ some of them: a touch without a player, each a correction. **Fix**: those get th
 (`match.py`, `late`), their poses read in the same pass over the video. **Result** (run `late`, the orders held out, the four
 matches run): 29 Oct 236 -> 221, 2 Nov 342 -> 315, 12 Nov 370 -> 359, 16 Nov 353 -> 341; the players alone move (373 -> 308),
 nothing else does.
+
+## A set's last rally won by the set's winner (18 Dec), kept
+
+**Problem**: a rally's winner comes from its end and, when they differ, from the next serve. A set's last rally has no
+next serve: 8 of 21 were wrong over the seven matches. **Fix**: `points.set_winners` gives it to the set's winner, from
+the final score given, else to the team ahead once it has 18 points (under that the recording may have stopped mid-set:
+`side_holdout` ends at 11-10). **Result**: winners right in 916 of 951 rallies against 909, none made wrong; the four labelled clips
+unchanged (45 and 43 of 48). It costs nothing.
