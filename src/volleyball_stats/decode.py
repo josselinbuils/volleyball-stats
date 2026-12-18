@@ -94,11 +94,13 @@ def nvenc(codec: str) -> bool:
         return False
 
 
-# The import's copy re-encoded on an NVIDIA GPU (HEVC, same size, frames and timestamps): 7.5x smaller than the camera's
+# The import's copy re-encoded on an NVIDIA GPU (HEVC, same size, frames and timestamps): about 6x smaller than the camera's
 # 4K at 95 Mb/s, the analysis as good (4 Dec, 4 matches: 355 of 399 reviewed touches found against 357, the ball seen in
-# 1.2% fewer frames, 2.6x quicker than the video lasts on the 5080). Tagged hvc1 as the camera does, which Apple plays.
+# 1.2% fewer frames, 2.6x quicker than the video lasts on the 5080). A keyframe every 25 frames, not 100 (18 Dec): the
+# review plays this file, and a frame back decodes from the keyframe before it (97 -> 25 ms); 22% bigger, the ball seen as
+# often. Tagged hvc1 as the camera does, which Apple plays.
 # Only above COMPACT_MBPS, where it was measured.
-COMPACT = ["-c:v", "hevc_nvenc", "-preset", "p5", "-tune", "hq", "-rc", "vbr", "-cq", "32", "-b:v", "0", "-g", "100", "-fps_mode", "passthrough", "-tag:v", "hvc1"]
+COMPACT = ["-c:v", "hevc_nvenc", "-preset", "p5", "-tune", "hq", "-rc", "vbr", "-cq", "32", "-b:v", "0", "-g", "25", "-fps_mode", "passthrough", "-tag:v", "hvc1"]
 COMPACT_MBPS = 40
 
 

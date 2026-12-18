@@ -31,8 +31,9 @@ for each chapter, its name, size and date, ffprobe's every field and tag, and th
 as the shutter and ISO a match was filmed with, never read from the video again. About a second for an hour's card.
 
 On an NVIDIA GPU a video above 40 Mb/s (the camera's 4K is 95) is re-encoded in HEVC at the same size, frames and
-timestamps (`decode.compact`): 7.5x smaller, 2.6x quicker than the match lasts on an RTX 5080, the analysis as good (4 Dec,
-4 matches against their review: 355 of 399 touches found against 357). Elsewhere it is copied as it is (a Mac: see
+timestamps (`decode.compact`): about 6x smaller, 2.6x quicker than the match lasts on an RTX 5080, the analysis as good (4
+Dec, 4 matches against their review: 355 of 399 touches found against 357). It has a keyframe every 25 frames (100 before 18
+Dec), so that the review steps back 4x quicker, for a file 22% bigger. Elsewhere it is copied as it is (a Mac: see
 [easier.md](easier.md#8-installers)).
 
 In the app, the import plays the recording (`RecordingPlayer`: the camera's own files, chapter after chapter; a browser

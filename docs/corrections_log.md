@@ -691,17 +691,7 @@ the match tab here, 14 min on the 3 Dec match) stay: a touch sits on the contact
 reads 16 frames, every third from 21 before it to 24 after, `gesture.OFFSETS`). "Valider", the actions and the removals are
 clicked by habit, their keys work (the owner).
 
-## To do on the PC (hand-over, 9 Dec): the push, once the owner says yes
-
-Parts 1 to 3 done on the PC (9 Dec): the limits and the second pass kept ("Kept"), the review's two changes seen in a
-browser on a copy of the 7 Dec match (N in a gap, before a start, after a last touch; the tab's place across tabs, F5, a
-new window, the `checked` count changed; a phone width), one fault fixed: "Supprimer l'échange" on a rally N started
-left its serve, which joined the next rally, and unchecked the rally before the gap.
-
-- With the owner's yes: `main` fast-forwarded to `review-time-9dec`, pushed, the review restarted as CLAUDE.md says, the
-  branch deleted here and on the remote.
-- After the owner's next review: `uv run python benchmarks/review_time/summary.py MATCH`; a `start` fix `by: key` in
-  `review_time.jsonl` is an N that started a rally; the seeks of hundreds of seconds at a tab's opening should be gone.
+Pushed, and seen at work in the 10 Dec match's review: one missed rally started by hand, by N, against 8 on the 7 Dec one.
 
 ## To do on the PC (hand-over, 12 Dec): the trainings told from the weights in place
 
@@ -782,3 +772,35 @@ Measured on the 608 marks whose player was said, each on its cards as they stood
   10, 1 in 10 of the right ones would be outlined too.
 - **An apply** works on the boxes' columns: 18.5 -> 10.8 s on the 10 Dec match, the same files written
   ([pipeline.md](pipeline.md)).
+
+## Why the video goes back (18 Dec): missed touches added frame by frame, and saves refused after a restart
+
+`review_time.jsonl` of the 3, 7 and 10 Dec matches, the Match tab's time split by what each stretch ended in, a pause counted
+up to 20 s (the 2 h 38 of the 10 Dec match is 97 min so: the beats count a pause up to 60 s).
+
+| | 3 Dec | 7 Dec | 10 Dec |
+| --- | --- | --- | --- |
+| Match tab | 168 min | 71 min | 97 min |
+| Adding missed touches | 73.5 min (198) | 32.3 min (81) | 31.7 min (84) |
+| of it, stepping frame by frame | 33.4 min | 17.8 min | 17.0 min |
+| Frame steps in all | 7,042 | 4,303 | 3,729 |
+
+Next on 10 Dec: going back and changing nothing 22 min (57 times), results 10 min, removals 7 min; unclear rally ends are a
+small part. The video stops a median 0.2 s after the contact: stopped within 0.1 s, a touch takes 3 s; 0.3-1 s late, 7-11 s and
+25-47 steps.
+
+- **A step back was slow**: the review plays the import, and a frame back decodes from the keyframe before it. Until its
+  picture shows, in Edge on the PC's GPU (median / 9 in 10), on 5 minutes of the 10 Dec match encoded again:
+
+| Keyframe every | Step back | Step forward | Size | PSNR | Ball seen |
+| --- | --- | --- | --- | --- | --- |
+| 100 frames (before) | 97 / 144 ms | 51 ms | 288 MB | 46.26 | 40.96% |
+| 50 | 49 / 73 ms | 48 ms | 312 MB | 46.45 | |
+| 25 (kept) | 25 / 39 ms | 23 ms | 351 MB | 46.87 | 41.03% |
+
+  (the source: 40.86%, the ball at the same place within 10 px on 99.3% and 99.4% of the frames both see it.) From the next
+  import; the matches reviewed keep their files. A Mac keeps the camera's own, a keyframe every 0.6 s.
+- **"Non enregistré : la revue a changé dans une autre fenêtre" with a single window open**, 4 times (54 saves refused), each
+  right after the server restarted: the restart pins the checked rallies' winners and locks, which changed the state the
+  page saves from. Those entries no longer count (`review_answers.fingerprint`). One time had none: a save written whose
+  answer the stopping server had not sent yet, most likely; it now stops a moment after the last one (`app.stop_after`).

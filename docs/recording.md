@@ -61,7 +61,7 @@ In short: 4K (2.7K minimum) at 50 fps, Standard field of view, everything locked
 | Stabilisation | Stabilisation | Swipe up, top right | Off (no RockSteady, no HorizonBalancing) | Fixed camera; stabilisation warps each frame |
 | Mode | Mode | Parameters icon | PRO | Locked exposure |
 | Field of view | Champ de vision | PRO | Standard; Wide or Ultra Wide only if the stand is too close to frame the court | 6 m from the sideline it frames the whole court; wider ones shrink the players and bend the lines |
-| Shutter speed | Vitesse d'obturation | PRO, Exposure: Manual | 1/250 to 1/320 | A sharper ball than 1/200 at a moderate ISO: the 3 Dec match at 1/500 (ISO 6400) kept half the detail of the earlier ones at 1/200 (ISO 3200), the camera's grain cleanup making it waxy, and the ball was found in 62% of rally frames against 69-75% |
+| Shutter speed | Vitesse d'obturation | PRO, Exposure: Manual | 1/250 to 1/320 | A sharper ball than 1/200 at a moderate ISO: the 3 Dec match at 1/500 (ISO 6400) kept half the detail of the earlier ones at 1/200 (ISO 3200), the camera's grain cleanup making it waxy, and the ball was found in 62% of rally frames against 69-75%; the 10 Dec one at about 1/320 to 1/400 had the ball nearly as sharp and found in 74% |
 | ISO | ISO | PRO, Exposure: Manual | The lowest that exposes the shutter correctly, set at the gym | Locked exposure; a high ISO costs more detail than blur does |
 | White balance | Balance des blancs | PRO | Manual, set at the gym (often 4500–5500 K under LEDs) | Stable jersey colours for the teams |
 | Colour | Couleur | PRO | Normal, not D-Cinelike | Natural colours for the teams |

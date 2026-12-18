@@ -24,11 +24,19 @@ The pipeline's weak spots and what is left to do, most useful first.
 0b. Sharing on social networks (16 Dec): no video (blurred, they looked dirty); a picture per match and an endpoint for
    the owner's AI (done 17 Dec, the Site tab's "Données pour IA et applis"); the picture in the review's "..." menu ("Image du match", downloadable). The plan,
    its order and where it stands are in [social.md](social.md).
-1. The camera's shutter (5 Dec, in [recording.md](recording.md)): 1/250 to 1/320 at the lowest ISO that exposes it. The 3 Dec
-   match at 1/500 ISO 6400 kept about half the fine detail of the earlier ones at 1/200 ISO 3200 (Laplacian variance 24
-   against 42-52), the camera's grain cleanup making it waxy, and the ball was found in 62% of rally frames against 69-75%.
-   Left: the next match measured the same way before advising again; on 2 Nov the camera stood behind the end line, not on
-   the sideline as the guide says (the attacker about 115 px tall at the far net).
+1. The camera's shutter, settled (18 Dec, in [recording.md](recording.md)): 1/250 to 1/320 at the lowest ISO that exposes
+   it. The 3 Dec match at 1/500 ISO 6400 kept about half the fine detail of the others, the camera's grain cleanup making it
+   waxy. The two matches since are as good as the first ones; the 10 Dec one, about 1/320 to 1/400, has the ball nearly as sharp as
+   1/500 with most of the detail kept (exposure read from the ball's blur, 1/200 measured 0.42 of a frame and 1/500 0.13):
+
+   | | 29 Oct | 2 Nov | 12 Nov | 16 Nov | 3 Dec | 7 Dec | 10 Dec |
+   | --- | --- | --- | --- | --- | --- | --- | --- |
+   | Ball found, rally frames | 72.6% | 74.7% | 68.9% | 71.5% | 62.5% | 69.5% | 73.6% |
+   | Ball's blur, of a frame | | | 0.42 | 0.42 | 0.13 | 0.38 | 0.16 |
+   | Detail (Laplacian variance) | | | 52-55 | 52-55 | 25 | 56 | 43 |
+
+   From the next import on, the camera's own metadata is kept (`recording/`). On 2 Nov the camera stood behind the end line,
+   not on the sideline as the guide says (the attacker about 115 px tall at the far net).
 2. Fewer corrections: the players are now the largest share (378 of 1,350 on the four matches, after the rally hold dropped,
    28 Nov; their causes and the leads dropped: `corrections_log.md` "The players"; a video model of the toucher in the
    learned order, +11 to +20 of its 334 wrong picks, not built for now: "The learned order's wrong picks");
@@ -38,9 +46,9 @@ The pipeline's weak spots and what is left to do, most useful first.
    three corrections or more, added touches the costliest fix; a snap of added touches to the ball's flight was tried and
    not kept ([corrections_log.md](corrections_log.md), "The fifth match's review time"). The 7 Dec match's log (9 Dec): missed
    rallies added from 1.5 s of play, N between two rallies starts one, the Match tab opens where it was left ("The sixth
-   match's review time"); on the PC the corrections harness keeps them, 517 -> 514 and 174 -> 164, rallies missed 12 -> 7,
-   and a second pass over the windows dropped as idle, 509 and 164, missed 4 ("Kept"); the push waits for the owner's yes
-   ("To do on the PC (hand-over, 9 Dec)"). After each review, run
+   match's review time"). The going back in the video (18 Dec): mostly the missed touches added, half of it frame by frame;
+   the steps back 4x quicker from the next import, and corrections no longer refused after a restart ("Why the video goes
+   back"). After each review, run
    `uv run python benchmarks/review_time/summary.py MATCH` and `outputs/app.log`'s "page error" lines.
 4. The play model on someone else's footage: the owner's weights are worse on the one other match and never leave the
    owner's machines; a newcomer's first model is trained on their first checked match alone, and on ours one match gains
