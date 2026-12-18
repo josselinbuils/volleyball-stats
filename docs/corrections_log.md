@@ -836,3 +836,11 @@ the 3 h 30 to 5 h 20 a match takes. What it costs on the 5080: 2 to 3.5 min a ma
 training of about 10 min five times at each "Apprendre" (four held out for the order's columns, one on everything), more with
 each match, far longer on a Mac; 345 MB of weights to share. Dropped (the owner, 18 Dec): too dear a learning phase. The scripts and the held-out scores are in
 `outputs/benchmarks/toucher/`.
+
+## A toucher for the contacts the gesture makes touches (18 Dec), kept
+
+**Problem**: a contact typed "floor" gets no toucher, and the gesture, read after the touchers, then makes a pass or a dig of
+some of them: a touch without a player, each a correction. **Fix**: those get their toucher after the gesture, as the others do
+(`match.py`, `late`), their poses read in the same pass over the video. **Result** (run `late`, the orders held out, the four
+matches run): 29 Oct 236 -> 221, 2 Nov 342 -> 315, 12 Nov 370 -> 359, 16 Nov 353 -> 341; the players alone move (373 -> 308),
+nothing else does.

@@ -567,7 +567,10 @@ def main() -> None:
     sure: dict[int, float] = {}
     lead = round(actions.LEAD_S * fps)
     if args.players:
-        candidates = attribution.ranked(typed, rows, fps)
+        # The gesture may make a touch of a contact typed "floor": its poses and width are read with the others', for `late`.
+        looked = [(*t[:3], "dig", t[4]) if by_gesture and t[3] == "floor" else t for t in typed]
+        seen = attribution.ranked(looked, rows, fps)
+        candidates = [[] if t[3] == "floor" else c for t, c in zip(typed, seen)]
         gaps = [attribution.gap_to_next(c) for c in candidates]
         # A dead ball is one track nearest the ball touch after touch, whatever the wrists say.
         dead, _ = actions.mark_dead(typed, [c[0][2] if c else None for c in candidates], [rally_of(t[0], windows, lead) for t in typed], alive)
@@ -581,9 +584,10 @@ def main() -> None:
         part("places")(1.0)
         # The ball's width tells players in line with the camera apart, for weights fit with it and a camera with its lens.
         sized = learned and ranker.reads_width(learned) and calibration.lens
-        widths = ballsize.widths(args.video, [t for t, c in zip(typed, candidates) if len(c) >= 2], track_path, fps, out / ballsize.FILE, part("widths")) if sized else None
+        widths = ballsize.widths(args.video, [t for t, c in zip(looked, seen) if len(c) >= 2], track_path, fps, out / ballsize.FILE, part("widths")) if sized else None
         part("widths")(1.0)
-        candidates = attribution.by_wrists(args.video, typed, candidates, rows, fps, out / "wrists.json", learned, places, widths, calibration, part("poses"), sure)
+        seen = attribution.by_wrists(args.video, looked, seen, rows, fps, out / "wrists.json", learned, places, widths, calibration, part("poses"), sure)
+        candidates = [[] if t[3] == "floor" else c for t, c in zip(typed, seen)]
         part("poses")(1.0)
         timings["wrists"] = time.perf_counter() - start
         touchers = [None if a[3] != b[3] or not c else c[0][2] for a, b, c in zip(typed, dead, candidates)]
@@ -603,6 +607,17 @@ def main() -> None:
         places = ball3d.flight_places(typed, windows, lead, track_path, calibration, fps, part("places")) if calibration.lens else {}
         part("places")(1.0)
         typed = gesture.retype(args.video, out, typed, touchers, windows, rows, calibration, places, fps, part("types"))
+        # The contacts typed "floor" until then have no toucher: those the gesture makes touches get theirs (29 Oct match:
+        # 15 of 16 right, each a question to the owner before).
+        late = [k for k, (t, track) in enumerate(zip(typed, touchers)) if track is None and t[3] not in attribution.NO_PLAYER]
+        if late:
+            given = [typed[k] for k in late]
+            near = attribution.ranked(given, rows, fps)
+            if sized:
+                widths = ballsize.widths(args.video, [t for t, c in zip(given, near) if len(c) >= 2], track_path, fps, out / ballsize.FILE)
+            for k, c in zip(late, attribution.by_wrists(args.video, given, near, rows, fps, out / "wrists.json", learned, places, widths, calibration, sure=sure)):
+                if c:
+                    touchers[k], gaps[k] = c[0][2], attribution.gap_to_next(c)
         timings["gesture"] = time.perf_counter() - start
     else:
         (out / gesture.FILE).unlink(missing_ok=True)
