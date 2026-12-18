@@ -254,8 +254,7 @@ def encode(video: Path, made_by: dict, made: dict[str, Path], heard: Path | None
         except BrokenPipeError:
             pass
         finally:
-            reader.kill()
-            reader.wait()
+            decode.ended(reader)
             writer.wait()
         if sent < count and ended:
             read_errors.seek(0)

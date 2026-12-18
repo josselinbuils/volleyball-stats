@@ -362,12 +362,6 @@ def read_picture(process: subprocess.Popen, size: tuple[int, int]) -> np.ndarray
     return np.frombuffer(raw, np.uint8).reshape(h, w, 3) if len(raw) == w * h * 3 else None
 
 
-def closed(process: subprocess.Popen) -> None:
-    process.stdout.close()
-    process.terminate()
-    process.wait()
-
-
 def pictures(video: Path, times: np.ndarray, frame: int, count: int) -> Iterator[np.ndarray]:
     """The video's `count` frames from `frame` (`decoder`) as the films' picture, never fewer: a GPU decoder stopping early (a
     card busy with other work) is taken over on the CPU from the frame it reached, and a CPU one stopping before the video's last
@@ -382,7 +376,7 @@ def pictures(video: Path, times: np.ndarray, frame: int, count: int) -> Iterator
                     done += 1
                     yield picture if SCALE == 1 else cv2.resize(picture, (SOURCE_W, SOURCE_H), interpolation=cv2.INTER_CUBIC)
             finally:
-                closed(process)
+                decode.ended(process)
             # The index may count one frame more than the video gives.
             if done < count and frame + done < len(times) - 1:
                 if flags:

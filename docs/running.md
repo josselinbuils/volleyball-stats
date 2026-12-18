@@ -66,6 +66,10 @@
   again. An import, an analysis (10 GB) and a training (20 GB) are refused at once without the room they need
   (`app.room_for`). Under WSL2 the free space counted (those checks, Diagnostics) is also the Windows drive's that WSL's disk
   (ext4.vhdx) grows on (`doctor.room`): on 4 Dec C: filled during an import, which froze WSL with Linux still seeing 300 GB free.
+  On 18 Dec WSL itself stopped, every program with it: its kernel panicked in its GPU driver (dxgkrnl) as an ffmpeg ended
+  (Windows' `%TEMP%\wsl-crashes\kernel-panic-*.txt`; `journalctl -k -b -1` showed 402 "wait_for_completion failed" before it).
+  The readers killed ffmpeg inside its calls to the GPU: they close its pipe now (`decode.ended`), 14 of those errors in
+  600 cuts read -> 0, as quick.
   A match being prepared shows above the list until its `report.md` exists; one whose pipeline a command ran and no
   process runs any more is offered to run again. The import lists Windows' drives (natively each drive letter, the SD card one of them), under WSL2 a card plugged in after WSL
   started mounted when picked (`wsl.exe -u root mount -t drvfs`, no password), and the Windows downloads. "Vidéos…" and "Dossier…" open

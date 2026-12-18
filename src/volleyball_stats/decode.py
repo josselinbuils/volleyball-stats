@@ -220,6 +220,21 @@ def popen(command: list[str], side: str = "stdout", **options) -> subprocess.Pop
     return process
 
 
+# How long ffmpeg gets to exit by itself once nobody reads it.
+EXIT_S = 5
+
+
+def ended(process: subprocess.Popen) -> None:
+    """Ends an ffmpeg decoding to a pipe, read whole or not: by the closed pipe, killed only when it stays. Killed inside
+    a call to the GPU, it breaks WSL's driver, whose kernel may then panic (18 Dec, docs/running.md)."""
+    process.stdout.close()
+    try:
+        process.wait(EXIT_S)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+
+
 def piped(video: Path, width: int, height: int, fresh: bool = True, first: int = 0, count: int | None = None, kept: list[int] | None = None, gpu: bool = True) -> Iterator[np.ndarray]:
     """The BGR frames of the video in order at this size, from index `first` (`count` of them, else to
     the end), or only those `kept` (sorted offsets from `first`): ffmpeg still decodes the others but
@@ -248,10 +263,7 @@ def piped(video: Path, width: int, height: int, fresh: bool = True, first: int =
                     frame = np.empty((height, width, 3), np.uint8)
             process.wait()
         finally:
-            # Once ffmpeg has exited this does nothing; when the reader stops early it ends ffmpeg.
-            process.kill()
-            process.wait()
-            process.stdout.close()
+            ended(process)
         if process.returncode:
             errors.seek(0)
             said = errors.read().decode(errors="replace").strip()
