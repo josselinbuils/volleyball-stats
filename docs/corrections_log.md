@@ -611,6 +611,7 @@ right (rule 3,440), 101 of the 120 clips' (scripts in the session's scratch, not
   +11 to +20 of the 334 wrong picks, all on two matches; the touches where the two models disagree are not told apart by
   either's confidence. Not built into the pipeline for now: a third VideoMAE stage (training and a clip per candidate, a
   few minutes a match on the 5080, far longer on a Mac) for about 5 corrections a match. To reopen with more matches.
+  Reopened on seven matches on 18 Dec: "The toucher's video model on seven matches".
 
 ## The benchmark pairs touches one to one (29 Nov)
 
@@ -624,8 +625,8 @@ Run `nohold-28nov`, the four matches: 1,350 corrections, players 378, types 329,
 winners) 643.
 
 1. The players, the largest share ("The players"): most are the learned order's 334 wrong picks (held out by group); a
-   video model of the toucher gains +11 to +20 of them, not built for now ("The learned order's wrong
-   picks"), to reopen with more matches. Re-identification models were dropped end to end ("Re-identification").
+   video model of the toucher takes 12 corrections a match off, 2 to 4 min of the owner's time, not built ("The toucher's
+   video model on seven matches"). Re-identification models were dropped end to end ("Re-identification").
 2. Each new reviewed match: `bench.py freeze`, then `bench.py score` held out before any retraining; the play model and the
    learned order then retrain on it, each checked before it replaces its weights (`play_training.check`, 20 Nov: held out, the third match's sure clips placed
    right 91.8% -> 93.9%, the fourth's 95.5% -> 96.7%), and from 12 Dec told from the weights in place on that match
@@ -804,3 +805,34 @@ small part. The video stops a median 0.2 s after the contact: stopped within 0.1
   right after the server restarted: the restart pins the checked rallies' winners and locks, which changed the state the
   page saves from. Those entries no longer count (`review_answers.fingerprint`). One time had none: a save written whose
   answer the stopping server had not sent yet, most likely; it now stops a moment after the last one (`app.stop_after`).
+
+## The toucher's video model on seven matches (18 Dec): 4% fewer corrections, not built, the owner's call
+
+The video model of 29 Nov again (VideoMAE-base, a 16-frame clip of each of the nearest three candidates, the rest dimmed,
+listwise), on the seven reviewed matches, each scored by a model trained without it, its score as three more columns of the
+learned order, also fit without the match. The right player is among the candidates for 320 of the order's 637 wrong picks.
+
+| Touches right | 29 Oct | 2 Nov | 12 Nov | 16 Nov | 3 Dec | 7 Dec | 10 Dec | all |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Answered | 692 | 957 | 1,114 | 1,178 | 1,286 | 646 | 841 | 6,714 |
+| The learned order | 635 | 869 | 998 | 1,097 | 1,134 | 562 | 782 | 6,077 |
+| + the video score | 646 | 883 | 1,003 | 1,112 | 1,152 | 581 | 795 | 6,172 |
+
+132 picks made right, 37 made wrong. Trained on top of the order's own score: +43 only; the two averaged: +98, no better.
+
+The pipeline run again with and without it (`corrections/bench.py run`, both orders held out, the scores found by track within
+12 frames of each contact; the play and gesture weights those in place, the same for both):
+
+| Corrections | 29 Oct | 2 Nov | 12 Nov | 16 Nov | 3 Dec | 7 Dec | 10 Dec | all |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Without: total (players) | 236 (71) | 342 (106) | 370 (106) | 353 (90) | 428 (160) | 134 (49) | 212 (72) | 2,075 (654) |
+| With | 226 (61) | 330 (93) | 358 (94) | 339 (74) | 412 (144) | 126 (41) | 200 (59) | 1,991 (566) |
+
+Better on every match: 12 corrections less each, 13% of the players'. The doubts are told better too: the touches asked under
+`SURE` 390 -> 186 over the seven (29 a match), the wrong picks not asked 185 -> 166.
+
+What it gives the owner: a player's fix takes 4-5 s and a touch's question 3-4 s (`review_time/summary.py`), so 2 to 4 min of
+the 3 h 30 to 5 h 20 a match takes. What it costs on the 5080: 2 to 3.5 min a match to cut the clips, then their scoring, and a
+training of about 10 min five times at each "Apprendre" (four held out for the order's columns, one on everything), more with
+each match, far longer on a Mac; 345 MB of weights to share. The scripts and the held-out scores are in
+`outputs/benchmarks/toucher/`.
