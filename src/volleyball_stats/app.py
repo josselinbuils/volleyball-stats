@@ -1513,9 +1513,10 @@ def restart_after(args: list[str], lock=None) -> None:
     """Replaces this server by `restart_command`'s on `args` once the response on its way has left."""
 
     def replace() -> None:
-        time.sleep(0.2)
         if lock:
             lock.acquire()
+        # The lock first: a save it waited for has its answer still to send.
+        time.sleep(0.2)
         command = restart_command(args)
         try:
             if procs.WINDOWS:
@@ -1538,9 +1539,10 @@ def stop_after(lock=None) -> None:
     background ignores it."""
 
     def stop() -> None:
-        time.sleep(0.2)
         if lock:
             lock.acquire()
+        # The lock first: a save it waited for has its answer still to send.
+        time.sleep(0.2)
         os._exit(0)
 
     threading.Thread(target=stop, daemon=True).start()

@@ -378,9 +378,11 @@ def test_corrections_sent_from_a_state_another_window_changed_are_refused(tmp_pa
 
     refused = Review.post_answer(me, Edit("/answer", list(log), list(log)), {**sent, "seen": fingerprint([])})
     assert refused.status == 409 and json.loads(refused.body) == {"error": "stale"}
-    for body in ({**sent, "seen": fingerprint(log)}, sent):
+    # A restart adds the app's own entries under a page still open: nobody's answers.
+    restarted = [{"id": "lock", "choice": "locked", "applied": True}, {"id": "pin", "choice": "pinned", "applied": True}, *log]
+    for body, now in (({**sent, "seen": fingerprint(log)}, log), ({**sent, "seen": fingerprint(log)}, restarted), (sent, log)):
         with pytest.raises(Past):
-            Review.post_answer(me, Edit("/answer", list(log), list(log)), body)
+            Review.post_answer(me, Edit("/answer", list(now), list(now)), body)
 
 
 def test_an_unknown_change_or_putting_online_a_match_never_hosted_fails_and_saves_nothing(tmp_path):

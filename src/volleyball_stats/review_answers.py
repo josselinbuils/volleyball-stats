@@ -804,8 +804,9 @@ def load_log(path: Path) -> list[dict]:
 
 
 def fingerprint(log: list[dict]) -> str:
-    """The log as a page last saw it: a save of corrections made from another state is refused (`post_answer`)."""
-    return hashlib.sha1(json.dumps(log, sort_keys=True).encode()).hexdigest()[:12]
+    """The log as a page last saw it: a save of corrections made from another state is refused (`post_answer`). Without the
+    app's OWN entries: a restart adds some (`pin_checked`), no one's answers, under a page still open."""
+    return hashlib.sha1(json.dumps([e for e in log if e["id"] not in OWN], sort_keys=True).encode()).hexdigest()[:12]
 
 
 def log_of(match: Path) -> list[dict]:
