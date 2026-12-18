@@ -19,7 +19,6 @@ import cv2
 import numpy as np
 
 from volleyball_stats import decode, files, identity, jobs
-from volleyball_stats.attribution import read_players
 
 FILE = "jerseys.csv"
 # What the review's pictures read, kept for the next applies under what it depends on:
@@ -76,23 +75,22 @@ def read(match: Path, video: Path, share: jobs.Share = jobs.quiet) -> list[tuple
     """(frame, track, number) of the boxes read on pieces whose number is agreed; the share of the frames read is told to
     `share` as it goes."""
     ocr = reader()
-    rows = read_players(match / "players.csv")
     fps = decode.fps(video)
-    cover = identity.covers(rows)
-    boxes = {(r.frame, r.track): r.box for r in rows}
-    wanted: dict[int, list[tuple[int, int]]] = {}
-    for k, s in enumerate(identity.split(rows, cover)):
+    boxes = identity.read_boxes(match / "players.csv")
+    segments = identity.split(boxes, identity.covers(boxes))
+    wanted: dict[int, list[int]] = {}
+    for k, s in enumerate(segments):
         if len(s.frames) >= MIN_S * fps:
-            frames = identity.picks(s, cover)
+            frames = identity.picks(s)
             for i in np.linspace(0, len(frames) - 1, min(READS, len(frames))).astype(int):
-                wanted.setdefault(frames[i], []).append((k, s.track))
+                wanted.setdefault(frames[i], []).append(k)
     readings: dict[int, list[tuple[int, int, int]]] = {}
     seen = jobs.every(len(wanted), share)
     for done, (frame, image) in enumerate(decode.frames_at(video, wanted)):
-        for k, track in wanted[frame]:
-            n = number(ocr(torso(image, boxes[frame, track]))[0])
+        for k in wanted[frame]:
+            n = number(ocr(torso(image, segments[k].box(frame)))[0])
             if n is not None:
-                readings.setdefault(k, []).append((frame, track, n))
+                readings.setdefault(k, []).append((frame, segments[k].track, n))
         seen(done)
     share(1.0)
     return [r for found in readings.values() if agreed([n for _, _, n in found]) is not None for r in found]

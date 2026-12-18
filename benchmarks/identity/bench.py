@@ -91,19 +91,18 @@ def ceiling(players: list[str], keys: list) -> float:
     return scores(players, [votes[k].most_common(1)[0][0] if k is not None else None for k in keys])["IDF1"]
 
 
-def colour_embed(video: Path, rows: list[Row], segments: list, cover: dict, cache=None) -> tuple[np.ndarray, np.ndarray]:
+def colour_embed(video: Path, segments: list, cache=None, share=None) -> tuple[np.ndarray, np.ndarray]:
     """Stand-in for identity.embed: per box the Lab median of 8 horizontal stripes of its middle
     half, standardised, averaged per segment and padded to the re-ID size."""
-    boxes = {(r.frame, r.track): r.box for r in rows}
     wanted: dict[int, list[int]] = {}
     for k, s in enumerate(segments):
-        for f in identity.picks(s, cover):
+        for f in identity.picks(s):
             wanted.setdefault(f, []).append(k)
     found: list[tuple[int, np.ndarray]] = []
     for frame, image in decode.frames_at(video, wanted):
         lab = cv2.cvtColor(image, cv2.COLOR_BGR2LAB).astype(float)
         for k in wanted[frame]:
-            x1, y1, x2, y2 = (round(v) for v in boxes[frame, segments[k].track])
+            x1, y1, x2, y2 = (round(v) for v in segments[k].box(frame))
             w = x2 - x1
             crop = lab[max(0, y1) : max(y2, y1 + 8), max(0, x1 + w // 4) : max(x2 - w // 4, x1 + w // 4 + 1)]
             found.append((k, np.concatenate([np.median(s.reshape(-1, 3), axis=0) for s in np.array_split(crop, 8, axis=0)])))

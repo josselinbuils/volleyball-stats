@@ -126,7 +126,7 @@ def step(name: str) -> None:
     if name == "identity":
         rng = np.random.default_rng(0)
 
-        def embed(video, rows, segments, cover, cache=None):
+        def embed(video, segments, cache=None, share=None):
             v = rng.standard_normal((len(segments), identity.DIM))
             return v / np.linalg.norm(v, axis=1, keepdims=True), np.ones(len(segments))
 

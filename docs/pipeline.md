@@ -26,7 +26,11 @@ changes: identity, the questions, the page and the timeouts take players.csv in 
 (18 Nov, the four matches: an apply 54.9 -> 44.6 s, the two hosted pages 22.2 -> 16.6 s, the same outputs to the bit).
 Identity then compares each frame's boxes at once (`covers`), places the segments by team from the sides' bounds found
 once (`teams.side_bounds`), finds the questions' segments by index (`Refs`) and the previous numbers by track (`Previous`):
-24.5-35.3 -> 11.0-16.4 s a match, its memory unchanged (3.1 GB), the same outputs to the bit (18 Nov).
+24.5-35.3 -> 11.0-16.4 s a match, its memory unchanged (3.1 GB), the same outputs to the bit (18 Nov). It then works on
+those columns all through (`identity.Boxes`) instead of an object per row: 9.9-14.0 -> 3.2-6.2 s on the 7 matches; with the
+page's players' motion and its poster (kept while its frame stays) an apply of the 10 Dec match goes from 18.5 to 10.8 s,
+the same outputs to the bit (18 Dec). `embeddings.npz` is written uncompressed and keeps the pieces an answer cut: one
+taken back needs no new pass over the video (9.5 s).
 
 ## Status
 

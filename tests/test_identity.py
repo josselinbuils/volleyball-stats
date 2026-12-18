@@ -1,11 +1,12 @@
-from types import SimpleNamespace
 import numpy as np
+import pytest
 
 from volleyball_stats.identity import (
     kept_cards,
     BREAK_S,
     CORE_S,
     LONGEST_S,
+    Boxes,
     Previous,
     Segment,
     aims,
@@ -44,13 +45,25 @@ class TestCovers:
         # Out of frame order: each frame's boxes compared among themselves, in the order they come.
         rows = [row(1, 1, (0.0, 0.0, 10.0, 10.0)), row(0, 7, (0.0, 0.0, 10.0, 10.0)), row(1, 2, (5.0, 0.0, 15.0, 10.0)), row(1, 3, (0.0, 0.0, 2.0, 10.0)), row(0, 8, (40.0, 0.0, 50.0, 10.0))]
 
-        found = covers(rows)
+        boxes = Boxes(rows)
+        found = covers(boxes)
 
-        assert found == {(1, 1): 0.5, (1, 2): 0.5, (1, 3): 1.0}
-        assert list(found) == [(1, 1), (1, 2), (1, 3)]
+        # By track, then frame.
+        assert dict(zip(zip(boxes.frame.tolist(), boxes.track.tolist()), found.tolist())) == {(1, 1): 0.5, (1, 2): 0.5, (1, 3): 1.0, (0, 7): 0.0, (0, 8): 0.0}
+
+    def test_the_same_whatever_the_frames_compared_at_once(self, monkeypatch):
+        rng = np.random.default_rng(0)
+        corners = rng.uniform(0, 50, (200, 2))
+        boxes = Boxes([row(k // 7, k % 7, (x, y, x + 20, y + 30)) for k, (x, y) in enumerate(corners.tolist())])
+
+        whole = covers(boxes)
+        monkeypatch.setattr("volleyball_stats.identity.CROWD_CELLS", 100)
+
+        assert whole.max() > 0 and np.array_equal(covers(boxes), whole)
 
     def test_none_without_boxes(self):
-        assert covers([]) == {}
+        assert len(covers(Boxes([]))) == 0
+        assert split(Boxes([]), covers(Boxes([]))) == []
 
 
 class TestSplit:
@@ -58,19 +71,20 @@ class TestSplit:
         # Track 2 stands in front of track 1 over frames 10-19.
         rows = [row(f, 1) for f in range(30)] + [row(f, 2) for f in range(10, 20)]
 
-        segments = split(rows, covers(rows))
+        boxes = Boxes(rows)
+        segments = split(boxes, covers(boxes))
 
         assert [(s.track, s.start, s.end) for s in segments] == [(1, 0, 14), (2, 10, 14), (1, 15, 29), (2, 15, 19)]
 
     def test_keeps_a_track_whole_when_nobody_covers_it(self):
         rows = [row(f, 1) for f in range(30)] + [row(f, 2, (50.0, 0.0, 60.0, 20.0)) for f in range(30)]
 
-        assert [(s.track, s.start, s.end) for s in split(rows, covers(rows))] == [(1, 0, 29), (2, 0, 29)]
+        assert [(s.track, s.start, s.end) for s in split(Boxes(rows), covers(Boxes(rows)))] == [(1, 0, 29), (2, 0, 29)]
 
     def test_cuts_a_track_after_a_frame_the_user_gave(self):
         rows = [row(f, 1) for f in range(30)]
 
-        assert [(s.track, s.start, s.end) for s in split(rows, covers(rows), {1: [11]})] == [(1, 0, 11), (1, 12, 29)]
+        assert [(s.track, s.start, s.end) for s in split(Boxes(rows), covers(Boxes(rows)), {1: [11]})] == [(1, 0, 11), (1, 12, 29)]
 
 
 class TestCannotLinks:
@@ -294,9 +308,9 @@ class TestAnswers:
                 assert find(track, frame) == lookup(table, track, frame), (track, frame)
 
     def test_the_end_of_the_match_cuts_the_tracks_still_there(self):
-        rows = [SimpleNamespace(track=1, frame=50), SimpleNamespace(track=1, frame=150), SimpleNamespace(track=2, frame=50)]
+        rows = [row(50, 1), row(150, 1), row(50, 2)]
 
-        assert ended_cuts(rows, 100) == {1: [99]}
+        assert ended_cuts(Boxes(rows), 100) == {1: [99]}
 
     def test_a_piece_answered_on_the_other_team_links_to_its_number_there(self):
         segments = [Segment(1, [5], [(0.0, 0.0)], team=2), Segment(2, [5000], [(0.0, 0.0)], team=1), Segment(3, [9000], [(0.0, 0.0)], team=2)]
@@ -447,14 +461,15 @@ class TestEmbedCache:
         from volleyball_stats import ball, decode, files, identity
         from volleyball_stats.players import Row
 
-        rows = [Row(f, t, (10.0, 10.0, 40.0, 90.0), 0.9, (25.0, 90.0), (0.0, 0.0)) for t in (1, 2) for f in (0, 1)]
-        segments = [identity.Segment(t, [0, 1], [(25.0, 90.0)] * 2) for t in (1, 2)]
+        rows = [Row(f, t, (x, 10.0, x + 30, 90.0), 0.9, (25.0, 90.0), (0.0, 0.0)) for t, x in ((1, 5.0), (2, 45.0)) for f in (0, 1)]
+        boxes = Boxes(rows)
+        segments = split(boxes, covers(boxes))
         monkeypatch.setattr(ball, "default_device", lambda: "cpu")
         monkeypatch.setattr(identity, "load_reid", lambda device: None)
         monkeypatch.setattr(identity, "describe", lambda crops, model, device: np.ones((len(crops), identity.DIM)))
         monkeypatch.setattr(decode, "frames_at", lambda video, wanted: ((f, np.zeros((120, 80, 3), np.uint8)) for f in sorted(wanted)))
         cache = tmp_path / "embeddings.npz"
-        identity.embed(tmp_path / "v.mp4", rows, segments[:1], {}, cache)
+        identity.embed(tmp_path / "v.mp4", segments[:1], cache)
         opened, load = [], np.load
         monkeypatch.setattr(np, "load", lambda *a, **k: opened.append(load(*a, **k)) or opened[-1])
         replacing = files.replacing
@@ -466,8 +481,13 @@ class TestEmbedCache:
                 yield f
 
         monkeypatch.setattr(files, "replacing", closed_first)
-        vectors, counts = identity.embed(tmp_path / "v.mp4", rows, segments, {}, cache)
+        vectors, counts = identity.embed(tmp_path / "v.mp4", segments, cache)
         assert opened and vectors.shape == (2, identity.DIM)
+
+        # Both are kept when an answer leaves one: taken back, it needs no pass over the video.
+        identity.embed(tmp_path / "v.mp4", segments[1:], cache)
+        monkeypatch.setattr(decode, "frames_at", lambda *_: pytest.fail("decoded again"))
+        identity.embed(tmp_path / "v.mp4", segments, cache)
 
 
 def test_a_piece_said_no_player_takes_its_track_but_what_answers_or_a_name_tie_to_a_player():

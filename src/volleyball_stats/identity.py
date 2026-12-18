@@ -28,16 +28,17 @@ players.
 import argparse
 import csv
 import json
+import math
 from bisect import bisect_right
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 import cv2
 import numpy as np
 
-from volleyball_stats import decode, files, jobs
+from volleyball_stats import decode, files, jobs, tables
 from volleyball_stats.court import zone
 from volleyball_stats.players import Row
 from volleyball_stats.teams import match_end, side_bounds, side_group
@@ -104,105 +105,138 @@ WHOLE_TRACK = True
 Key = tuple[int, int]
 
 
-@dataclass
+class Boxes:
+    """The players' boxes (players.csv's rows) as columns, by track then frame: their `track`, `frame`, `box` (x1, y1, x2,
+    y2) and `court` place; from `attribution.read_players`' rows or the file's own columns (`tables.players`)."""
+
+    def __init__(self, rows: "list[Row] | dict[str, np.ndarray]"):
+        if isinstance(rows, dict):
+            track, frame = rows["track"], rows["frame"]
+            box, court = (np.stack([rows[k] for k in names], 1) for names in (("x1", "y1", "x2", "y2"), ("court_x", "court_y")))
+        else:
+            track, frame = (np.fromiter((getattr(r, k) for r in rows), np.int64, len(rows)) for k in ("track", "frame"))
+            box, court = np.array([r.box for r in rows], float).reshape(-1, 4), np.array([r.court for r in rows], float).reshape(-1, 2)
+        order = np.lexsort((frame, track))
+        self.track, self.frame, self.box, self.court = track[order], frame[order], box[order], court[order]
+
+    def tracks(self) -> dict[int, slice]:
+        """Each track's rows."""
+        numbers, firsts = np.unique(self.track, return_index=True)
+        return {t: slice(a, b) for t, a, b in zip(numbers.tolist(), firsts.tolist(), [*firsts[1:].tolist(), len(self.track)])}
+
+
+def boxes_of(rows: "Boxes | list[Row]") -> Boxes:
+    return rows if isinstance(rows, Boxes) else Boxes(rows)
+
+
+def read_boxes(path: Path, share: jobs.Share = jobs.quiet) -> Boxes:
+    """`Boxes` of players.csv; the share of the file read told as it goes."""
+    try:
+        return Boxes(tables.players(path, share))
+    except ValueError:
+        from volleyball_stats.attribution import read_players
+
+        return Boxes(read_players(path, share))
+
+
+@dataclass(eq=False)
 class Segment:
-    """A piece of a track between two crowd episodes, its team, its identity (0 for none) and the
+    """A piece of a track between two crowd episodes: its frames, its feet on the court (x, y) and, from `split`, its `boxes`
+    and the share of each under another one (`covered`); its team, its identity (0 for none) and the
     nearest other identity it could be (`runner_up`, 0 for none) with the confidence of the choice."""
 
     track: int
-    frames: list[int]
-    feet: list[tuple[float, float]]
+    frames: Sequence[int]
+    feet: Sequence[tuple[float, float]]
     team: int = 0
     identity: int = 0
     runner_up: int = 0
     confidence: float = 1.0
+    boxes: np.ndarray | None = None
+    covered: np.ndarray | None = None
 
     @property
     def start(self) -> int:
-        return self.frames[0]
+        return int(self.frames[0])
 
     @property
     def end(self) -> int:
-        return self.frames[-1]
+        return int(self.frames[-1])
+
+    def box(self, frame: int) -> tuple[float, ...]:
+        """Its box at `frame`, one of its own."""
+        return tuple(self.boxes[int(np.searchsorted(self.frames, frame))].tolist())
 
 
 # The boxes `covers` compares at once (frames x boxes x boxes): some 100 MB of numbers.
 CROWD_CELLS = 4_000_000
 
 
-def covers(rows: list[Row], share: jobs.Share = jobs.quiet) -> dict[Key, float]:
-    """Share of each (frame, track) box lying under the box of another track of the frame, the most
-    covering one; boxes nobody covers are left out (0). The share of frames done told as it goes."""
-    if not rows:
-        return {}
-    frames = np.fromiter((r.frame for r in rows), np.int64, len(rows))
-    # The frames in the order they first come, each one's boxes in theirs: the order of `rows`.
-    _, first, of = np.unique(frames, return_index=True, return_inverse=True)
-    rank = np.empty(len(first), np.int64)
-    rank[np.argsort(first, kind="stable")] = np.arange(len(first))
-    order = np.argsort(rank[of], kind="stable")
-    sizes = np.bincount(rank[of], minlength=len(first))
-    starts = np.concatenate([[0], np.cumsum(sizes)[:-1]])
-    slot = np.arange(len(rows)) - np.repeat(starts, sizes)
-    boxes = np.array([rows[k].box for k in order], dtype=float).reshape(-1, 4)
-    most = np.zeros(len(rows))
-    width, step = int(sizes.max()), max(1, CROWD_CELLS // int(sizes.max()) ** 2)
-    for a in range(0, len(first), step):
-        share(a / len(first))
-        lo, hi = starts[a], starts[min(a + step, len(first)) - 1] + sizes[min(a + step, len(first)) - 1]
+def covers(boxes: Boxes, share: jobs.Share = jobs.quiet) -> np.ndarray:
+    """Share of each box lying under another box of its frame, the most covering one (0: nobody covers it). The share of
+    frames done told as it goes."""
+    most = np.zeros(len(boxes.frame))
+    if not len(most):
+        return most
+    order = np.argsort(boxes.frame, kind="stable")
+    _, starts, of, sizes = np.unique(boxes.frame[order], return_index=True, return_inverse=True, return_counts=True)
+    slot = np.arange(len(order)) - starts[of]
+    placed = boxes.box[order]
+    width = int(sizes.max())
+    step, corner = max(1, CROWD_CELLS // width**2), np.arange(width)
+    found = np.zeros(len(order))
+    for a in range(0, len(starts), step):
+        share(a / len(starts))
+        lo, hi = starts[a], starts[a + step] if a + step < len(starts) else len(order)
         # Each frame's boxes side by side, the empty places far off the picture: they cover nothing.
-        b = np.full((min(step, len(first) - a), width, 4), -1e18)
-        b[rank[of[order[lo:hi]]] - a, slot[lo:hi]] = boxes[lo:hi]
+        b = np.full((min(step, len(starts) - a), width, 4), -1e18)
+        at = of[lo:hi] - a, slot[lo:hi]
+        b[at] = placed[lo:hi]
         area = np.maximum((b[..., 2] - b[..., 0]) * (b[..., 3] - b[..., 1]), 1e-6)
         w = np.clip(np.minimum(b[:, :, None, 2], b[:, None, :, 2]) - np.maximum(b[:, :, None, 0], b[:, None, :, 0]), 0, None)
         h = np.clip(np.minimum(b[:, :, None, 3], b[:, None, :, 3]) - np.maximum(b[:, :, None, 1], b[:, None, :, 1]), 0, None)
         inter = w * h
-        inter[:, np.arange(width), np.arange(width)] = 0
-        most[lo:hi] = (inter / area[..., None]).max(axis=2)[rank[of[order[lo:hi]]] - a, slot[lo:hi]]
+        inter[:, corner, corner] = 0
+        found[lo:hi] = (inter / area[..., None]).max(axis=2)[at]
     share(1.0)
-    out: dict[Key, float] = {}
-    for k, c in zip(order.tolist(), most.tolist()):
-        if c > 0:
-            out[rows[k].frame, rows[k].track] = c
-    return out
+    most[order] = found
+    return most
 
 
-def split(rows: list[Row], cover: dict[Key, float], cuts: dict[int, list[int]] | None = None, share: jobs.Share = jobs.quiet) -> list[Segment]:
-    """Each track cut in the middle of each crowd episode and after its frames in `cuts` (where the
-    user saw the tracked player change), sorted by start. The share of rows done told as it goes."""
-    by_track: dict[int, list[Row]] = {}
-    for r in sorted(rows, key=lambda r: r.frame):
-        by_track.setdefault(r.track, []).append(r)
-    out = []
-    done, step = 0, max(1, len(rows) // 100)
-    for track, track_rows in by_track.items():
-        done += len(track_rows)
-        if done // step != (done - len(track_rows)) // step:
-            share(done / max(len(rows), 1))
-        episodes: list[list[int]] = []
-        for r in track_rows:
-            if cover.get((r.frame, track), 0.0) >= CROWD:
-                if episodes and r.frame - episodes[-1][1] <= CROWD_GAP:
-                    episodes[-1][1] = r.frame
-                else:
-                    episodes.append([r.frame, r.frame])
-        ends = sorted({(a + b) // 2 for a, b in episodes} | set((cuts or {}).get(track, [])))
-        pieces: list[list[Row]] = [[]]
-        for r in track_rows:
-            while len(pieces) <= len(ends) and r.frame > ends[len(pieces) - 1]:
-                pieces.append([])
-            pieces[-1].append(r)
-        out += [Segment(track, [r.frame for r in p], [r.court for r in p]) for p in pieces if p]
+def split(boxes: Boxes, cover: np.ndarray, cuts: dict[int, list[int]] | None = None, share: jobs.Share = jobs.quiet) -> list[Segment]:
+    """Each track cut in the middle of each crowd episode (`cover`, its boxes' `covers`) and after its frames in `cuts`
+    (where the user saw the tracked player change), sorted by start."""
+    track, frame = boxes.track, boxes.frame
+    if not len(track):
+        return []
+    crowd = np.flatnonzero(cover >= CROWD)
+    # An episode starts where the track changes or CROWD_GAP frames went clear.
+    first = np.ones(len(crowd), bool)
+    first[1:] = (np.diff(track[crowd]) != 0) | (np.diff(frame[crowd]) > CROWD_GAP)
+    last = np.append(first[1:], True)[: len(crowd)]
+    given = [(t, f) for t, frames in (cuts or {}).items() for f in frames]
+    ends = np.concatenate([(frame[crowd[first]] + frame[crowd[last]]) // 2, np.array([f for _, f in given], np.int64)])
+    ended = np.concatenate([track[crowd[first]], np.array([t for t, _ in given], np.int64)])
+    # A (track, frame) as one number, in the boxes' order.
+    low, span = min(frame.min(), ends.min(initial=0)), max(frame.max(), ends.max(initial=0)) + 1
+    key = lambda t, f: t * (span - low) + f - low  # noqa: E731
+    piece = np.searchsorted(np.unique(key(ended, ends)), key(track, frame), "left")
+    new = np.flatnonzero((np.diff(track) != 0) | (np.diff(piece) != 0)) + 1
+    starts = [0, *new.tolist()]
+    out = [Segment(int(track[a]), frame[a:b], boxes.court[a:b], boxes=boxes.box[a:b], covered=cover[a:b]) for a, b in zip(starts, [*starts[1:], len(track)])]
+    share(1.0)
     return sorted(out, key=lambda s: (s.start, s.track))
 
 
-def picks(segment: Segment, cover: dict[Key, float]) -> list[int]:
+def picks(segment: Segment) -> list[int]:
     """Frames of up to CROPS boxes spread over the segment, among its clear boxes when it has some,
     else among its least covered ones."""
-    frames = [f for f in segment.frames if cover.get((f, segment.track), 0.0) < CLEAR]
-    if not frames:
-        frames = sorted(sorted(segment.frames, key=lambda f: cover.get((f, segment.track), 0.0))[:CROPS])
-    return sorted({frames[i] for i in np.linspace(0, len(frames) - 1, min(CROPS, len(frames))).astype(int)})
+    frames = np.asarray(segment.frames)
+    covered = np.zeros(len(frames)) if segment.covered is None else segment.covered
+    clear = frames[covered < CLEAR]
+    if not len(clear):
+        clear = np.sort(frames[np.argsort(covered, kind="stable")[:CROPS]])
+    return sorted(set(clear[np.linspace(0, len(clear) - 1, min(CROPS, len(clear))).astype(int)].tolist()))
 
 
 def load_reid(device: str, path: Path = REID):
@@ -243,64 +277,68 @@ def describe(crops: list[np.ndarray], model, device: str, batch: int = 64) -> np
     return vectors / np.maximum(np.linalg.norm(vectors, axis=1, keepdims=True), 1e-9)
 
 
-def embed(video: Path, rows: list[Row], segments: list[Segment], cover: dict[Key, float], cache: Path | None = None, share: jobs.Share = jobs.quiet) -> tuple[np.ndarray, np.ndarray]:
+def embed(video: Path, segments: list[Segment], cache: Path | None = None, share: jobs.Share = jobs.quiet) -> tuple[np.ndarray, np.ndarray]:
     """Unit embedding of each segment, the mean of its `picks` boxes', and the number of boxes it
     averages; read from `cache` for the segments it holds (same track, frames and first box), else
     computed and the cache rewritten: a decoding pass over the video at full size for the crops, 56%
     of the frames picked on 4K footage. The share of the frames read told to `share`.
     """
-    # Boxes of the segments' first frames, the cache's keys; those of the picked frames on a miss.
-    firsts = {(s.start, s.track) for s in segments}
-    boxes = {(r.frame, r.track): r.box for r in rows if (r.frame, r.track) in firsts}
-    keys = [(s.track, s.start, s.end, *boxes[s.start, s.track]) for s in segments]
-    stored: dict[tuple, tuple[np.ndarray, float]] = {}
+    # The cache's keys: each segment with the box of its first frame.
+    keys = [(s.track, s.start, s.end) for s in segments]
+    keys = [tuple(k) for k in np.round(np.hstack([np.array(keys, float).reshape(-1, 3), np.array([s.boxes[0] for s in segments], float).reshape(-1, 4)]), 1).tolist()]
+    at, vectors, counts = {}, np.empty((0, DIM), np.float16), np.empty(0)
     if cache and cache.exists():
         # Closed at once: Windows replaces no file still open, and this one is written again below.
         with np.load(cache) as data:
-            stored = {tuple(k): (v.astype(np.float32), float(n)) for k, v, n in zip(data["keys"].round(1).tolist(), data["vectors"], data["counts"])}
-    keys = [tuple(np.round(k, 1).tolist()) for k in keys]
-    missing = [k for k, key in enumerate(keys) if key not in stored]
+            at = {tuple(k): i for i, k in enumerate(data["keys"].round(1).tolist())}
+            vectors, counts = data["vectors"], data["counts"]
+    missing = [k for k, key in enumerate(keys) if key not in at]
     if missing:
         from volleyball_stats.ball import default_device
 
         device, wanted = default_device(), {}
-        for k in missing:
-            for f in picks(segments[k], cover):
-                wanted.setdefault(f, []).append(k)
-        picked = {(f, segments[k].track) for f, ks in wanted.items() for k in ks}
-        boxes.update({(r.frame, r.track): r.box for r in rows if (r.frame, r.track) in picked})
-        model, sums, counts = load_reid(device), np.zeros((len(segments), DIM)), np.zeros(len(segments))
+        for n, k in enumerate(missing):
+            for f in picks(segments[k]):
+                wanted.setdefault(f, []).append(n)
+        model, sums, found = load_reid(device), np.zeros((len(missing), DIM)), np.zeros(len(missing))
         crops: list[np.ndarray] = []
         owners: list[int] = []
 
         def add(n: int) -> None:
             if n:
                 np.add.at(sums, np.array(owners[:n]), describe(crops[:n], model, device))
-                np.add.at(counts, np.array(owners[:n]), 1)
+                np.add.at(found, np.array(owners[:n]), 1)
                 del crops[:n], owners[:n]
 
         seen = jobs.every(len(wanted), share)
-        for n, (frame, image) in enumerate(decode.frames_at(video, wanted)):
-            seen(n)
-            for k in wanted[frame]:
-                x1, y1, x2, y2 = (round(v) for v in boxes[frame, segments[k].track])
+        for done, (frame, image) in enumerate(decode.frames_at(video, wanted)):
+            seen(done)
+            for n in wanted[frame]:
+                x1, y1, x2, y2 = (round(v) for v in segments[missing[n]].box(frame))
                 crop = image[max(0, y1) : max(y2, y1 + 2), max(0, x1) : max(x2, x1 + 2)]
                 if crop.size:
                     # A copy, not a view holding the whole frame: crops wait for a chunk to fill.
                     crops.append(crop.copy())
-                    owners.append(k)
+                    owners.append(n)
             if len(crops) >= CHUNK:
                 add(CHUNK)
         add(len(crops))
-        for k in missing:
-            stored[keys[k]] = (sums[k] / counts[k] if counts[k] else np.zeros(DIM), float(counts[k]))
+        if len(missing) > len(keys) / 2:
+            # Other tracks than the cache's: none of its own is ever asked again.
+            held = [at[key] for key in keys if key in at]
+            at, vectors, counts = {key: i for i, key in enumerate(key for key in keys if key in at)}, vectors[held], counts[held]
+        # Else those no answer keeps now stay in it: an answer taken back needs no new pass.
+        at |= {keys[k]: len(vectors) + n for n, k in enumerate(missing)}
+        vectors = np.concatenate([vectors.astype(np.float32), (sums / np.maximum(found, 1)[:, None]).astype(np.float32)])
+        counts = np.concatenate([counts, found])
         if cache:
             with files.replacing(cache, "wb") as f:
-                np.savez_compressed(f, keys=np.array(keys, float), vectors=np.array([stored[k][0] for k in keys], np.float16).reshape(len(keys), DIM),
-                                    counts=np.array([stored[k][1] for k in keys]))
+                # Not compressed: 2 s each time for 15% of the room.
+                np.savez(f, keys=np.array(list(at), float), vectors=vectors.astype(np.float16), counts=counts)
     share(1.0)
-    v = np.array([stored[k][0] for k in keys], float).reshape(len(keys), DIM)
-    return v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9), np.array([max(1.0, stored[k][1]) for k in keys])
+    kept = [at[key] for key in keys]
+    v = vectors[kept].astype(float).reshape(len(keys), DIM)
+    return v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9), np.maximum(counts[kept], 1.0)
 
 
 def cannot_links(segments: list[Segment], fps: float) -> list[set[int]]:
@@ -308,18 +346,28 @@ def cannot_links(segments: list[Segment], fps: float) -> list[set[int]]:
     a frame, or starting within LINK_GAP_S after it ended (or it after them), farther than a player
     runs. Teams are grouped apart, so segments of different teams are not listed."""
     out: list[set[int]] = [set() for _ in segments]
-    frames = [set(s.frames) for s in segments]
-    for i, a in enumerate(segments):
+    # Where two spans overlap, two pieces without a hole share a frame; their frames are compared only where one has some.
+    whole = [s.end - s.start + 1 == len(s.frames) for s in segments]
+    spans, ends = [(s.start, s.end) for s in segments], [(s.feet[0], s.feet[-1]) if len(s.feet) else None for s in segments]
+    sets: dict[int, set[int]] = {}
+
+    def frames(k: int) -> set[int]:
+        if k not in sets:
+            sets[k] = set(np.asarray(segments[k].frames).tolist())
+        return sets[k]
+
+    for i, (a, (_, a_end)) in enumerate(zip(segments, spans)):
         for j in range(i + 1, len(segments)):
-            b = segments[j]
-            if b.start > a.end + LINK_GAP_S * fps:
+            b_start = spans[j][0]
+            if b_start > a_end + LINK_GAP_S * fps:
                 break
-            if b.team != a.team:
+            if segments[j].team != a.team:
                 continue
-            if b.start <= a.end:
-                blocked = not frames[i].isdisjoint(frames[j])
+            if b_start <= a_end:
+                blocked = whole[i] and whole[j] or not frames(i).isdisjoint(frames(j))
             else:
-                blocked = float(np.hypot(*np.subtract(a.feet[-1], b.feet[0]))) > RUN_SPEED * (b.start - a.end) / fps + RUN_REACH
+                (x, y), (u, v) = ends[i][1], ends[j][0]
+                blocked = math.hypot(x - u, y - v) > RUN_SPEED * (b_start - a_end) / fps + RUN_REACH
             if blocked:
                 out[i].add(j)
                 out[j].add(i)
@@ -420,8 +468,8 @@ def segment_teams(segments: list[Segment], windows: list[tuple[int, int]], left:
     known = [(w, g - 1) for w, g in zip(windows, left) if g is not None]
     bounds = side_bounds(known)
     for s in segments:
-        xs = np.array([x for x, _ in s.feet])
-        found = side_group(np.array(s.frames), xs, known, bounds)
+        xs = np.asarray(s.feet, float)[:, 0]
+        found = side_group(np.asarray(s.frames), xs, known, bounds)
         s.team = (int(np.median(xs) >= 0) if found is None else found) + 1
 
 
@@ -622,11 +670,7 @@ def jersey_links(segments: list[Segment], jerseys: dict[Key, int], answered: Ite
     206/333 held-out answers on the second ASPOM match against 224 (first: 419/543 against 420,
     benchmarks/identity/answers.py). A number under OTHER_TEAM of its time on the piece's team, and a
     segment the `answered` "same" groups give another number's player, link nobody."""
-    numbers: dict[int, int] = {}
-    for k, s in enumerate(segments):
-        found = {jerseys[f, s.track] for f in s.frames if (f, s.track) in jerseys}
-        if len(found) == 1:
-            numbers[k] = found.pop()
+    numbers = read_numbers(segments, jerseys)
     held: dict[int, Counter] = {}
     for k, n in numbers.items():
         held.setdefault(n, Counter())[segments[k].team] += len(segments[k].frames)
@@ -676,8 +720,13 @@ def aims(segments: list[Segment], names: list[tuple[dict, str]], before: list[tu
 def read_numbers(segments: list[Segment], jerseys: dict[Key, int] | None) -> dict[int, int]:
     """The jersey number read on each segment reading only one."""
     out: dict[int, int] = {}
+    reads: dict[int, list[tuple[int, int]]] = {}
+    for (frame, track), n in (jerseys or {}).items():
+        reads.setdefault(track, []).append((frame, n))
     for k, s in enumerate(segments):
-        found = {jerseys[f, s.track] for f in s.frames if (f, s.track) in jerseys} if jerseys else set()
+        inside = [(f, n) for f, n in reads.get(s.track, ()) if s.start <= f <= s.end]
+        held = set(np.asarray(s.frames).tolist()) if inside else ()
+        found = {n for f, n in inside if f in held}
         if len(found) == 1:
             out[k] = found.pop()
     return out
@@ -757,9 +806,12 @@ def number(segments: list[Segment], serve: int | None, fps: float, previous: Pre
         if serve is not None:
             for c in mine:
                 for s in clusters[c]:
-                    for f, xy in zip(s.frames, s.feet):
-                        if abs(f - serve) <= SERVE_S * fps and (c not in near or abs(f - serve) < near[c][0]):
-                            near[c] = (abs(f - serve), xy)
+                    if s.start > serve + SERVE_S * fps or s.end < serve - SERVE_S * fps:
+                        continue
+                    off = np.abs(np.asarray(s.frames) - serve)
+                    k = int(np.argmin(off))
+                    if off[k] <= SERVE_S * fps and (c not in near or off[k] < near[c][0]):
+                        near[c] = (int(off[k]), tuple(s.feet[k]))
         rest = [c for c in mine if c not in numbers]
         starters = sorted((c for c in rest if c in near), key=lambda c: (zone(*near[c][1]), near[c][1][1]))
         later = sorted((c for c in rest if c not in near), key=lambda c: min(s.start for s in clusters[c]))
@@ -804,16 +856,20 @@ def doubts(segments: list[Segment], v: np.ndarray, weights: np.ndarray, cannot: 
         return {**extra, "gap": round(gap, 3), "confidence": round(1 - u, 3), "impact": round(size * u, 2)}
 
     out: dict[str, list] = {"segments": [], "merges": []}
+    # Each segment's distance to the identities it could join: its team's but its own, free then.
+    apart = 1 - v @ protos.T
+    far = blocked | (np.array([s.team for s in segments])[:, None] != np.array([t for t, _ in keys], int)[None])
+    far[member > 0] = True
+    apart[far] = np.inf
     for k, s in enumerate(segments):
-        own = keys.index((s.team, s.identity)) if s.identity else None
-        others = [c for c in range(len(keys)) if c != own and keys[c][0] == s.team and not blocked[k, c]]
-        if not others:
+        own = int(key_of[k]) if s.identity else None
+        if far[k].all():
             s.runner_up, s.confidence = 0, 1.0
             continue
         rest = sums[own] - weights[k] * v[k] if own is not None else np.zeros(v.shape[1])
         inside = float(1 - v[k] @ rest / np.linalg.norm(rest)) if np.linalg.norm(rest) > 1e-6 else NEW
-        best = min(others, key=lambda c: 1 - v[k] @ protos[c])
-        found = entry(float(1 - v[k] @ protos[best]) - inside, seconds[k] + CONTACT_S * touches[k], {
+        best = int(np.argmin(apart[k]))
+        found = entry(float(apart[k, best]) - inside, seconds[k] + CONTACT_S * touches[k], {
             "track": s.track, "start_frame": s.start, "end_frame": s.end, "team": s.team, "identity": s.identity or None,
             "runner_up": keys[best][1], "seconds": round(float(seconds[k]), 1), "contacts": int(touches[k]),
         })
@@ -844,9 +900,12 @@ def cut(segments: list[Segment], windows: list[tuple[int, int]]) -> list[Segment
     edges = sorted({a for a, _ in windows} | {b + 1 for _, b in windows})
     parts = []
     for s in segments:
-        key = np.searchsorted(edges, s.frames, side="right")
-        for idx in np.split(np.arange(len(s.frames)), np.nonzero(np.diff(key))[0] + 1):
-            parts.append(replace(s, frames=[s.frames[i] for i in idx], feet=[s.feet[i] for i in idx]))
+        # The edges inside it: most pieces hold none.
+        inside = edges[bisect_right(edges, s.start) : bisect_right(edges, s.end)]
+        bounds = [0, *np.searchsorted(s.frames, inside).tolist(), len(s.frames)]
+        for a, b in zip(bounds, bounds[1:]):
+            if a < b:
+                parts.append(replace(s, frames=s.frames[a:b], feet=s.feet[a:b], boxes=None, covered=None))
     return parts
 
 
@@ -898,14 +957,14 @@ def fill_in(parts: list[Segment], windows: list[tuple[int, int]], named: dict[in
     return out
 
 
-def ended_cuts(rows: list[Row], until: int) -> dict[int, list[int]]:
+def ended_cuts(boxes: Boxes, until: int) -> dict[int, list[int]]:
     """Where the tracks are cut for the end of the match, frame `until`."""
-    return {track: [until - 1] for track in {r.track for r in rows if r.frame >= until}}
+    return {track: [until - 1] for track in np.unique(boxes.track[boxes.frame >= until]).tolist()}
 
 
 def identify(
     video: Path,
-    rows: list[Row],
+    rows: Boxes | list[Row],
     windows: list[tuple[int, int]],
     left: list[int | None],
     fps: float,
@@ -932,17 +991,18 @@ def identify(
     the segments reading their jersey number (`numbers`, by name casefolded; `kept_cards`). Each "team" answer gives its piece
     that team, whichever side it stands on, and from frame `until` (the end of the match) nothing is
     anyone. The share of its work done told as it goes (`share`)."""
-    # Its parts' shares of the time, measured on the second match (13 Nov, `covers` 18 Nov), the embeddings on the fourth
+    # Its parts' shares of the time, measured on the match of 10 Dec (18 Dec), the embeddings on the fourth
     # (17 Nov, none kept yet: 99% of the time; read from their cache they take a second).
-    part = jobs.parts(share, {"covers": 2.0, "split": 5.0, "embed": 1400.0, "rest": 2.4})
+    part = jobs.parts(share, {"covers": 0.5, "split": 0.1, "embed": 1400.0, "rest": 2.9})
     answers = answers or {}
-    cover = covers(rows, part("covers"))
+    boxes = boxes_of(rows)
+    cover = covers(boxes, part("covers"))
     cuts: dict[int, list[int]] = {}
     for c in answers.get("cut", []):
         cuts.setdefault(c["track"], []).append(c["frame"])
-    for track, frames in ended_cuts(rows, until).items() if until is not None else ():
+    for track, frames in ended_cuts(boxes, until).items() if until is not None else ():
         cuts.setdefault(track, []).extend(frames)
-    segments = split(rows, cover, cuts, part("split"))
+    segments = split(boxes, cover, cuts, part("split"))
     before = previous_labels(segments, previous)
     refs = Refs(segments, before)
     dropped = not_players(segments, refs, answers, names or [])
@@ -970,7 +1030,7 @@ def identify(
         for k in group_:
             segments[k].team = segments[group_[0]].team
     aim = aims(segments, names or [], before)
-    v, weights = embed(video, rows, segments, cover, cache, part("embed"))
+    v, weights = embed(video, segments, cache, part("embed"))
     cannot = cannot_links(segments, fps)
     for group_ in same:
         for k in group_:
@@ -1139,31 +1199,26 @@ def named(table: list[tuple[int, int, int, int, int]], names: list[dict]) -> dic
     return out
 
 
-def run(match: Path, video: Path, rows: list[Row], windows: list[tuple[int, int]], left: list[int | None], fps: float, squad: tuple[int, int] | None = None, contacts: Iterable[Key] = (), share: jobs.Share = jobs.quiet) -> list[tuple[int, int, int, int, int]]:
+def run(match: Path, video: Path, rows: Boxes | list[Row], windows: list[tuple[int, int]], left: list[int | None], fps: float, squad: tuple[int, int] | None = None, contacts: Iterable[Key] = (), share: jobs.Share = jobs.quiet) -> list[tuple[int, int, int, int, int]]:
     """`identify` with the match folder's answers, previous numbers and embedding cache; writes
     identities.csv and identity_candidates.json and returns identities.csv's rows. The share done told as it goes."""
-    # Its parts' shares of the time, measured on the second match (13 Nov, "previous" 18 Nov), the embeddings computed
+    # Its parts' shares of the time, measured on the match of 10 Dec (18 Dec), the embeddings computed
     # (`identify`'s).
-    part = jobs.parts(share, {"previous": 1.7, "identify": 1409.4})
+    part = jobs.parts(share, {"previous": 0.2, "identify": 1403.5})
     answers_path, path = match / files.ANSWERS, match / "identities.csv"
     answers = files.read_json(answers_path)
     entries = read_names(match)
     names = [(e["ref"], e["name"]) for e in entries if e.get("name")]
     numbers = {e["name"].strip().casefold(): e["jersey"] for e in entries if e.get("name") and e.get("jersey") is not None}
-    previous = None
+    boxes, previous = boxes_of(rows), None
     if path.exists():
-        track, frame = (np.fromiter((getattr(r, name) for r in rows), np.int64, len(rows)) for name in ("track", "frame"))
-        order = np.lexsort((frame, track))
-        frame = frame[order]
-        tracks, firsts = np.unique(track[order], return_index=True)
-        frames = {int(t): frame[a:b] for t, a, b in zip(tracks, firsts, [*firsts[1:], len(order)])}
-        previous = Previous(read_identities(path), frames)
+        previous = Previous(read_identities(path), {t: boxes.frame[at] for t, at in boxes.tracks().items()})
         part("previous")(1.0)
     from volleyball_stats import jerseys
 
     end = match_end(match)
     segments, found = identify(
-        video, rows, windows, left, fps, match / "embeddings.npz", answers, previous, squad, contacts, jerseys.load(match), names=names, until=None if end is None else round(end * fps), numbers=numbers, share=part("identify")
+        video, boxes, windows, left, fps, match / "embeddings.npz", answers, previous, squad, contacts, jerseys.load(match), names=names, until=None if end is None else round(end * fps), numbers=numbers, share=part("identify")
     )
     write_identities(path, segments)
     files.write_text(match / "identity_candidates.json", json.dumps(found, indent=1) + "\n")
@@ -1181,10 +1236,8 @@ def parse_squad(text: str) -> tuple[int, int]:
 def rerun(match: Path, video: Path, squad: tuple[int, int] | None = None, share: jobs.Share = jobs.quiet) -> list[tuple[int, int, int, int, int]]:
     """`run` on a match folder run with --players, its actions.csv's identity column refreshed. The share done told as it
     goes (the review's apply)."""
-    from volleyball_stats.attribution import read_players
-
-    # Its parts' shares of the time, measured on the second match (13 Nov): reading players.csv, then `run`.
-    part = jobs.parts(share, {"read": 11.0, "run": 21.8})
+    # Its parts' shares of the time, measured on the match of 10 Dec (18 Dec): reading players.csv, then `run`.
+    part = jobs.parts(share, {"read": 0.2, "run": 4.2})
     with open(match / "rallies.csv", encoding="utf-8") as f:
         rallies = list(csv.DictReader(f))
     windows = [(int(r["start_frame"]), int(r["end_frame"])) for r in rallies]
@@ -1193,7 +1246,7 @@ def rerun(match: Path, video: Path, squad: tuple[int, int] | None = None, share:
     with open(actions, encoding="utf-8") as f:
         typed = list(csv.DictReader(f))
     fps = decode.fps(video)
-    rows = read_players(match / "players.csv", part("read"))
+    rows = read_boxes(match / "players.csv", part("read"))
     table = run(match, video, rows, windows, left, fps, squad, [(int(r["frame"]), int(r["track"])) for r in typed if r.get("track")], part("run"))
     find = finder(table)
     for r in typed:

@@ -517,14 +517,25 @@ def club_picture(path: Path) -> np.ndarray:
 
 def poster(video: Path, frame: int, path: Path) -> bool:
     """Writes `frame` as a POSTER_WIDTH pixels wide WebP; False when the video has no such frame."""
+    stat = video.stat()
+    picture = poster_picture(video, frame, (stat.st_size, stat.st_mtime_ns))
+    if picture is not None:
+        path.write_bytes(picture)
+    return picture is not None
+
+
+@functools.lru_cache(maxsize=4)
+def poster_picture(video: Path, frame: int, stamp: tuple[int, int]) -> bytes | None:
+    """`poster`'s WebP, kept for the next build of the pages: a review's applies rarely move its frame, and decoding it
+    takes a second. `stamp` tells a video written again."""
     from volleyball_stats.decode import frame_at
 
     image = frame_at(video, frame)
-    if image is not None:
-        height, width = image.shape[:2]
-        image = cv2.resize(image, (POSTER_WIDTH, round(height * POSTER_WIDTH / width)), interpolation=cv2.INTER_AREA)
-        cv2.imwrite(str(path), image, [cv2.IMWRITE_WEBP_QUALITY, 65])
-    return image is not None
+    if image is None:
+        return None
+    height, width = image.shape[:2]
+    image = cv2.resize(image, (POSTER_WIDTH, round(height * POSTER_WIDTH / width)), interpolation=cv2.INTER_AREA)
+    return cv2.imencode(".webp", image, [cv2.IMWRITE_WEBP_QUALITY, 65])[1].tobytes()
 
 
 def touched(match: Path, given: dict[tuple[int, int], dict], kind: str = "touch") -> dict[int, tuple[int, int] | None]:
@@ -1073,29 +1084,31 @@ def natural_motion(samples: list[list[float]], seconds: float, teams: dict[int, 
     the tracker's noise: far off those around them (a box cut short, the feet of a jump), then filled across a short
     hole they could have walked while their team (`teams`, by person) has under TEAM_ON_COURT there, the players seen longest
     first, else another track holds that body and it would show twice; then smoothed, looking both ways so nothing lags."""
-    tracks: dict[int, dict[int, tuple[float, float]]] = {}
-    for k, flat in enumerate(samples):
-        for person, x, y in zip(flat[0::3], flat[1::3], flat[2::3]):
-            tracks.setdefault(person, {})[k] = (x, y)
+    rows = np.array([v for flat in samples for v in flat], float).reshape(-1, 3)
+    at = np.repeat(np.arange(len(samples)), [len(flat) // 3 for flat in samples])
+    # By person, in the order they come, then by sample.
+    people, came, of = np.unique(rows[:, 0], return_index=True, return_inverse=True)
+    order = np.argsort(of, kind="stable")
+    ends = np.cumsum(np.bincount(of, minlength=len(people)))
+    tracks = {int(people[i]): order[end - size : end] for i, end, size in ((i, ends[i], ends[i] - (ends[i - 1] if i else 0)) for i in np.argsort(came))}
     half = round(OUTLIER_S / seconds)
     reach = round(3 * SMOOTH_S / seconds)
     weights = np.exp(-0.5 * (np.arange(-reach, reach + 1) * seconds / SMOOTH_S) ** 2)
     spans: dict[int, tuple[int, np.ndarray]] = {}
     standing: dict[int, np.ndarray] = {team: np.zeros(len(samples), int) for team in set(teams.values())}
     for person, places in tracks.items():
-        first = min(places)
-        span = np.full((max(places) - first + 1, 2), np.nan)
-        for k, place in places.items():
-            span[k - first] = place
+        first = at[places[0]]
+        span = np.full((at[places[-1]] - first + 1, 2), np.nan)
+        span[at[places] - first] = rows[places, 1:]
         known = np.flatnonzero(np.isfinite(span[:, 0]))
         padded = np.pad(span, ((half, half), (0, 0)), constant_values=np.nan)
         around = [np.lib.stride_tricks.sliding_window_view(padded[:, axis], 2 * half + 1) for axis in (0, 1)]
-        off = np.maximum(*(np.abs(span[known, axis] - np.nanmedian(around[axis][known], axis=1)) for axis in (0, 1))) > OUTLIER_M
+        off = np.maximum(*(np.abs(span[known, axis] - medians(around[axis][known])) for axis in (0, 1))) > OUTLIER_M
         span[known[off]] = np.nan
         spans[person] = first, span
         if person in teams:
             standing[teams[person]][first + np.flatnonzero(np.isfinite(span[:, 0]))] += 1
-    for person in sorted(spans, key=lambda person: -len(tracks[person])):
+    for person in sorted(spans, key=lambda person: -len(np.unique(at[tracks[person]]))):
         first, span = spans[person]
         count = standing.get(teams.get(person))
         known = np.flatnonzero(np.isfinite(span[:, 0]))
@@ -1114,9 +1127,17 @@ def natural_motion(samples: list[list[float]], seconds: float, teams: dict[int, 
         spread = lambda values: np.convolve(values, weights)[reach : reach + len(span)]  # noqa: E731
         share = spread(there.astype(float))
         smooth = np.stack([spread(np.nan_to_num(span[:, axis])) / np.maximum(share, 1e-9) for axis in (0, 1)], 1)
-        for k in np.flatnonzero(there):
-            out[first + k] += [person, round(float(smooth[k, 0]), 2), round(float(smooth[k, 1]), 2)]
+        for k, x, y in zip((first + np.flatnonzero(there)).tolist(), *smooth[there].T.tolist()):
+            out[k] += (person, round(x, 2), round(y, 2))
     return out
+
+
+def medians(values: np.ndarray) -> np.ndarray:
+    """The median of each row's numbers, its NaN left out (one number at least): `np.nanmedian`, three times faster on
+    short rows."""
+    ordered, count = np.sort(values, axis=1), np.isfinite(values).sum(axis=1)
+    row = np.arange(len(values))
+    return (ordered[row, (count - 1) // 2] + ordered[row, count // 2]) / 2
 
 
 def position_files(players: dict, fps: float) -> list[str]:
