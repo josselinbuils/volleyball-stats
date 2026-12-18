@@ -658,6 +658,7 @@ export function Review({
             <Pictures
               crops={c.crops}
               pieces={c.pieces}
+              order={c.order}
               owner={{ team: question.team, identity: c.identity }}
               players={current}
               nameOf={nameOf}

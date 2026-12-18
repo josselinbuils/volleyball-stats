@@ -70,10 +70,27 @@ def mid(start: int, end: int) -> int:
 
 
 # A picture's chance to show a player (`Questions.likely`): a softmax of how alike they look over LIKENESS_SPREAD, less
-# BUSY_PENALTY for one on court meanwhile; both fitted on 454 past marks, the same leaving out any one of the five matches
-# (`benchmarks/identity/likely.py`). The piece's look, not the picture's alone: one picture ranks worse (68% first, not 76%).
-LIKENESS_SPREAD = 0.015
-BUSY_PENALTY = 2.0
+# BUSY_PENALTY for one on court meanwhile. A card is as like it as its ALIKE pieces nearest to it, not its mean: while
+# reviewed, it still holds other people. Fitted on past marks as the cards stood then, held out by match
+# (`benchmarks/identity/marks.py`). The piece's look, not the picture's alone, which ranks worse
+# (`benchmarks/identity/likely.py`).
+LIKENESS_SPREAD = 0.02
+BUSY_PENALTY = 1.0
+ALIKE = 24
+
+
+def odd_first(looks: np.ndarray) -> list[int]:
+    """The rows of `looks` (unit ones), the least like the others' mean first."""
+    if len(looks) < 3:
+        return list(range(len(looks)))
+    others = looks.sum(axis=0) - looks
+    like = (looks * others).sum(axis=1) / np.maximum(np.linalg.norm(others, axis=1), 1e-9)
+    return np.argsort(like, kind="stable").tolist()
+
+
+def likeness(likes: np.ndarray) -> float:
+    """A card's likeness to a look from its pieces' `likes`: the mean of the ALIKE highest."""
+    return float((np.partition(likes, len(likes) - ALIKE)[-ALIKE:] if len(likes) > ALIKE else likes).mean())
 
 
 class Questions:
@@ -108,12 +125,18 @@ class Questions:
         self.candidates = json.loads((self.match / "identity_candidates.json").read_text(encoding="utf-8"))
         looks = piece_vectors(self.match / "embeddings.npz")
         self.vectors = prototypes(looks, self.table)
-        # Each piece's unit embedding, a row of `looks` (half floats: the file's), for `likely`: by track, (start, end, row).
+        # Each piece's unit embedding, a row of `looks`, for `likely`: by track, (start, end, row).
         self.look_rows: dict[int, list[tuple[int, int, int]]] = {}
         for i, (track, start, end) in enumerate(looks):
             self.look_rows.setdefault(track, []).append((start, end, i))
         rows = np.array(list(looks.values()), dtype=np.float32) if looks else np.zeros((0, 1), np.float32)
-        self.looks = (rows / np.maximum(np.linalg.norm(rows, axis=1, keepdims=True), 1e-9)).astype(np.float16)
+        self.looks = rows / np.maximum(np.linalg.norm(rows, axis=1, keepdims=True), 1e-9)
+        # Each identity's pieces as rows of `looks`.
+        at = {k: i for i, k in enumerate(looks)}
+        self.card_rows: dict[tuple[int, int], list[int]] = {}
+        for track, start, end, team, number in self.table:
+            if number and (track, start, end) in at:
+                self.card_rows.setdefault((team, number), []).append(at[track, start, end])
         self.read = card_numbers(self.table, jerseys.load(self.match, rare=True), self.picture_counts())
         actions = web.read_csv(self.match / "actions.csv") if (self.match / "actions.csv").exists() else []
         rallies, _ = web.rally_table(self.match) if (self.match / "rallies.csv").exists() else ([], [])
@@ -250,9 +273,18 @@ class Questions:
         return {"track": track, "frame": mid(start, end)}
 
     def faces(self, team: int, number: int) -> dict:
-        """Pictures of an identity's longest pieces, and those pieces as answers refer to them."""
+        """Pictures of an identity's longest pieces, those pieces as answers refer to them, and the order to show them in to
+        be marked: the least like the others first (`odd_first`), someone else's more often."""
         pieces = [{"track": track, "frame": self.clear(track, start, end)} for track, start, end, _, _ in self.pieces(team, number)[:IDENTITY_CROPS]]
-        return {"crops": [self.crop(p["track"], p["frame"]) for p in pieces], "pieces": pieces}
+        rows = [self.look_row(p) for p in pieces]
+        order = list(range(len(pieces))) if None in rows else odd_first(self.looks[rows])
+        return {"crops": [self.crop(p["track"], p["frame"]) for p in pieces], "pieces": pieces, "order": order}
+
+    def look_row(self, ref: Ref) -> int | None:
+        """The row of `looks` of the embedded piece holding a ref's frame, else of the nearest one of its track: a split in
+        the review cuts one in several."""
+        rows, frame = self.look_rows.get(ref["track"]), ref["frame"]
+        return min(rows, key=lambda r: max(r[0] - frame, frame - r[1], 0))[2] if rows else None
 
     def clip(self, track: int, start: int, end: int) -> dict:
         rows = [r for r in self.track_rows(track, start, end) if (self.frame_of[r] - start) % BOX_STEP == 0]
@@ -493,26 +525,32 @@ class Questions:
             out.append({"track": track, "frame": frame, "crop": self.crop(track, frame)})
         return out
 
-    def likely(self, ref: Ref, owner: tuple[int, int] | None) -> list[tuple[str, float]]:
-        """The identities ("TEAM:IDENTITY") but `owner` (if any), each with its chance to be the person in `ref`'s piece, likeliest
-        first: by how its card looks like the piece, less if it is on court meanwhile (nobody is in two places). Of 395
-        pictures marked as someone else in five matches, 76% then had their player first, 90% in the first three (each match
-        left out of the fit); the chances said 32%, 50%, 69%, 93% were right 45%, 58%, 80%, 93% of the time."""
-        piece, rows = self.segment_of(ref), self.look_rows.get(ref["track"])
-        if not piece or not rows or not self.vectors:
-            return []
-        # The embedded piece holding the frame, else the nearest: a split in the review cuts one in several.
-        frame = ref["frame"]
-        look = self.looks[min(rows, key=lambda r: max(r[0] - frame, frame - r[1], 0))[2]].astype(np.float32)
-        track, start, end = piece
-        busy = {(t, n) for k, a, b, t, n in self.table if n and k != track and a <= end and start <= b}
-        keys = [k for k in self.vectors if k != owner]
-        if not keys:
-            return []
-        logits = np.array([float(self.vectors[k] @ look) / LIKENESS_SPREAD - BUSY_PENALTY * (k in busy) for k in keys])
-        chances = np.exp(logits - logits.max())
-        chances /= chances.sum()
-        return [(f"{t}:{n}", round(float(c), 3)) for c, (t, n) in sorted(zip(chances, keys), key=lambda x: -x[0])]
+    def likely(self, refs: list[Ref], owner: tuple[int, int] | None) -> list[list[tuple[str, float]]]:
+        """Per ref, the identities ("TEAM:IDENTITY") but `owner` (if any), each with its chance to be the person in its
+        piece, likeliest first: by how its card's pieces look like it (`likeness`), less if it is on court meanwhile (nobody is
+        in two places)."""
+        found = [(self.segment_of(ref), self.look_row(ref)) for ref in refs]
+        used = [row for piece, row in found if piece and row is not None]
+        keys = [k for k in self.card_rows if k != owner]
+        if not used or not keys:
+            return [[] for _ in refs]
+        likes = self.looks @ self.looks[used].T
+        out, column = [], 0
+        for piece, row in found:
+            if not piece or row is None:
+                out.append([])
+                continue
+            track, start, end = piece
+            busy = {(t, n) for k, a, b, t, n in self.table if n and k != track and a <= end and start <= b}
+            # The piece itself is no likeness to its own card.
+            cards = {k: [r for r in self.card_rows[k] if r != row] for k in keys}
+            logits = {k: likeness(likes[card, column]) / LIKENESS_SPREAD - BUSY_PENALTY * (k in busy) for k, card in cards.items() if card}
+            column += 1
+            top = max(logits.values(), default=0.0)
+            chances = {k: float(np.exp(v - top)) for k, v in logits.items()}
+            total = sum(chances.values())
+            out.append([(f"{t}:{n}", round(c / total, 3)) for (t, n), c in sorted(chances.items(), key=lambda x: -x[1])])
+        return out
 
     def together(self, team: int, number: int, names: dict) -> set[str]:
         """The names of this match's named players on court during more than TOGETHER of identity

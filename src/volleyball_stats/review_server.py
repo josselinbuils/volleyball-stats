@@ -995,7 +995,7 @@ class Review:
         owner = (int(q["team"][0]), int(q["identity"][0])) if "identity" in q else None
         refs = [dict(zip(("track", "frame"), map(int, k.split(":")))) for k in q.get("p", [""])[0].split(",") if k]
         with self.free():
-            return reply({f"{r['track']}:{r['frame']}": self.questions.likely(r, owner) for r in refs})
+            return reply({f"{r['track']}:{r['frame']}": found for r, found in zip(refs, self.questions.likely(refs, owner))})
 
     def get_piece(self, q: dict) -> Reply:
         """The clip of the piece holding a picture ("track", "frame"), to see it in the video."""

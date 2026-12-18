@@ -15,7 +15,7 @@ export interface Discard {
   restore: () => void;
 }
 
-/** The pictures of `owner`, an identity; clicking one marks it as someone else than the others, and
+/** The pictures of `owner`, an identity, shown in `order` (those most likely someone else first); clicking one marks it as someone else than the others, and
  * a list under it says who, among `players` (`nameOf` their names). Saved at once and applied with
  * the answers; `onSaved` gets what the server tells after saving, `onAllMarked` once every picture is marked (`noPlayer`: all
  * said to be no player), `onGone` what they say then ('other': someone else's, 'noPlayer'), null while one is left, at
@@ -23,6 +23,7 @@ export interface Discard {
 export function Pictures({
   crops,
   pieces,
+  order,
   owner,
   players,
   nameOf,
@@ -36,6 +37,7 @@ export function Pictures({
 }: {
   crops: string[];
   pieces: Piece[];
+  order: number[];
   owner: { team: Group; identity: number };
   players: Named[];
   nameOf: (team: Group, identity: number) => string | null;
@@ -159,7 +161,8 @@ export function Pictures({
   return (
     <div className="grid gap-1.5">
       <div className="flex gap-1.5 overflow-x-auto p-1">
-        {crops.map((src, k) => {
+        {order.map((k) => {
+          const src = crops[k];
           const key = pieceKey(pieces[k]);
           const isOdd = odd.has(key);
           const wanted = isOdd && !odd.get(key);

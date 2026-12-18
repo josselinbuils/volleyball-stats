@@ -29,6 +29,8 @@ export interface Choice {
   identity: number;
   crops: string[];
   pieces: Piece[];
+  /** Its pictures' places in the order shown: those least like the others first. */
+  order: number[];
 }
 
 /** A doubt of the identity step: who an outlined piece of track is (`piece`), or whether two
@@ -109,6 +111,8 @@ export interface Named {
   contacts: number;
   crops: string[];
   pieces: Piece[];
+  /** The pictures' places in the order shown: those least like the others first. */
+  order: number[];
   name: string | null;
   jersey: number | null;
   /** The jersey number read on the footage. */

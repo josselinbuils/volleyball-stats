@@ -763,3 +763,22 @@ touches added had their guessed player changed.
   right ones. The 10 Dec Names tab (52 min) went to marking pictures of someone else on the cards (94 marks, 19 min),
   typing the names of a team new to the roster (28, 10 min) and picking the player of a marked picture (90, 7 min: the
   list had them first 38 times of 82, under 20% 36 times; on 7 Dec 48 and 22).
+
+## The Names tab: pictures to mark first, a better list, shorter applies (18 Dec)
+
+Measured on the 608 marks whose player was said, each on its cards as they stood then: the 7 reviews replayed
+(`benchmarks/identity/marks.py`). The final cards, which `likely.py` scores, are clean and hid the gap with the live review
+(the player first 76% there, 38 of 82 in the 10 Dec review).
+
+- **A marked picture's list**: a card compared by its 24 pieces most like the picture's, not by its mean, which other
+  people's pieces pull away while the card is not reviewed. Held out by match, the right player first 59% -> 72%, in the
+  first three 77% -> 83%, no match worse. 8 pieces 69%, 16 72%, 48 73%, 150 71%. 99 of the 608 marks had no card of their
+  player yet: no list can have them.
+- **The pictures least like the others first** on each card. On the 73 cards partly marked, the first picture is a marked
+  one 37% -> 67%, the first marked one stands 2.7th -> 1.7th, the last one 5.0th -> 3.8th, of 8.
+- Not kept: the roster's looks from earlier matches (first 67% -> 68% beside the other features, its fitted weight a
+  tenth of the card's); the pieces marked but not applied yet taken out of the cards (60% -> 60%); a mean
+  without the pieces least like it (60% -> 55%). No outline on the odd pictures: at a threshold finding 6 marked ones in
+  10, 1 in 10 of the right ones would be outlined too.
+- **An apply** works on the boxes' columns: 18.5 -> 10.8 s on the 10 Dec match, the same files written
+  ([pipeline.md](pipeline.md)).

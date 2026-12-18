@@ -206,7 +206,10 @@ here changes there too.
   nearest the ball.
 - A Names card is headed by one number (the owner's call, 10 Dec: they name players from their jerseys): its jersey's
   when its field holds one ("#9", read or typed), else its own in the match ("Joueur 4"); the note about a card of the
-  same name says it so too. What a click on a picture does is said once, above the cards.
+  same name says it so too. What a click on a picture does is said once, above the cards. Its pictures show those least like
+  the others first (`review_questions.odd_first`, 18 Dec): the ones to mark.
+- A marked picture's list ranks the players by their cards' 24 pieces most like it (`Questions.likely`), not by the cards'
+  means: while reviewed, a card still holds other people.
 - A card named as another card of its team is (two cards one person) joins it by its one pin, and the name it had goes
   absent unless another card holds it (`review_answers.name_absent`): player B's card was player A's, B never came
   (5 Dec). Pinning every piece of it pushed 10 min of his first card out to two cards of no one, 34 touches; renamed

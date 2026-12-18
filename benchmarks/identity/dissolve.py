@@ -3,7 +3,7 @@ given to the right player by itself, and whether a card made of other players' p
 
     uv run python benchmarks/identity/dissolve.py [MATCH ...]     # every match with marked pictures, without one
 
-Each picture's chances are the review's (`LIKENESS_SPREAD`, `BUSY_PENALTY`), its piece taken out of the look of the player
+Each picture's chances are the review's until 18 Dec (the likeness to a card's mean: `SPREAD`, `PENALTY`), its piece taken out of the look of the player
 it is now with (an applied answer joined it there) and the card it was marked in left out. Per chance threshold: the
 pictures marked whose likeliest player is that sure, how many right, how many wrong (another player, or no player at all:
 "not_player"), and on the pictures left unmarked in those cards (their own player, left out) how many such proposals
@@ -21,14 +21,15 @@ import numpy as np
 
 from volleyball_stats import identity
 from volleyball_stats.review_answers import piece_vectors
-from volleyball_stats.review_questions import BUSY_PENALTY, IDENTITY_CROPS, LIKENESS_SPREAD, Questions
+from volleyball_stats.review_questions import IDENTITY_CROPS, Questions
 
 OUT = Path("outputs/matches")
+SPREAD, PENALTY = 0.015, 2.0
 THRESHOLDS = (0.5, 0.7, 0.8, 0.9, 0.95)
 
 
 class Likely:
-    """`Questions.likely`, its piece left out of the look of the identity holding it now."""
+    """`Questions.likely` until 18 Dec, its piece left out of the look of the identity holding it now."""
 
     def __init__(self, match: Path, q: Questions):
         self.q = q
@@ -45,7 +46,7 @@ class Likely:
         if not piece or not rows:
             return []
         frame = ref["frame"]
-        look = q.looks[min(rows, key=lambda r: max(r[0] - frame, frame - r[1], 0))[2]].astype(np.float32)
+        look = q.looks[min(rows, key=lambda r: max(r[0] - frame, frame - r[1], 0))[2]]
         here = identity.lookup(q.table, ref["track"], frame)
         own = self.vectors.get(piece)
         sums = dict(self.sums)
@@ -56,7 +57,7 @@ class Likely:
             return []
         track, start, end = piece
         busy = {(t, n) for k, a, b, t, n in q.table if n and k != track and a <= end and start <= b}
-        logits = np.array([float(sums[k] @ look) / float(np.linalg.norm(sums[k])) / LIKENESS_SPREAD - BUSY_PENALTY * (k in busy) for k in keys])
+        logits = np.array([float(sums[k] @ look) / float(np.linalg.norm(sums[k])) / SPREAD - PENALTY * (k in busy) for k in keys])
         p = np.exp(logits - logits.max())
         p /= p.sum()
         return sorted(zip(keys, p.tolist()), key=lambda kv: -kv[1])

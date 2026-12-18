@@ -15,6 +15,7 @@ describe('players', () => {
     contacts: 0,
     crops: [],
     pieces: [{ track, frame: 0 }],
+    order: [0],
     name: null,
     jersey: null,
     read: null,

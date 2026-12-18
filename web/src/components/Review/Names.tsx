@@ -416,6 +416,7 @@ function NameCard({
         ref={pictures}
         crops={p.crops}
         pieces={p.pieces}
+        order={p.order}
         owner={p}
         players={players}
         nameOf={nameOf}

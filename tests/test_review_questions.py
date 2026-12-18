@@ -5,7 +5,7 @@ import pytest
 
 from volleyball_stats import files, review_questions, web
 from volleyball_stats.review_answers import receiver_answer, set_end
-from volleyball_stats.review_questions import Questions, aces, doubtful, records, unnamed
+from volleyball_stats.review_questions import ALIKE, Questions, aces, doubtful, odd_first, records, unnamed
 from volleyball_stats.teams import match_end
 
 
@@ -253,16 +253,39 @@ class TestNearest:
         assert q.nearest(50, "floor") == []
 
 
-def test_likely_gives_each_player_a_chance_less_for_one_on_court_meanwhile():
+def likely_questions(looks, cards):
+    """`Questions` over tracks 1, 2… (`cards`: the (frames, team, identity) of each), their pieces' `looks`."""
     q = Questions.__new__(Questions)
-    q.table = [(1, 0, 99, 1, 1), (2, 0, 99, 1, 2), (3, 200, 299, 1, 3), (4, 300, 399, 2, 1)]
-    q.look_rows = {1: [(0, 99, 0)]}
-    q.looks = np.array([[1.0, 0.0]], dtype=np.float16)
-    q.vectors = {(1, 1): np.array([1.0, 0.0]), (1, 2): np.array([0.99, 0.1411]), (1, 3): np.array([0.97, 0.2431]), (2, 1): np.array([0.0, 1.0])}
-    found = q.likely({"track": 1, "frame": 50}, (1, 1))
+    q.table = [(t, a, b, team, number) for t, ((a, b), team, number) in enumerate(cards, 1)]
+    q.looks = np.array(looks, np.float32) / np.linalg.norm(looks, axis=1, keepdims=True)
+    q.look_rows = {t: [(a, b, t - 1)] for t, a, b, _, _ in q.table}
+    q.card_rows = {}
+    for t, _, _, team, number in q.table:
+        q.card_rows.setdefault((team, number), []).append(t - 1)
+    return q
+
+
+def test_likely_gives_each_player_a_chance_less_for_one_on_court_meanwhile():
+    q = likely_questions([[1.0, 0.0], [0.99, 0.1411], [0.985, 0.1726], [0.0, 1.0]], [((0, 99), 1, 1), ((0, 99), 1, 2), ((200, 299), 1, 3), ((300, 399), 2, 1)])
+    ref = {"track": 1, "frame": 50}
+    found, none = q.likely([ref, {"track": 9, "frame": 50}], (1, 1))
     # Player 2 looks a little more like it but is on court with it: after player 3.
     assert [k for k, _ in found] == ["1:3", "1:2", "2:1"]
     assert sum(c for _, c in found) == pytest.approx(1, abs=0.01) and found[-1][1] < 0.01
-    assert q.likely({"track": 9, "frame": 50}, (1, 1)) == []
-    # A question's piece, no card to leave out: its own card's player too.
-    assert [k for k, _ in q.likely({"track": 1, "frame": 50}, None)][0] == "1:1"
+    assert none == []
+    # A question's piece, no card to leave out: its own card has nothing else to compare it to.
+    assert [k for k, _ in q.likely([ref], None)[0]] == ["1:3", "1:2", "2:1"]
+
+
+def test_likely_finds_a_player_whose_card_holds_mostly_others():
+    others, alike = [[0.6, 0.8]] * 40, [[1.0, 0.02]] * ALIKE
+    looks = [[1.0, 0.0], *others, *alike, *[[0.95, 0.3122]] * 30]
+    cards = [((0, 9), 1, 1), *[((100 * k, 100 * k + 9), 1, 2) for k in range(1, 41 + ALIKE)], *[((100 * k, 100 * k + 9), 1, 3) for k in range(100, 130)]]
+    q = likely_questions(looks, cards)
+    assert q.likely([{"track": 1, "frame": 5}], (1, 1))[0][0][0] == "1:2"
+
+
+def test_the_pictures_least_like_their_card_come_first():
+    assert odd_first(np.array([[1.0, 0.0], [0.995, 0.0999], [0.0, 1.0], [0.98, 0.199]])) == [2, 0, 1, 3]
+    # Of two, neither is the odd one.
+    assert odd_first(np.array([[1.0, 0.0], [0.0, 1.0]])) == [0, 1]

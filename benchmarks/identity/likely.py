@@ -7,6 +7,9 @@ embedded alone), or both.
 Each mark's piece is taken out of its player's look first: an answer applied joined it to them. Per way: the share of
 marks with their player first, in the first three, the mean log-loss, and the chances said against how often they were
 right, the spread and penalty fitted on all marks and again leaving out each match (`left out`).
+
+It scores the final cards, clean once reviewed: `marks.py` scores them as they stood at each mark, and chose the review's
+way (a card's nearest pieces, not its mean). This one compares the piece with the picture.
 """
 
 import json
