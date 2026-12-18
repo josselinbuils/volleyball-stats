@@ -625,7 +625,7 @@ Run `nohold-28nov`, the four matches: 1,350 corrections, players 378, types 329,
 winners) 643.
 
 1. The players, the largest share ("The players"): most are the learned order's 334 wrong picks (held out by group); a
-   video model of the toucher takes 12 corrections a match off, 2 to 4 min of the owner's time, not built ("The toucher's
+   video model of the toucher takes 12 corrections a match off, 2 to 4 min of the owner's time, dropped for its training's cost ("The toucher's
    video model on seven matches"). Re-identification models were dropped end to end ("Re-identification").
 2. Each new reviewed match: `bench.py freeze`, then `bench.py score` held out before any retraining; the play model and the
    learned order then retrain on it, each checked before it replaces its weights (`play_training.check`, 20 Nov: held out, the third match's sure clips placed
@@ -806,7 +806,7 @@ small part. The video stops a median 0.2 s after the contact: stopped within 0.1
   page saves from. Those entries no longer count (`review_answers.fingerprint`). One time had none: a save written whose
   answer the stopping server had not sent yet, most likely; it now stops a moment after the last one (`app.stop_after`).
 
-## The toucher's video model on seven matches (18 Dec): 4% fewer corrections, not built, the owner's call
+## The toucher's video model on seven matches (18 Dec): 4% fewer corrections, dropped
 
 The video model of 29 Nov again (VideoMAE-base, a 16-frame clip of each of the nearest three candidates, the rest dimmed,
 listwise), on the seven reviewed matches, each scored by a model trained without it, its score as three more columns of the
@@ -834,5 +834,5 @@ Better on every match: 12 corrections less each, 13% of the players'. The doubts
 What it gives the owner: a player's fix takes 4-5 s and a touch's question 3-4 s (`review_time/summary.py`), so 2 to 4 min of
 the 3 h 30 to 5 h 20 a match takes. What it costs on the 5080: 2 to 3.5 min a match to cut the clips, then their scoring, and a
 training of about 10 min five times at each "Apprendre" (four held out for the order's columns, one on everything), more with
-each match, far longer on a Mac; 345 MB of weights to share. The scripts and the held-out scores are in
+each match, far longer on a Mac; 345 MB of weights to share. Dropped (the owner, 18 Dec): too dear a learning phase. The scripts and the held-out scores are in
 `outputs/benchmarks/toucher/`.

@@ -39,8 +39,8 @@ The pipeline's weak spots and what is left to do, most useful first.
    not on the sideline as the guide says (the attacker about 115 px tall at the far net).
 2. Fewer corrections: the players are now the largest share (378 of 1,350 on the four matches, after the rally hold dropped,
    28 Nov; their causes and the leads dropped: `corrections_log.md` "The players"; a video model of the toucher in the
-   learned order, 2,075 -> 1,991 corrections on seven matches, 2 to 4 min of the owner's time a match, not built, the owner's
-   call: "The toucher's video model on seven matches");
+   learned order, 2,075 -> 1,991 corrections on seven matches, 2 to 4 min of the owner's time a match, dropped, its
+   training too dear (the owner, 18 Dec): "The toucher's video model on seven matches");
    [corrections_log.md](corrections_log.md) "Next (29 Nov)" is the hand-over. The ball unseen around touches and how rallies end are
    not pursued (22 Nov): every lead measured failed; only a new idea with a credible gain brings them back.
 2b. The owner's time correcting a match, the goal half of it (29 Nov): the 3 Dec match took 5 h 17, two thirds in rallies with
