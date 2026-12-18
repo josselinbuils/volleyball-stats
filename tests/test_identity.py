@@ -21,6 +21,7 @@ from volleyball_stats.identity import (
     finder,
     jersey_links,
     leftovers,
+    line_up,
     lookup,
     name_links,
     named,
@@ -278,6 +279,45 @@ class TestFillIn:
         parts = [self.piece(k, 10, 49, k) for k in range(1, 6)] + [self.piece(6, 10, 29, 6), self.piece(7, 31, 49, 9), self.piece(8, 35, 40, 0)]
 
         assert fill_in(parts, [(10, 49)], {1: {1, 2, 3, 4, 5, 6}}) == []
+
+
+class TestLineUp:
+    RALLIES = [(100 * k, 100 * k + 49) for k in range(5)]
+    LEFT = [1] * 5
+
+    def piece(self, track: int, start: int, end: int, identity: int, **given) -> Segment:
+        return Segment(track, list(range(start, end + 1)), [(-3.0, 0.0)] * (end - start + 1), team=1, identity=identity, **given)
+
+    def match(self, *odd: Segment) -> list[Segment]:
+        """1 to 6 in every rally, but 6 away from the third after its frame 220, `odd` there instead."""
+        return [self.piece(k, a, 220 if (k, a) == (6, 200) else b, k) for a, b in self.RALLIES for k in range(1, 7)] + list(odd)
+
+    def test_one_outside_the_lineup_is_the_player_missing_from_it(self):
+        parts = self.match(self.piece(7, 221, 249, 9), self.piece(8, 225, 249, 0))
+
+        # One piece at a time takes them, and the rallies alone are looked at.
+        assert line_up(parts, self.RALLIES, self.LEFT, fps=FPS) == [parts[-2]]
+        assert (parts[-2].identity, parts[-1].identity) == (6, 0)
+
+    def test_the_runner_up_when_several_are_missing(self):
+        def odd(**given) -> list[Segment]:
+            parts = self.match(self.piece(7, 221, 249, 9, **given))
+            return [p for p in parts if (p.track, p.start) != (5, 200)]
+
+        near, far = odd(runner_up=5), odd(runner_up=4)
+        assert line_up(near, self.RALLIES, self.LEFT, fps=FPS) == [near[-1]] and near[-1].identity == 5
+        assert line_up(far, self.RALLIES, self.LEFT, fps=FPS) == []
+
+    def test_not_an_answered_one_nor_a_player_who_came_in_nor_one_of_another_set(self):
+        answered = self.match(self.piece(7, 221, 249, 9))
+        assert line_up(answered, self.RALLIES, self.LEFT, {7: [(221, 249)]}, FPS) == []
+
+        # 9 plays the last three rallies for 6: neither is clearly of the lineup.
+        came = [p for p in self.match(*[self.piece(7, a, b, 9) for a, b in self.RALLIES[2:]]) if p.track != 6 or p.start < 200]
+        assert line_up(came, self.RALLIES, self.LEFT, fps=FPS) == []
+
+        # A set of its own, seven players in it.
+        assert line_up(self.match(self.piece(7, 221, 249, 9)), self.RALLIES, [1, 1, 2, 1, 1], fps=FPS) == []
 
 
 class TestAnswers:

@@ -33,6 +33,7 @@ from bisect import bisect_right
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
+from itertools import accumulate
 from pathlib import Path
 
 import cv2
@@ -96,6 +97,10 @@ SERVE_S = 1.0
 # Players of a team on court in a rally; a break between two rallies longer than BREAK_S is a time-out or the end
 # of a set, players leaving the court (`fill_in`).
 ON_COURT, BREAK_S = 6, 30.0
+# A team's lineup at a rally (`line_up`): its ON_COURT identities longest seen over the LINE_RALLIES rallies each side of it in the
+# same set, each rally apart counting LINE_FADE of the one before, the pieces surer than LINE_SURE only; none when the last one is
+# not seen LINE_CLEAR rallies more than the next. Two pieces may overlap by LINE_OVERLAP_S and still be one player.
+LINE_RALLIES, LINE_FADE, LINE_SURE, LINE_CLEAR, LINE_OVERLAP_S = 10, 0.9, 0.5, 1.0, 0.5
 NAMES = "player_names.json"
 # A named player keeps the card they were named on and takes the pieces reading their jersey number (`kept_cards`).
 KEEP_CARDS = True
@@ -957,6 +962,58 @@ def fill_in(parts: list[Segment], windows: list[tuple[int, int]], named: dict[in
     return out
 
 
+def lineups(parts: list[Segment], windows: list[tuple[int, int]], left: list[int | None]) -> list[dict[int, set[int]]]:
+    """Per rally, each team's ON_COURT identities around it, a team left out when they are not clear."""
+    starts = [a for a, _ in windows]
+    seen: list[dict[int, Counter]] = [{} for _ in windows]
+    for p in parts:
+        w = bisect_right(starts, p.start) - 1
+        if p.identity and p.team and w >= 0 and p.end <= windows[w][1] and p.confidence >= LINE_SURE:
+            seen[w].setdefault(p.team, Counter())[p.identity] += (p.end - p.start) / max(1, windows[w][1] - windows[w][0])
+    # The teams change sides between two sets: the rallies of one set are the neighbours on the same sides.
+    sides = list(accumulate(left, lambda before, side: before if side is None else side))
+    stretch = [0, *accumulate(a != b for a, b in zip(sides, sides[1:]))]
+    out = []
+    for w in range(len(windows)):
+        total: dict[int, Counter] = {}
+        for j in range(max(0, w - LINE_RALLIES), min(len(windows), w + LINE_RALLIES + 1)):
+            if stretch[j] == stretch[w]:
+                for team, counts in seen[j].items():
+                    for i, share in counts.items():
+                        total.setdefault(team, Counter())[i] += min(share, 1.0) * LINE_FADE ** abs(j - w)
+        out.append({})
+        for team, counts in total.items():
+            top = counts.most_common(ON_COURT + 1)
+            if len(top) >= ON_COURT and (len(top) == ON_COURT or top[-2][1] - top[-1][1] >= LINE_CLEAR):
+                out[-1][team] = {i for i, _ in top[:ON_COURT]}
+    return out
+
+
+def line_up(parts: list[Segment], windows: list[tuple[int, int]], left: list[int | None], answered: dict[int, list[tuple[int, int]]] | None = None, fps: float = 50.0) -> list[Segment]:
+    """The pieces (`cut`'s) inside a rally holding no player of their team's lineup there (`lineups`) given the one of it off
+    court while they are on, or their runner-up when several are: nobody plays a single rally among the same six. Not one an
+    answer names (`answered`: spans by track). Returns the pieces changed."""
+    starts = [a for a, _ in windows]
+    slots: dict[tuple[int, int], list[Segment]] = {}
+    for p in parts:
+        w = bisect_right(starts, p.start) - 1
+        if p.team and w >= 0 and p.end <= windows[w][1]:
+            slots.setdefault((w, p.team), []).append(p)
+    lines, over, out = lineups(parts, windows, left), round(LINE_OVERLAP_S * fps), []
+    for (w, team), inside in slots.items():
+        six = lines[w].get(team)
+        if not six:
+            continue
+        for p in inside:
+            if p.identity in six or any(a <= p.start <= b for a, b in (answered or {}).get(p.track, [])):
+                continue
+            missing = six - {q.identity for q in inside if q is not p and q.start <= p.end - over and p.start + over <= q.end}
+            if len(missing) == 1 or p.runner_up in missing:
+                p.identity = p.runner_up if p.runner_up in missing else missing.pop()
+                out.append(p)
+    return out
+
+
 def ended_cuts(boxes: Boxes, until: int) -> dict[int, list[int]]:
     """Where the tracks are cut for the end of the match, frame `until`."""
     return {track: [until - 1] for track in np.unique(boxes.track[boxes.frame >= until]).tolist()}
@@ -1077,11 +1134,12 @@ def identify(
             touches[found[0]] = touches.get(found[0], 0) + 1
     found = doubts(segments, wv, weights, cannot, fps, touches, answered)
     pieces = cut(segments, windows)
-    if names:
-        spans: dict[int, list[tuple[int, int]]] = {}
-        for k in answered:
-            spans.setdefault(segments[k].track, []).append((segments[k].start, segments[k].end))
-        filled = fill_in(pieces, windows, named_numbers(segments, name_pins(segments, names, before)), spans, fps)
+    spans: dict[int, list[tuple[int, int]]] = {}
+    for k in answered:
+        spans.setdefault(segments[k].track, []).append((segments[k].start, segments[k].end))
+    filled = fill_in(pieces, windows, named_numbers(segments, name_pins(segments, names, before)), spans, fps) if names else []
+    filled += line_up(pieces, windows, left, spans, fps)
+    if filled:
         # A piece filled in is no longer asked.
         found["segments"] = [q for q in found["segments"] if 2 * sum(len(p.frames) for p in filled if p.track == q["track"] and q["start_frame"] <= p.start <= q["end_frame"]) <= q["end_frame"] - q["start_frame"] + 1]
     part("rest")(1.0)
