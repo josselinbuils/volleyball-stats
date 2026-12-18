@@ -198,7 +198,7 @@ Since 17 Dec a run with the learned order (below) doubts instead the picks it is
 candidate's share of its softmax (`ranker.sure`, actions.csv's `sure`) under `review_questions.SURE`
 = 0.7. `gap` is measured before that order, which often picks another player than the nearest.
 `doubts.py` fits the order with each reviewed match held out and compares the two on its answers
-(7 matches, 6714 touches answered, 633 picked wrong):
+(7 matches, 6,714 touches answered; the linear order of 17 Dec, 633 picked wrong):
 
 | Rule | Doubted | Wrong among them | Of all wrong picks |
 | --- | --- | --- | --- |
@@ -206,6 +206,9 @@ candidate's share of its softmax (`ranker.sure`, actions.csv's `sure`) under `re
 | sure under 0.6 | 218 | 99 (45%) | 16% |
 | sure under 0.7 | 426 | 171 (40%) | 27% |
 | sure under 0.8 | 720 | 243 (34%) | 38% |
+
+The network of 18 Dec, on the same touches (574 picked wrong): 0.6 doubts 240, 121 wrong (50%); **0.7 422, 182 wrong
+(43%), 32% of all wrong picks**; 0.8 711, 240 wrong (34%). `SURE` stays.
 
 ```bash
 uv run --group bench python benchmarks/attribution/doubts.py   # about 2 min
@@ -305,10 +308,10 @@ row on the picks before the pose.
 
 ### Learned order (`ranker.py`)
 
-A conditional logit over each touch's candidates (distance to the ball and to the nearest, box size
-against the tallest, wrists, the ball's place on the box, own side, track age; each again for
-touches below the head), trained by `ranker.py` here on the review's touch answers and the school
-clips' labelled touchers, the weights in `src/volleyball_stats/attribution_ranker.json`:
+A softmax over each touch's candidates, linear until 18 Dec (a small network since, below): distance to the ball and to
+the nearest, box size against the tallest, wrists, the ball's place on the box, own side, track age; each again for
+touches below the head; trained by `ranker.py` here on the review's touch answers and the school clips' labelled
+touchers, the weights in `src/volleyball_stats/attribution_ranker.json`:
 
 ```bash
 uv run --group bench python benchmarks/attribution/ranker.py outputs/matches/2026-10-29-aspom-1-vs-aspom-2:data/matches/2026-10-29-aspom-1-vs-aspom-2/2026-10-29-aspom-1-vs-aspom-2.mp4:outputs/matches/2026-10-29-aspom-1-vs-aspom-2/court.json [--write]
@@ -356,6 +359,15 @@ touch. Held out set by set in `ranker.py`: 624 -> 630 of 691 and 862 -> 865 of 9
 345 -> 340 (players 84 -> 75, 102 -> 97). Cost: one more pass over about 15,000-20,000 frames a match, 4.4 and
 6 min on the RTX 5080's machine, kept in `ball_widths.json`. It needs the camera's lens file and footage of
 `ranker.MIN_HEIGHT` or more; the school clips train without it (`VB_NO_WIDTH=1` for the features without it).
+
+**The whole pose, the ball's speeds and a small network (18 Dec).** The columns above, then for each candidate
+(`ranker.body`) its 17 points in the three frames posed, from the ball and in box heights, the ball's speed 0.16 s
+before and after the touch, and where its box stood 0.12 and 0.24 s either side; two layers of 64 and a straight line,
+fit in numpy with the touches mirrored half of the time. Nothing more is read from the video: the poses were made for the
+wrists alone. Each match held out whole, 6,714 touches answered: the rule 5,814, the linear order 6,077, **the network
+6,140**; better from one match on (6,050 -> 6,091). Its fit takes 3 s on seven matches. The same columns read
+together by attention across the candidates, or the touches either side with them, gave no more. A linear order trained
+on a machine before gives way to the code's network until the next training there.
 
 **Tried and dropped (2 Nov).** Touch answers as identity pins, where the answered player is on no candidate
 (`history.md`'s idea), half the answers given and half held out: 608 -> 507 of 673, the wrong pieces' pins pull

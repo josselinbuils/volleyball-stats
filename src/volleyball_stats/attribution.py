@@ -24,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
-from volleyball_stats import decode, files, jobs, tables
+from volleyball_stats import contacts, decode, files, jobs, ranker, tables
 from volleyball_stats.actions import LATE_FLIGHT_S, POSE_MODEL, Typed
 from volleyball_stats.court import Calibration
 from volleyball_stats.players import Row
@@ -156,18 +156,12 @@ def ranked(typed: list[Typed], rows: list[Row], fps: float) -> list[list[Candida
     return out
 
 
-def iou(a: Box, b: Box) -> float:
-    x1, y1, x2, y2 = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])
-    inter = max(0.0, x2 - x1) * max(0.0, y2 - y1)
-    return inter / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter)
-
-
 def wrist_distance(ball: tuple[float, float], box: Box, poses: list[list[tuple[Box, np.ndarray]]]) -> float | None:
     """Box heights from the ball to the nearest confident wrist of the pose detection matching `box`
     in each of `poses`' frames (box, 17 keypoints x, y, confidence); None when none is seen."""
     found = []
     for frame in poses:
-        overlaps = [iou(box, b) for b, _ in frame]
+        overlaps = [ranker.iou(box, b) for b, _ in frame]
         if overlaps and max(overlaps) >= WRIST_IOU:
             points = frame[int(np.argmax(overlaps))][1][[9, 10]]
             found += [float(np.hypot(px - ball[0], py - ball[1])) for px, py, conf in points if conf >= WRIST_CONF]
@@ -208,18 +202,15 @@ def by_wrists(
     calibration: Calibration | None = None,
     share: jobs.Share = jobs.quiet,
     sure: dict[int, float] | None = None,
+    ball: np.ndarray | None = None,
 ) -> list[list[Candidate]]:
     """`candidates` reordered by the wrists for touches below the head (see WRIST_VETO), or, with a
     `learned` ranker (ranker.py), every touch's by its scores, the ball's 3D `places` by frame and
-    its `widths` in the picture (ballsize.py, with the `calibration`) among them; YOLO pose on a crop
+    its `widths` in the picture (ballsize.py, with the `calibration`) and its track (`ball`, contacts.read_track) among them; YOLO pose on a crop
     around the ball, kept in `cache` (JSON, by frame and ball place) for the next runs. First ASPOM
     match: 97 -> 104 of the 135 touches answered. The share of the frames the poses need read is told to `share` as it goes.
     With a `learned` ranker, `sure` gets each ranked touch's first candidate's softmax share, by frame (`ranker.sure`)."""
-    from volleyball_stats import ballsize, ranker
-
     by_track, gap = tracks(rows), round(GAP_S * fps)
-    feet = feet_on_court(rows) if places or widths else {}
-    depth = ballsize.Depth(calibration, feet, gap) if widths and calibration is not None else None
     kept = json.loads(cache.read_text(encoding="utf-8")) if cache and cache.exists() else {}
     posed = lambda kind, found: len(found) >= 2 and (learned is not None or kind in BELOW_HEAD)  # noqa: E731
     wanted = [(frame, x, y) for (frame, x, y, kind, _), found in zip(typed, candidates) if posed(kind, found) and f"{frame}:{x}:{y}" not in kept]
@@ -232,29 +223,71 @@ def by_wrists(
             files.write_text(cache, json.dumps(kept, separators=(",", ":")))
     else:
         share(1.0)
-    out = []
-    for (frame, x, y, kind, side), found in zip(typed, candidates):
-        if not posed(kind, found):
+    if learned is None:
+        out = []
+        for (frame, x, y, kind, _), found in zip(typed, candidates):
+            if posed(kind, found):
+                poses = read_poses(kept, frame, x, y)
+                found = wrist_order(found, {c[2]: wrist_distance((x, y), box_at(by_track[c[2]][1], frame, gap), poses) for c in found})
             out.append(found)
+        return out
+    out = []
+    for (frame, *_), found, columns in zip(typed, candidates, features(typed, candidates, rows, fps, kept, places, widths, calibration, ball)):
+        if columns is not None:
+            scored = ranker.scores(learned, columns)
+            if sure is not None:
+                sure[frame] = ranker.sure(scored)
+            found = [found[k] for k in np.argsort(-scored, kind="stable")]
+        out.append(found)
+    return out
+
+
+def read_poses(kept: dict[str, list], frame: int, x: int, y: int) -> list[list[tuple[Box, np.ndarray]]]:
+    """The poses `by_wrists` keeps of a touch, by frame."""
+    return [[(tuple(b), np.array(k)) for b, k in f] for f in kept.get(f"{frame}:{x}:{y}", [])]
+
+
+def features(
+    typed: list[Typed], candidates: list[list[Candidate]], rows: list[Row], fps: float, kept: dict[str, list],
+    places: dict[int, np.ndarray] | None = None, widths: dict[int, float] | None = None, calibration: Calibration | None = None, ball: np.ndarray | None = None,
+) -> list[np.ndarray | None]:
+    """What the learned order reads of each touch's candidates (`ranker.features` then `ranker.body`, a row each), None
+    with fewer than two: `kept` the poses, the rest as `by_wrists` takes it."""
+    from volleyball_stats import ballsize
+
+    by_track, gap = tracks(rows), round(GAP_S * fps)
+    feet = feet_on_court(rows) if places or widths else {}
+    depth = ballsize.Depth(calibration, feet, gap) if widths and calibration is not None else None
+    moves = [round(s * fps) for s in ranker.MOVES_S]
+    out: list[np.ndarray | None] = []
+    for (frame, x, y, kind, side), found in zip(typed, candidates):
+        if len(found) < 2:
+            out.append(None)
             continue
-        key = f"{frame}:{x}:{y}"
-        poses = [[(tuple(b), np.array(k)) for b, k in f] for f in kept[key]]
+        poses = read_poses(kept, frame, x, y)
         boxes = {c[2]: box_at(by_track[c[2]][1], frame, gap) for c in found}
-        wrists = {c[2]: wrist_distance((x, y), boxes[c[2]], poses) for c in found}
-        if learned is None:
-            out.append(wrist_order(found, wrists))
-            continue
         tallest = max(b[3] - b[1] for b in boxes.values())
         metres = court_metres((places or {}).get(frame), frame, found, feet, gap)
         sized = depth.misfits(widths.get(frame), x, y, frame, kind, [c[2] for c in found]) if depth else None
-        x_ = np.array([
-            ranker.features((x, y), kind, c, found[0][0], k, boxes[c[2]], tallest, wrists[c[2]], by_track[c[2]][0] == side, (frame - min(by_track[c[2]][1])) / fps, metres[c[2]], sized and sized[c[2]])
+        speeds = ball_speeds(ball, frame, fps)
+        out.append(np.array([
+            [
+                *ranker.features((x, y), kind, c, found[0][0], k, boxes[c[2]], tallest, wrist_distance((x, y), boxes[c[2]], poses), by_track[c[2]][0] == side, (frame - min(by_track[c[2]][1])) / fps, metres[c[2]], sized and sized[c[2]]),
+                *ranker.body((x, y), boxes[c[2]], poses, speeds, [by_track[c[2]][1].get(frame + m) for m in moves]),
+            ]
             for k, c in enumerate(found)
-        ])
-        scored = ranker.scores(learned, x_)
-        if sure is not None:
-            sure[frame] = ranker.sure(scored)
-        out.append([found[k] for k in np.argsort(-scored, kind="stable")])
+        ]))
+    return out
+
+
+def ball_speeds(ball: np.ndarray | None, frame: int, fps: float) -> np.ndarray:
+    """The `ball`'s pixels over ranker.SPEED_OVER_S before the touch at `frame`, then after it; 0 where it is not seen."""
+    out, window = np.zeros((2, 2)), round(ranker.SPEED_S * fps)
+    for k, (a, b) in enumerate([(frame - window, frame), (frame + 1, frame + 1 + window)]) if ball is not None else ():
+        frames = np.arange(max(0, a), min(len(ball), b))
+        found = contacts.fit_velocity(frames, ball[frames]) if len(frames) else None
+        if found:
+            out[k] = found[0] * fps * ranker.SPEED_OVER_S
     return out
 
 

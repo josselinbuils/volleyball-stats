@@ -586,7 +586,8 @@ def main() -> None:
         sized = learned and ranker.reads_width(learned) and calibration.lens
         widths = ballsize.widths(args.video, [t for t, c in zip(looked, seen) if len(c) >= 2], track_path, fps, out / ballsize.FILE, part("widths")) if sized else None
         part("widths")(1.0)
-        seen = attribution.by_wrists(args.video, looked, seen, rows, fps, out / "wrists.json", learned, places, widths, calibration, part("poses"), sure)
+        ball = rallies.load_track(track_path) if learned else None
+        seen = attribution.by_wrists(args.video, looked, seen, rows, fps, out / "wrists.json", learned, places, widths, calibration, part("poses"), sure, ball)
         candidates = [[] if t[3] == "floor" else c for t, c in zip(typed, seen)]
         part("poses")(1.0)
         timings["wrists"] = time.perf_counter() - start
@@ -615,7 +616,7 @@ def main() -> None:
             near = attribution.ranked(given, rows, fps)
             if sized:
                 widths = ballsize.widths(args.video, [t for t, c in zip(given, near) if len(c) >= 2], track_path, fps, out / ballsize.FILE)
-            for k, c in zip(late, attribution.by_wrists(args.video, given, near, rows, fps, out / "wrists.json", learned, places, widths, calibration, sure=sure)):
+            for k, c in zip(late, attribution.by_wrists(args.video, given, near, rows, fps, out / "wrists.json", learned, places, widths, calibration, sure=sure, ball=ball)):
                 if c:
                     touchers[k], gaps[k] = c[0][2], attribution.gap_to_next(c)
         timings["gesture"] = time.perf_counter() - start

@@ -852,3 +852,64 @@ next serve: 8 of 21 were wrong over the seven matches. **Fix**: `points.set_winn
 the final score given, else to the team ahead once it has 18 points (under that the recording may have stopped mid-set:
 `side_holdout` ends at 11-10). **Result**: winners right in 916 of 951 rallies against 909, none made wrong; the four labelled clips
 unchanged (45 and 43 of 48). It costs nothing.
+
+## Who touched the ball: the whole pose read by a small network, and each team's six (18 Dec), kept
+
+Two changes, both without another pass over the video.
+
+**The order of the candidates** (`ranker.py`, `benchmarks/attribution/README.md`). **Problem**: 574-640 of the 6,714 touches
+answered were credited to another candidate than the right one; the order saw only the wrists of the poses it had
+made. **Fix**: each candidate's whole pose round the ball, the ball's speed before and after, the candidate's own moves, read by
+a small numpy network instead of a straight line. **Result**: each match held out whole, 6,077 -> 6,140 right; its
+training takes 3 s. A linear order trained on a machine before 18 Dec gives way to the code's. The doubt asked in the
+review (`SURE` 0.7) holds: 422 touches asked, 182 wrong, against 426 and 171.
+
+**Each team's six** (`identity.line_up`). **Problem**: a piece of track is sometimes given a player who is not on court then (a
+substitute, or a double of one seen elsewhere). **Fix**: the six longest seen identities of each team over the 10
+rallies either side; a piece of another identity takes the one missing of the six, if there is a single one, or its
+runner-up when that is a missing one. **Result**: at the touches answered, 43 names made right and 5 wrong over the seven
+matches, more right than wrong on each; the same with every constant moved.
+
+The pipeline run again on the seven matches (run `abf`, the two with the toucher above, the orders held out by match, against
+`base`), corrections and players among them:
+
+| | 29 Oct | 2 Nov | 12 Nov | 16 Nov | 3 Dec | 7 Dec | 10 Dec | All |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Before | 236 (71) | 342 (106) | 370 (106) | 353 (90) | 428 (160) | 134 (49) | 212 (72) | 2,075 (654) |
+| After | 206 (42) | 309 (73) | 344 (80) | 327 (62) | 374 (106) | 117 (32) | 183 (42) | 1,860 (437) |
+
+A third fewer players to correct, a tenth of everything; two more types, nothing else moved.
+
+Dropped on the way:
+
+- **Who serves from the rotation** (a hidden Markov model on each team's serving order, read from the identities' confidence):
+  12 made right for 3 alone, 3 more after the six above. Not worth 60 lines.
+- **The touches either side read with each one** (the order's network fed with the sequence, or an attention across the
+  candidates): no more than the network alone.
+- **Blocks merged with their attack** (107 missed right after an attack, under `contacts.GAP`): a network on the ball's path
+  0.3 s before to 1 s after, the crossings and the next touch, each match held out: at best 25 right blocks put for 37 false.
+- **False touches dropped by a network** (the same columns, the touches and the windows around, each match held out): on the two
+  newest matches' reruns, at 0.7 of it, 20 dropped for 10 real ones lost, ten corrections of 557. The gain is the noise's size.
+- **The types' heads fed more** (the VideoMAE scores of the two touches either side, the toucher's pose, the ball's path; the
+  four held-out models trained again on the seven matches, 7,102 touches): the rules 6,340, today's heads 6,704, the best
+  of twelve others 6,727. The touches' types are near what these clips can tell.
+- **Windows ending too early** (95 touches after 65 rallies' end): the same unseen tails and mid-rally whistles as on 11 Nov.
+
+## A model that looks for the touches on the whole court (18 Dec), dropped
+
+**The idea**: a third of the corrections are touches to add, mostly with the ball unseen; a model that watches the court
+rather than the ball could place them. RegNetY-800MF with the features shifted between 64 frames of the court 1,280 px wide,
+trained on five matches for a heat map of the touches and their kind, told on the two it never saw (3 and 10 Dec), beside the
+runs with the two changes above (557 corrections). **The bar, set before**: 10% fewer corrections on these two and 10 min more
+per "Apprendre".
+
+| Kept from | Touches it adds, 3 Dec | right | 10 Dec | right |
+| --- | --- | --- | --- | --- |
+| 0.3 | 112 | 65 | 34 | 17 |
+| 0.4 | 73 | 54 | 14 | 9 |
+| 0.5 | 52 | 40 | 6 | 5 |
+
+At 0.4, 63 touches found for 24 false ones, and the kind is right on 40 of the 57 inside the windows; its score also tells 17 more false
+touches than real ones from the pipeline's. In all 35 to 40 corrections of 557 (under 7%), nearly all on the 3 Dec match, whose
+footage is the worst. Its first training takes 2 h 15 on the 5080, and each match 5 to 7 min more. Under the bar: dropped, the short
+training not tried.

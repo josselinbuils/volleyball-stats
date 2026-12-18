@@ -1,6 +1,8 @@
+import json
+
 import numpy as np
 
-from volleyball_stats.ranker import features, fit, reads_width, scores
+from volleyball_stats.ranker import BODY, body, features, fit, mirrored, reads_width, scores
 
 
 class TestRanker:
@@ -8,29 +10,36 @@ class TestRanker:
         # The right candidate is the one with the bigger second feature, whatever the first.
         rng = np.random.default_rng(0)
         touches = []
-        for _ in range(40):
-            x = rng.normal(size=(3, 2))
+        for _ in range(400):
+            n = int(rng.integers(2, 5))
+            x = np.hstack([rng.normal(size=(n, 2)), np.zeros((n, BODY))])
             touches.append((x, int(np.argmax(x[:, 1]))))
-        model = fit(touches, steps=500, rate=0.2)
+        model = fit(touches)
 
-        x = np.array([[5.0, -1.0], [0.0, 2.0], [-3.0, 0.0]])
+        x = np.hstack([[[2.0, -1.0], [0.0, 2.0], [-2.0, 0.0]], np.zeros((3, BODY))])
         assert int(np.argmax(scores(model, x))) == 1
+        assert json.loads(json.dumps(model)) == model and fit(touches) == model
 
-    def test_fit_steps_as_the_sum_of_each_touch_s_gradient(self):
-        # Touches with 2 to 5 candidates: the weights of a loop over them, a touch at a time.
-        rng = np.random.default_rng(1)
-        touches = [(rng.normal(size=(n, 4)), int(rng.integers(n))) for n in rng.integers(2, 6, size=60)]
-        allx = np.vstack([x for x, _ in touches])
-        xs = [(x - allx.mean(0)) / (allx.std(0) + 1e-6) for x, _ in touches]
-        w = np.zeros(4)
-        for _ in range(200):
-            grad = 0.01 * w
-            for x, (_, y) in zip(xs, touches):
-                p = np.exp(x @ w - (x @ w).max())
-                grad += (x.T @ (p / p.sum()) - x[y]) / len(xs)
-            w -= 0.05 * grad
+    def test_body_tells_the_pose_from_the_ball_and_the_moves_in_box_heights(self):
+        box, pose = (100.0, 200.0, 140.0, 300.0), np.zeros((17, 3))
+        pose[9] = (110, 250, 0.5)
+        other = ((400.0, 200.0, 440.0, 300.0), np.ones((17, 3)))
 
-        assert np.allclose(fit(touches, steps=200)["w"], w, rtol=1e-9, atol=1e-12)
+        x = body((120, 230), box, [[other, (box, pose)], [other], []], np.array([[50.0, 0.0], [-1000.0, 20.0]]), [None, (90.0, 200.0, 130.0, 310.0), None, None])
+
+        assert x.shape == (BODY,)
+        points = x[:153].reshape(3, 17, 3)
+        assert np.allclose(points[0, 9], [-0.05, 0.1, 0.5]) and not points[1:].any()
+        assert np.allclose(x[153:157], [0.5, 0, -3, 0.2])
+        assert np.allclose(x[157:].reshape(4, 4), [[0] * 4, [-0.1, 0.1, 0, 1], [0] * 4, [0] * 4])
+
+    def test_a_mirror_swaps_left_and_right_and_gives_them_back(self):
+        x = np.random.default_rng(0).normal(size=(2, 40 + BODY))
+        seen = mirrored(x)
+
+        assert np.allclose(mirrored(seen), x) and np.allclose(seen[:, :40], x[:, :40])
+        points, own = seen[:, 40:193].reshape(2, 3, 17, 3), x[:, 40:193].reshape(2, 3, 17, 3)
+        assert np.allclose(points[:, :, 9], own[:, :, 10] * [-1, 1, 1]) and np.allclose(points[:, :, 0], own[:, :, 0] * [-1, 1, 1])
 
     def test_features_repeat_for_touches_below_the_head(self):
         args = ((100, 150), "pass", (0.0, 0.1, 7), 0.0, 0, (90, 100, 130, 300), 200, 0.2, True, 3.0)
@@ -46,7 +55,7 @@ class TestRanker:
         assert near[34:] == [1.0, 0.1, 0.1] * 2 and far[34:] == [1.0, 0.6, 0.2] * 2
         assert features(*args[:1], "attack", *args[2:], width=0.1)[34:] == [1.0, 0.1, 0.1, 0.0, 0.0, 0.0]
         old = {"w": [1.0] * 34, "mean": [0.0] * 34, "std": [1.0] * 34}
-        assert not reads_width(old) and reads_width({"w": [0.0] * 40})
+        assert not reads_width(old) and reads_width({"mean": [0.0] * 40})
         assert np.allclose(scores(old, np.array([near, far])), [sum(near[:34])] * 2)
 
 
@@ -55,7 +64,7 @@ def test_reads_the_order_trained_again_in_the_outputs_folder_before_the_code_s(t
 
     shipped = tmp_path / "code" / "attribution_ranker.json"
     shipped.parent.mkdir()
-    shipped.write_text('{"w": [1]}\n')
+    shipped.write_text('{"net": [1]}\n')
     monkeypatch.setattr(ranker, "WEIGHTS", shipped)
     monkeypatch.setattr(analysis, "modules", lambda: [])
     match = tmp_path / "outputs" / "matches" / "m"
@@ -65,9 +74,12 @@ def test_reads_the_order_trained_again_in_the_outputs_folder_before_the_code_s(t
 
     learned = tmp_path / "outputs" / ranker.LEARNED
     learned.parent.mkdir()
-    learned.write_text('{"w": [1]}\n')
+    learned.write_text('{"net": [1]}\n')
     assert ranker.weights(match) == learned
     # The same weights moved: no match made late by it.
     assert analysis.fingerprint(match) == before
-    learned.write_text('{"w": [2]}\n')
+    learned.write_text('{"net": [2]}\n')
     assert analysis.fingerprint(match) != before
+    # A linear one, trained here before the network.
+    learned.write_text('{"w": [1]}\n')
+    assert ranker.weights(match) == shipped

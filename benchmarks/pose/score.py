@@ -56,7 +56,7 @@ def wrists(model: str, clips: bool) -> dict:
         if g in ("side_club", "side_long", "side_holdout"):
             continue
         match = next(m for m in MATCHES if g.startswith(m))
-        model_ = ranker.fit(rk.trainable([d for d in data if d["group"] != g]), 0.01)
+        model_ = ranker.fit(rk.trainable([d for d in data if d["group"] != g]))
         o = out[match]
         o["touches"] += len(test)
         o["rule"] += sum(d["right"][d["tracks"].index(d["rule"])] for d in test)

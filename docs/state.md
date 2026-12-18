@@ -37,12 +37,13 @@ The pipeline's weak spots and what is left to do, most useful first.
 
    From the next import on, the camera's own metadata is kept (`recording/`). On 2 Nov the camera stood behind the end line,
    not on the sideline as the guide says (the attacker about 115 px tall at the far net).
-2. Fewer corrections: the players are now the largest share (378 of 1,350 on the four matches, after the rally hold dropped,
-   28 Nov; their causes and the leads dropped: `corrections_log.md` "The players"; a video model of the toucher in the
-   learned order, 2,075 -> 1,991 corrections on seven matches, 2 to 4 min of the owner's time a match, dropped, its
-   training too dear (the owner, 18 Dec): "The toucher's video model on seven matches");
-   [corrections_log.md](corrections_log.md) "Next (29 Nov)" is the hand-over. The ball unseen around touches and how rallies end are
-   not pursued (22 Nov): every lead measured failed; only a new idea with a credible gain brings them back.
+2. Fewer corrections: 1,860 on the seven matches (18 Dec), 2,075 before: the toucher read from the whole pose, each team's
+   six, a toucher for the touches the gesture makes. Left: touches to add 739, players 437, to remove 341, types (276
+   with weights that know these matches, 400 with held-out ones), winners 67. Tried that day and dropped: a model watching the
+   court for the touches, a network dropping the false ones, the types' heads fed more, the rotation, the toucher's video model (its
+   training too dear, the owner). [corrections_log.md](corrections_log.md) "Next (29 Nov)" is the hand-over, its last sections the newest. The
+   ball unseen around touches and how rallies end are not pursued (22 Nov): only a new idea with a credible gain
+   brings them back.
 2b. The owner's time correcting a match, the goal half of it (29 Nov): the 3 Dec match took 5 h 17, two thirds in rallies with
    three corrections or more, added touches the costliest fix; a snap of added touches to the ball's flight was tried and
    not kept ([corrections_log.md](corrections_log.md), "The fifth match's review time"). The 7 Dec match's log (9 Dec): missed

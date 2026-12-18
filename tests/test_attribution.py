@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 import numpy as np
-from volleyball_stats.attribution import COURT_MAX_M, CROSS_M, FAR, GAP_S, REACH, SIDE_M, WRIST_CONF, attribute, box_at, by_wrists, court_metres, distance, gap_to_next, ranked, read_players, unreached, wrist_distance, wrist_order
+from volleyball_stats.attribution import COURT_MAX_M, CROSS_M, FAR, GAP_S, REACH, SIDE_M, WRIST_CONF, attribute, ball_speeds, box_at, by_wrists, court_metres, distance, gap_to_next, ranked, read_players, unreached, wrist_distance, wrist_order
 from volleyball_stats.players import Row, write_csv
 
 FPS = 30.0
@@ -188,6 +188,13 @@ class TestByWrists:
         out = by_wrists(tmp_path / "none.mp4", [(10, 135, 250, "pass", "left")], [[(0.0, 0.0, 1), (0.0, 0.0, 2)]], rows, 50.0, cache)
 
         assert [c[2] for c in out[0]] == [2, 1]
+
+    def test_the_learned_order_reads_the_ball_s_speeds(self):
+        ball = np.full((30, 2), np.nan)
+        ball[:10], ball[11:] = [(100 + 5 * f, 250) for f in range(10)], [(150, 250 - 10 * f) for f in range(19)]
+
+        assert np.allclose(ball_speeds(ball, 10, 50.0), [[50, 0], [0, -100]])
+        assert not ball_speeds(None, 10, 50.0).any() and not ball_speeds(ball[:5], 25, 50.0).any()
 
     def test_one_pass_poses_each_touch_on_its_three_frames(self, monkeypatch):
         from volleyball_stats import attribution

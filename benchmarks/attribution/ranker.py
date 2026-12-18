@@ -1,6 +1,6 @@
 """Train the learned candidate order (volleyball_stats.ranker) on the review's touch answers of the
-matches given and the labelled school clips, score it with each group held out in turn (each set of
-a match, each clip) against the rule (attribution.by_wrists without it), then write the weights fit
+matches given and the labelled school clips, score it with each match held out in turn (FOLDS fits at most, several
+matches together past it; each set with fewer matches than FOLDS) against the rule (attribution.by_wrists without it), then write the weights fit
 on everything (`--write`: to src/volleyball_stats/attribution_ranker.json, or the path given; the app's "Réanalyser"
 gives the outputs folder's learned/ranker.json). The app's training is also told from the weights in place on the newest
 match new to them (`NEW`, `trainings.settle`): it replaces nothing when it clearly loses to them there, and the ones of
@@ -32,8 +32,10 @@ CACHE = Path("outputs/benchmarks/ranker")
 NO_WIDTH = bool(os.environ.get("VB_NO_WIDTH"))
 # What its share weighs, in seconds on the M4 (10 Dec): a match's tables read and its features made, a touch's ball
 # width and its poses where none is kept yet (`work`; 0.6 and 1 s through a whole match, 2.2 s a pose for a touch here
-# and there), a school clip, and the fits by match or clip.
-READ_S, WIDTH_S, POSE_S, CLIP_S, FITS_S = 6.0, 0.7, 1.5, 0.5, 2.0
+# and there), a school clip, and the fits by match.
+READ_S, WIDTH_S, POSE_S, CLIP_S, FITS_S = 6.0, 0.7, 1.5, 0.5, 4.0
+# The fits held out, at most: the training does not grow with the square of the matches.
+FOLDS = 5
 # A match's held-out scores, in its folder (`learn.RANKER`).
 SUMMARY = "ranker.json"
 # Its name in the trainings' history.
@@ -46,33 +48,16 @@ NEW = 100
 
 
 def candidates_features(
-    video: Path, typed: list, rows: list, fps: float, cache: Path, places: dict | None = None, widths: dict | None = None, calibration: Calibration | None = None, share: jobs.Share = jobs.quiet
+    video: Path, typed: list, rows: list, fps: float, cache: Path, places: dict | None = None, widths: dict | None = None, calibration: Calibration | None = None, ball: np.ndarray | None = None, share: jobs.Share = jobs.quiet
 ) -> tuple[list, list, list]:
-    """Each touch's candidates, their features as by_wrists computes them (the ball's `widths` with the `calibration`), and
-    the rule's order; the share of the poses made told to `share`."""
+    """Each touch's candidates, their columns as by_wrists reads them (the ball's `widths` with the `calibration`, its track),
+    and the rule's order; the share of the poses made told to `share`."""
     found = attribution.ranked(typed, rows, fps)
     # The poses of every touch with two candidates or more, kept for the next runs.
-    attribution.by_wrists(video, typed, found, rows, fps, cache, learned={"w": [0.0] * 34, "mean": [0.0] * 34, "std": [1.0] * 34}, share=share)
+    attribution.by_wrists(video, typed, found, rows, fps, cache, learned={"w": [0.0], "mean": [0.0], "std": [1.0]}, share=share)
     rule = attribution.by_wrists(video, typed, found, rows, fps, cache)
     kept = json.loads(cache.read_text(encoding="utf-8")) if cache.exists() else {}
-    by_track, gap = attribution.tracks(rows), round(attribution.GAP_S * fps)
-    feet = attribution.feet_on_court(rows) if places or widths else {}
-    depth = ballsize.Depth(calibration, feet, gap) if widths and calibration is not None else None
-    feats = []
-    for (frame, x, y, kind, side), c in zip(typed, found):
-        if len(c) < 2:
-            feats.append(None)
-            continue
-        poses = [[(tuple(b), np.array(k)) for b, k in f] for f in kept.get(f"{frame}:{x}:{y}", [])]
-        boxes = {k[2]: attribution.box_at(by_track[k[2]][1], frame, gap) for k in c}
-        tallest = max(b[3] - b[1] for b in boxes.values())
-        metres = attribution.court_metres((places or {}).get(frame), frame, c, feet, gap)
-        sized = depth.misfits(widths.get(frame), x, y, frame, kind, [k[2] for k in c]) if depth else None
-        feats.append(np.array([
-            ranker.features((x, y), kind, k, c[0][0], r, boxes[k[2]], tallest, attribution.wrist_distance((x, y), boxes[k[2]], poses), by_track[k[2]][0] == side, (frame - min(by_track[k[2]][1])) / fps, metres[k[2]], sized and sized[k[2]])
-            for r, k in enumerate(c)
-        ]))
-    return found, feats, rule
+    return found, attribution.features(typed, found, rows, fps, kept, places, widths, calibration, ball), rule
 
 
 def answered(match: Path) -> tuple[list, dict, list]:
@@ -122,7 +107,7 @@ def from_match(match: Path, video: Path, court: Path | None = None, share: jobs.
     part("read")(1.0)
     # The ball's width with a lens: kept beside the poses.
     widths = ballsize.widths(video, typed, match / "ball.csv", fps, CACHE / f"{match.name}_widths.json", part("widths")) if sized(court) else None
-    found, feats, rule = candidates_features(video, typed, rows, fps, CACHE / f"{match.name}_wrists.json", places, widths, calibration, part("poses"))
+    found, feats, rule = candidates_features(video, typed, rows, fps, CACHE / f"{match.name}_wrists.json", places, widths, calibration, contacts.read_track(match / "ball.csv"), part("poses"))
     by_track = defaultdict(list)
     for r in table:
         by_track[r[0]].append(r)
@@ -143,13 +128,14 @@ def from_clip(clip: str, share: jobs.Share = jobs.quiet) -> list[dict]:
     cal = bench.calibration()
     rows = attribution.read_players(Path(f"outputs/benchmarks/players/{clip}_players.csv"))
     touchers = bench.load_touchers(Path(f"benchmarks/attribution/ground_truth/{clip}.csv"))
-    filled = contacts.interpolate(contacts.read_track(Path(f"outputs/benchmarks/ball/{clip}_ball.csv")))
+    ball = contacts.read_track(Path(f"outputs/benchmarks/ball/{clip}_ball.csv"))
+    filled = contacts.interpolate(ball)
     typed = []
     for rally in bench.load_contacts(Path(f"benchmarks/contacts/ground_truth/{clip}.csv")):
         given = [(f, round(filled[f, 0]), round(filled[f, 1])) for f in rally["contacts"]]
         typed += [(f, x, y, rally["contacts"][f], side) for f, x, y, _, side in actions.classify_rally(given, rally["net"], fps, bench.NET_X, cal)]
     typed = [t for t in typed if touchers[t[0]]["toucher"] != "none" and t[3] not in attribution.NO_PLAYER]
-    found, feats, rule = candidates_features(Path(f"data/benchmarks/{clip}.mp4"), typed, rows, fps, CACHE / f"{clip}_wrists.json", share=share)
+    found, feats, rule = candidates_features(Path(f"data/benchmarks/{clip}.mp4"), typed, rows, fps, CACHE / f"{clip}_wrists.json", ball=ball, share=share)
     by_track, gap = attribution.tracks(rows), round(attribution.GAP_S * fps)
     out = []
     for t, c, x, ru in zip(typed, found, feats, rule):
@@ -172,6 +158,14 @@ def credited(model: dict | None, test: list[dict]) -> list[bool]:
     return [bool(d["right"][pick(model, d) if model else d["tracks"].index(d["rule"])]) for d in test]
 
 
+def folds(data: list[dict], names: list[str]) -> list[set[str]]:
+    """The groups of `data` held out together, FOLDS times at most: whole matches (of `names`) with enough of them, so that
+    nothing of a match tells its own score, else sets; a school clip with the matches it falls with."""
+    of = lambda g: next((n for n in names if g.startswith(f"{n} set ")), g) if len(names) >= FOLDS else g  # noqa: E731
+    units = sorted({of(d["group"]) for d in data})
+    return [{d["group"] for d in data if of(d["group"]) in units[k::FOLDS]} for k in range(min(FOLDS, len(units)))]
+
+
 def own(d: dict, folder: Path) -> bool:
     """Whether the touch `d` is of the match in `folder`."""
     return d["group"].startswith(f"{folder.name} set ")
@@ -184,7 +178,7 @@ def fit_on(folder: Path) -> int:
     return found.get("fit", found.get("touches", 0))
 
 
-def settled(folders: list[Path], data: list[dict], write: Path, l2: float, passed: bool) -> bool | None:
+def settled(folders: list[Path], data: list[dict], write: Path, passed: bool) -> bool | None:
     """`trainings.settle` on the newest match new to the order in place (NEW), whole: the rule, today's fit without it,
     the weights in place and the ones kept aside, the latter back when the former clearly lose to them. Whether today's
     training may replace them; None with nothing to tell it on (no such match, or no other to learn from)."""
@@ -196,7 +190,7 @@ def settled(folders: list[Path], data: list[dict], write: Path, l2: float, passe
         return None
     outputs = files.root(held)
     read = lambda path: json.loads(path.read_text(encoding="utf-8"))  # noqa: E731
-    right = {"new": credited(ranker.fit(rest, l2), test), "current": credited(read(ranker.weights(held)), test)}
+    right = {"new": credited(ranker.fit(rest), test), "current": credited(read(ranker.weights(held)), test)}
     aside = trainings.previous(outputs, NAME) / write.name
     if aside.exists():
         right["previous"] = credited(read(aside), test)
@@ -209,7 +203,6 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("matches", nargs="*", help="MATCH_DIR:VIDEO[:COURT_JSON], answered in the review (`;` between them on Windows, whose paths hold a `:`)")
     parser.add_argument("--clips", nargs="*", default=["side_club", "side_long", "side_holdout"])
-    parser.add_argument("--l2", type=float, default=0.01)
     parser.add_argument("--write", nargs="?", const=ranker.WEIGHTS, type=Path, metavar="PATH", help=f"Write the weights fit on everything to PATH, else {ranker.WEIGHTS}")
     parser.add_argument("--if-better", action="store_true", help="With --write, only when the matches' held-out touches gain on the rule")
     parser.add_argument("--summaries", action="store_true", help="Write each match's held-out scores in its folder's ranker.json (JSON: touches, rule, learned, kept, fit: its touches the weights were fit on)")
@@ -222,39 +215,40 @@ def main() -> None:
     # In a terminal its lines are enough.
     part = jobs.parts(
         jobs.quiet if sys.stdout.isatty() else jobs.tell,
-        {**{m[0].name: sum(work(m[0], *m[2:]).values()) for m in given}, **{c: CLIP_S for c in clips}, "fits": FITS_S * (len(given) + len(clips))},
+        {**{m[0].name: sum(work(m[0], *m[2:]).values()) for m in given}, **{c: CLIP_S for c in clips}, "fits": FITS_S * len(given)},
     )
     data = [d for m in given for d in from_match(*m, share=part(m[0].name))] + [d for c in clips for d in from_clip(c, part(c))]
     total, matches = [0, 0, 0], [0, 0, 0]
     each = {f.name: [0, 0, 0] for f in folders}
-    groups = sorted({d["group"] for d in data})
-    fitted = jobs.every(len(groups), part("fits"), 1)
-    for k, g in enumerate(groups):
-        test, rest = [d for d in data if d["group"] == g], trainable([d for d in data if d["group"] != g])
+    held = folds(data, [f.name for f in folders])
+    fitted = jobs.every(len(held), part("fits"), 1)
+    for k, names in enumerate(held):
+        rest = trainable([d for d in data if d["group"] not in names])
         # A single set answered: nothing else to learn from, nothing held out, the weights kept as they are.
-        if not rest:
-            continue
-        rule, learned = sum(credited(None, test)), sum(credited(ranker.fit(rest, args.l2), test))
-        print(f"{g:24} {len(test):4} touches: rule {rule:4}, learned {learned:4}")
-        total = [total[0] + len(test), total[1] + rule, total[2] + learned]
-        # The school clips are 720p: the model runs on the matches' footage only.
-        if g not in clips:
-            matches = [matches[0] + len(test), matches[1] + rule, matches[2] + learned]
-        for name, found in each.items():
-            if g.startswith(f"{name} set "):
-                found[:] = [found[0] + len(test), found[1] + rule, found[2] + learned]
+        model = ranker.fit(rest) if rest else None
+        for g in sorted(names) if model else ():
+            test = [d for d in data if d["group"] == g]
+            rule, learned = sum(credited(None, test)), sum(credited(model, test))
+            print(f"{g:24} {len(test):4} touches: rule {rule:4}, learned {learned:4}")
+            total = [total[0] + len(test), total[1] + rule, total[2] + learned]
+            # The school clips are 720p: the model runs on the matches' footage only.
+            if g not in clips:
+                matches = [matches[0] + len(test), matches[1] + rule, matches[2] + learned]
+            for name, found in each.items():
+                if g.startswith(f"{name} set "):
+                    found[:] = [found[0] + len(test), found[1] + rule, found[2] + learned]
         fitted(k)
     print(f"{'held out, all':24} {total[0]:4} touches: rule {total[1]:4}, learned {total[2]:4}")
     kept = bool(args.write) and (not args.if_better or matches[2] > matches[1])
     # The app's training: its weights are the ones its matches' analysis reads.
     if args.write and args.if_better and folders and args.write.resolve() == (files.root(folders[0]) / ranker.LEARNED).resolve():
-        told = settled(folders, data, args.write, args.l2, kept)
+        told = settled(folders, data, args.write, kept)
         kept = kept if told is None else told
         if kept and told and args.write.exists():
             trainings.keep([args.write], trainings.previous(files.root(folders[0]), NAME))
     if kept:
         args.write.parent.mkdir(parents=True, exist_ok=True)
-        args.write.write_text(json.dumps({**ranker.fit(trainable(data), args.l2), "touches": len(trainable(data))}) + "\n", encoding="utf-8")
+        args.write.write_text(json.dumps({**ranker.fit(trainable(data)), "touches": len(trainable(data))}) + "\n", encoding="utf-8")
         print(f"{args.write} written")
     elif args.write:
         print(f"{args.write} kept: no gain on the rule held out ({matches[2]} against {matches[1]} of {matches[0]}), or clearly worse than it on a match it never saw")

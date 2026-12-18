@@ -11,7 +11,7 @@ bench = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bench)
 
 # An order crediting the candidate with the bigger second feature, the right one of `touches`, and its opposite.
-GOOD, BAD = ({"w": [0.0, sign], "mean": [0.0, 0.0], "std": [1.0, 1.0]} for sign in (1.0, -1.0))
+GOOD, BAD = ({"sizes": [2, 1, 1], "net": [[0.0, 0.0], [0.0], [0.0], [0.0], [0.0, sign]], "mean": [0.0, 0.0], "std": [1.0, 1.0]} for sign in (1.0, -1.0))
 
 
 def touches(match: str, right=np.argmax, count: int = bench.NEW) -> list[dict]:
@@ -19,7 +19,7 @@ def touches(match: str, right=np.argmax, count: int = bench.NEW) -> list[dict]:
     rng = np.random.default_rng(len(match))
     found = []
     for _ in range(count):
-        x = rng.normal(size=(3, 2))
+        x = np.hstack([rng.normal(size=(3, 2)), np.zeros((3, ranker.BODY))])
         found.append({"group": f"{match} set 1", "tracks": [1, 2, 3], "x": x, "right": [k == right(x[:, 1]) for k in range(3)], "rule": 1})
     return found
 
@@ -42,7 +42,7 @@ class TestSettled:
     def test_told_on_the_newest_match_new_to_the_order_in_place(self, tmp_path):
         found, outputs = folders(tmp_path, GOOD)
 
-        assert bench.settled(found, touches("a") + touches("b"), outputs / ranker.LEARNED, 0.01, True)
+        assert bench.settled(found, touches("a") + touches("b"), outputs / ranker.LEARNED, True)
 
         (entry,) = trainings.history(outputs)
         assert (entry["held"], entry["of"], entry["current"]) == ("b", bench.NEW, bench.NEW) and entry["new"] > entry["none"]
@@ -52,18 +52,18 @@ class TestSettled:
         (found[1] / bench.SUMMARY).write_text(json.dumps({"touches": 30, "fit": 30}), encoding="utf-8")
         data = touches("a") + touches("b", count=bench.NEW + 30)
 
-        assert bench.settled(found, data, outputs / ranker.LEARNED, 0.01, True)
-        assert bench.settled(found, data[:-1], outputs / ranker.LEARNED, 0.01, True) is None
+        assert bench.settled(found, data, outputs / ranker.LEARNED, True)
+        assert bench.settled(found, data[:-1], outputs / ranker.LEARNED, True) is None
 
     def test_not_kept_when_it_clearly_loses_to_the_order_in_place_there(self, tmp_path):
         found, outputs = folders(tmp_path, GOOD)
 
-        assert not bench.settled(found, touches("a", np.argmin) + touches("b"), outputs / ranker.LEARNED, 0.01, True)
+        assert not bench.settled(found, touches("a", np.argmin) + touches("b"), outputs / ranker.LEARNED, True)
 
     def test_the_order_of_before_comes_back_when_the_one_in_place_clearly_loses_to_it_there(self, tmp_path):
         found, outputs = folders(tmp_path, BAD, GOOD)
 
-        assert bench.settled(found, touches("a") + touches("b"), outputs / ranker.LEARNED, 0.01, True)
+        assert bench.settled(found, touches("a") + touches("b"), outputs / ranker.LEARNED, True)
 
         assert json.loads((outputs / ranker.LEARNED).read_text(encoding="utf-8")) == GOOD
         assert trainings.history(outputs)[0]["restored"]
@@ -71,6 +71,18 @@ class TestSettled:
     def test_nothing_to_tell_it_on_without_a_match_new_to_it_or_with_a_single_one(self, tmp_path):
         found, outputs = folders(tmp_path, GOOD)
 
-        assert bench.settled(found[:1], touches("a"), outputs / ranker.LEARNED, 0.01, True) is None
-        assert bench.settled(found[1:], touches("b"), outputs / ranker.LEARNED, 0.01, True) is None
+        assert bench.settled(found[:1], touches("a"), outputs / ranker.LEARNED, True) is None
+        assert bench.settled(found[1:], touches("b"), outputs / ranker.LEARNED, True) is None
         assert trainings.history(outputs) == []
+
+
+class TestFolds:
+    def test_whole_matches_held_out_with_enough_of_them_else_sets(self):
+        data = [{"group": f"{m} set {s}"} for m in "abcdefg" for s in (1, 2)] + [{"group": "clip"}]
+
+        held = bench.folds(data, list("abcdefg"))
+        assert len(held) == bench.FOLDS and sorted(g for names in held for g in names) == sorted({d["group"] for d in data})
+        assert all(({"a set 1", "a set 2"} <= names) == ("a set 1" in names) for names in held)
+
+        assert bench.folds(data[:4], ["a", "b"]) == [{"a set 1"}, {"a set 2"}, {"b set 1"}, {"b set 2"}]
+        assert bench.folds(data[:1], ["a"]) == [{"a set 1"}]

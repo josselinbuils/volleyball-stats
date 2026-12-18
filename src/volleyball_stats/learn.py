@@ -219,7 +219,7 @@ def answered(outputs: Path) -> list[str]:
 def train(outputs: Path, share: jobs.Share = jobs.quiet) -> None:
     """The learned order of who touched the ball (ranker.py) trained again on the answers of every
     reviewed match of `outputs` and the school clips' labels, kept only if it gains on the rule on the matches'
-    touches held out set by set, and does not clearly lose to the order in place on the newest match new to it
+    touches held out by match, and does not clearly lose to the order in place on the newest match new to it
     (`trainings.settle`); each match's held-out scores in its ranker.json for `scores`. Its share is what the
     script tells (`jobs.follow`): the touches read, then the fits."""
     jobs.follow([sys.executable, str(ROOT / "benchmarks/attribution/ranker.py"), *answered(outputs), "--write", str(outputs.parent / ranker.LEARNED), "--if-better", "--summaries"], share, cwd=ROOT, stdin=subprocess.DEVNULL)
