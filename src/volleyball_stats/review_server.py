@@ -27,7 +27,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 import cv2
 
-from volleyball_stats import app, applog, awake, decode, feedback, film, files, first_steps, git_check, hosted, identity, jobs, matches, netlify, network, pictures, poster, presence, rename, review_time, roster as rosters, sync, timeouts, web
+from volleyball_stats import app, applog, awake, decode, feedback, film, files, first_steps, git_check, hosted, identity, jobs, matches, netlify, network, pictures, poster, presence, preview, rename, review_time, roster as rosters, sync, timeouts, web
 from volleyball_stats.review import APPLIED, STALE_PHOTOS, TIMINGS, TOOK, applied_too, commented, due, eta, locked, pinned, read_comments, undo, undo_lost, unlocked, waiting, write_comments
 from volleyball_stats.review_answers import (
     ROSTER,
@@ -85,22 +85,23 @@ CLUB_BODY = 16 << 20
 # Where the review's copy of the match page keeps the reports of what is wrong in a moment.
 FEEDBACK = "feedback.log"
 BACKUP_EVERY_S = 600
-FILE_KINDS = {".js": "text/javascript", ".css": "text/css", ".mp4": "video/mp4", ".mov": "video/quicktime", ".webp": "image/webp", ".png": "image/png"}
+FILE_KINDS = {".js": "text/javascript", ".css": "text/css", ".mp4": "video/mp4", ".mov": "video/quicktime", ".webp": "image/webp", ".png": "image/png", ".svg": "image/svg+xml", ".mp3": "audio/mpeg", ".json": "application/json", ".webmanifest": "application/manifest+json"}
 # Each page's other spelling, with or without a trailing slash, and the page's own: its files are relative to it.
-SPELLINGS = {"/matches": "/matches/", "/review/": "/review", "/page/": "/page"}
+SPELLINGS = {"/matches": "/matches/", "/review/": "/review", "/page/": "/page", "/preview": "/preview/"}
 # The parts of the online page's state a change of the review's page moves (`hosted.read_hosted`).
 PAGE_STATE = ("behind", "changes", "copiesStale")
 
 
 class Reply(NamedTuple):
     """A response: its body (a file goes by byte ranges, its type guessed when `kind` is empty), its type and status, where
-    it sends the browser on (a 302), and what to do once it has left."""
+    it sends the browser on (a 302), what to do once it has left, and the cookie it sets."""
 
     body: bytes | Path
     kind: str = "application/json"
     status: int = 200
     then: Callable[[], None] | None = None
     location: str | None = None
+    cookie: str | None = None
 
 
 def reply(data, status: int = 200, then: Callable[[], None] | None = None) -> Reply:
@@ -245,6 +246,29 @@ def list_page(path: str, out: Path, theme: str) -> tuple[bytes, str] | None:
     with LIST_LOCK:
         file = files.under(site, rel)
         return (file.read_bytes(), kinds.get(file.suffix.lower(), "application/octet-stream")) if file else None
+
+
+# The preview opens the videos, the season and the teams without their password, which this server never checks: a key there
+# is all the pages look for (`lib/videoPassword.ts`).
+PREVIEW_COOKIE = "video_key=preview; Path=/preview/; SameSite=Lax"
+PREVIEW_FAILED = "L'aperçu n'a pas pu être préparé : le journal de l'app dit pourquoi.\nThe preview could not be made: the app's log says why."
+
+
+def preview_page(path: str, outputs: Path, theme: str) -> Reply:
+    """The response to `path` under /preview/, the site as the next upload of its code would show it (`preview`): made again
+    when needed as a page opens."""
+    rel = unquote(path).removeprefix("/preview/")
+    if rel and not rel.endswith(("/", ".html")):
+        found = preview.file(outputs, rel)
+        return Reply(found, "") if found else moved(f"{path}/") if preview.file(outputs, f"{rel}/index.html") else NOT_FOUND
+    try:
+        if not preview.ready(outputs, theme):
+            return NOT_FOUND
+    except (OSError, RuntimeError) as error:
+        print(error, file=sys.stderr, flush=True)
+        return Reply(PREVIEW_FAILED.encode(), "text/plain; charset=utf-8", 500)
+    page = preview.file(outputs, rel if rel.endswith(".html") else f"{rel}index.html")
+    return Reply(page.read_bytes(), "text/html; charset=utf-8", cookie=PREVIEW_COOKIE) if page else NOT_FOUND
 
 
 def openable(out: Path, name: str) -> Path:
@@ -1555,6 +1579,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         self.answer(self.get)
 
+    def do_HEAD(self) -> None:
+        """Whether a page is there: what the online pages ask of a match's video (`keyOpens`), seen in the preview."""
+        found = self.get() if self.path.startswith("/preview/") else NOT_FOUND
+        self.send_response(found.status)
+        if found.location:
+            self.send_header("Location", found.location)
+        self.end_headers()
+
     def do_POST(self) -> None:
         self.answer(self.post)
 
@@ -1587,6 +1619,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", found.kind)
         self.send_header("Content-Length", str(len(found.body)))
         self.send_header("Cache-Control", "no-store")
+        if found.cookie:
+            self.send_header("Set-Cookie", found.cookie)
         self.end_headers()
         self.wfile.write(found.body)
 
@@ -1622,6 +1656,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path.startswith("/matches/"):
             page = list_page(url.path, s.out, s.theme)
             return Reply(*page) if page else NOT_FOUND
+        if url.path.startswith("/preview/"):
+            return preview_page(url.path, app.OUTPUTS, s.theme)
         if url.path == "/git":
             return reply(behind_now())
         if not review:

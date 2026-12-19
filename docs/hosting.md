@@ -113,6 +113,11 @@ The app's "Site" tab (on the list, `#site`, `server.py`, `SiteTab.tsx` in `app.j
   view differs from the one online, its tip naming which and the commits since; a match is late only for its own data,
   never for the code (the owner's rule, 7 Dec). Ticked alone it goes up alone (`matches --all outputs/matches --code`, seconds);
   any match's upload takes it too, so its box is ticked and locked while a match is;
+- "Aperçu" opens the site as it would be once "Code des pages" is sent (`preview.py`, `/preview/` on the app, so on the
+  local network too): the pages online from their mirror, with the code built here and their data as online, the videos and
+  "Apprendre" included, no password asked. Made in `outputs/preview/` (43 MB, the videos and sounds read from the mirror)
+  in 3 s as a page opens, again only once the code, the club or the mirror changed; the mirror is never written, and a viewer's
+  report sent from it goes nowhere. After `npm run build`, reload it: no restart needed;
 - runs, as jobs that outlive the server, "Mettre à jour" the matches ticked in the list, late or new ones only (an up-to-date
   one's box is off), at first the newest, "Tout sélectionner" ticking every late or new one ("Mettre à jour" when all are, "Mettre en ligne" if a new one is among them; while a backup, a check or a download runs, a line under the button says what it waits for: `matches --all outputs/matches [--only MATCH ...]`, recording each upload as the review does: each page as the upload began, a change made while it runs left late),
   "Mettre en ligne" once a new one is ticked: the review's first-upload choice asked first for those without one

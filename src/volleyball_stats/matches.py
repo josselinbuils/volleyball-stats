@@ -34,6 +34,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+from collections.abc import Container
 from datetime import date
 from pathlib import Path, PurePath, PurePosixPath
 
@@ -289,11 +290,11 @@ def share_match(folder: Path, url: str) -> None:
     share(folder, url, title, description, match_card(data, logo), club.get("name"))
 
 
-def build(site: Path, theme: str = CLUB, url: str | None = None, retired: list[str] | None = None) -> list[dict]:
+def build(site: Path, theme: str = CLUB, url: str | None = None, retired: list[str] | None = None, compressed: bool = True) -> list[dict]:
     """SITE/index.html and matches.js listing SITE/*/'s match pages, tagged for link previews at `url`, the
     list's address, when given (`share`), a page whose address changed still found at its old one (`write_redirects`), the pages'
     code in one folder (`share_code`, `retire_code`: the files it removes added to `retired`), the site's text files compressed
-    (`compress`); returns them."""
+    (`compress`) unless `compressed` is false; returns them."""
     path = site / REDIRECTS
     redirects = files.read_json(path, {})
     for data in sorted(site.glob("*/data.js")):
@@ -339,7 +340,8 @@ def build(site: Path, theme: str = CLUB, url: str | None = None, retired: list[s
     write_redirects(site, redirects)
     share_code(site)
     (retired if retired is not None else []).extend(retire_code(site))
-    compress(site)
+    if compressed:
+        compress(site)
     return matches
 
 
@@ -482,6 +484,15 @@ def newer_code(site: Path) -> bool:
         return git_check._git(git_check.ROOT, "merge-base", "--is-ancestor", sent["commit"], here).returncode != 0
     except (OSError, subprocess.TimeoutExpired):
         return True
+
+
+def renew_pages(site: Path, done: Container[Path | None] = ()) -> None:
+    """The matches' pages of `site`, but those in the folders `done`, given the code as built: the site runs one. Those of
+    another data format keep theirs, which cannot read them (`web.FORMAT`)."""
+    for data in [*site.glob("*/data.js"), *site.glob("*/video/data.js")]:
+        page = data.parent
+        if (page.parent if page.name == "video" else page) not in done and page_format(page) == web.FORMAT:
+            web.renew_code(page)
 
 
 def write_code(site: Path) -> None:
@@ -1129,13 +1140,8 @@ def upload_all(hosted: list[tuple[Path, Path, Path, dict]], theme: str, mirrored
         web.publish(match, video, court, theme, public, folder, part("page"), data)
         files.write_text(folder / MADE, json.dumps({"from": made}) + "\n")
     told.start("upload")
-    # Every other page online, this machine's or another's, takes the code as built: the site runs one. Those of another data
-    # format keep theirs, which cannot read them (`web.FORMAT`).
-    done = {hosted_folder(match, site) for match, *_ in hosted}
-    for data in [*site.glob("*/data.js"), *site.glob("*/video/data.js")]:
-        page = data.parent
-        if (page.parent if page.name == "video" else page) not in done and page_format(page) == web.FORMAT:
-            web.renew_code(page)
+    # Every other page online, this machine's or another's.
+    renew_pages(site, {hosted_folder(match, site) for match, *_ in hosted})
     if key:
         # With a video's upload only: the password is the server's then. A server not guarding their folder gets none.
         write_teams(site, files.root(shown[0]) if protected(f"{config['url'].rstrip('/')}/{TEAMS}/video/") else None)

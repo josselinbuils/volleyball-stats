@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { CircleCheck, CloudDownload, CloudUpload, DatabaseBackup, ExternalLink, FolderOpen, PlugZap, RotateCcw, ShieldCheck, Square, SquareCheck, Trash2, TriangleAlert } from 'lucide-react';
+import { CircleCheck, CloudDownload, CloudUpload, DatabaseBackup, ExternalLink, Eye, FolderOpen, PlugZap, RotateCcw, ShieldCheck, Square, SquareCheck, Trash2, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { Button } from '@/components/ui/button';
@@ -505,6 +505,15 @@ export function SiteTab() {
               <Button variant="outline" className="bg-card" disabled={hosting} onClick={() => setPicked(new Set(allPicked ? [] : pickable))}>
                 {allPicked ? <Square aria-hidden /> : <SquareCheck aria-hidden />}
                 {t(allPicked ? 'server.pickNone' : 'server.pickAll')}
+              </Button>
+            )}
+            {/* The site with the code as it is here, its data as online (`preview.py`). */}
+            {state.code && (
+              <Button variant="outline" className="bg-card" asChild>
+                <a href="/preview/" target="_blank" rel="noreferrer">
+                  <Eye aria-hidden />
+                  {t('server.preview')}
+                </a>
               </Button>
             )}
             {saved?.url && (

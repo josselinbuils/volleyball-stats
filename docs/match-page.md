@@ -182,8 +182,8 @@ numbers stay public on each match page.
 
 ## Apprendre: le quiz and the drills
 
-The match list's "Apprendre" tab (`#apprendre`, the old `#quiz` sends there; online only: the app's list is for the work on
-the matches) holds the quiz, then every drill (`DrillList`): small chips by skill ("Tous" first; a skill with nothing to show leaves
+The match list's "Apprendre" tab (`#apprendre`, the old `#quiz` sends there; online only, and in the Site tab's
+"Aperçu": the app's list is for the work on the matches) holds the quiz, then every drill (`DrillList`): small chips by skill ("Tous" first; a skill with nothing to show leaves
 unless picked) filter them, grouped by skill under "Tous" (a title per skill, the chips' name, with its count); on one
 line under them a "Vous êtes" menu (Peu importe, Seul, 2 to 5) keeps those needing no more players, an "À la maison"
 toggle those done at home (then in one list, each card's chip naming its skill), and the diagrams' legend.
