@@ -1,5 +1,6 @@
 import type { Point3 } from '@/components/Watch/helpers/flight';
-import { placeAt, touches, type Clip, type Mover } from '@/components/Game/helpers/play';
+import { HUDDLE, placeAt, touches, type Clip, type Mover } from '@/components/Game/helpers/play';
+import type { Call } from '@/components/Game/helpers/referee';
 import { blocking, closeCover, cover, distance, overlap, ours as F, perimeter, RECEIVERS, RECEPTION, theirs as O, type Point, type Spot } from '@/components/Game/helpers/spots';
 
 /** The game's themes: three where to stand, one of the rules. */
@@ -10,7 +11,7 @@ export type Level = (typeof LEVELS)[number];
 export type Text = [string, Record<string, string | number>?];
 export type Camera = { eye: Point3; target: Point3; fov: number };
 
-/** The player's spot, where they stood when they gave it, whether it is near enough the textbook's. */
+/** Where the player gets, where they stood when the ball was hit, whether they end near enough the textbook's spot. */
 export interface Answer {
   pick: Point;
   from: Point;
@@ -19,7 +20,7 @@ export interface Answer {
 
 interface Base {
   level: Level;
-  /** When the play stops for the question. */
+  /** When the question comes: the play slows down (a spot) or stops (a choice). */
   ask: number;
   /** The cameras, each from its time on. */
   cameras: [number, Camera][];
@@ -31,29 +32,44 @@ interface Base {
   speed?: number;
 }
 
-/** Where to stand: the player `me` taps the floor, `spot` being the textbook's; the play goes on from their answer, the
- * ball reaching the spot at `land`. */
+/** Where to stand: the player `me` runs where they tap, `spot` being the textbook's; the ball is hit at `hit`, the last moment
+ * to choose, and reaches the spot at `land`. */
 export interface SpotRound extends Base {
   kind: 'spot';
   me: number;
   spot: Point;
+  hit: number;
   land: number;
   clip: (answer: Answer | null) => Clip;
 }
 
-/** A question of the rules: `choices`, `right` the answer. */
+/** A moment shown again, from `from` to `to` at `speed`; `marks` the feet it is about, `counted` our touches numbered. */
+export interface Replay {
+  from: number;
+  to: number;
+  speed: number;
+  marks?: Point[];
+  counted?: boolean;
+}
+
+/** A question of the rules: `choices`, `right` the answer, then the referee's `call` and the play's `replay`. */
 export interface ChoiceRound extends Base {
   kind: 'choice';
   choices: Text[];
   right: number;
   clip: Clip;
+  call: Call;
+  replay: Replay;
 }
 
 export type Round = SpotRound | ChoiceRound;
 
 /** A tap this near the textbook's spot is right. */
 export const GOOD_M = 1.5;
+/** A match's points; at a tie, one more decides. */
 export const QUESTIONS = 8;
+/** A player's sprint, in metres a second. */
+export const SPRINT = 6;
 
 type Random = () => number;
 const pick = <T>(random: Random, items: readonly T[]): T => items[Math.floor(random() * items.length) % items.length];
@@ -73,6 +89,26 @@ const go = (mover: Mover, from: number, until: number, to: Point) => {
   const at = placeAt(mover, from);
   mover.path.push([from, at.x, at.y], [until, to.x, to.y]);
 };
+
+/** The team whose point it is, running together from `from` seconds. */
+function huddle(movers: Mover[], team: 1 | 2, from: number) {
+  const centre = HUDDLE[team];
+  const around = movers
+    .filter((m) => m.team === team)
+    .map((m) => {
+      const at = placeAt(m, from);
+      return { m, angle: Math.atan2(at.y - centre.y, at.x - centre.x) };
+    })
+    // In their order around the centre: nobody crosses.
+    .sort((a, b) => a.angle - b.angle);
+  around.forEach(({ m }, k) => {
+    const angle = around[0].angle + (k * 2 * Math.PI) / around.length;
+    go(m, from, from + HUDDLE_S, { x: centre.x + HUDDLE_M * Math.cos(angle), y: centre.y + HUDDLE_M * Math.sin(angle) });
+  });
+  return from + HUDDLE_S + 0.4;
+}
+const HUDDLE_S = 1.2;
+const HUDDLE_M = 1.1;
 
 // From behind the team's end line, the whole court before them; the rules' closer views.
 const BEHIND: Camera = { eye: { x: 14.5, y: 0, h: 6.2 }, target: { x: -0.5, y: 0, h: 0 }, fov: 50 };
@@ -109,15 +145,21 @@ function counter(add: ReturnType<typeof touches>['add'], movers: Mover[], me: nu
   add(t + 1, 'set', setter, up(setSpot, 2.4));
   add(t + 2, 'attack', hitter, up(F([0.5, across]), 3));
   add(t + 2.45, 'floor', null, up(O([pick(random, [4, 5, 6]), pick(random, [-2.5, 0, 2.5])]), 0.11), 'point');
-  return t + 3.1;
+  return huddle(movers, 1, t + 2.6);
 }
 
-/** Where `me` goes once answered: from where they stood while the play waited to their pick, as fast as a sprint lets
- * them. */
-function answered(mover: Mover, ask: number, answer: Answer) {
-  const at = placeAt(mover, ask);
-  const run = Math.max(0.3, distance(answer.from, answer.pick) / 6);
-  mover.path = [...mover.path.filter(([t]) => t < ask), [ask, at.x, at.y], [ask + 0.001, answer.from.x, answer.from.y], [ask + run, answer.pick.x, answer.pick.y]];
+/** Where a player at `from` when the ball is hit stands `seconds` later, running to `to`. */
+export function reached(from: Point, to: Point, seconds: number): Point {
+  const far = distance(from, to);
+  const share = far > 0 ? Math.min(1, (SPRINT * seconds) / far) : 0;
+  return { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share };
+}
+
+/** Where `me` goes from the hit on: from where they stood to where they get, as fast as a sprint lets them. */
+function answered(mover: Mover, hit: number, answer: Answer) {
+  const at = placeAt(mover, hit);
+  const run = Math.max(0.3, distance(answer.from, answer.pick) / SPRINT);
+  mover.path = [...mover.path.filter(([t]) => t < hit), [hit, at.x, at.y], [hit + 0.001, answer.from.x, answer.from.y], [hit + run, answer.pick.x, answer.pick.y]];
 }
 
 // The other team's attacks: by its 4 (on our right), its 2, its 3 under a single block, its 4 under one.
@@ -153,7 +195,7 @@ export function defence(random: Random): SpotRound {
   );
   const SET = 1.3;
   const ATTACK = SET + (attacker === 3 ? 0.75 : 1.1);
-  const ask = SET + 0.45;
+  const ask = SET + 0.2;
   const land = ATTACK + 0.55;
   const spot = F(spots.get(me) as Spot);
   const start = away(random, spots.get(me) as Spot, 1.5);
@@ -187,18 +229,30 @@ export function defence(random: Random): SpotRound {
     add(ATTACK, 'attack', by(THEIRS + attacker), up(O([0.5, -a]), 3.05));
     let end = ATTACK;
     if (answer) {
-      answered(by(me), ask, answer);
+      answered(by(me), ATTACK, answer);
       if (answer.good) {
         add(land, 'dig', by(me), up(spot, 0.7));
         end = counter(add, movers, me, land, random);
       } else {
         add(land, 'floor', null, up(spot, 0.11), 'point');
-        end = land + 1.2;
+        end = huddle(movers, 2, land + 0.2);
       }
     }
-    return { movers, contacts, places, end, missed: answer && !answer.good ? me : undefined };
+    return { movers, contacts, places, end, missed: answer && !answer.good ? me : undefined, won: answer ? (answer.good ? 1 : 2) : undefined };
   };
-  return { kind: 'spot', level: 'defence', ask, cameras: [[0, BEHIND]], question: ['ask.defence', { n: me }], why: [`why.${defenceWhy(spots.get(me) as Spot, a, double)}`], me, spot, land, clip };
+  return {
+    kind: 'spot',
+    level: 'defence',
+    ask,
+    cameras: [[0, BEHIND]],
+    question: ['ask.defence', { n: me }],
+    why: [`why.${defenceWhy(spots.get(me) as Spot, a, double)}`],
+    me,
+    spot,
+    hit: ATTACK,
+    land,
+    clip,
+  };
 }
 
 /** The other team serves: where does `me` wait for it? The receivers in a line, the setter at the net. */
@@ -223,7 +277,7 @@ export function reception(random: Random): SpotRound {
     add(SERVE, 'serve', by(THEIRS + 1), up(O([9.5, serverAcross]), 2.7));
     let end = ask;
     if (answer) {
-      answered(by(me), ask, answer);
+      answered(by(me), SERVE, answer);
       const receive = F(RECEPTION[served]);
       if (front) {
         // The pass goes to the setter, who sets the front player waiting at the net: there or not.
@@ -233,7 +287,7 @@ export function reception(random: Random): SpotRound {
         } else {
           add(land, 'set', by(2), up(F([1.5, 1]), 2.4));
           add(land + 1, 'floor', null, up(F([0.9, me === 4 ? -3 : 0]), 0.11), 'point');
-          end = land + 2.2;
+          end = huddle(movers, 2, land + 1.2);
         }
       } else if (me !== 2) {
         if (answer.good) {
@@ -241,7 +295,7 @@ export function reception(random: Random): SpotRound {
           end = counter(add, movers, me, PASS, random);
         } else {
           add(PASS + 0.05, 'floor', null, up(receive, 0.11), 'point');
-          end = PASS + 1.3;
+          end = huddle(movers, 2, PASS + 0.25);
         }
       } else {
         add(PASS, 'pass', by(served), up(receive, 0.9));
@@ -250,11 +304,11 @@ export function reception(random: Random): SpotRound {
           end = counter(add, movers, me, PASS, random, by(me));
         } else {
           add(land, 'floor', null, up(F([1.4, 2]), 0.11), 'point');
-          end = land + 1.2;
+          end = huddle(movers, 2, land + 0.2);
         }
       }
     }
-    return { movers, contacts, places, end, missed: answer && !answer.good ? me : undefined };
+    return { movers, contacts, places, end, missed: answer && !answer.good ? me : undefined, won: answer ? (answer.good ? 1 : 2) : undefined };
   };
   return {
     kind: 'spot',
@@ -265,6 +319,7 @@ export function reception(random: Random): SpotRound {
     why: [me === 2 ? 'why.setter' : front ? 'why.front' : 'why.receive'],
     me,
     spot,
+    hit: SERVE,
     land,
     clip,
   };
@@ -281,7 +336,7 @@ export function covering(random: Random): SpotRound {
   );
   const SET = 1.2;
   const ATTACK = SET + (attacker === 3 ? 0.7 : 1.1);
-  const ask = SET + 0.4;
+  const ask = SET + 0.2;
   const BLOCK = ATTACK + 0.08;
   const land = BLOCK + 0.9;
   const across = attacker === 4 ? -3 : 0;
@@ -319,17 +374,17 @@ export function covering(random: Random): SpotRound {
     add(ATTACK, 'attack', by(attacker), up(F([0.5, across]), 3));
     let end = ATTACK;
     if (answer) {
-      answered(by(me), ask, answer);
+      answered(by(me), ATTACK, answer);
       add(BLOCK, 'block', by(THEIRS + (attacker === 4 ? 2 : 3)), up(O([0.25, -across]), 2.85));
       if (answer.good) {
         add(land, 'dig', by(me), up(spot, 0.6));
         end = counter(add, movers, me, land, random);
       } else {
         add(land, 'floor', null, up(spot, 0.11), 'point');
-        end = land + 1.2;
+        end = huddle(movers, 2, land + 0.2);
       }
     }
-    return { movers, contacts, places, end, missed: answer && !answer.good ? me : undefined };
+    return { movers, contacts, places, end, missed: answer && !answer.good ? me : undefined, won: answer ? (answer.good ? 1 : 2) : undefined };
   };
   return {
     kind: 'spot',
@@ -340,6 +395,7 @@ export function covering(random: Random): SpotRound {
     why: [closeCover(attacker).includes(me) ? 'why.coverClose' : 'why.coverDeep'],
     me,
     spot,
+    hit: ATTACK,
     land,
     clip,
   };
@@ -380,7 +436,10 @@ function lineCall(random: Random, kind: 'in' | 'touch' | 'out'): ChoiceRound {
     why: [`why.line_${kind}`],
     choices: [['choice.in'], ['choice.out']],
     right: kind === 'out' ? 1 : 0,
-    clip: { movers, contacts, places, end: 1.8, quiet: true },
+    clip: { movers, contacts, places, end: 1.85, quiet: true },
+    call: { signal: kind === 'out' ? 'out' : 'in', to: kind === 'out' ? 1 : 2 },
+    // The ball's last metres, then where it fell.
+    replay: { from: 1.6, to: 1.85, speed: 0.12 },
   };
 }
 
@@ -422,6 +481,8 @@ function touchCount(kind: 'three' | 'four' | 'block'): ChoiceRound {
     choices: FAULT,
     right: kind === 'four' ? 0 : 1,
     clip: { movers, contacts, places, end: t + 0.5 },
+    call: { signal: kind === 'four' ? 'four' : 'in', to: kind === 'four' ? 2 : 1 },
+    replay: { from: 1, to: t + 0.1, speed: 0.7, counted: true },
   };
 }
 
@@ -437,7 +498,8 @@ function backRow(random: Random, kind: 'ok' | 'fault'): ChoiceRound {
   const { contacts, places, add } = touches();
   add(0.15, 'pass', by(5), up(F([6, -2.8]), 0.9));
   go(by(2), 0.2, 1, F([1, 1]));
-  go(by(attacker), 1.2, 2.25, F([takeoff, across]));
+  // There when the jump starts: the feet's place is what the rule looks at.
+  go(by(attacker), 1, 1.9, F([takeoff, across]));
   add(1.25, 'set', by(2), up(F([0.9, 1]), 2.4));
   add(2.3, 'attack', by(attacker), up(F([takeoff - 0.3, across]), 3.05));
   add(2.75, 'floor', null, up(O([5, -1]), 0.11), 'point');
@@ -456,6 +518,8 @@ function backRow(random: Random, kind: 'ok' | 'fault'): ChoiceRound {
     choices: FAULT,
     right: kind === 'fault' ? 0 : 1,
     clip: { movers, contacts, places, end: 3 },
+    call: { signal: kind === 'fault' ? 'down' : 'in', to: kind === 'fault' ? 2 : 1 },
+    replay: { from: 1.75, to: 2.35, speed: 0.2, marks: [F([takeoff, across])] },
   };
 }
 
@@ -465,6 +529,7 @@ function overlapping(random: Random, kind: 'ok' | 'depth' | 'side'): ChoiceRound
   const base: Record<number, Spot> = { 4: [1.5, -2.8], 3: [2, 0], 2: [1.5, 2.8], 5: [5.5, -2.6], 6: [6, 0], 1: [5.5, 2.6] };
   const spots = Object.fromEntries(Object.entries(base).map(([p, [d, a]]) => [p, [d + jitter(), a + jitter()] as Spot])) as Record<number, Spot>;
   let why: Text = ['why.overlap_ok'];
+  let at: number[] = [];
   if (kind === 'depth') {
     const [front, back] = pick(random, [
       [4, 5],
@@ -474,6 +539,7 @@ function overlapping(random: Random, kind: 'ok' | 'depth' | 'side'): ChoiceRound
     // The front player hides behind the back one, as in a reception: one step too far.
     spots[front] = [spots[back][0] + 0.5, spots[back][1] + 0.3];
     why = ['why.overlap_depth', { front, back }];
+    at = [front, back];
   } else if (kind === 'side') {
     const [left, middle, right] = pick(random, [
       [4, 3, 2],
@@ -482,6 +548,7 @@ function overlapping(random: Random, kind: 'ok' | 'depth' | 'side'): ChoiceRound
     const outside = pick(random, [left, right]);
     spots[middle] = [spots[middle][0], spots[outside][1] + (outside === left ? -0.5 : 0.5)];
     why = ['why.overlap_side', { middle, left, right }];
+    at = [middle, outside];
   }
   const them = [4, 3, 2, 5, 6, 1].map((p) => theirs(p, [0, p === 1 ? [9.8, 2] : THEIR_BASE[p]]));
   const us = [4, 3, 2, 5, 6, 1].map((p) => ours(p, [0, spots[p]]));
@@ -500,6 +567,9 @@ function overlapping(random: Random, kind: 'ok' | 'depth' | 'side'): ChoiceRound
     choices: FAULT,
     right: overlap(spots) ? 0 : 1,
     clip: { movers, contacts, places, end: 0.6 },
+    call: { signal: kind === 'ok' ? 'go' : 'rotate', to: 2 },
+    // Nobody moves: the players at fault, marked.
+    replay: { from: 0.6, to: 0.6, speed: 1, marks: at.map((p) => F(spots[p])) },
   };
 }
 
@@ -546,6 +616,8 @@ function blockOut(random: Random, kind: 'touched' | 'missed'): ChoiceRound {
     choices: [['choice.attack'], ['choice.defence']],
     right: kind === 'touched' ? 0 : 1,
     clip: { movers, contacts, places, end: land + 0.3 },
+    call: { signal: kind === 'touched' ? 'touched' : 'out', to: kind === 'touched' ? 2 : 1 },
+    replay: { from: 0.95, to: 1.4, speed: 0.12 },
   };
 }
 
@@ -558,11 +630,14 @@ const RULES: ((random: Random) => ChoiceRound)[][] = [
   [(r) => blockOut(r, 'touched'), (r) => blockOut(r, 'missed')],
 ];
 
+// A match's rounds: its points and the one that decides a tie.
+const ROUNDS = QUESTIONS + 1;
+
 /** A rules game: every topic before one comes back, never one twice in a row, its variants each once. */
 function rulesGame(random: Random): ChoiceRound[] {
   const variants = RULES.map((topic) => shuffled(random, topic));
   const order: number[] = [];
-  while (order.length < QUESTIONS) {
+  while (order.length < ROUNDS) {
     let next = shuffled(
       random,
       RULES.map((_, i) => i),
@@ -572,7 +647,7 @@ function rulesGame(random: Random): ChoiceRound[] {
     }
     order.push(...next);
   }
-  return order.slice(0, QUESTIONS).map((topic) => {
+  return order.slice(0, ROUNDS).map((topic) => {
     const make = variants[topic].shift() ?? pick(random, RULES[topic]);
     return make(random);
   });
@@ -586,15 +661,15 @@ const situation = (round: SpotRound) => `${round.me}:${round.spot.x.toFixed(1)},
 
 const MAKERS: Record<Exclude<Level, 'rules'>, (random: Random) => SpotRound> = { defence, reception, cover: covering };
 
-/** A game of `level`: QUESTIONS rounds, each situation once before any comes back, never the same player twice in a
- * row. */
+/** A match of `level`: QUESTIONS rounds and the deciding one, each situation once before any comes back, never the same
+ * player twice in a row. */
 export function rounds(level: Level, random: Random = Math.random): Round[] {
   if (level === 'rules') {
     return rulesGame(random);
   }
   const out: SpotRound[] = [];
   const seen = new Set<string>();
-  while (out.length < QUESTIONS) {
+  while (out.length < ROUNDS) {
     const last = out[out.length - 1];
     let round: SpotRound | null = null;
     let again: SpotRound | null = null;

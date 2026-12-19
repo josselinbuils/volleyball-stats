@@ -63,6 +63,8 @@ export interface SceneState {
   marks?: { x: number; y: number; color: string }[];
   /** The numbers over the figures under the director's camera too (the game's rules). */
   badges?: boolean;
+  /** The first referee's gesture; none, as last given. */
+  referee?: FigurePose;
   colors: { team: [string, string]; teamText: [string, string]; floor: string; foreground: string; primary: string };
 }
 
@@ -1055,6 +1057,9 @@ export function mount(element: HTMLElement, sponsors: Sponsor[] = [], events: Sc
       shortsMaterials.forEach((m, k) => m.color.set(colors.team[k]).multiplyScalar(0.78));
       ringMaterial.color.set(colors.foreground);
       landingMaterial.color.set(colors.primary);
+      if (state.referee) {
+        posed(referee, state.referee);
+      }
       const seen = new Set<number>();
       for (const p of state.players) {
         const body = player(p.key, p.team, p.label, !!p.taped, p.look, colors);

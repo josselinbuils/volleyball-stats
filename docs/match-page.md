@@ -196,18 +196,24 @@ Molten match ball: its panels twist around it, white, red and green (`lib/molten
 2D views draw it once, seen as the brand's pictures show it, `moltenPicture`). The 3D court's roof beams show only to a
 camera under the roof (`underRoof`): the quiz's high camera stands above it, where the beams crossed the court.
 
-The quiz, a game to learn the game on no match's data (`components/Game`): four themes, eight questions each (`helpers/scenes.ts`, each round scripted then drawn on the 3D court,
+The quiz, a game to learn the game on no match's data (`components/Game`): four themes, each a match of eight points (`helpers/scenes.ts`, each round scripted then drawn on the 3D court,
 `helpers/play.ts`), for a leisure team's textbook system. Each theme has its colour (its touch's on the match page) on its
 card (a tile with a "Jouer" button), its play's progress bar and its results; a card shows its stars and its best (a
-trophy), the stars won over all themes beside the title. In play, the court carries the game's head-up display: back, a dot per
-question (green or red as answered), the streak and the score, the question, then the outcome (Bien joué / Raté, the points)
-in its place; the answers sit in thick buttons under it. The results count the score up, pop the stars and name a new record.
+trophy), the stars won over all themes beside the title. A right answer is our point, a miss the opponents': the match's score is on the court and on the
+gym's board, the last question is announced ("Balle de match" when it can decide or tie, else "Dernier point"), and 4-4 goes
+to a ninth, deciding one. In play, the court carries the game's head-up display: back, the score, the streak, the sounds'
+mute, the question, then the outcome (Bien joué / Raté) in its place; the answers sit in thick buttons under it. The results
+tell the match won or lost, count the points up, pop the stars and name a new record.
+A point won, the team gathers and cheers, the camera moving in (`referee.ts`'s `cheerView`), the first referee pointing to
+its side; a match won brings confetti (`Confetti.tsx`; neither with reduced motion). The sounds (whistle, ball, crowd) are
+made in the browser (`helpers/sounds.ts`, no file), the mute kept in it (`game-muted`).
 On a phone (narrower than 640 px, or under 500 px high) the game takes the whole screen (`.game-screen` in `index.css`): the court
 fills it above the answers, or beside them with the phone turned. An upright court keeps its sidelines in at the full width
 (`fit` in `GameScene.tsx` widens the camera's field, no higher camera: it would show the hall's beams); turned, it is biggest.
 
-- Défense, Réception, Couverture: the play stops (seen from behind our team), "Vous" over one of our players; a tap on
-  the floor sends them there (`floorAt`), "Valider" or the 10 s timer answers. Within 1.5 m of the textbook's spot it is
+- Défense, Réception, Couverture: the play drops into slow motion (seen from behind our team), "Vous" over one of our
+  players; a tap on the floor makes them run there (`floorAt`), another changes their mind, and where they stand when the ball
+  arrives answers. The 10 s to the opponents' hit run faster once they are placed (`PLACED_S`). Within 1.5 m of the textbook's spot it is
   right: the ball comes to them and the team counters; else it falls on the spot, shown on the floor, and the team turns on
   them as in a cartoon (`Clip.missed`; the scene's `mood` and `faces`): red faces under a frown, a vein throbbing over each
   head, fists shaken, feet stamped, a finger pointed; the player small, a hand behind the head, under a drop of sweat.
@@ -219,10 +225,12 @@ fills it above the answers, or beside them with the phone turned. An upright cou
 - Règles: two answers, 8 s: a ball on a line (in, on it, out, seen from outside the court), touches (three, four, the block
   and three), a back-row attack (from behind the 3 m line or not), positions at the serve (`spots.overlap`, shirts'
   numbers shown), a block-out (the camera behind the block, the ball off its hands then out, or missed then out). All
-  five topics come before one comes back, never one twice in a row.
+  five topics come before one comes back, never one twice in a row. The answer given, the referee whistles, points to a team
+  and makes the rules' signal (`helpers/referee.ts`), then the key moment plays again in slow motion: the feet it is about
+  marked, the touches numbered.
 
 Points: 100 for right (a spot: 100 within 1 m, 70 to 1.5 m, 30 to 2.5 m), up to 50 more for a quick answer, ×2 from three
-right in a row, ×3 from five (`helpers/score.ts`); stars at 4, 6 and 8 right; each theme's best stays in the browser
+right in a row, ×3 from five (`helpers/score.ts`); a star for the match won, two from 6 right, three for 8; each theme's best stays in the browser
 (`game-best`). Each answer says why in a line. The list loads `scene3d.js` as the match pages do: the shared copy its meta
 names (`matches.build`).
 

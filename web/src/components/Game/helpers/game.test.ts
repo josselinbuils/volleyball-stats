@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import fr from '@/locales/fr.json';
 import en from '@/locales/en.json';
-import { frameAt, placeAt } from '@/components/Game/helpers/play';
-import { GOOD_M, LEVELS, QUESTIONS, rounds, type Round, type Text } from '@/components/Game/helpers/scenes';
+import { frameAt, HUDDLE, placeAt, pointAt } from '@/components/Game/helpers/play';
+import { callPose, REFEREE_S, replayAt, touchCounted, type Signal } from '@/components/Game/helpers/referee';
+import { GOOD_M, LEVELS, QUESTIONS, reached, rounds, type Round, type Text } from '@/components/Game/helpers/scenes';
 import { multiplier, roundPoints, spotPoints, stars } from '@/components/Game/helpers/score';
 import { distance, overlap, perimeter, RECEPTION, type Spot } from '@/components/Game/helpers/spots';
 
@@ -41,9 +42,9 @@ describe('spots', () => {
 });
 
 describe('rounds', () => {
-  it('make a game of QUESTIONS rounds', () => {
+  it('make a match of QUESTIONS points and a deciding one', () => {
     for (const game of games) {
-      expect(game).toHaveLength(QUESTIONS);
+      expect(game).toHaveLength(QUESTIONS + 1);
     }
   });
 
@@ -90,13 +91,16 @@ describe('rounds', () => {
     }
   });
 
-  it("put the spot on the team's half, the play stopping before the ball gets there", () => {
+  it("put the spot on the team's half, the question coming before the ball is hit, the hit before it gets there", () => {
     for (const round of games.flat()) {
       if (round.kind === 'spot') {
         expect(round.spot.x).toBeGreaterThan(0);
         expect(round.spot.x).toBeLessThan(9);
         expect(Math.abs(round.spot.y)).toBeLessThan(4.5);
-        expect(round.ask).toBeLessThan(round.land);
+        expect(round.ask).toBeLessThan(round.hit);
+        expect(round.hit).toBeLessThan(round.land);
+        // The slow motion plays up to the hit: the clip goes that far.
+        expect(round.clip(null).contacts.some((c) => Math.abs(c.t - round.hit) < 1e-6)).toBe(true);
       }
     }
   });
@@ -116,12 +120,14 @@ describe('rounds', () => {
         const before = round.clip(null);
         const from = placeAt(
           before.movers.find((m) => m.key === round.me)!,
-          round.ask,
+          round.hit,
         );
         const clip = round.clip({ pick: round.spot, from, good: true });
         const me = clip.movers.find((m) => m.key === round.me)!;
-        expect(distance(placeAt(me, round.ask + 0.0005), from)).toBeLessThan(0.05);
-        expect(distance(placeAt(me, round.land), round.spot)).toBeLessThan(GOOD_M);
+        expect(distance(placeAt(me, round.hit + 0.001), from)).toBeLessThan(0.05);
+        const place = reached(from, round.spot, round.land - round.hit);
+        // The setter or the hitter may already be off to their next touch.
+        expect(distance(placeAt(me, round.land), place)).toBeLessThan(GOOD_M);
         expect(clip.end).toBeGreaterThan(round.land);
       }
     }
@@ -141,7 +147,7 @@ describe('frameAt', () => {
     }
   });
 
-  it('turns the team on the player who let the ball fall, once it fell, on nobody after a right answer', () => {
+  it('turns the team on the player who let the ball fall, once it fell, the winners cheering', () => {
     for (const round of games.map((game) => game[0])) {
       if (round.kind === 'spot') {
         const from = placeAt(
@@ -154,12 +160,46 @@ describe('frameAt', () => {
         expect(me.mood).toBe('sorry');
         for (const p of players.filter((p) => p !== me)) {
           expect(p.mood).toBe(p.team === me.team ? 'angry' : undefined);
-          expect(p.faces).toEqual(p.team === me.team ? { x: me.x, y: me.y } : undefined);
+          expect(p.faces).toEqual(p.team === me.team ? { x: me.x, y: me.y } : HUDDLE[2]);
         }
         expect(frameAt(missed, round.ask).players.some((p) => p.mood)).toBe(false);
         const played = round.clip({ pick: round.spot, from, good: true });
-        expect(frameAt(played, played.end).players.some((p) => p.mood)).toBe(false);
+        const won = frameAt(played, played.end).players;
+        expect(won.some((p) => p.mood)).toBe(false);
+        for (const p of won) {
+          expect(p.faces).toEqual(p.team === me.team ? HUDDLE[1] : undefined);
+        }
+        expect(frameAt(played, pointAt(played)! - 0.1).players.some((p) => p.faces)).toBe(false);
       }
+    }
+  });
+});
+
+describe('a rules answer', () => {
+  const choices = games.flat().filter((r) => r.kind === 'choice');
+
+  it('shows the referee, then the moment again up to its end', () => {
+    for (const round of choices) {
+      expect(replayAt(round, 0)).toEqual({ t: round.ask, again: false });
+      expect(replayAt(round, REFEREE_S).t).toBeCloseTo(round.replay.from);
+      expect(replayAt(round, 60)).toEqual({ t: round.replay.to, again: true });
+      expect(round.replay.to).toBeLessThanOrEqual(round.clip.end);
+    }
+  });
+
+  it('gives every signal finite arms', () => {
+    expect(new Set(choices.map((r) => r.call.signal))).toEqual(new Set<Signal>(['in', 'out', 'touched', 'four', 'down', 'rotate', 'go']));
+    for (const { call } of choices) {
+      for (const s of [0, 0.5, 1, 2, 5]) {
+        expect(callPose(call, s).arms.every((a) => Object.values(a).every(Number.isFinite))).toBe(true);
+      }
+    }
+  });
+
+  it('counts our touches, the block aside', () => {
+    for (const round of choices.filter((r) => r.replay.counted)) {
+      const counted = Number(touchCounted(round.clip, round.replay.to)?.text);
+      expect(counted).toBe(round.call.signal === 'four' ? 4 : 3);
     }
   });
 });
@@ -183,7 +223,8 @@ describe('score', () => {
   it('gives stars by right answers', () => {
     expect(stars(QUESTIONS)).toBe(3);
     expect(stars(QUESTIONS - 2)).toBe(2);
-    expect(stars(QUESTIONS / 2)).toBe(1);
+    expect(stars(QUESTIONS / 2 + 1)).toBe(1);
+    expect(stars(QUESTIONS / 2)).toBe(0);
     expect(stars(1)).toBe(0);
   });
 });

@@ -16,7 +16,8 @@ export interface Mover {
 }
 
 /** A scripted play: its figures, the ball's touches with their 3D places, its length; `quiet` without the landings' rings
- * (a line call); `missed` the figure who let the ball fall, their team fuming at them. */
+ * (a line call); `missed` the figure who let the ball fall, their team fuming at them; `won` the team whose point it is once
+ * the ball is down, cheering. */
 export interface Clip {
   movers: Mover[];
   contacts: Contact[];
@@ -24,7 +25,11 @@ export interface Clip {
   end: number;
   quiet?: boolean;
   missed?: number;
+  won?: 1 | 2;
 }
+
+/** When the ball is down, the point won; null in a play without. */
+export const pointAt = (clip: Clip): number | null => (clip.won === undefined ? null : (clip.contacts.find((c) => c.type === 'floor')?.t ?? null));
 
 /** A touch of a scripted play: by `mover` (none for the floor) at `at`, `t` seconds in. */
 export function touch(i: number, t: number, type: Contact['type'], mover: Mover | null, at: Point3, result: Contact['result'] = 'play'): Contact {
@@ -101,8 +106,9 @@ function blockPose(mover: Mover, t: number, pose: Pose): Pose {
 // A ball let fall: the team turns on the culprit over FUME_S, then keeps at it to a beat, as in a cartoon.
 const FUME_S = 0.4;
 const BEAT_HZ = 2.4;
-const arm = (pitch: number, roll: number, bend: number, stretch = 1): Arm => ({ pitch, roll, stretch, bend });
-const STILL: Pose = { jump: 0, crouch: 0, lean: 0, stride: 0, shift: { x: 0, y: 0 }, arms: [arm(0, 0, 0.2), arm(0, 0, 0.2)] };
+const CHEER_HZ = 1.1;
+export const arm = (pitch: number, roll: number, bend: number, stretch = 1): Arm => ({ pitch, roll, stretch, bend });
+export const STILL: Pose = { jump: 0, crouch: 0, lean: 0, stride: 0, shift: { x: 0, y: 0 }, arms: [arm(0, 0, 0.2), arm(0, 0, 0.2)] };
 /** How a teammate fumes, `beat` swinging between -1 and 1: hopping with fists shaken overhead, stamping with arms spread
  * wide, a finger jabbed at the culprit, hands on the head. */
 const FUMES: ((beat: number) => Partial<Pose>)[] = [
@@ -113,6 +119,18 @@ const FUMES: ((beat: number) => Partial<Pose>)[] = [
 ];
 /** The culprit: small, a hand behind the head. */
 const SORRY: Pose = { ...STILL, crouch: 0.6, lean: 0.15, arms: [arm(2.5, 0.25, 2.1), STILL.arms[1]] };
+
+// A point won: the winners gather at their half's centre and cheer over CHEER_S.
+const CHEER_S = 0.3;
+export const HUDDLE: Record<1 | 2, Point> = { 1: { x: 4, y: 0 }, 2: { x: -4, y: 0 } };
+/** How a winner cheers, `beat` swinging between -1 and 1: jumping with both arms up, pumping a fist, hopping with the arms
+ * waving wide, clapping overhead. */
+const CHEERS: ((beat: number) => Partial<Pose>)[] = [
+  (beat) => ({ jump: 0.5 * Math.abs(beat), arms: [arm(2.9, -0.35, 0.1, 1.15), arm(2.9, -0.35, 0.1, 1.15)] }),
+  (beat) => ({ jump: 0.25 * Math.abs(beat), lean: -0.05, arms: [arm(2.4 + 0.4 * beat, -0.1, 0.9 - 0.6 * beat), arm(0.5, -0.5, 1.4)] }),
+  (beat) => ({ jump: 0.35 * Math.abs(beat), arms: [arm(2.6, -0.7 + 0.4 * beat, 0.1), arm(2.6, -0.7 - 0.4 * beat, 0.1)] }),
+  (beat) => ({ jump: 0.12 * Math.abs(beat), arms: [arm(2.8, 0.1 + 0.35 * Math.abs(beat), 0.4), arm(2.8, 0.1 + 0.35 * Math.abs(beat), 0.4)] }),
+];
 
 /** What the scene shows of `clip` at `t`; `moved` puts a figure elsewhere (the player going to their pick while the
  * play waits), running at `speed`; `tip` names one. */
@@ -135,6 +153,9 @@ export function frameAt(
   const fuming = fell === undefined ? 0 : Math.min(1, Math.max(0, (t - fell) / FUME_S));
   const team = clip.movers.filter((m) => m.team === culprit?.team && m !== culprit);
   const blamed = culprit && placeAt(culprit, t);
+  const down = pointAt(clip);
+  const cheering = down === null ? 0 : Math.min(1, Math.max(0, (t - down) / CHEER_S));
+  const winners = cheering > 0 ? clip.movers.filter((m) => m.team === clip.won) : [];
   return {
     players: clip.movers.map((m) => {
       const dot = dots.find((d) => d.person === m.key) as Dot;
@@ -146,6 +167,12 @@ export function frameAt(
         const fume = mood === 'angry' ? { ...STILL, ...FUMES[k % FUMES.length](Math.sin(2 * Math.PI * (BEAT_HZ * wall + k * 0.37))) } : SORRY;
         pose = blended(pose, fume, fuming);
       }
+      const w = winners.indexOf(m);
+      if (w >= 0) {
+        const cheer = CHEERS[w % CHEERS.length](Math.sin(2 * Math.PI * (CHEER_HZ * wall + w * 0.29)));
+        // Their legs still run while they gather.
+        pose = blended(pose, { ...STILL, stride: pose.stride, ...cheer }, cheering);
+      }
       return {
         key: m.key,
         team: m.team,
@@ -156,7 +183,7 @@ export function frameAt(
         pose,
         tip: tip?.key === m.key ? tip.text : undefined,
         mood,
-        faces: mood === 'angry' ? blamed : undefined,
+        faces: mood === 'angry' ? blamed : w >= 0 ? HUDDLE[m.team] : undefined,
       };
     }),
     ball: ballBeforeServe(rally, t, server, clip.places, ball3dAt(clip.contacts, t, clip.places)),
