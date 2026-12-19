@@ -39,7 +39,7 @@ The pipeline's weak spots and what is left to do, most useful first.
    not on the sideline as the guide says (the attacker about 115 px tall at the far net).
 2. Fewer corrections: 1,764 on the seven matches (19 Dec), 2,075 on 17 Dec: the toucher read from the whole pose, each team's
    six, a toucher for the touches the gesture makes, the touches the ball's track misses or tells twice (`unseen.py`). Left: touches
-   to add 627, players 455, to remove 335, types (289 with weights that know these matches, 400 with held-out ones), winners 58.
+   to add 627, players 455, to remove 335, types (289 with weights that know these matches, 400 with held-out ones), winners 58 (six fewer since, the next server believed up to 40 s).
    Tried on 18 Dec and dropped: a model watching the court for the touches, a network dropping the false ones, the types' heads fed more, the rotation, the toucher's video model (its
    training too dear, the owner). [corrections_log.md](corrections_log.md) "Next (29 Nov)" is the hand-over, its last sections the newest. The
    ball unseen around touches and how rallies end are not pursued (22 Nov): only a new idea with a credible gain

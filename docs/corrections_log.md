@@ -971,6 +971,8 @@ Measured the same day and dropped:
   review's answers are kept by exact frame: those on the moved serves would be lost at an update.
 - **The gesture read several times** (flipped, closer, both, averaged), weights that never saw the match, four matches:
   4,233 right types of 4,503 -> 4,238 at best, for two to four times the model's time.
+- **The gesture model's weights averaged along its training** (a moving average, at no cost), the seven matches in four folds:
+  6,734 right types of 7,161 -> 6,738. The noise's size.
 - **The types read as a sequence** (Viterbi over the model's scores, each type following another as in the other matches):
   4,233 -> 4,228 at its lightest weight, down to 4,155: the heads already read the types either side.
 - **A false rally told by the short gap before it**: of some 55 rallies opening within 10 s of the one before, 11 are false
