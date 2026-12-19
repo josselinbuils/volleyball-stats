@@ -93,6 +93,7 @@ Action 3, 4K 50 fps; their processing PC: RTX 5080 under WSL2.
 
 ```bash
 uv run pytest -q
+uvx ruff@0.17.8 check --select E9,F63,F7,F82 src tests benchmarks
 cd web && npx tsc --noEmit -p . && npm test && npm run build
 ```
 

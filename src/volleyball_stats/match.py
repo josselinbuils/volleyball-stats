@@ -632,10 +632,10 @@ def main() -> None:
         moments, models = unseen.Moments(rows, ball, crossings, calibration, fps), unseen.load(out)
         for k in sorted(unseen.doubled(typed, touchers, windows, moments, lead, models), reverse=True):
             del typed[k], touchers[k], gaps[k]
-        for contact, track, whose in unseen.touches(typed, touchers, windows, moments, lead, models):
+        for contact, toucher, whose in unseen.touches(typed, touchers, windows, moments, lead, models):
             k = bisect.bisect([t[0] for t in typed], contact[0])
             typed.insert(k, contact)
-            touchers.insert(k, track)
+            touchers.insert(k, toucher)
             gaps.insert(k, None)
             sure[contact[0]] = whose
             if rally_of(contact[0], windows, lead) is None:
