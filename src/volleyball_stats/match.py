@@ -12,6 +12,7 @@ for its first open to be quick (--no-page to leave them to the review).
 """
 
 import argparse
+import bisect
 import csv
 import os
 import queue
@@ -27,7 +28,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from volleyball_stats import actions, analysis, attribution, ball, ball3d, ballsize, contacts, court, decode, estimate, files, gesture, identity, jerseys, jobs, jumps, players, playing, points, procs, rallies, ranker, resume, scoreboard, teams, timeouts
+from volleyball_stats import actions, analysis, attribution, ball, ball3d, ballsize, contacts, court, decode, estimate, files, gesture, identity, jerseys, jobs, jumps, players, playing, points, procs, rallies, ranker, resume, scoreboard, teams, timeouts, unseen
 
 TYPES = ["serve", "pass", "set", "attack", "relance", "block", "dig", "floor", "net"]
 # Balls under the line SPARE_Y meters toward the camera (1 m past the near sideline) are spare ones,
@@ -539,6 +540,7 @@ def main() -> None:
         windows = playing.moved(windows, fps, *play[:2], play[2])
         if "add" in play[2]:
             windows = playing.added(windows, fps, *play[:2])
+    windows = rallies.joined(windows, fps)
     if starts:
         # The rallies before set 1 are the warm-up's.
         windows = [w for w in windows if w[0] >= starts[0] * fps]
@@ -565,6 +567,7 @@ def main() -> None:
     tracks, touchers, gaps, found_teams, settled = None, [None] * len(typed), [None] * len(typed), None, None
     # The learned order's confidence in each touch's pick, by frame (`ranker.sure`): the review's doubts with it.
     sure: dict[int, float] = {}
+    learned = None
     lead = round(actions.LEAD_S * fps)
     if args.players:
         # The gesture may make a touch of a contact typed "floor": its poses and width are read with the others', for `late`.
@@ -624,6 +627,20 @@ def main() -> None:
         (out / gesture.FILE).unlink(missing_ok=True)
     crossings = in_rallies(crossings, windows, lead)
     typed = actions.sent_over(typed, sorted(crossings), fps)
+    if learned and calibration is not None:
+        # The touches the ball's track tells twice, then those it misses, their rally reaching them.
+        moments, models = unseen.Moments(rows, ball, crossings, calibration, fps), unseen.load(out)
+        for k in sorted(unseen.doubled(typed, touchers, windows, moments, lead, models), reverse=True):
+            del typed[k], touchers[k], gaps[k]
+        for contact, track, whose in unseen.touches(typed, touchers, windows, moments, lead, models):
+            k = bisect.bisect([t[0] for t in typed], contact[0])
+            typed.insert(k, contact)
+            touchers.insert(k, track)
+            gaps.insert(k, None)
+            sure[contact[0]] = whose
+            if rally_of(contact[0], windows, lead) is None:
+                w = rally_of(typed[k + 1 if contact[3] == "serve" else k - 1][0], windows, lead)
+                windows[w] = (min(contact[0], windows[w][0]), max(contact[0], windows[w][1]))
     write_csv(out / "net.csv", ["frame"], [[f] for f in crossings])
     if args.players:
         stage("teams")

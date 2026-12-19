@@ -913,3 +913,45 @@ At 0.4, 63 touches found for 24 false ones, and the kind is right on 40 of the 5
 touches than real ones from the pipeline's. In all 35 to 40 corrections of 557 (under 7%), nearly all on the 3 Dec match, whose
 footage is the worst. Its first training takes 2 h 15 on the 5080, and each match 5 to 7 min more. Under the bar: dropped, the short
 training not tried.
+
+## The touches the ball's track misses or tells twice (19 Dec), kept
+
+**Problem**: most touches still added by hand (739 of 1,860 corrections) have no contact: the ball is unseen there. But what is
+played around them often says one is missing: a set the other side answers had an attack, a rally opening on a reception had a serve.
+**Fix**, three parts, without another pass over the video:
+
+- **Missed** (`unseen.missing`, `touches`): an attack missing after a set, a serve before a reception, a set between a pass and an
+  attack too far apart. A small numpy network reads the players' moves in that gap for who touched the ball and when;
+  nothing is put under 0.5-0.6 of it.
+- **Told twice** (`unseen.doubled`): of two sets or two attacks in a row the one that network does not see is dropped, and the second
+  of two touches by the same running player.
+- **Rallies cut in two** (`rallies.joined`): two windows under 1.5 s apart are one; no one serves that soon (1.9 s at least).
+  Four over the seven matches.
+
+**Result**, the seven matches run again (run `un4` against `abf`), each one's weights trained without it. The thresholds were set on
+these same matches:
+
+| | 29 Oct | 2 Nov | 12 Nov | 16 Nov | 3 Dec | 7 Dec | 10 Dec | All |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Before | 206 | 309 | 344 | 327 | 374 | 117 | 183 | 1,860 |
+| After | 201 | 287 | 332 | 308 | 343 | 111 | 182 | 1,764 |
+
+| | To add | To remove | Types | Players | Winners |
+| --- | --- | --- | --- | --- | --- |
+| Before | 739 | 341 | 276 | 437 | 67 |
+| After | 627 | 335 | 289 | 455 | 58 |
+
+Touch by touch, 118 more are found, 15 of them with a wrong type, and the players more to correct are on them: no touch found
+before changed its player for another. Three changed a right type for a wrong one, each after two windows joined.
+In these three the review keeps as the attack a contact with the
+ball in flight, and as "net" the hit itself (seen on the frames): the run is right. Three attacks told twice on 3 Dec keep the other of the two.
+
+The cost: 2.4 s on the longest match, nothing at "Apprendre" (the weights are shipped; `benchmarks/actions/unseen.py` trains them in 5 min).
+
+Dropped on the way:
+
+- **The toucher's network fed with where each player stands**: 6,136 right against 6,141.
+- **A serve, set or attack already seen moved to that network's moment**: more right ones lost than gained.
+- **That network's opinion added to the toucher's**: 1 to 3 more right of 3,280.
+- **Other gaps** (an attack after a set followed by anything else, a set after a rally's last first touch, missing digs and passes):
+  few, mostly wrong; the sequence does not tell them.

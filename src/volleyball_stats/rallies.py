@@ -74,6 +74,8 @@ SAME_SERVE_S, SERVE_LEAD_S = 8.0, 2.0
 # The ball lost near a player (MOTION_BRIDGE_S) ends a window, not its rally, which plays on in contacts under CARRY_GAP_S apart:
 # CARRY_MIN or more before a whistle (fewer are mostly the dead ball's, first ASPOM match and second: 16 real of 44).
 CARRY_GAP_S, CARRY_MIN = 2.5, 3
+# Two windows less than JOIN_S apart are one rally: no one serves that soon after a rally (1.9 s at least on seven matches).
+JOIN_S = 1.5
 
 Rally = tuple[int, int]
 
@@ -338,6 +340,17 @@ def carried_on(windows: list[Rally], contacts: list[int], whistle_times: list[tu
             last = int(frame)
             chain.append(last)
         out.append((start, chain[-1]) if len(chain) >= CARRY_MIN else (start, end))
+    return out
+
+
+def joined(windows: list[Rally], fps: float) -> list[Rally]:
+    """`windows` (in order), those under JOIN_S apart made one."""
+    out: list[Rally] = []
+    for start, end in windows:
+        if out and start - out[-1][1] < JOIN_S * fps:
+            out[-1] = (out[-1][0], max(end, out[-1][1]))
+        else:
+            out.append((start, end))
     return out
 
 

@@ -83,6 +83,10 @@ In frame order, within a rally window (`rallies.py` windows start 0.33 s earlier
    there, 7 gained and 1 lost; the rest comes from the four older matches, typed by the rules alone. Plateau: 0.25-0.35 s
    and 0.9-1.2 s give 51-54 net; from 1.3 s, sets turn relances.
 
+9. Once every touch has its player (`unseen.py`, 19 Dec): an attack, serve or set the sequence says is missing is found from the
+   players' moves by a small network, and one of two sets or attacks told twice is dropped. `uv run python benchmarks/actions/unseen.py RUN`
+   trains and measures it, each match held out: 116 moments right of 127 touches put, 102 with the right player.
+
 **Side**: left or right of the net's image line, the line through the calibrated net feet on both
 sidelines (`--net-x` without a calibration). The camera stands (nearly) in the net plane, so the plane
 projects to that line whatever the ball's height. The floor projection's sign (court x) is not used:

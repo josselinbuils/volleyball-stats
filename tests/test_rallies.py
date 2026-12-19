@@ -1,7 +1,7 @@
 import numpy as np
 
 from volleyball_stats.court import Calibration
-from volleyball_stats.rallies import FFT_SIZE, SAMPLE_RATE, alone, ball_runs, carried_on, runs, segment, served, whistled, whistles, with_serves
+from volleyball_stats.rallies import FFT_SIZE, SAMPLE_RATE, alone, ball_runs, carried_on, joined, runs, segment, served, whistled, whistles, with_serves
 
 FPS = 30.0
 
@@ -179,6 +179,14 @@ class TestCarriedOn:
     def test_the_next_window_stops_it(self):
         windows = [(0, 250), (480, 900)]
         assert carried_on(windows, [200, 300, 400, 450, 500, 600], [], self.fps, lead=20) == [(0, 450), (480, 900)]
+
+
+class TestJoined:
+    def test_windows_too_close_for_a_serve_are_one_rally(self):
+        assert joined([(0, 200), (212, 260), (270, 300)], 50.0) == [(0, 300)]
+
+    def test_a_quick_serve_keeps_its_rally(self):
+        assert joined([(0, 200), (295, 600)], 50.0) == [(0, 200), (295, 600)]
 
 
 class TestWhistlesShare:
