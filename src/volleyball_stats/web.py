@@ -42,7 +42,7 @@ from volleyball_stats.actions import LEAD_S, UNDER_PX, player_under
 from volleyball_stats.attribution import GAP_S, NO_PLAYER, box_at
 from volleyball_stats.court import LENGTH, WIDTH, Calibration, zone
 from volleyball_stats.identity import finder, leftovers, named, on_court, read_identities, read_names
-from volleyball_stats.points import landing
+from volleyball_stats.points import NEXT_S, landing
 from volleyball_stats.teams import match_end, parse_colour, parse_date, recording_date
 
 TEMPLATE = Path(__file__).with_name("site")
@@ -561,12 +561,6 @@ def answers(match: Path, kind: str) -> list[dict]:
     return [x for e in data.get("log", []) if e.get("id") not in out for x in e.get(kind, [])]
 
 
-# A next serve this soon after a rally ends follows it: no rally was missed in between. First ASPOM
-# match, 1 Nov, the set scores' points off the given ones: 9 without the rule, 9 at 25 s
-# (points.NEXT_S, the school clips'), 5 at 40 s, 7 from 50 s (a 48 s gap held a missed rally).
-NEXT_SERVE_S = 40.0
-
-
 def started(rallies: list[dict], found: list[dict]) -> None:
     """Each rally starting at its first touch in `found` (its serve, as the review left them: one removed moves it), never
     before the one before ends; one without a touch keeps its window's start."""
@@ -601,7 +595,7 @@ def closed(rallies: list[dict], found: list[dict], checked: set[int], within: fl
         rally["end"] = round(min(rally["end"], max(end, last["t"])), 2)
 
 
-def served_next(rallies: list[dict], found: list[dict], within: float = NEXT_SERVE_S) -> None:
+def served_next(rallies: list[dict], found: list[dict], within: float = NEXT_S) -> None:
     """Each rally won by the team serving the next one of its set (the sideout rule), when that
     serve (the page's `found` contacts, the review's added serves among them) comes under `within`
     seconds after it."""

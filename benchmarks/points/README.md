@@ -69,8 +69,8 @@ seen); scores start at 0-0 at each clip's first rally, the clips starting mid-se
    that did not cross loses for the side of the last touch.
 2. **Next serve**: the side of the next rally's contact typed `serve`, in the same set.
 3. **Combined** (`combine`): agreeing rules decide. When they differ and the next serve comes within
-   25 s of the rally's end, the next server wins: no rally fits in so short a gap (the shortest
-   between two rallies is 12 s on the tuning clips, the longest 51 s across a timeout). After a longer
+   40 s of the rally's end (`NEXT_S`; 25 s until 19 Dec, "Since" below), the next server wins: no rally was likely
+   missed in so short a gap. After a longer
    gap a rally was likely missed: the end rule keeps this rally, and the missed one counts for the
    next server. Without an end-of-rally winner, the next server. A set's last rally goes to the set's
    winner (`set_winners`): the final score given, else the team ahead from 18 points.
@@ -137,9 +137,24 @@ rate `rallies.py` misses on `side_holdout`), mean final drift per set:
 | **combined** | **2.09** | **2.46** |
 
 Each missed rally costs about a point; the credit gets back about a quarter of them (only those
-the other team won, after a gap of more than 25 s). A full set needs `rallies.py`'s recall more than better rules: at its held-out
+the other team won, after a gap of more than 25 s, as it then was). A full set needs `rallies.py`'s recall more than better rules: at its held-out
 recall a 25-point set would end several points short, which the user's final score shows as the
 drift.
+
+### Since: the gap from 25 to 40 s (19 Dec)
+
+The pipeline finds most rallies now, so a longer gap rarely holds a missed one. Winners right, the combined rule:
+
+| | 25 s | 40 s |
+| --- | --- | --- |
+| The seven reviewed matches, 973 rallies | 932 | 938 |
+| Their score's drift, summed over 24 sets | 114 | 104 |
+| These clips, pipeline | 43/48 | 44/48 |
+| These clips, detected contacts in the labelled windows | 45/48 | 46/48 |
+| `side_holdout`'s worst drift | 2 | 3 |
+| A third of the rallies dropped at random, mean drift | 2.31 | 2.55 |
+
+The last two rows are its price: with many rallies missed, fewer are credited. None of the seven matches misses that many.
 
 ## Proposed fixes, not applied
 

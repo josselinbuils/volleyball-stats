@@ -35,9 +35,10 @@ from volleyball_stats.teams import parse_score
 # Meters outside a line within which a landing still counts as in: the calibration's error on the
 # floor. ponytail: one margin for the whole court; the far end, 20 px per metre, is the least sure.
 IN_M = 0.3
-# Seconds from a rally's end to the next serve under which no rally fits in between: twice the
-# shortest gap between consecutive rallies of the tuning clips (12-51 s).
-NEXT_S = 25.0
+# Seconds from a rally's end to the next serve under which no rally was missed in between. On the seven matches
+# (19 Dec) the winners right: 932 of 973 at 25 s, 937 at 30, 938 from 35 to 40 and 940 without a limit (too few cases
+# to tell; a 48 s gap held a missed rally on the first match).
+NEXT_S = 40.0
 NOT_TOUCHES = ("floor", "net")
 # Points of the team ahead from which a set's last rally ended the set, its winner the team ahead; under
 # it, the recording may have stopped mid-set. A set's 25, less the rallies missed (22 to 34 found on seven matches).

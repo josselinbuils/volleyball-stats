@@ -955,3 +955,23 @@ Dropped on the way:
 - **That network's opinion added to the toucher's**: 1 to 3 more right of 3,280.
 - **Other gaps** (an attack after a set followed by anything else, a set after a rally's last first touch, missing digs and passes):
   few, mostly wrong; the sequence does not tell them.
+
+## The rally's winner from the next server up to 40 s after it (19 Dec), kept
+
+**Problem**: when a rally's end and the next server disagree on its winner, the next server is the surer, but was believed only
+within 25 s; the page already went to 40 s. **Fix**: 40 s in both, one constant (`points.NEXT_S`). **Result**, replayed on the
+seven matches: winners right 932 -> 938 of 973, the score's drift 114 -> 104 points over 24 sets, at no cost; 43 -> 44 of 48 on the
+labelled clips (`benchmarks/points/README.md`, "Since", with what it loses when many rallies are missed). The page shows the
+same winners as before: only points.csv, and so this harness, change.
+
+Measured the same day and dropped:
+
+- **Serves placed late** (about 110 of 950, 0.12 to 1 s after the hit) moved to the server's hit: the hits found are right on
+  the 24 looked at, but it gives 14 more serve speeds over the seven matches and 4 corrections fewer, and the
+  review's answers are kept by exact frame: those on the moved serves would be lost at an update.
+- **The gesture read several times** (flipped, closer, both, averaged), weights that never saw the match, four matches:
+  4,233 right types of 4,503 -> 4,238 at best, for two to four times the model's time.
+- **The types read as a sequence** (Viterbi over the model's scores, each type following another as in the other matches):
+  4,233 -> 4,228 at its lightest weight, down to 4,155: the heads already read the types either side.
+- **A false rally told by the short gap before it**: of some 55 rallies opening within 10 s of the one before, 11 are false
+  (a ball thrown back), and their gaps and contacts look like the real ones'.
