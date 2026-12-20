@@ -160,6 +160,13 @@ class TestRoster:
         assert [s["name"] for s in suggest(self.a, roster, "ASPOM")][0] == "Julie"
         assert [s["name"] for s in suggest(self.a, roster, "ASPOM", number=25)][0] == "Léa"
 
+    def test_an_older_match_applied_again_changes_no_number_nor_pushes_out_a_later_one(self, tmp_path):
+        path = tmp_path / "roster.json"
+        for month, jersey in ((2, 7), (3, None), (4, None), (5, None), (6, 9), (1, 5)):
+            remember(path, f"2026-0{month}-01-a", {(1, 1): {"name": "Julie", "jersey": jersey}}, {(1, 1): self.a}, ["ASPOM", None])
+        julie = load_roster(path)[0]
+        assert julie["jersey"] == 9 and sorted(julie["vectors"]) == [f"2026-0{m}-01-a" for m in (2, 3, 4, 5, 6)]
+
     def test_proposes_each_roster_player_on_one_card_the_number_read_first(self):
         julie, lea = {"name": "Julie", "team": "ASPOM", "jersey": 7, "vectors": {"m1": [1.0, 0.0]}}, {"name": "Léa", "team": "ASPOM", "jersey": None, "vectors": {"m1": [0.0, 1.0]}}
         near = np.array([0.8, 0.6])

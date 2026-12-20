@@ -292,11 +292,9 @@ def embed(video: Path, segments: list[Segment], cache: Path | None = None, share
     keys = [(s.track, s.start, s.end) for s in segments]
     keys = [tuple(k) for k in np.round(np.hstack([np.array(keys, float).reshape(-1, 3), np.array([s.boxes[0] for s in segments], float).reshape(-1, 4)]), 1).tolist()]
     at, vectors, counts = {}, np.empty((0, DIM), np.float16), np.empty(0)
-    if cache and cache.exists():
-        # Closed at once: Windows replaces no file still open, and this one is written again below.
-        with np.load(cache) as data:
-            at = {tuple(k): i for i, k in enumerate(data["keys"].round(1).tolist())}
-            vectors, counts = data["vectors"], data["counts"]
+    if cache and (data := files.read_npz(cache)):
+        at = {tuple(k): i for i, k in enumerate(data["keys"].round(1).tolist())}
+        vectors, counts = data["vectors"], data["counts"]
     missing = [k for k, key in enumerate(keys) if key not in at]
     if missing:
         from volleyball_stats.ball import default_device
@@ -820,8 +818,9 @@ def number(segments: list[Segment], serve: int | None, fps: float, previous: Pre
         rest = [c for c in mine if c not in numbers]
         starters = sorted((c for c in rest if c in near), key=lambda c: (zone(*near[c][1]), near[c][1][1]))
         later = sorted((c for c in rest if c not in near), key=lambda c: min(s.start for s in clusters[c]))
-        # A number freed by a merge stays retired: new identities come after the previous ones.
-        numbers.update(zip(starters + later, range(max(taken, default=0) + 1, len(mine) + max(taken, default=0) + 1)))
+        # A number freed by a merge, or by a player gone, stays retired: new identities come after the previous ones.
+        first = max([*taken, *(previous.numbers[previous.teams == team].tolist() if previous else [])], default=0) + 1
+        numbers.update(zip(starters + later, range(first, first + len(mine))))
     for s in segments:
         s.identity = numbers.get(s.identity, 0)
 
@@ -1137,7 +1136,11 @@ def identify(
     spans: dict[int, list[tuple[int, int]]] = {}
     for k in answered:
         spans.setdefault(segments[k].track, []).append((segments[k].start, segments[k].end))
-    filled = fill_in(pieces, windows, named_numbers(segments, name_pins(segments, names, before)), spans, fps) if names else []
+    pins = name_pins(segments, names, before) if names else {}
+    filled = fill_in(pieces, windows, named_numbers(segments, pins), spans, fps) if names else []
+    # A piece the user named is theirs, whoever the lineup misses.
+    for k in {k for ks in pins.values() for k in ks}:
+        spans.setdefault(segments[k].track, []).append((segments[k].start, segments[k].end))
     filled += line_up(pieces, windows, left, spans, fps)
     if filled:
         # A piece filled in is no longer asked.

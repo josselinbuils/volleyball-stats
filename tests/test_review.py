@@ -25,7 +25,7 @@ from volleyball_stats.review import (
     waiting,
     write_comments,
 )
-from volleyball_stats.review_answers import report_answer, save, state, write_names
+from volleyball_stats.review_answers import report_answer, save, set_end, state, write_names
 from volleyball_stats.review_questions import report_question, reports, rotation_slips, unusual
 
 
@@ -446,6 +446,14 @@ class TestWaiting:
         assert waiting(tmp_path, log) == {"pending": 0, "changed": False, "namesPending": True, "toApply": [["names", None]], "corrections": {}, "films": {"players": {"total": 0, "stale": []}, "highlights": {"total": 0, "stale": []}}, "checked": [], "restorable": {}, "due": None}
         (tmp_path / "jerseys.csv").write_text("frame,track,number\n", encoding="utf-8")
         assert waiting(tmp_path, log)["changed"]
+
+    def test_the_end_of_the_match_moved_since_the_last_apply_is_a_change(self, tmp_path):
+        (tmp_path / "teams.json").write_text(json.dumps({"teams": [{"name": "A"}, {"name": "B"}]}), encoding="utf-8")
+        (tmp_path / APPLIED).write_text(json.dumps(state(tmp_path, [])), encoding="utf-8")
+        assert not waiting(tmp_path, [])["changed"]
+
+        set_end(tmp_path, "30:00")
+        assert waiting(tmp_path, [])["changed"] and waiting(tmp_path, [])["toApply"] == [["end", None]]
 
     def test_a_timeout_given_since_the_last_apply_is_a_change(self, tmp_path):
         (tmp_path / APPLIED).write_text(json.dumps({k: v for k, v in state(tmp_path, []).items() if k != "timeouts"}), encoding="utf-8")

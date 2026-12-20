@@ -541,13 +541,42 @@ def test_undoing_after_the_match_s_end_moved_keeps_the_pins_on_pieces_shown(tmp_
     assert e.log[0]["same"][0][0] == kept and me.history[0]["log"][0]["same"][0][0] == kept and me.history[0]["names"] is None
 
 
+def test_the_answers_naming_a_card_follow_its_new_name(tmp_path):
+    from types import SimpleNamespace
+
+    from volleyball_stats import identity
+    from volleyball_stats.review import APPLIED
+    from volleyball_stats.review_answers import write_names
+    from volleyball_stats.review_server import Edit, Review
+
+    table = [(1, 0, 100, 1, 3), (2, 0, 100, 1, 4), (3, 0, 100, 2, 3)]
+    said = lambda name, number=3, team=1: {"id": f"touch:{number}", "touch": [{"frame": 10 * number, "team": team, "identity": number, "name": name}], "applied": True}  # noqa: E731
+    cards = lambda *names: write_names(tmp_path, [{"ref": {"track": k, "frame": 5}, "name": n, "jersey": None} for k, n in enumerate(names, 1)])  # noqa: E731
+    me = SimpleNamespace(match=tmp_path, questions=SimpleNamespace(table=table), answers=tmp_path / "answers.json", history=[{"log": [said("Julie")]}])
+    (tmp_path / APPLIED).write_text(json.dumps({"answers": {"touch": said("Julie")["touch"]}}), encoding="utf-8")
+    names_in = lambda log: [e["touch"][0]["name"] for e in log]  # noqa: E731
+
+    # The other team's namesake keeps theirs.
+    e = Edit("/name", [said("Julie"), said("Julie", team=2)], [])
+    cards("Julia", "Léa", "Julie")
+    Review.follow_name(me, e, 1, 3, "Julie")
+    assert names_in(e.log) == ["Julia", "Julie"] and names_in(me.history[0]["log"]) == ["Julia"]
+    assert json.loads((tmp_path / APPLIED).read_text(encoding="utf-8"))["answers"]["touch"][0]["name"] == "Julia"
+    # Two names swapped: each card's answers go with it.
+    e = Edit("/name", [said("Léa", 3), said("Léa", 4)], [])
+    cards("Léa", "Julia")
+    Review.follow_name(me, e, 1, 4, "Léa")
+    assert names_in(e.log) == ["Léa", "Julia"]
+    assert identity.named(table, identity.read_names(tmp_path))[1, 4]["name"] == "Julia"
+
+
 def test_a_name_of_the_other_team_moves_the_card_there(tmp_path):
     from types import SimpleNamespace
 
     from volleyball_stats.review_server import Edit, Review, reply
 
     entry = {"id": "team:1:5", "team": [{"track": 3, "frame": 10, "team": 2}], "applied": False}
-    me = SimpleNamespace(give_name=lambda body: None, questions=SimpleNamespace(to_other_team=lambda team, number: entry), history=[], answers=tmp_path / "answers.json", waiting=lambda log: {"answered": len(log)})
+    me = SimpleNamespace(match=tmp_path, give_name=lambda body: None, follow_name=lambda *card: None, questions=SimpleNamespace(table=[], to_other_team=lambda team, number: entry), history=[], answers=tmp_path / "answers.json", waiting=lambda log: {"answered": len(log)})
     saved = Review.post_name(me, Edit("/name", [], []), {"team": 1, "identity": 5, "name": "Someone", "moved": True})
     assert saved.status == reply({}).status and json.loads(saved.body) == {"answered": 1}
     assert me.history == [{"log": [], "names": None, "applied": False}]

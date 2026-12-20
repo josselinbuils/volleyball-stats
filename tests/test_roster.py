@@ -83,6 +83,19 @@ def test_the_club_s_teams_are_those_of_its_dialog_one_without_a_match_filled_too
     assert not any(t["club"] for t in roster.state(outputs)["teams"])
 
 
+def test_the_answers_naming_a_player_renamed_follow(outputs):
+    folder = outputs / "matches" / "2026-11-01-a"
+    side = next(c["side"] for c in roster.named_in(folder) if c["name"] == "Ana")
+    touch = {"frame": 10, "team": side, "identity": 1, "name": "Ana"}
+    roster_answers = folder / "identity_answers.json"
+    roster_answers.write_text(json.dumps({"log": [{"id": "touch:10", "choice": "player:1:1", "touch": [touch], "applied": True}]}), encoding="utf-8")
+
+    roster.save_player(outputs, "ASPOM 3", "Ana", to("Anna", 7))
+
+    said = json.loads(roster_answers.read_text(encoding="utf-8"))
+    assert said["touch"] == [{**touch, "name": "Anna"}] == said["log"][0]["touch"]
+
+
 def test_a_player_renamed_is_in_every_match_and_team_of_the_club(outputs):
     changed = roster.save_player(outputs, "ASPOM 3", "Ana", to("Anna", 7, teams=["ASPOM 3", "ASPOM 2"]))
 

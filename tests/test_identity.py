@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+from volleyball_stats import identity
 from volleyball_stats.identity import (
     kept_cards,
     BREAK_S,
@@ -217,6 +218,11 @@ class TestNumber:
 
         # The previous 5 stays; the others come after it.
         assert [s.identity for s in segments] == [5, 6, 7, 5]
+
+        # The number of a player gone names no other.
+        segments = self.segments()
+        number(segments, 0, FPS, Previous([(1, 0, 1, 1, 5), (9, 0, 1, 1, 8), (9, 0, 1, 2, 20)], {1: np.array([0, 1]), 9: np.array([0, 1])}))
+        assert [s.identity for s in segments] == [5, 9, 10, 5]
 
 
 class TestCut:
@@ -545,3 +551,15 @@ def test_a_piece_said_no_player_takes_its_track_but_what_answers_or_a_name_tie_t
     # The other pieces of a card discarded whole go alone, but those tied to a player.
     answers = {**answers, "not_player": [{"track": 8, "frame": f, "card": True} for f in (5, 25, 35)]}
     assert not_players(segments, Refs(segments, before), answers, names) == {0}
+
+
+def test_a_piece_the_user_named_is_never_given_to_the_one_the_lineup_misses(monkeypatch):
+    rows = [Row(frame, track, (100.0 * track, 100.0, 100.0 * track + 40, 200.0), 0.9, (0.0, 0.0), (-2.0 - track, 0.0)) for track in (1, 2) for frame in range(200)]
+    monkeypatch.setattr(identity, "embed", lambda video, segments, cache, share: (np.eye(8)[[s.track for s in segments]], np.ones(len(segments))))
+    kept = []
+    monkeypatch.setattr(identity, "line_up", lambda pieces, windows, left, answered, fps: kept.append(answered) or [])
+
+    identity.identify(None, rows, [(0, 199)], [1], FPS, names=[({"track": 2, "frame": 50}, "Julie")])
+    identity.identify(None, rows, [(0, 199)], [1], FPS)
+
+    assert kept == [{2: [(0, 199)]}, {}]

@@ -163,7 +163,7 @@ export interface PhotoMoment {
 
 /** What an apply takes in (review.to_apply): the answers not applied yet by what they are about, with how many, then the
  * other parts changed. */
-export type ToApply = ['players' | 'touches' | 'actions' | 'rallies' | 'answers' | 'jerseys' | 'timeouts' | 'names', number | null][];
+export type ToApply = ['players' | 'touches' | 'actions' | 'rallies' | 'answers' | 'jerseys' | 'timeouts' | 'end' | 'names', number | null][];
 
 /** review.js, served by volleyball_stats.review_server. */
 interface ReviewData {

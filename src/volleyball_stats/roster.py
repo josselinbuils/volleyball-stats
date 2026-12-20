@@ -358,9 +358,11 @@ def rename_in(outputs: Path, teams: list[str], old: str, new: str) -> list[str]:
             return [{**e, "name": new} if same(e.get("name")) and (identity.lookup(table, e["ref"]["track"], e["ref"]["frame"]) or (0,))[0] in sides else e for e in entries]
 
         review_answers.write_names(match, renamed(identity.read_names(match)))
-        applied = files.read_json(match / review.APPLIED)
-        if applied and applied.get("names"):
-            files.write_text(match / review.APPLIED, json.dumps({**applied, "names": renamed(applied["names"])}))
+        if log := review_answers.log_of(match):
+            review_answers.save(match / files.ANSWERS, [review_answers.renamed_in(e, sides, old, new) for e in log])
+        if applied := files.read_json(match / review.APPLIED):
+            both_ways = {"names": renamed(applied.get("names") or []), "answers": review_answers.renamed_in(applied.get("answers") or {}, sides, old, new)}
+            files.write_text(match / review.APPLIED, json.dumps({**applied, **{k: v for k, v in both_ways.items() if k in applied}}))
         for file, field in ((review_answers.ABSENT, "absent"), (review_answers.PRESENT, "present")):
             if listed := files.read_json(match / file):
                 listed[field] = [[t, new if int(t) in sides and same(n) else n] for t, n in listed[field]]

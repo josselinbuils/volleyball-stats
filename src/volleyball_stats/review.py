@@ -229,11 +229,12 @@ def waiting(match: Path, log: list[dict], shown: set[str] | frozenset[str] = fro
         # The jersey numbers' time to the second: a copy through the server (`sync`) keeps no less.
         "jerseys": now["jerseys"] != (None if then.get("jerseys") is None else int(then["jerseys"])),
         "timeouts": now["timeouts"] != then.get("timeouts", []),
+        "end": now.get("end") != then.get("end"),
         "names": now["names"] != then.get("names"),
     }
     return {
         "pending": sum(not e.get("applied", True) and any(e.get(kind) for kind in KINDS) for e in log),
-        "changed": parts["answers"] or parts["jerseys"] or parts["timeouts"],
+        "changed": parts["answers"] or parts["jerseys"] or parts["timeouts"] or parts["end"],
         "namesPending": parts["names"],
         "toApply": to_apply(log, parts),
         "corrections": corrections(log, shown),

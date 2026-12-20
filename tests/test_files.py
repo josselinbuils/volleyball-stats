@@ -1,5 +1,6 @@
 import os
 
+import numpy as np
 import pytest
 
 from volleyball_stats import files
@@ -59,3 +60,16 @@ class TestFetched:
         assert not path.exists() and list(path.parent.iterdir()) == []
         files.fetched(path, hashlib.sha256(good).hexdigest(), lambda to: to.write_bytes(good))
         assert path.read_bytes() == good
+
+
+def test_a_cache_missing_or_cut_short_is_read_as_none(tmp_path):
+    path = tmp_path / "cache.npz"
+    assert files.read_npz(path) is None
+
+    np.savez(path, a=np.arange(3))
+    assert files.read_npz(path)["a"].tolist() == [0, 1, 2]
+
+    whole = path.read_bytes()
+    for left in (0, 4, len(whole) // 2, len(whole) - 5):
+        path.write_bytes(whole[:left])
+        assert files.read_npz(path) is None

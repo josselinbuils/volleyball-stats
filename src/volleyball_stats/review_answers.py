@@ -10,7 +10,7 @@ ROSTER_MATCHES matches, suggests the names of those who look most like each new 
 import hashlib
 import json
 from collections import Counter, defaultdict, deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -432,10 +432,8 @@ def save(path: Path, log: list[dict]) -> None:
 
 def piece_vectors(cache: Path) -> dict[tuple[int, int, int], np.ndarray]:
     """Each piece's (track, start, end) re-identification embedding from the embedding cache."""
-    if not cache.exists():
-        return {}
-    with np.load(cache) as data:
-        return {tuple(round(v) for v in k[:3]): x for k, x in zip(data["keys"].tolist(), data["vectors"].astype(float))}
+    data = files.read_npz(cache)
+    return {tuple(round(v) for v in k[:3]): x for k, x in zip(data["keys"].tolist(), data["vectors"].astype(float))} if data else {}
 
 
 def prototypes(vectors: dict[tuple[int, int, int], np.ndarray], table: list[tuple[int, int, int, int, int]]) -> dict[tuple[int, int], np.ndarray]:
@@ -546,8 +544,8 @@ def propose(cards: dict[tuple[int, int], np.ndarray | None], read: dict[tuple[in
 
 def remember(path: Path, match: str, names: dict[tuple[int, int], dict], vectors: dict[tuple[int, int], np.ndarray], teams: list[str | None]) -> None:
     """The roster with this match's named players (`names` by (team, identity)) in place of the
-    ones it held for it: their name, latest jersey number (but one typed in the app's "Équipes" since the match) and
-    embedding. A player removed there stays so."""
+    ones it held for it: their name, the jersey number of their latest match (but one typed in the app's "Équipes" since)
+    and embedding, the latest ROSTER_MATCHES matches'. A player removed there stays so."""
     with rosters.changing(path) as data:
         roster = data["players"]
         for player in roster:
@@ -562,11 +560,12 @@ def remember(path: Path, match: str, names: dict[tuple[int, int], dict], vectors
                 player = by_key[rosters.key(teams[team - 1], name)] = {"name": name, "team": teams[team - 1], "jersey": None, "vectors": {}}
                 roster.append(player)
             player["name"] = name
-            if given.get("jersey") is not None and not (player.get("jerseyHand") and match[:10] <= player["jerseyHand"]):
+            day, later = match[:10], max((m[:10] for m in player["vectors"]), default="")
+            if given.get("jersey") is not None and (player.get("jersey") is None or day >= later) and not (player.get("jerseyHand") and day <= player["jerseyHand"]):
                 player["jersey"] = given["jersey"]
             player["vectors"][match] = [round(float(x), 4) for x in vectors[team, number]]
             while len(player["vectors"]) > ROSTER_MATCHES:
-                player["vectors"].pop(next(iter(player["vectors"])))
+                player["vectors"].pop(min(player["vectors"], key=lambda m: m[:10]))
 
 
 def follow_teams(path: Path, outputs: Path) -> None:
@@ -624,6 +623,14 @@ def set_name(match: Path, questions: "Questions", team: int, number: int, given:
     else:
         entries.append({"ref": questions.ref(team, number), "name": given, "jersey": jersey})
     write_names(match, entries)
+
+
+def renamed_in(said: dict[str, list], sides: Iterable[int], old: str, new: str, number: int | None = None) -> dict[str, list]:
+    """`said` (an answer of the log, or its constraint lists) with the player `old` of the teams `sides` called `new` where it
+    names who touched the ball, received or shared the fault: a later run finds them by it (`web.touched`). With `number`,
+    only where it is the identity answered: another card still has that name."""
+    same = lambda t: t.get("name") and t.get("team") in sides and t["name"].strip().casefold() == old.strip().casefold() and number in (None, t.get("identity"))  # noqa: E731
+    return {k: [{**t, "name": new} if same(t) else t for t in v] if k in ("touch", "receiver", "partner") else v for k, v in said.items()}
 
 
 def read_absent(match: Path) -> list[tuple[int, str]]:

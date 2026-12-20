@@ -76,6 +76,20 @@ def read_json(path: Path, default=None):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
 
 
+def read_npz(path: Path) -> dict | None:
+    """The arrays of the cache `path` (npz), None without it or when a full disk or a stop left it cut short: it is made
+    again. Closed at once: Windows replaces no file still open."""
+    import zipfile
+
+    import numpy as np
+
+    try:
+        with np.load(path) as kept:
+            return dict(kept)
+    except (OSError, ValueError, EOFError, zipfile.BadZipFile):
+        return None
+
+
 def read_js(path: Path, default=None):
     """The value the page's script `path` sets (`window.X = …;`), `default` without the file."""
     if not path.exists():

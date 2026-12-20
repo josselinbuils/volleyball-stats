@@ -41,14 +41,14 @@ def cached(path: Path, name: str, parse: Callable[[], dict], pack: Callable[[dic
     cache = path.with_name(name) if path.name == Path(name).with_suffix(".csv").name else path.with_suffix(".npz")
     stat = path.stat()
     stamp = np.array([stat.st_size, stat.st_mtime_ns], dtype=np.int64)
-    try:
-        with np.load(cache) as kept:
-            if np.array_equal(kept["stamp"], stamp):
-                table = unpack({k: kept[k] for k in kept.files if k != "stamp"})
-                share(1.0)
-                return table
-    except (OSError, ValueError, KeyError):
-        pass
+    kept = files.read_npz(cache) or {}
+    if np.array_equal(kept.pop("stamp", None), stamp):
+        try:
+            table = unpack(kept)
+            share(1.0)
+            return table
+        except KeyError:
+            pass
     table = parse()
     try:
         with files.replacing(cache, "wb") as f:

@@ -281,10 +281,9 @@ def track_teams(rows: list[Row], windows: list[tuple[int, int]], left: list[int 
 def sampled(video: Path, rows: list[Row], cache: Path | None = None, share: jobs.Share = jobs.quiet) -> tuple[dict[int, np.ndarray], dict[int, np.ndarray]]:
     """`sample`'s looks and crops, kept in `cache` (npz, crops as JPEG) for the next runs on the
     same tracks; the share of the frames sampled is told to `share` (done at once from the cache)."""
-    if cache and cache.exists():
-        with np.load(cache) as data:
-            looks = dict(zip(data["tracks"].tolist(), data["looks"]))
-            crops = {int(k[5:]): cv2.imdecode(data[k], cv2.IMREAD_COLOR) for k in data.files if k.startswith("crop_")}
+    if cache and (data := files.read_npz(cache)):
+        looks = dict(zip(data["tracks"].tolist(), data["looks"]))
+        crops = {int(k[5:]): cv2.imdecode(v, cv2.IMREAD_COLOR) for k, v in data.items() if k.startswith("crop_")}
         share(1.0)
         return looks, crops
     looks, crops = sample(video, rows, share=share)

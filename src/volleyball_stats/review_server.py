@@ -48,6 +48,7 @@ from volleyball_stats.review_answers import (
     rally_answer,
     read_absent,
     reanchor,
+    renamed_in,
     receiver_answer,
     remember,
     report_answer,
@@ -1195,8 +1196,31 @@ class Review:
             self.give_name(given)
             review_time.note(self.match, {"save": "name", "card": f"{team}:{number}", "how": "proposed"})
 
+    def follow_name(self, e: Edit, team: int, number: int, old: str | None) -> None:
+        """The answers naming the card (team, number), `old` until now, under the name it has: those to apply, those applied
+        and those an undo brings back."""
+        match = self.match
+        cards = {c: n["name"] for c, n in identity.named(self.questions.table, identity.read_names(match)).items() if n.get("name")}
+        new = cards.get((team, number))
+        if not old or not new or old == new:
+            return
+        alone = not any(c[0] == team and n.casefold() == old.casefold() for c, n in cards.items())
+
+        def follow(said: dict) -> dict:
+            return renamed_in(said, {team}, old, new, None if alone or old.casefold() == new.casefold() else number)
+
+        e.log = [follow(x) for x in e.log]
+        save(self.answers, e.log)
+        for change in self.history:
+            change["log"] = [follow(x) for x in change["log"]]
+        if (applied := files.read_json(match / APPLIED)) and applied.get("answers"):
+            files.write_text(match / APPLIED, json.dumps({**applied, "answers": follow(applied["answers"])}))
+
     def post_name(self, e: Edit, body: dict) -> Reply:
+        card = int(body["team"]), int(body["identity"])
+        old = (identity.named(self.questions.table, identity.read_names(self.match)).get(card) or {}).get("name")
         self.give_name(body)
+        self.follow_name(e, *card, old)
         # Undo leaves the names as typed since.
         for change in self.history:
             change["names"] = None

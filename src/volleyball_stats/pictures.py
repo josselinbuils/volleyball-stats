@@ -323,9 +323,8 @@ def photos(match: Path, video: Path, people: dict[int, dict], folder: Path, team
 
     vectors_path = match / PHOTO_VECTORS
     vectors: dict[str, np.ndarray] = {}
-    if current and vectors_path.exists():
-        with np.load(vectors_path) as found:
-            vectors = dict(zip(found["names"].tolist(), found["vectors"].astype(np.float32)))
+    if current and (found := files.read_npz(vectors_path)):
+        vectors = dict(zip(found["names"].tolist(), found["vectors"].astype(np.float32)))
     reid = LOADED_REID
 
     def scored(moments: dict[int, list]) -> None:
