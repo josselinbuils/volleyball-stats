@@ -124,14 +124,12 @@ def first_upload(outputs: Path, names: list[str], video: object) -> None:
 
 def ssh(found: dict, command: str, timeout: float = 30) -> str:
     """`command` run on the server; RuntimeError with its reason."""
-    host, connect = backup.connection(found)
     try:
-        run = subprocess.run([*connect, host, command], capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
+        return backup.there(found, command, timeout)
     except subprocess.TimeoutExpired as error:
         raise RuntimeError("timeout") from error
-    if run.returncode:
-        raise RuntimeError((run.stderr.strip().splitlines() or [f"ssh: {run.returncode}"])[-1])
-    return run.stdout
+    except RuntimeError as error:
+        raise RuntimeError(str(error).splitlines()[-1]) from error
 
 
 def test(outputs: Path) -> None:

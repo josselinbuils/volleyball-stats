@@ -1199,8 +1199,7 @@ def send(hosted: list[tuple[Path, Path, Path, dict]], config: dict, site: Path, 
     # Room left on the server after it (it also runs the owner's websites): the video copies take gigabytes.
     from volleyball_stats import backup
 
-    host, ssh = backup.connection(config)
-    backup.room(backup.free_gb(host, ssh, config["upload"].split(":", 1)[1]), backup.sent_bytes(dry.stdout, lambda name: site / name))
+    backup.room(backup.free_gb(config, config["upload"].split(":", 1)[1]), backup.sent_bytes(dry.stdout, lambda name: site / name))
     counted(upload_command(config, site, copied), files_to_send(dry.stdout), told.share_of_stage)
     for page in guarded:
         if not opens(page, key):

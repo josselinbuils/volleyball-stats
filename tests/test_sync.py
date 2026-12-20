@@ -369,7 +369,7 @@ class TestCheck:
         match.mkdir(parents=True)
         asked = []
         monkeypatch.setattr(sync, "server", lambda outputs: {"upload": "root@host:/site/", "key": "k"})
-        monkeypatch.setattr(sync, "ssh_run", lambda config, command, timeout: asked.append(command) or '{"log": []}\x1e\x1e')
+        monkeypatch.setattr(sync.backup, "there", lambda config, command, timeout: asked.append(command) or '{"log": []}\x1e\x1e')
 
         assert sync.copy_texts(match, "2026-11-08T14", ("answers.json", "names.json")) == {"answers.json": '{"log": []}'}
         assert f"cd {sync.backup.ROOT}/2026-11-08T14/m && " in asked[0]

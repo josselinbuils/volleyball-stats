@@ -321,7 +321,7 @@ class TestHost:
         monkeypatch.setattr(matches.web, "computed", lambda *args: ({}, None))
         monkeypatch.setattr(matches, "build", lambda site, theme, url, retired=None: [{"name": "first", "path": "2026-10-29-a-vs-b/"}])
         monkeypatch.setattr(matches.subprocess, "run", lambda command, **kwargs: ran.append(command) or matches.subprocess.CompletedProcess(command, 0, ""))
-        monkeypatch.setattr(backup, "free_gb", lambda host, ssh, folder: 100.0)
+        monkeypatch.setattr(backup, "free_gb", lambda config, folder: 100.0)
         monkeypatch.setattr(matches, "counted", lambda command, total, share=None: ran.append(command))
         monkeypatch.setattr(matches, "opens", lambda url, key: True)
         site = tmp_path / "site"
@@ -447,7 +447,7 @@ class TestHostAll:
         monkeypatch.setattr(matches.web, "renew_code", lambda page: built.append(("renewed", page)))
         monkeypatch.setattr(matches, "build", lambda site, theme, url, retired=None: [{"name": "first", "path": "first/"}, {"name": "second", "path": "second/"}])
         monkeypatch.setattr(matches.subprocess, "run", lambda command, **kwargs: ran.append(command) or matches.subprocess.CompletedProcess(command, 0, ""))
-        monkeypatch.setattr(backup, "free_gb", lambda host, ssh, folder: 100.0)
+        monkeypatch.setattr(backup, "free_gb", lambda config, folder: 100.0)
         monkeypatch.setattr(matches, "counted", lambda command, total, share=None: ran.append(command))
         monkeypatch.setattr(matches, "protected", lambda url: True)
         monkeypatch.setattr(matches, "opens", lambda url, key: True)

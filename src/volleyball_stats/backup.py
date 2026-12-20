@@ -241,25 +241,16 @@ def room(free_gb: float, need: int) -> None:
         raise RuntimeError(f"{need / 1024**3:.1f} GB to send, {free_gb:.1f} GB free on the server")
 
 
-def free_gb(host: str, ssh: list[str], folder: str) -> float:
+def free_gb(config: dict, folder: str) -> float:
     """The GB free on the server where `folder` is."""
-    run = subprocess.run([*ssh, host, f"df -Pk {shlex.quote(folder)} | tail -1"], capture_output=True, text=True, timeout=60, encoding="utf-8", errors="replace")
-    if run.returncode:
-        raise RuntimeError(run.stderr.strip() or f"ssh: {run.returncode}")
-    return int(run.stdout.split()[3]) / 1024**2
+    return int(there(config, f"df -Pk {shlex.quote(folder)} | tail -1").split()[3]) / 1024**2
 
 
 def upload(own: list[Path], beside: list[Path], config: dict, name: str | None, root: str) -> None:
     host, ssh = connection(config)
     day = copy_id()
 
-    def remote(command: str) -> str:
-        run = subprocess.run([*ssh, host, command], capture_output=True, text=True, timeout=60, encoding="utf-8", errors="replace")
-        if run.returncode:
-            raise RuntimeError(run.stderr.strip() or f"ssh: {run.returncode}")
-        return run.stdout
-
-    free, settings, days = listed(remote(listing(root)))
+    free, settings, days = listed(there(config, listing(root)))
     # A later copy already there (the other machine's clock ahead, an hour turned): the newest copies are the ones read.
     day = max([day, *days])
     before = [d for d in sorted(days) if d < day]
@@ -284,14 +275,14 @@ def upload(own: list[Path], beside: list[Path], config: dict, name: str | None, 
             if run.returncode not in (0, VANISHED) and not vanished(run.stderr):
                 raise RuntimeError(run.stderr.strip() or f"rsync: {run.returncode}")
         # A copy made from this one meanwhile (the next hour's, the other machine's) holds what was there before: sent again into it.
-        _, _, now = listed(remote(listing(root)))
+        _, _, now = listed(there(config, listing(root)))
         later = [d for d in now if d > day]
         if not later:
             break
         days, day = now, max(later)
     days.setdefault(day, set()).update([name] if name else [])
     old = stale(days, kept(settings))
-    remote(tidy(root, day, old))
+    there(config, tidy(root, day, old))
 
 
 def tidy(root: str, day: str, old: list[str]) -> str:
@@ -306,6 +297,15 @@ def tidy(root: str, day: str, old: list[str]) -> str:
 def connection(config: dict) -> tuple[str, list[str]]:
     """The server's host and the ssh command reaching it, from a publish.json's `upload` and `key`."""
     return config["upload"].split(":")[0], ["ssh", *matches.ssh_options(config["key"])]
+
+
+def there(config: dict, command: str, timeout: float = 60, given: str | None = None) -> str:
+    """What `command` prints on the server, `given` its standard input; RuntimeError with the reason it failed."""
+    host, ssh = connection(config)
+    run = subprocess.run([*ssh, host, command], input=given, capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
+    if run.returncode:
+        raise RuntimeError(run.stderr.strip() or f"ssh: {run.returncode}")
+    return run.stdout
 
 
 def rename_copies(match: Path, old: str, root: str | None = None) -> None:

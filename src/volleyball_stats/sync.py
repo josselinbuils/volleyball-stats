@@ -75,23 +75,15 @@ def auto(outputs: Path) -> bool:
 def shared_settings(config: dict, root: str | None = None) -> dict:
     """The settings the machines share, from the server; RuntimeError when it cannot be read."""
     root = root or backup.ROOT
-    host, ssh = backup.connection(config)
-    run = subprocess.run([*ssh, host, f"cat {shlex.quote(f'{root}/{SETTINGS}')} 2>/dev/null || echo '{{}}'"], capture_output=True, text=True, timeout=30, encoding="utf-8", errors="replace")
-    if run.returncode:
-        raise RuntimeError(run.stderr.strip() or f"ssh: {run.returncode}")
-    return json.loads(run.stdout or "{}")
+    return json.loads(backup.there(config, f"cat {shlex.quote(f'{root}/{SETTINGS}')} 2>/dev/null || echo '{{}}'", timeout=30) or "{}")
 
 
 def share_settings(config: dict, changes: dict, root: str | None = None) -> None:
     """`changes` written into the settings the machines share; RuntimeError when the server cannot take them."""
     root = root or backup.ROOT
-    host, ssh = backup.connection(config)
     path = shlex.quote(f"{root}/{SETTINGS}")
     command = f"mkdir -p {shlex.quote(root)} && chmod 700 {shlex.quote(root)} && cat > {path}.tmp && mv {path}.tmp {path}"
-    text = json.dumps({**shared_settings(config, root), **changes})
-    run = subprocess.run([*ssh, host, command], input=text, capture_output=True, text=True, timeout=30, encoding="utf-8", errors="replace")
-    if run.returncode:
-        raise RuntimeError(run.stderr.strip() or f"ssh: {run.returncode}")
+    backup.there(config, command, timeout=30, given=json.dumps({**shared_settings(config, root), **changes}))
 
 
 def set_auto(outputs: Path, on: bool) -> None:
@@ -108,14 +100,10 @@ def active(outputs: Path) -> bool:
 def remote(config: dict, op: str, match: str = "-", base: int = 0, force: bool = False, root: str | None = None, timeout: float = 60) -> dict:
     """`sync_remote.run` on the server, under its lock."""
     root = root or backup.ROOT
-    host, ssh = backup.connection(config)
     command = f"mkdir -p {shlex.quote(root)} && chmod 700 {shlex.quote(root)} && flock {shlex.quote(root + '/.claims.lock')} python3 - " + " ".join(
         shlex.quote(str(a)) for a in (root, op, match, machine(), base, "force" if force else "-")
     )
-    run = subprocess.run([*ssh, host, command], input=REMOTE.read_text(encoding="utf-8"), capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
-    if run.returncode:
-        raise RuntimeError(run.stderr.strip() or f"ssh: {run.returncode}")
-    return json.loads(run.stdout)
+    return json.loads(backup.there(config, command, timeout, given=REMOTE.read_text(encoding="utf-8")))
 
 
 def local(match: Path) -> dict:
@@ -192,7 +180,7 @@ def copy_texts(match: Path, copy: str, names: tuple[str, ...]) -> dict[str, str]
     folder = shlex.quote(f"{backup.ROOT}/{copy}/{match.name}")
     # Parted by a character no JSON text holds.
     each = f"for f in {shlex.join(names)}; do cat \"$f\" 2>/dev/null; printf '\\036'; done"
-    return {name: text for name, text in zip(names, ssh_run(config, f"cd {folder} && {each}", timeout=CHECK_S).split("\x1e")) if text}
+    return {name: text for name, text in zip(names, backup.there(config, f"cd {folder} && {each}", timeout=CHECK_S).split("\x1e")) if text}
 
 
 # The review waits this long for the server when it opens a match; unreached, it opens as it is (the next push checks).
@@ -349,7 +337,7 @@ APPENDED = ("feedback",)
 
 def newest_copy(config: dict) -> str | None:
     """The server's newest copy, None without one."""
-    _, _, days = backup.listed(ssh_run(config, backup.listing(backup.ROOT)))
+    _, _, days = backup.listed(backup.there(config, backup.listing(backup.ROOT)))
     return max(days) if days else None
 
 
@@ -363,14 +351,6 @@ def bring_password(outputs: Path, config: dict) -> None:
         except Missing:
             # Not in that copy.
             pass
-
-
-def ssh_run(config: dict, command: str, timeout: float = 60) -> str:
-    host, ssh = backup.connection(config)
-    run = subprocess.run([*ssh, host, command], capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
-    if run.returncode:
-        raise RuntimeError(run.stderr.strip() or f"ssh: {run.returncode}")
-    return run.stdout
 
 
 def merge_shared(outputs: Path, config: dict, copy: str | None = None, roster: bool = True) -> None:
@@ -429,7 +409,7 @@ def verify(outputs: Path, told: bool = False) -> list[str]:
     host, ssh = backup.connection(config)
     stages = jobs.Stages(outputs / TIMINGS, ["list"], TOOK, told)
     stages.start("list")
-    _, _, days = backup.listed(ssh_run(config, backup.listing(backup.ROOT)))
+    _, _, days = backup.listed(backup.there(config, backup.listing(backup.ROOT)))
     last = backup.newest(days)
     found = [p.parent for p in sorted((outputs / "matches").glob(f"*/{files.SOURCE}")) if not changed(p.parent) and p.parent.name in last]
     problems = []
@@ -632,12 +612,8 @@ def jersey(sides: list[dict]) -> int | None:
 def merge_roster(folder: Path, config: dict, pulled: str | None = None, claims: dict | None = None) -> None:
     """outputs/roster.json joined with the server's newest: each match's names from this machine where its copy is not
     behind the server's, the match just `pulled` from the server's."""
-    host, ssh = backup.connection(config)
     command = f"f=$(ls -1d {backup.ROOT}/*/roster.json 2>/dev/null | grep -E '/[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}(T[0-9]{{2}})?/roster.json$' | tail -1); if [ -n \"$f\" ]; then cat \"$f\"; else echo '{{\"players\": []}}'; fi"
-    run = subprocess.run([*ssh, host, command], capture_output=True, text=True, timeout=60, encoding="utf-8", errors="replace")
-    if run.returncode:
-        raise RuntimeError(run.stderr.strip() or f"ssh: {run.returncode}")
-    theirs = json.loads(run.stdout)
+    theirs = json.loads(backup.there(config, command))
     claims = claims if claims is not None else remote(config, "list")["matches"]
 
     def ours(match: str) -> bool:
