@@ -1,7 +1,7 @@
 """A learned order of a touch's candidates: each one's distance to the ball, box size, wrists, place of the ball on the
 box, track age and distance on the court to the ball's 3D place (`features`), then its whole pose round the ball, the
 ball's speeds and its own moves just before and after (`body`), read by a small network, the candidates' scores compared
-by a softmax. On the 6,714 touches of the seven matches reviewed, each match held out in turn: 6,134 right against 6,077
+by a softmax. On the 6,714 touches of the seven matches reviewed, each match held out in turn: 6,140 right against 6,077
 for a linear order on the first columns only, what it was before 18 Dec (weights of then are still read).
 Trained by `benchmarks/attribution/ranker.py` on the review's touch answers and the labelled school clips
 (attribution_ranker.json beside this module, or learned/ranker.json in the outputs folder once trained again there).

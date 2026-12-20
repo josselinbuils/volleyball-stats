@@ -15,8 +15,8 @@ How a video becomes statistics, step by step. Each step is scored against hand l
 | 2. Court | Map pixels to court coordinates | Lens undistortion + homography: clicks once per court, snapped to the painted lines within a few pixels, the attack lines where the gym painted them (Bègles: 3.1 m); known courts recognised automatically when the stand moves a little ([benchmark](../benchmarks/court/README.md)) |
 | 3. Ball | Track the ball, detect contacts and net crossings | WASB, pretrained ([benchmark](../benchmarks/ball/README.md)); contacts from velocity changes with gravity removed ([benchmark](../benchmarks/contacts/README.md)) |
 | 4. Actions | Classify each contact: serve, reception, set, attack, block, dig | Rules: contact order per side of the net + floor position; where its weights are (`outputs/learned/gesture/`, trained on the reviewed matches), VideoMAE on a clip of the credited player and the ball, its scores read with the rules' type by small heads; then a set sent over the net within 1 s is an attack or a relance; last, the attacks, serves and sets the ball's track misses are found from the players' moves, those told twice dropped ([benchmark](../benchmarks/actions/README.md)) |
-| 5. Players | Detect and track players, tell the teams apart, attribute each contact | YOLO11m + BoT-SORT + an offline pass joining and filtering tracks ([benchmark](../benchmarks/players/README.md)); teams from the side of the net, followed from rally to rally by the tracks crossing each break and, after a long break, by the players' looks (by the rules when both teams wear the same kit), so kits may differ within a team; sets from the changes of ends ([benchmark](../benchmarks/teams/README.md)); toucher = nearest box on the contact's side, an arm above for serves, attacks and blocks, then on the camera's 4K footage a learned order from the wrists, the ball's 3D place and its width in the picture, which tells two players in line with the camera apart ([benchmark](../benchmarks/attribution/README.md)) |
-| 6. Identity | Merge tracklets into one identity per player for the match | Tracks cut at crowd episodes, OSNet re-ID embeddings whitened per team, a time-ordered assignment under cannot-links (seen together, too far to run); jersey numbers read on 4K footage as constraints; dimensions weighted by how well they tell apart the players the review confirms ([benchmark](../benchmarks/identity/README.md)) |
+| 5. Players | Detect and track players, tell the teams apart, attribute each contact | YOLO11m + BoT-SORT + an offline pass joining and filtering tracks ([benchmark](../benchmarks/players/README.md)); teams from the side of the net, followed from rally to rally by the tracks crossing each break and, after a long break, by the players' looks (by the rules when both teams wear the same kit), so kits may differ within a team; sets from the changes of ends ([benchmark](../benchmarks/teams/README.md)); toucher = nearest box on the contact's side, an arm above for serves, attacks and blocks, then on the camera's 4K footage a learned order (a small network) reading each candidate's whole pose round the ball, the ball's speed, 3D place and width in the picture, and the candidate's own moves, which tells two players in line with the camera apart ([benchmark](../benchmarks/attribution/README.md)) |
+| 6. Identity | Merge tracklets into one identity per player for the match | Tracks cut at crowd episodes, OSNet re-ID embeddings whitened per team, a time-ordered assignment under cannot-links (seen together, too far to run); a piece given to someone outside their team's six of the moment takes the one missing (`identity.line_up`), but one the user named; jersey numbers read on 4K footage as constraints; dimensions weighted by how well they tell apart the players the review confirms ([benchmark](../benchmarks/identity/README.md)) |
 | 7. Naming | Name each identity once, names proposed across matches | The review page's "Noms" tab; a roster of re-ID embeddings per named player |
 | 8. Stats | Per-player counts and outcomes, reception ratings, balls dropped between two players, strengths and things to work on | The page's "Statistiques" table: each touch's outcome from the next contact (the ball landing in, out or in the net); an ace counts against the receiver nearest to where it lands; a reception's rating from where the next touch is played; the players' positions where an untouched ball lands; a player's rates compared with the rest of their team's; each attack's jump from the attacker's pose (takeoff, landing, run-up: [benchmark](../benchmarks/jumps/README.md)) |
 
@@ -34,9 +34,10 @@ taken back needs no new pass over the video (9.5 s).
 
 ## Status
 
-Four real matches filmed in 4K at 50 fps, processed and reviewed (October and November 2026), against
-the rallies checked by hand. The first two on the code of 7 Nov; the fourth on the code of 20 Nov, its play model and
-learned order trained without it:
+Seven real matches filmed in 4K at 50 fps, processed and reviewed (October to December 2026), each scored by weights
+trained without it. On 19 Dec: 1,764 corrections left (201, 287, 332, 308, 343, 111 and 182 a match), the right player on
+6,140 of 6,714 touches, the right winner on 938 of 973 rallies. In detail, on older code (7 Nov for the first two, 20 Nov for the
+fourth):
 
 | Measure | First match (129 rallies) | Second match (150 rallies) | Fourth match (181 rallies) |
 | --- | --- | --- | --- |
@@ -50,8 +51,7 @@ The third match (165 rallies), scored the same way on the code of 15 Nov: 482 co
 fourth). The corrections left to the owner, match by match: [corrections_log.md](corrections_log.md).
 
 The weak spots are rally ends and how a rally ends (in, out, fault), and the ball when it leaves the
-frame or stays unseen near the floor. Most rules were tuned on the first match and the learned
-attribution trains on the first two: only the third and fourth are clean held-out tests. For reference, a fixed-camera semi-automatic system reached 77% agreement
+frame or stays unseen near the floor. Most rules were tuned on the first match. For reference, a fixed-camera semi-automatic system reached 77% agreement
 with human scouting ([UFP thesis, 2026](https://bdigital.ufp.pt/bitstreams/9e2cbd9e-89d4-4191-a1bc-7a0533e97f9f/download)).
 
 What is next, with the numbers: [state.md](state.md) and [corrections_log.md](corrections_log.md); what was done,

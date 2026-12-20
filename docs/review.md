@@ -118,7 +118,7 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   only when each match typed by a model trained without it gets more types right than the rules, over all of them.
   Both trainings are in the update's plan from its start: its time left counts them.
 - No training may make a model worse unseen (`trainings.py`, 12 Dec; the learned order's, the play model's and the
-  gesture model's alike). Each is told on the newest match the weights in place never saw (the order's, which learns
+  gesture model's alike). Each is told on the newest match the weights in place never saw, else the newest changed since they learned from it (`trainings.held_out`; the order's, which learns
   from a review still going on: one with 100 touches or more it was not fit on, its `ranker.json`'s `fit`): right there with no model, with the weights in place, with the ones they
   replaced (kept in `outputs/learned_previous/`, on each machine) and with today's training without that match. The
   ones of before come back when those in place clearly lose to them, and today's training replaces nothing when it
@@ -264,7 +264,7 @@ here changes there too.
 ## The match list, renames, timeouts
 
 - The review opens without a match on the list of the matches (`review_server.match_list`, those with a `source.json`); opening
-  one replaces the server's process (`review_server.switch`). Its page is built again only when a file it is built from
+  one loads it in the same server (`review_server.Server.open`), refused while an apply runs. Its page is built again only when a file it is built from
   changed since (`web.review_kept`: the match's files, the other matches' looks, video, court, club, code; `review/built_from.txt`):
   a restart then serves it in about 3 s instead of 13. A file rewritten unchanged would look changed (`files.write_changed`).
   A card says how far its match is: its rallies checked and, once its page is on the hosting server, "En ligne" or

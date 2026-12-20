@@ -453,7 +453,7 @@ The items `state.md` listed until 25 Nov, with their numbers, which other notes 
     track's nearest name, the play / no-play model, a block away from the net dropped, the ball's width in the picture (two players in line with the
     camera told apart). Dropped with their numbers: a fine-tuned ball model, two stronger
     re-identification models, a learned touch type, eight pose models, rules for windows, false touches and types.
-    Its "Next (29 Nov)" is the hand-over.
+    What is left: [state.md](state.md), item 2.
 17. The third match (`2026-11-12-aspom-1-vs-le-haillan-1`, 91 min, 163 rallies) processed on the 5080 (13 Nov), its pipeline's
     output kept aside (`outputs/benchmarks/corrections/2026-11-12-aspom-1-vs-le-haillan-1-automatic`): the first match nothing
     was tuned or trained on. That copy holds 7 sets for 4, the teams (one kit) on the wrong sides in 68 of its 163 rallies:

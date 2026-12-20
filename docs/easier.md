@@ -261,7 +261,7 @@ Checked natively in `D:\vbs-native`:
 
 ## 8. Installers
 
-- [ ] Done
+- [x] Done (28 Nov; its fresh-account tests dropped by the owner, 6 Dec)
 
 A file to download and double-click, nothing typed.
 
@@ -298,7 +298,8 @@ Built (26 Nov), everything but what waits on the owner:
 - ffmpeg 9.1 everywhere the app installs it (`tools.py`, point 13): Gyan's full build on Windows (its `.7z` through
   Windows' `tar`, its `.zip` where that cannot), Martin Riedl's on a Mac (Apple chip and Intel), each file checked by its
   sha256, in `~/.local/share/volleyball-stats/ffmpeg` and first on the PATH at the package's import; Diagnostics offers
-  it with the models. Both GPL (x264). Linux and WSL2 keep apt's 6.1: no static Linux build carries NVENC.
+  it with the models. Both GPL (x264). Linux (x86-64) and WSL2 get BtbN's 9.1 since 5 Dec, NVENC
+  included; Linux on ARM keeps apt's.
 - `install.ps1`: uv (its own installer), the code (`updates.py`), `uv sync`, ffmpeg and the models, the launcher
   `~\.local\bin\volleyball-stats.cmd`, then the app (which makes its shortcuts). No admin rights, no git, Windows
   PowerShell 5.1. A 32-bit PowerShell is refused (uv would take a 32-bit Python: no torch). Run again it only starts the
@@ -314,7 +315,7 @@ Built (26 Nov), everything but what waits on the owner:
   runs `install.sh` in Terminal, its next opens the app. Built on a Mac only.
 - `.github/workflows/installers.yml` builds both (by hand only, `workflow_dispatch`, ~1 min), and given a release's tag
   puts them on that GitHub release with its text.
-- The download page is that release (`releases/latest`, made 26 Nov as `v1.0`; `v1.4` alone since 12 Dec, the older ones deleted with the history's rewrite): its text in
+- The download page is that release (`releases/latest`, made 26 Nov as `v1.0`; `v1.4` on 12 Dec, the older ones deleted with the history's rewrite, `v1.5` since 13 Dec): its text in
   `packaging/release/release.md` (French then English: the two files, the way past the warning, the one-liners) with
   the real dialogs' screenshots beside it: SmartScreen on the PC (a copy of `setup.exe` marked as downloaded, run with
   `/?` through Explorer, closed on "Ne pas exécuter"), Gatekeeper on macOS 26 on a GitHub runner (the `.dmg` marked as
@@ -374,6 +375,10 @@ Left from the 28 Nov review, the owner's calls:
   it is. To try `hevc_videotoolbox` there: import one reviewed match with its flags in `COMPACT` (`-c:v hevc_videotoolbox
   -q:v 50 -tag:v hvc1`, tuned to about 13 Mb/s at 4K), run it, compare its touches with the review's
   (`benchmarks/corrections`) and its speed with the match's length; as good, switch it on in `compact` for VideoToolbox.
+
+To do on Windows, to write and try there: uninstalling while a match is analysed. `install.ps1`'s uninstall stops the app but
+not its jobs (`WaitForJobs $dir` right after `StopApp $dir`), and `setup.iss`'s `CurUninstallStepChanged` goes on when its
+script failed (it should `Abort`, with a way out when the script keeps failing): both together.
 
 ## 9. Share without a server
 

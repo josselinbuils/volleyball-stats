@@ -5,9 +5,10 @@ moments.
 
 - [Replay](#replay)
 - [Mon match and L'histoire du match](#mon-match-and-lhistoire-du-match)
+- [Les exercices and Ma saison](#les-exercices-and-ma-saison)
+- [Apprendre: le quiz and the drills](#apprendre-le-quiz-and-the-drills)
 - [Les trophées](#les-trophées)
 - [Mode TV](#mode-tv)
-- [Les exercices and Ma saison](#les-exercices-and-ma-saison)
 - [Le coin du coach](#le-coin-du-coach)
 - [Statistics](#statistics)
 - [Display](#display)
@@ -21,7 +22,7 @@ moments.
   meanwhile); started from the player's own controls, a card under it or "Regarder le match", it plays at once.
 - Above the video: the set and its score (estimated, or the final score you gave once the set is
   over; nothing said in a set whose rallies add up to its final score, `exactSet`). A set's final score is the one given,
-  else its counted one once every rally of it is checked in the review (`web.settled_scores`): no "(estimé)" then. Where the video
+  else its counted one once every rally of it is checked in the review (`web.settled_scores`): no "Score estimé" then. Where the video
   shows the score itself with the teams' names ("Vidéo augmentée" on, the video 448 px wide or more), that bar is only read aloud. During a timeout, "Temps mort" and its team over the video and beside the court; in TV mode its card, the
   rally before it held 3 s for it.
 - The video's bar: the timeline on its own row, as wide as the video; under it play, the time, 10 s back and forward, then
@@ -361,7 +362,7 @@ for a rate, so a player can have none.
 video (`site/players/`: the clearest moment of their longest stretch on court, 3 wide for 4 tall).
 
 "Sur le terrain" puts the touches on the court from above, each touch a dot in "Toutes les touches", counted by
-zone in "Par zone", serves and attacks as arrows in "Services et attaques", the view it opens on (`CourtChart/`): the
+zone in "Par zone", serves and attacks as arrows in "Services et attaques", the view it opens on (a phone: "Par zone"; `CourtChart/`): the
 attacks alone until an action is picked, both together hiding each other over a match; past 40 flights, the players'
 marks show on the one pointed at only (a touch screen points at a flight by a first tap, the next replays it; the caption
 says so).

@@ -621,6 +621,8 @@ players lower as many). Older runs' numbers are on the old count.
 
 ## Next (29 Nov)
 
+Superseded: where it stands is [state.md](state.md), item 2. Kept for its reasons.
+
 Run `nohold-28nov`, the four matches: 1,350 corrections, players 378, types 329, the rest (touches to add or remove,
 winners) 643.
 
@@ -630,7 +632,7 @@ winners) 643.
 2. Each new reviewed match: `bench.py freeze`, then `bench.py score` held out before any retraining; the play model and the
    learned order then retrain on it, each checked before it replaces its weights (`play_training.check`, 20 Nov: held out, the third match's sure clips placed
    right 91.8% -> 93.9%, the fourth's 95.5% -> 96.7%), and from 12 Dec told from the weights in place on that match
-   (`trainings.py`, "To do on the PC (hand-over, 12 Dec)").
+   (`trainings.py`, "Done on the PC (13 Dec)").
 3. Not pursued (22 Nov): the ball unseen around touches and how rallies end; only a new idea with a credible gain brings
    them back. The fine-tuned ball model is ruled out for good.
 4. The play model on someone else's footage: `state.md`, item 4.
@@ -694,7 +696,7 @@ clicked by habit, their keys work (the owner).
 
 Pushed, and seen at work in the 10 Dec match's review: one missed rally started by hand, by N, against 8 on the 7 Dec one.
 
-## To do on the PC (hand-over, 12 Dec): the trainings told from the weights in place
+## Done on the PC (13 Dec): the trainings told from the weights in place
 
 Written on the Mac (`trainings.py`, docs/review.md "Applying and learning"): a training is told on a match no weights
 saw, from the weights in place and the ones they replaced. Run there on the two matches this Mac holds:
@@ -710,14 +712,10 @@ saw, from the weights in place and the ones they replaced. Run there on the two 
   in place and aside both place 1,957 right (94.6%), none 1,930, the short training 1,930, refused; two-step weights in
   place, 1,699 (82.1%): the real ones came back; a training that replaces weights leaves them aside.
 
-- At the next "Apprendre" with a newly checked match, the job's log tells each training's verdict (`held out whole:`
-  for the order, `with the current weights` for the play model, `right types with the current weights` for the
-  gesture's) and `outputs/learned/trainings.json` gains a line a model; the Progrès tab shows them. The weights replaced
-  are in `outputs/learned_previous/` (700 MB, this machine only).
-- The first such training has no weights aside yet: nothing can come back before the second.
-- Its cost: the match's clips read once more by the weights in place, twice with the ones aside (`PARTS`' `current`
-  and `previous`, the gesture's `known`): to time against the training itself.
-- The matches trained on before 12 Dec were all seen by the weights in place: none is told again.
+Done on the PC on 13 Dec (18:30-20:24), told on the 10 Dec match. Right with no weights / in place / new: order 734 / 782 /
+782 of 841, kept; play 28,973 / 29,092 / 29,067 of 30,628 clips, refused; gesture 754 / 810 / 808 of 855, kept. The weights
+replaced are in `outputs/learned_previous/` (this machine only). The matches trained on before 12 Dec were all seen by the
+weights in place: none is told again.
 
 ## Fewer touch questions, a better player for an added touch (17 Dec)
 

@@ -5,6 +5,9 @@ Scientific work relevant to each pipeline step, with a recommendation for this p
 Every link was resolve-checked (HTTP 200, or 202/403 bot challenges on IEEE, ACM, OpenCV and
 Roboflow pages); the one exception is flagged.
 
+The recommendations are those of October 2026. What was tried since is in [history.md](history.md) and
+[corrections_log.md](corrections_log.md); a fine-tuned ball model (recommendation 7) is ruled out for good (22 Nov).
+
 Licence reading for an AGPL-3.0 project: MIT, BSD, Apache-2.0 and CC BY code or weights can be
 reused; GPL-3.0 code can be combined (GPLv3 §13) but keep it in a separate module; GPL-2.0-only,
 CC BY-NC-* and unlicensed code is reference only; CC BY-NC datasets are fine for evaluation and

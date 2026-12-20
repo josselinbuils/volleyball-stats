@@ -116,6 +116,7 @@ of the same length leaves smaller ones).
 | Set starts | `"m:ss"`, the first set 1's: the rallies before it (the warm-up) are left out | The detected set starts, the first `"0:00"` |
 | Final scores | `"25-21"`, team 1 first | Unknown |
 | `end` | `"m:ss"`, the end of the match ("Fin du match", the "..." menu of the review's Match tab): what follows is left out | The end of the video |
+| `net` | The net's height in metres (2.43 men, 2.24 women), asked at the import | The lowest net's (`web.LOWEST_NET_M`) |
 
 The first run writes it, from the first source available:
 
@@ -148,19 +149,19 @@ uv run python -m volleyball_stats.review_server outputs/matches/VIDEO   # opens 
 
 The list shows the matches `match --players` has run on (`outputs/matches/VIDEO/source.json` holds their video and court), one still
 being processed greyed out; "Changer de match" goes back to it from a review. Choosing another match opens it in the same server
-(`review_server.Server.open`), which waits for an apply in progress to end. `--video`, `--court`, `--squad` and `--roster` override what is saved; the match is also given by its name.
+(`review_server.Server.open`), refused while an apply runs. `--video`, `--court`, `--squad` and `--roster` override what is saved; the match is also given by its name.
 `--outputs` is where the list looks, `--theme` the pages' club, `--port` the server's, `--no-browser` opens no page,
 `--with-window` stops it once the app's last window closes, `--with-app` once the Mac app that started it quits.
 
-`review` opens, on this machine only, on the **"Noms" tab** (below), then asks about what the pipeline is least sure
-of, most at stake first. Each question shows the player outlined on a looping video, zoomed on them ("Voir toute
+The review opens, on this machine only unless "Réseau local" is on, on the first of "Noms" (below), "Questions" and "Match"
+with something left ("Noms" when none has). "Questions" asks about what the pipeline is least sure of, most at stake first. Each question shows the player outlined on a looping video, zoomed on them ("Voir toute
 l'image" for the whole frame), and pictures of the players they could be, with the names already given.
 
 | Question | Answers (the keys 1, 2, 3… pick them in order) |
 | --- | --- |
 | Who the outlined player is (a name typed in the field) | not a player, the person changes here, don't know |
 | Two numbers never on court together | the same person, two people, don't know |
-| Who touched the ball | the player proposed, nobody in the frame, not play, don't know |
+| Who touched the ball (or a name typed in the field: any player of both teams) | the player proposed, nobody touches it in the frame, not play, don't know |
 | A stretch with no touch found | a rally, not play, don't know |
 
 - **Answers** are saved at once to `identity_answers.json` and hold as hard constraints. Undoing one

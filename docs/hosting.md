@@ -12,6 +12,7 @@ The rules on what may go online are in `CLAUDE.md`.
 - [Films and voice](#films-and-voice)
 - [Viewers' reports](#viewers-reports)
 - [Link previews and crawlers](#link-previews-and-crawlers)
+- [Data for AIs and apps](#data-for-ais-and-apps)
 - [Backup](#backup)
 - [Two machines](#two-machines)
 - [The club](#the-club)
@@ -142,7 +143,7 @@ The app's "Site" tab (on the list, `#site`, `server.py`, `SiteTab.tsx` in `app.j
   `volleyballstats` nginx service in the owner's `docker` repo, the site in `volleyball-stats/site`, the `/volleyball`
   route in `reverse-proxy/Caddyfile`. Every service restarts with the server.
 - A monitor logs the CPU every minute, with a snapshot when busy.
-- The build manager (`josselinbuils/build-manager`, on a push to master of blog or portfolio) logs in and rebuilds that
+- The build manager (`josselinbuils/build-manager`, on a push to the default branch of blog or portfolio) logs in and rebuilds that
   service with `docker compose`.
 - The docker repo takes commits on master directly, the owner's choice: GitHub reports the push as bypassing its PR rule.
   A change of a mounted config from `git pull` needs `docker compose up -d --force-recreate --no-deps volleyballstats`:
@@ -518,7 +519,7 @@ match (the owner's rule, 8 Nov: no machine holds one).
   the commit lets the next check or push take the server's version as this machine's own (`sync.settle`).
 - A pull cut off (wifi, the app closed) leaves the folder part old, part new: a `pulling` mark in `.sync.json`, written
   before the copy, makes the next check or push bring it again (this machine's changes still set aside), and the match
-  never reads as changed here, so "Celle d'ici" can never send it over the server's. Its files go in place together at
+  never reads as changed here, so "Garder" under "Ici" can never send it over the server's. Its files go in place together at
   the end (`--delay-updates`).
 - One process of a machine sends or brings a match at a time, the others waiting (`sync.alone`: a lock in
   `outputs/.sync_locks/`, freed by the system when its process stops); the server tells machines apart, not processes. On

@@ -109,8 +109,7 @@ Natively, torch comes from PyTorch's CUDA 13 index (`[tool.uv.sources]`) and the
 CUDA. What POSIX has and Windows lacks has a stand-in in the code: processes (`procs.py`: `OpenProcess` and its creation
 time, priority classes, the CPU's busy share, jobs apart from the console's Ctrl+C), rsync (`transfer.py`), the frames'
 pipes (`decode.popen`, 1 MB), files replaced while another process reads them (`files.replace` retries). Symlinks need
-Developer Mode, which nothing needs. Its ffmpeg gives pixels slightly unlike Ubuntu's 6.1: the same match can come
-out a rally apart ([easier.md](easier.md), step 7).
+Developer Mode, which nothing needs.
 
 ffmpeg where the system has none or another version, on Windows, a Mac and Linux on x86-64 (`tools.py`): 9.1, Gyan's
 full build on Windows, Martin Riedl's on a Mac, BtbN's on Linux and WSL2, each file checked by its sha256, in
@@ -128,10 +127,11 @@ uv sync
 
 The models (ball, players, re-identification) download on their first use (the 3D figures' hair and skin one, from
 Hugging Face, at the first pictures; offline the figures keep made-up looks), or ahead from the app's warning
-(`uv run python -m volleyball_stats.doctor --models`). One model is not downloaded but learned from the matches reviewed here and
-shared between a person's machines by the backup: the play / no-play model (`outputs/learned/play/`, [hosting.md](hosting.md))
-and the touch types' from the gesture (`outputs/learned/gesture/`, from two fully checked matches); without them the
-pipeline runs on its rules alone.
+(`uv run python -m volleyball_stats.doctor --models`). Two models are not downloaded but learned from the
+matches reviewed here and shared between a person's machines by the backup ([hosting.md](hosting.md)): the play / no-play model
+(`outputs/learned/play/`) and the touch types' from the gesture (`outputs/learned/gesture/`, from two fully checked matches);
+without them the pipeline types touches and cuts rallies by its rules alone. A third, the order of who touched the ball, comes
+with the code and is trained again here (`outputs/learned/ranker.json`).
 
 ## Performance
 

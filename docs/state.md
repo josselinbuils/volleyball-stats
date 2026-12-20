@@ -2,11 +2,11 @@
 
 The pipeline's weak spots and what is left to do, most useful first.
 
-- Weak spots: touches and rally ends. On the first match: touches found 890 of 955, 881 of 926 real, types 799 of 890, named players 678 of 769,
-  checked winners 117 of 128; the second, 1073 of 1199, 1065 of 1136, 956 of 1073, 832 of 932, 127 of 145 (7 Nov, `pipeline.md`). Rallies on its two labelled 10 minutes (`benchmarks/rallies`): pipeline F1 ±1 s 0.90 on the span the `served` fixes were
+- Weak spots: touches and rally ends. On the seven matches (19 Dec): 1,764 corrections, of which touches to
+  add 627, players 455, to remove 335; winners right 938 of 973. Rallies on the first match's two labelled 10 minutes (`benchmarks/rallies`): pipeline F1 ±1 s 0.90 on the span the `served` fixes were
   tuned on, 0.58 on the other; the school match's held-out clip 0.86. How a rally ends (in, out, fault) is the least reliable measure.
-  Attribution is right 76-87% of the time on the labelled clips (held out on the first match's answers, the learned order 622 of 691, the rule 603): its
-  doubts, a player twice in a row and spot checks are asked in the review as "Qui a touché le ballon ?"; `benchmarks/attribution/answers.py` scores the
+  Attribution is right 76-87% of the time on the labelled clips; each match held out, 6,140 of 6,714 touches right, the rule 5,814: its
+  doubts, a player twice in a row and spot checks are asked in the review as "Qui a touché le ballon"; `benchmarks/attribution/answers.py` scores the
   picks. Identity IDF1 0.81-0.89. Relances (free balls) rest on the 7 reviewed matches' (512) and the learned gesture. The ball often leaves the frame (high serves and sets): the false touches
   that makes are dropped (`attribution.FAR`) and no net crossing is lost (`contacts.MAX_GAP`); carrying the flight across waits for a match where it shows.
 - Rally ends now carry on through contacts (`rallies.carried_on`); most touches still added by hand have no contact: the ball is unseen near the floor.
@@ -41,7 +41,7 @@ The pipeline's weak spots and what is left to do, most useful first.
    six, a toucher for the touches the gesture makes, the touches the ball's track misses or tells twice (`unseen.py`). Left: touches
    to add 627, players 455, to remove 335, types (289 with weights that know these matches, 400 with held-out ones), winners 58 (six fewer since, the next server believed up to 40 s).
    Tried on 18 Dec and dropped: a model watching the court for the touches, a network dropping the false ones, the types' heads fed more, the rotation, the toucher's video model (its
-   training too dear, the owner). [corrections_log.md](corrections_log.md) "Next (29 Nov)" is the hand-over, its last sections the newest. The
+   training too dear, the owner). The log: [corrections_log.md](corrections_log.md), its last sections the newest. The
    ball unseen around touches and how rallies end are not pursued (22 Nov): only a new idea with a credible gain
    brings them back.
 2b. The owner's time correcting a match, the goal half of it (29 Nov): the 3 Dec match took 5 h 17, two thirds in rallies with
@@ -57,12 +57,9 @@ The pipeline's weak spots and what is left to do, most useful first.
    on the next every time, near a model trained on three (28 Nov, `benchmarks/rallies/README.md`). Footage under 1440 rows
    (a 1080p camera) never gets the play model nor the learned order (`playing.wanted`, `ranker.MIN_HEIGHT`): left so
    (the owner, 28 Nov).
-4b. The next "Apprendre" cuts again the play frames and gesture clips of the four first matches, their videos re-encoded on 4 Dec
-   (78 GB in `outputs/cache/`, stamped by the videos' size and time): about 1-2 h on the 5080, its bar counting the clips.
 4c. The trainings are told from the weights in place on a match none saw, the ones of before back when they lose
-   (12 Dec, docs/review.md "Applying and learning"): tried on the Mac whole for the learned order only, the play and gesture
-   ones cut short; what to look at after the next "Apprendre" on the PC: [corrections_log.md](corrections_log.md),
-   "To do on the PC (hand-over, 12 Dec)".
+   (docs/review.md "Applying and learning"). First run on the PC, 13 Dec, told on the 10 Dec match: the order 782 right of 841, as
+   the weights in place, kept; the gesture 808 of 855 against 810, kept; the play model 29,067 of 30,628 clips against 29,092, refused.
 5. Ideas, not planned: the blockers' jumps on the page (measured, `benchmarks/jumps/ground_truth/blocks.csv`); in the 3D
    looks, the shoes' colour, leggings, long sleeves, glasses (the parsing model's unused classes); the limits of the 3D ball
    and TV mode (history, "The page").
