@@ -649,8 +649,13 @@ class TestPageStamp:
         # What a restart does: the page rebuilt, then the pictures patched in, moving its `v`.
         web.patch_people(site, {"1": {"photo": "players/a.webp?v=1"}})
 
-        assert web.page_data(site)["v"] != "01e892555b"
+        patched = web.page_data(site)["v"]
+        assert patched != "01e892555b" and f"data.js?v={patched}" in (site / "index.html").read_text(encoding="utf-8")
         assert hosted.page_stamp(tmp_path) == first
+        # Patched again with the same, as built: nothing written.
+        written = (site / "data.js").stat().st_mtime_ns
+        web.patch_people(site, {"1": {"photo": "players/a.webp?v=1"}})
+        assert (site / "data.js").stat().st_mtime_ns == written
 
     def test_the_order_of_the_datas_keys_is_no_change_its_content_is(self, tmp_path):
         from volleyball_stats import hosted

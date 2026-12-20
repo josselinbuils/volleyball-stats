@@ -30,7 +30,7 @@ import numpy as np
 from volleyball_stats import ball as tracker
 from volleyball_stats import ball_path, decode, files, fonts, jobs
 from volleyball_stats.court import distort, undistort
-from volleyball_stats.web import BALL_R, HALF_X, HALF_Y, film_keys
+from volleyball_stats.web import BALL_R, HALF_X, HALF_Y, TOUCHES, film_keys
 from volleyball_stats.ball_path import BALL_CACHE, SOURCE_H, at_rate, film_path, frame_times, per_frame, pictures, search_ball
 from volleyball_stats.points import ends_set, is_late, set_scores
 
@@ -80,7 +80,6 @@ ON_PLAYER_BEFORE_S, ON_PLAYER_AFTER_S, FLIGHT_IN_VIEW_S, BALL_IN_VIEW = 1.0, 0.5
 # How a point is a moment (the page's `highlights`).
 LONG_RALLY = 7
 KINDS = ("setWon", "longRally", "lateTie", "ace", "block")
-TOUCHES = {"serve", "pass", "set", "attack", "relance", "block", "dig"}
 
 # The page's line calls (`web.line_calls`) are shown again slowly on their bounce: the lines' width in metres.
 LINE_M = 0.05
@@ -188,7 +187,7 @@ def call_shot(rally: dict, start: float, end: float) -> tuple[float, float, dict
 
 def clip_start(rally: dict, t: float) -> float:
     served = min(rally["start"], next(q["t"] for q in rally["contacts"] if is_touch(q))) - TOSS_S
-    return max(served, t - PUNCH_LEAD_S)
+    return max(served, t - PUNCH_LEAD_S, 0.0)
 
 
 def striking(c: dict) -> float:
@@ -291,7 +290,7 @@ def shots_of(moments: list[dict], rallies: list[dict]) -> tuple[list[dict], floa
 
     def add(kind: str, length: float, start: float, speed: float, c: dict) -> None:
         nonlocal at
-        shots.append({"kind": kind, "start": at, "length": length, "from": start, "speed": speed, "contact": c["i"], "rally": c["rally"]})
+        shots.append({"kind": kind, "start": at, "length": length, "from": max(start, 0.0), "speed": speed, "contact": c["i"], "rally": c["rally"]})
         at += length
 
     scored = [c for c in moments[:-1] if c.get("result") == "point"]
@@ -441,7 +440,7 @@ def highlight_moments(page: dict, picks: set[int] = frozenset()) -> list[tuple[d
     scored = [r for r in chosen if r is not last and r is not longest and rally_touch(r, people) is scoring_touch(r)]
     if scored:
         c = rally_touch(max(scored, key=lambda r: striking(rally_touch(r, people))), people)
-        out.insert(0, (c, {"start": c["t"] - HOOK_BEFORE_S, "end": c["t"] + HOOK_AFTER_S, "replayed": False, "hook": True}))
+        out.insert(0, (c, {"start": max(c["t"] - HOOK_BEFORE_S, 0.0), "end": c["t"] + HOOK_AFTER_S, "replayed": False, "hook": True}))
     return out
 
 
@@ -455,7 +454,7 @@ def highlight_film(page: dict, site: Path, stamp: str) -> dict | None:
 
     def add(kind: str, length: float, start: float, speed: float, c: dict) -> None:
         nonlocal at
-        shots.append({"kind": kind, "start": at, "length": length, "from": start, "speed": speed, "contact": c["i"], "rally": c["rally"], "who": who_of(c["person"], people)})
+        shots.append({"kind": kind, "start": at, "length": length, "from": max(start, 0.0), "speed": speed, "contact": c["i"], "rally": c["rally"], "who": who_of(c["person"], people)})
         at += length
 
     for c, span in moments[:1] if moments[0][1].get("hook") else []:
@@ -574,6 +573,11 @@ def plan(page: dict, site: Path, stamp: str = "") -> dict[str, dict]:
         film["hash"] = hashlib.sha256(json.dumps(film, sort_keys=True).encode()).hexdigest()[:12]
         film["file"] = file_name(name, first["team"])
         out[film_key] = film
+    # Two names a file name does not tell apart (an accent, another alphabet): each keeps its own.
+    plain = [film["file"] for film in out.values()]
+    for film in out.values():
+        if plain.count(film["file"]) > 1:
+            film["file"] = f"{Path(film['file']).stem}-{hashlib.sha256(film['name'].encode()).hexdigest()[:6]}.mp4"
     match_film = highlight_film(page, site, stamp)
     if match_film:
         out[HIGHLIGHTS] = match_film

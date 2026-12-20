@@ -61,8 +61,13 @@ def ready(outputs: Path, theme: str = web.CLUB) -> Path | None:
             shutil.rmtree(new, ignore_errors=True)
             raise RuntimeError(f"preview: {run.stderr.strip()}")
         files.write_text(new / MADE, made)
-        shutil.rmtree(folder, ignore_errors=True)
-        new.rename(folder)
+        # Aside first: Windows empties no folder one of whose files is being served.
+        old = folder.with_name(f"{FOLDER}.old")
+        shutil.rmtree(old, ignore_errors=True)
+        if folder.exists():
+            files.replace(folder, old)
+        files.replace(new, folder)
+        shutil.rmtree(old, ignore_errors=True)
         return folder
 
 

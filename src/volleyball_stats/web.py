@@ -37,7 +37,7 @@ import numpy as np
 
 from volleyball_stats import club_settings, decode, defense, files, framing, icon, jobs, jumps, likeness, rallies, tables, timeline, timeouts, video_copies
 from volleyball_stats.ball3d import LOWEST_NET_M, court_off, fit_touches, measure, touch_places
-from volleyball_stats.speech import voice_index
+from volleyball_stats.speech import TOUCHES, voice_index
 from volleyball_stats.actions import LEAD_S, UNDER_PX, player_under
 from volleyball_stats.attribution import GAP_S, NO_PLAYER, box_at
 from volleyball_stats.court import LENGTH, WIDTH, Calibration, zone
@@ -1011,7 +1011,6 @@ def match_data(match: Path, video: Path, calibration: Calibration, share: jobs.S
 # A close call: half the court's length and width to the lines' outer edges (the lines are in), the ball's radius (a ball
 # touching the line is in), how near a line a landing is close.
 HALF_X, HALF_Y, BALL_R, NEAR_M = 9.0, 4.5, 0.105, 0.4
-TOUCHES = {"serve", "pass", "set", "attack", "relance", "block", "dig"}
 
 
 def outside(x: float, y: float) -> tuple[float, str]:
@@ -1656,9 +1655,9 @@ BUILT_FROM = "built_from.txt"
 SHOWN = "shown.json"
 # The match's files no page reads: the pages and pictures made from it, and what the review server writes beside them
 # (review.STALE_PHOTOS, review.TIMINGS, backup.STATE, hosted.HOSTED and HOSTED_PAGE, review_server.FEEDBACK, review_time.FILE,
-# review.COMMENTS and APPLIED, review_answers.ABSENT and PRESENT): a review session's own files would rebuild its page at every open.
+# review.COMMENTS and APPLIED, review_answers.ABSENT and PRESENT, film.PICKS, ball_path.BALL_CACHE, learn.HISTORY): a review session's own files would rebuild its page at every open.
 NOT_READ = {"review", "site", "crops", "before-rerun", "photo_moments", "photos_stale", "review_timings.json", ".sync.json", "hosted.json", "hosted_page.json", "feedback.log"}
-NOT_READ |= {"review_time.jsonl", "rally_comments.json", "identity_applied.json", "absent_names.json", "present_names.json"}
+NOT_READ |= {"review_time.jsonl", "rally_comments.json", "identity_applied.json", "absent_names.json", "present_names.json", "highlight_picks.json", "film_ball.json", "learn.json"}
 
 
 def stamped(paths: Iterable[Path]) -> str:
@@ -1742,14 +1741,15 @@ def hide_looks(people: dict[int, dict], shown: bool) -> None:
 
 def patch_people(site: Path, people: dict) -> None:
     """The page at `site` showing `people`, its data.js under a new address."""
-    data = {**page_data(site), "people": people}
-    old = data["v"]
-    text = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
-    new = hashlib.sha256(text.encode()).hexdigest()[:10]
-    data["v"] = new
-    (site / "data.js").write_text(f"window.MATCH = {json.dumps(data, separators=(',', ':'), ensure_ascii=False)};\n", encoding="utf-8")
+    data = page_data(site)
+    old = data.pop("v")
+    data["people"] = people
+    new = version(site, data)
+    if new == old:
+        return
+    files.write_text(site / "data.js", f"window.MATCH = {json.dumps({**data, 'v': new}, separators=(',', ':'), ensure_ascii=False)};\n")
     index = site / "index.html"
-    index.write_text(index.read_text(encoding="utf-8").replace(f"data.js?v={old}", f"data.js?v={new}"), encoding="utf-8")
+    files.write_text(index, index.read_text(encoding="utf-8").replace(f"data.js?v={old}", f"data.js?v={new}"))
 
 
 def publish(match: Path, video: Path, court: Path, theme: str, given: dict, site: Path | None = None, share: jobs.Share = jobs.quiet, made: tuple[dict, dict | None] | None = None) -> tuple[dict, dict]:

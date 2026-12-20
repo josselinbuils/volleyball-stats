@@ -128,6 +128,28 @@ class TestPlan:
         assert films["Élodie"]["file"] == "1-elodie.mp4"
         assert (films["Élodie"]["touches"], films["Élodie"]["points"], films["Élodie"]["fastest"]) == (2, 1, 50)
 
+    def test_two_names_a_file_name_does_not_tell_apart_keep_a_film_each(self, tmp_path):
+        page = self.page()
+        people, moments = page["people"], [dict(c) for c in page["contacts"] if c.get("person") == 1]
+        people["1"]["name"] = "Zoé"
+        people["9"] = {**people["1"], "name": "Zoe", "number": 9}
+        for c in moments:
+            c.update(person=9, i=len(page["contacts"]), t=c["t"] + 0.5)
+            page["contacts"].append(c)
+            page["rallies"][c["rally"]]["contacts"].append(c)
+        made = film.plan(page, tmp_path)
+        assert set(made) == {"Zoé", "Zoe"} and len({f["file"] for f in made.values()}) == 2
+        assert all(f["file"].startswith("1-zoe-") for f in made.values())
+
+    def test_a_film_starts_no_shot_before_the_videos_start(self, tmp_path):
+        page = self.page()
+        for c in page["contacts"]:
+            c["t"] = max(c["t"] - 10, 0.2)
+        for r in page["rallies"]:
+            r.update(start=max(r["start"] - 10, 0.0), end=r["end"] - 10)
+        shots = film.plan(page, tmp_path)["Élodie"]["shots"]
+        assert min(s["from"] for s in shots) == 0.0 and min(s["length"] for s in shots) > 0
+
     def test_changes_only_with_what_the_film_shows(self, tmp_path):
         page = self.page()
         first = film.plan(page, tmp_path)["Élodie"]["hash"]
