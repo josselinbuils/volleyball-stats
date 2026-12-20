@@ -39,9 +39,7 @@ def main() -> None:
     parser.add_argument("match", type=Path)
     parser.add_argument("--again", action="store_true", help="make every line again, not only the missing ones")
     args = parser.parse_args()
-    page = args.match / "review" / "data.js"
-    text = (page if page.exists() else args.match / "site" / "data.js").read_text(encoding="utf-8")
-    data = json.loads(text[text.index("{") : text.rindex("}") + 1])
+    data = files.read_js(args.match / "review" / "data.js") or files.read_js(args.match / "site" / "data.js")
     spoken = read_spoken(args.match)
     lines = script(data)
     said = [line["text"] for line in lines] + [line["short"] for line in lines if line.get("short")] + list(replay_lines(data).values())

@@ -120,11 +120,9 @@ def filled(text: str, **values) -> str:
 def read_page(site: Path) -> dict | None:
     """The data.js of the page at `site`, with each contact's index and team group, each rally's contacts and line call, None
     without one."""
-    path = site / "data.js"
-    if not path.exists():
+    page = files.read_js(site / "data.js")
+    if page is None:
         return None
-    text = path.read_text(encoding="utf-8")
-    page = json.loads(text[text.index("=") + 1 :].strip().rstrip(";"))
     for k, c in enumerate(page["contacts"]):
         c["i"] = k
         c["g"] = (page.get("teams") and c.get("team")) or (1 if c.get("side") == "left" else 2)
@@ -322,11 +320,7 @@ def shots_of(moments: list[dict], rallies: list[dict]) -> tuple[list[dict], floa
 
 
 def voice_index(site: Path) -> dict | None:
-    path = site / "voice" / "index.js"
-    if not path.exists():
-        return None
-    text = path.read_text(encoding="utf-8")
-    return json.loads(text[text.index("=") + 1 :].strip().rstrip(";"))
+    return files.read_js(site / "voice" / "index.js")
 
 
 def lines_of(shots: list[dict], voice: dict | None, name: str) -> list[dict]:
@@ -764,8 +758,7 @@ class Maker:
         self.found = {int(q): tuple(v) for q, v in cache["found"].items()}
         self.rejected = {int(q): tuple(v) for q, v in cache.get("rejected", {}).items()}
         site = match / "review"
-        text = (site / "ball3d.js").read_text(encoding="utf-8") if (site / "ball3d.js").exists() else "=[]"
-        flat = json.loads(text[text.index("=") + 1 :].strip().rstrip(";"))
+        flat = files.read_js(site / "ball3d.js", [])
         self.places = {int(flat[k]): flat[k + 1 : k + 4] for k in range(0, len(flat), 4)}
         k = np.array(self.cal.lens["K"], float)
         inverse = np.linalg.inv(k)

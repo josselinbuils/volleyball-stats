@@ -115,9 +115,11 @@ def update_stages(outputs: Path, names: list[str]) -> jobs.Stages:
 
 
 def page_of(folder: Path) -> dict:
-    """The data.js of the match page in `folder`."""
-    text = (folder / "data.js").read_text(encoding="utf-8")
-    return json.loads(text[text.index("=") + 1 :].strip().rstrip(";"))
+    """The data.js of the match page in `folder`, which has one."""
+    page = web.page_data(folder)
+    if page is None:
+        raise FileNotFoundError(folder / "data.js")
+    return page
 
 
 def listed(folder: Path, data: dict | None = None) -> dict:
@@ -721,10 +723,9 @@ def review_cut(match: Path) -> dict:
     data = match / "review" / "data.js"
     # ball.js: its name until 16 Nov, on a page not rebuilt since.
     path = next((p for p in (match / "review" / web.VIDEO_JS, match / "review" / "ball.js") if p.exists()), None)
-    if not data.exists():
+    page = files.read_js(data)
+    if page is None:
         return {"map": [], "camera": []}
-    text = data.read_text(encoding="utf-8")
-    page = json.loads(text[text.index("=") + 1 :].strip().rstrip(";"))
     samples = []
     if path is not None:
         text = path.read_text(encoding="utf-8")

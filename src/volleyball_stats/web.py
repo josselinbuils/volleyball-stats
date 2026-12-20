@@ -1513,11 +1513,7 @@ def write_data(site: Path, data: dict) -> None:
 
 def page_data(site: Path) -> dict | None:
     """The data.js of the page at `site`, None without one."""
-    path = site / "data.js"
-    if not path.exists():
-        return None
-    text = path.read_text(encoding="utf-8")
-    return json.loads(text[text.index("=") + 1 :].strip().rstrip(";"))
+    return files.read_js(site / "data.js")
 
 
 def renew_code(site: Path) -> None:
