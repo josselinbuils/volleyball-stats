@@ -55,6 +55,14 @@ class TestRead:
         for r in found:
             json.dumps(review_questions.report_question(r, page, 50.0), allow_nan=False)
 
+    def test_bytes_no_text_holds_a_number_too_long_and_a_comments_own_separators_stop_nothing(self, tmp_path):
+        good = {"id": "a1", "match": "m", "time": 12.0, "comment": "one\u2028two"}
+        line = lambda report: json.dumps({"received": "t", "report": report}, ensure_ascii=False).encode()  # noqa: E731
+        lines = [b"\xff\xfe", line('{"match": "m", "time": 1' + "0" * 400 + "}"), line(json.dumps(good, ensure_ascii=False))]
+        (tmp_path / "feedback.log").write_bytes(b"\n".join(lines) + b"\n")
+
+        assert read(tmp_path / "feedback.log") == [{**good, "received": "t"}]
+
 
 class TestFetch:
     def test_keeps_a_dated_copy_then_empties_the_online_log(self, tmp_path, monkeypatch):

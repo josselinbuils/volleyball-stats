@@ -113,8 +113,10 @@ def connect(outputs: Path) -> str:
 def check(outputs: Path) -> dict:
     """The account, its waiting sign-in carried on: once the user consented, the token taken and the site made."""
     found = account(outputs)
-    if not found.get("ticket") or found.get("token"):
+    if not found.get("ticket"):
         return found
+    if found.get("token"):
+        return with_site(outputs, found["token"])
     try:
         ticket = request("GET", f"/oauth/tickets/{urllib.parse.quote(found['ticket'])}")
     except RuntimeError as error:
@@ -126,6 +128,13 @@ def check(outputs: Path) -> dict:
     if not ticket.get("authorized"):
         return found
     token = request("POST", f"/oauth/tickets/{urllib.parse.quote(found['ticket'])}/exchange")["access_token"]
+    # A ticket is exchanged once: the token kept before the site is made, for the next check to make it if this one fails.
+    write_account(outputs, {**found, "token": token})
+    return with_site(outputs, token)
+
+
+def with_site(outputs: Path, token: str) -> dict:
+    """The account of `token`, its site made."""
     made = make_site(token, club_name(outputs))
     found = {"token": token, "site": made["id"], "url": (made.get("ssl_url") or made["url"]).rstrip("/") + "/", "name": made["name"]}
     write_account(outputs, found)
@@ -192,20 +201,6 @@ def page_state(outputs: Path, match: Path, found: dict, url: str | None) -> dict
     return {**{k: state[k] for k in ("at", "day", "behind", "changes")}, "new": False, "url": f"{url}{page.name}/" if url and page else None}
 
 
-def ready(outputs: Path) -> list[tuple[Path, Path, Path, dict]]:
-    """The matches that can go online (their pipeline ended, their files there, a real match), with their video, court and
-    the list's item (`review_server.match_list`)."""
-    from volleyball_stats import review_server
-
-    found = []
-    for m in review_server.match_list(outputs / "matches"):
-        match = outputs / "matches" / m["path"]
-        given = json.loads((match / files.SOURCE).read_text(encoding="utf-8"))
-        if m["ready"] and not m.get("missing") and matches.imported(match, Path(given["video"])):
-            found.append((match, Path(given["video"]), Path(given["court"]), m))
-    return found
-
-
 def state(outputs: Path) -> dict:
     """The Site tab's Netlify card: whether the sign-in is offered, waiting, done (the site's address), the matches and where
     each stands, the pages' code online (`hosted.site_code`, None before a deploy), how many deploys the last DEPLOYS_DAYS made."""
@@ -216,7 +211,7 @@ def state(outputs: Path) -> dict:
     site = folder(outputs) / SITE
     code = hosted.site_code(site) if done["matches"] else None
     listed = []
-    for match, _, _, m in ready(outputs):
+    for match, _, _, m in matches.ready(outputs):
         teams = m.get("teams")
         listed.append(
             {
@@ -326,7 +321,7 @@ def publish(outputs: Path, names: list[str], theme: str = matches.CLUB) -> None:
     found = account(outputs)
     if not found.get("token"):
         raise LookupError("netlify")
-    by_name = {m.name: (m, v, c) for m, v, c, _ in ready(outputs)}
+    by_name = {m.name: (m, v, c) for m, v, c, _ in matches.ready(outputs)}
     if any(n not in by_name for n in names) or not (names or published(outputs)["matches"]):
         raise LookupError(names)
     chosen = [by_name[n] for n in names]

@@ -95,3 +95,21 @@ class TestListed:
         server.first_upload(outputs, ["m"], False)
 
         assert json.loads((match / "publish.json").read_text(encoding="utf-8"))["video"] is True
+
+
+def test_a_public_address_emptied_leaves_the_matches_too(tmp_path):
+    match = tmp_path / "matches" / "m"
+    match.mkdir(parents=True)
+    (match / "publish.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "key").write_text("", encoding="utf-8")
+    given = {"address": "root@host", "folder": "/srv/site", "key": str(tmp_path / "key")}
+
+    def kept():
+        return json.loads((match / "publish.json").read_text(encoding="utf-8"))
+
+    server.save(tmp_path, given)
+    assert "url" not in kept()
+    server.save(tmp_path, {**given, "url": "https://club.example"})
+    assert kept()["url"] == "https://club.example/"
+    server.save(tmp_path, given)
+    assert not kept()["url"]

@@ -390,7 +390,7 @@ class TestApp:
         assert json.loads(app.handle("POST", "/app/server/password/get", "", {}, list)[0]) == {"password": "secret-one", "key": matches.fingerprint("secret-one")}
         assert app.handle("POST", "/app/server/password", "", {"password": "new-password"}, list)[2] == 200
         assert set_ == ["new-password"]
-        monkeypatch.setattr(app.jobs, "state", lambda outputs: [{"id": app.HOSTING, "running": True}])
+        monkeypatch.setattr(app.jobs, "is_running", lambda outputs, job: job == app.HOSTING)
         assert app.handle("POST", "/app/server/password", "", {"password": "other-one"}, list)[2] == 409
         assert set_ == ["new-password"]
 
@@ -590,6 +590,22 @@ class TestApp:
         assert "a" in pages.pages
         app.handle("POST", "/app/leaving", "", {"id": "a"}, list)
         assert not pages.pages and pages.left_at is not None
+
+    def test_an_app_opening_a_match_is_open(self, monkeypatch):
+        def answers(code):
+            def urlopen(url, timeout):
+                raise app.urllib.error.HTTPError(url, code, "", {}, None)
+
+            monkeypatch.setattr(app.urllib.request, "urlopen", urlopen)
+            return app.already_open(1)
+
+        assert answers(503) and not answers(404)
+
+    def test_the_club_waits_for_an_update_making_the_open_match_again(self, monkeypatch):
+        monkeypatch.setattr(app.jobs, "is_running", lambda outputs, job: job == app.LEARN)
+        monkeypatch.setattr(app.club_settings, "save", lambda body: pytest.fail("saved"))
+        refused = app.handle("POST", "/app/club", "", {"name": "x"}, list, open_match="m")
+        assert refused[2] == 409 and json.loads(refused[0]) == {"error": "busy"}
 
     def test_stops_nothing_when_not_running(self, monkeypatch):
         monkeypatch.setattr(app, "already_open", lambda port: False)

@@ -31,7 +31,7 @@ from contextlib import nullcontext
 from pathlib import Path, PureWindowsPath
 from urllib.parse import parse_qs
 
-from volleyball_stats import awake, backup, club_settings, doctor, estimate, files, first_steps, git_check, jobs, netlify, presence, procs, resume, roster, server, shortcut, sync, updates
+from volleyball_stats import awake, backup, club_settings, doctor, estimate, files, first_steps, git_check, jobs, matches, netlify, presence, procs, resume, roster, server, shortcut, sync, updates
 
 DATA = Path("data/matches")
 OUTPUTS = Path("outputs")
@@ -677,7 +677,7 @@ def lens_state() -> dict:
     camera's name, frame size and rate, and whether it was calibrated here (`own`)."""
     from volleyball_stats import lens
 
-    job = next((j for j in jobs.state(OUTPUTS) if j["id"] == LENS), None)
+    job = jobs.one(OUTPUTS, LENS)
     if job and not job["running"]:
         lines = [line for line in jobs.tail(jobs.record_of(OUTPUTS, LENS).with_suffix(".log")).splitlines() if line.startswith(lens.RESULT)]
         job["result"] = json.loads(lines[-1].removeprefix(lens.RESULT)) if lines else None
@@ -697,7 +697,7 @@ def placement_state() -> dict:
     hand (none stored matched, or the clicks did not fit)."""
     from volleyball_stats import placement
 
-    job = next((j for j in jobs.state(OUTPUTS) if j["id"] == PLACEMENT), None)
+    job = jobs.one(OUTPUTS, PLACEMENT)
     folder = OUTPUTS / placement.FOLDER
     ended = bool(job and not job["running"])
     verdict = files.read_json(folder / placement.VERDICT, None) if ended and not job.get("failed") else None
@@ -857,7 +857,7 @@ def delete(name: str) -> None:
     from volleyball_stats import gesture, play_training
 
     folder, clips = MATCHES / name, OUTPUTS / gesture.CACHE
-    if (folder / "report.md").exists() or (folder / files.ANSWERS).exists() or any(j["id"] == name and j["running"] for j in jobs.state(OUTPUTS)):
+    if (folder / "report.md").exists() or (folder / files.ANSWERS).exists() or jobs.is_running(OUTPUTS, name):
         raise PermissionError(name)
     jobs.forget(OUTPUTS, name)
     for path in (folder, DATA / name, clips / name):
@@ -941,8 +941,6 @@ def conflicts(text: str) -> list[dict]:
 
 def named(name: str) -> dict:
     """A match as the Site tab names it: its folder's name, its page's title and teams."""
-    from volleyball_stats import matches
-
     review = MATCHES / name / "review"
     page = matches.listed(review) if (review / "data.js").exists() else {}
     return {"name": name, "title": page.get("title"), "teams": [t.get("name") for t in page["teams"]] if page.get("teams") else None}
@@ -987,9 +985,7 @@ def server_state() -> dict:
 def export_state(listed: list[dict]) -> dict:
     """The export's dialog: the matches it can take (their pipeline ended, their files there), its job, and its last
     zip's size, time, matches and folder while no export runs."""
-    from volleyball_stats import matches
-
-    job = next((j for j in jobs.state(OUTPUTS) if j["id"] == EXPORT), None)
+    job = jobs.one(OUTPUTS, EXPORT)
     job = {**job, **told(job, time.time())} if job and job["running"] else job
     zipped = OUTPUTS / matches.EXPORT
     done = zipped.exists() and not (job and (job["running"] or job.get("failed")))
@@ -1015,8 +1011,6 @@ def language(body: dict) -> str:
 def export(names: list[str], listed: list[dict], folder: str | None = None) -> None:
     """Starts zipping the matches `names` of `listed` (matches.export) in `folder`, named in the page's language; LookupError
     for a match it cannot take, ValueError for a folder no plain name."""
-    from volleyball_stats import matches
-
     ready = {m["path"] for m in export_state(listed)["matches"]}
     if not names or any(n not in ready for n in names):
         raise LookupError(names)
@@ -1031,12 +1025,12 @@ def export(names: list[str], listed: list[dict], folder: str | None = None) -> N
 
 def netlify_state() -> dict:
     """The Netlify card: the account and the matches (`netlify.state`), its job."""
-    job = next((j for j in jobs.state(OUTPUTS) if j["id"] == NETLIFY), None)
+    job = jobs.one(OUTPUTS, NETLIFY)
     return {**netlify.state(OUTPUTS), "job": {**job, **told(job, time.time())} if job and job["running"] else job}
 
 
 def models_state() -> dict | None:
-    return next((j for j in jobs.state(OUTPUTS) if j["id"] == MODELS), None)
+    return jobs.one(OUTPUTS, MODELS)
 
 
 def update() -> None:
@@ -1098,7 +1092,7 @@ def auto_update(idle: Callable[[], bool], restart: Callable[[], None], every: fl
 
 def learn_state(listed: list[dict]) -> dict:
     """The update (learn.update): the matches waiting for it and why (`review.due`), and its job."""
-    job = next((j for j in jobs.state(OUTPUTS) if j["id"] == LEARN), None)
+    job = jobs.one(OUTPUTS, LEARN)
     return {"due": [{"name": m["path"], "why": m["due"]} for m in listed if m.get("due")], "job": {**job, **told(job, time.time())} if job and job["running"] else job}
 
 
@@ -1215,7 +1209,6 @@ def handle(
             if route == "learning":
                 return reply(learning())
             if route == "server":
-                # `here`: from this machine, which alone sees the videos' password.
                 return reply(server_state())
             if route == "server/copies":
                 return reply(server.copies(OUTPUTS))
@@ -1233,8 +1226,6 @@ def handle(
                     return reply({"error": "missing"}, 404)
                 return netlify.qr(url), "image/png", 200
             if route == "export/file":
-                from volleyball_stats import matches
-
                 if not (OUTPUTS / matches.EXPORT).exists():
                     return reply({"error": "missing"}, 404)
                 return OUTPUTS / matches.EXPORT, "application/zip", 200
@@ -1332,6 +1323,9 @@ def handle(
             fit_court(name, body["clicks"], str(body["court"]))
             return reply({})
         if route in ("club", "club/theme"):
+            # The match open is built again with it: not while an update makes that match again.
+            if open_match and jobs.is_running(OUTPUTS, LEARN):
+                return reply({"error": "busy"}, 409)
             if route == "club":
                 club_settings.save(body)
             else:
@@ -1375,8 +1369,6 @@ def handle(
                 raise ValueError("matches")
             first = [m["name"] for m in listed_ if m["new"] and m["name"] in (picked or [])]
             if first:
-                from volleyball_stats import matches
-
                 if jobs.is_running(OUTPUTS, HOSTING):
                     raise jobs.Running(HOSTING)
                 if body.get("video") and not matches.password(OUTPUTS):
@@ -1388,15 +1380,13 @@ def handle(
             jobs.start(OUTPUTS, HOSTING, HOSTING, [(HOSTING, ["volleyball_stats.matches", "--all", str(MATCHES), *only, "--lang", language(body)])])
             return reply(server_state())
         if route.startswith("server/password"):
-            from volleyball_stats import matches
-
             if route == "server/password/get":
                 # With its fingerprint: a page on the local network (plain http) has no crypto.subtle to make it.
                 return reply({"password": matches.password(OUTPUTS), "key": matches.video_key(OUTPUTS)})
             if route != "server/password":
                 return None
             # Not while an upload runs: it would put the former password back online.
-            if any(j["id"] == HOSTING and j["running"] for j in jobs.state(OUTPUTS)):
+            if jobs.is_running(OUTPUTS, HOSTING):
                 return reply({"error": "running"}, 409)
             matches.set_password(OUTPUTS, body.get("password"))
             return reply(server_state())
@@ -1425,7 +1415,7 @@ def handle(
             return reply(netlify_state())
         if route == "netlify/publish":
             names = body.get("matches")
-            ready = {m.name for m, *_ in netlify.ready(OUTPUTS)}
+            ready = {m.name for m, *_ in matches.ready(OUTPUTS)}
             # None: the pages' code alone (`netlify.publish`).
             if not isinstance(names, list) or not set(names) <= ready or not (names or netlify.published(OUTPUTS)["matches"]):
                 raise ValueError("matches")
@@ -1623,6 +1613,9 @@ def already_open(port: int) -> bool:
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/current", timeout=1) as response:
             return response.status == 200
+    except urllib.error.HTTPError as error:
+        # It runs, opening a match (`/current`).
+        return error.code == 503
     except OSError:
         return False
 

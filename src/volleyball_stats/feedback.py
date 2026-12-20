@@ -65,13 +65,14 @@ def read(path: Path) -> list[dict]:
     its one-tap flag (same `id`) merged into it; lines that are no report (sent by hand, cut) skipped."""
     out: list[dict] = []
     by_id: dict[str, int] = {}
-    for line in path.read_text(encoding="utf-8").splitlines():
+    # By its line ends alone: a comment's U+2028 is no new line.
+    for line in path.read_text(encoding="utf-8", errors="replace").split("\n"):
         try:
             entry = json.loads(line)
             report = json.loads(entry["report"])
-        except (ValueError, KeyError, TypeError):
+            report = clean(report) if isinstance(report, dict) else None
+        except (ValueError, KeyError, TypeError, OverflowError):
             continue
-        report = clean(report) if isinstance(report, dict) else None
         if report is None:
             continue
         report = {**report, "received": got if isinstance(got := entry.get("received"), str) else None}

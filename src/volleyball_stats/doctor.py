@@ -15,7 +15,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from volleyball_stats import files, git_check, procs
+from volleyball_stats import files, git_check, network, procs
 
 # A 2-hour match: about 6.3 GB of RAM at its peak (docs/setup.md); its 4K video off the camera's card about 60 GB.
 RAM_GB, WARN_RAM_GB = 12, 16
@@ -31,10 +31,7 @@ def system() -> str:
         return "mac"
     if platform.system() == "Windows":
         return "windows"
-    try:
-        return "wsl" if "microsoft" in Path("/proc/version").read_text(encoding="utf-8").lower() else "linux"
-    except OSError:
-        return "linux"
+    return "wsl" if network.in_wsl() else "linux"
 
 
 # winget's names of the tools.

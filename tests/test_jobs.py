@@ -54,6 +54,10 @@ class TestJobs:
         assert jobs.told("::progress 0.1 part= left=30 late=1\n") == {"stage": None, "progress": 0.1, "toldLeft": 30.0, "late": 1.0}
         assert jobs.told("::progress 0.25\n") == {"stage": None, "progress": 0.25}
 
+    def test_lines_cut_or_glued_tell_nothing_and_stop_nothing(self):
+        glued = f"{jobs.PROGRESS}0.5000 part=0.4 left=9{jobs.PROGRESS}0.6\n{jobs.PROGRESS}\n{jobs.PROGRESS}0.1{jobs.STAGE}x"
+        assert jobs.told(glued) == {"stage": None, "progress": 0.5, "part": 0.4}
+
     def test_reads_the_last_line_shown(self, tmp_path):
         log = tmp_path / "a.log"
         log.write_text("start\nframe=1 time=00:00:01\rframe=2 time=00:00:02\nerror: no court\n", encoding="utf-8")

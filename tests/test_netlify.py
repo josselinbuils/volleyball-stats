@@ -101,7 +101,7 @@ def api(monkeypatch):
     monkeypatch.setattr(netlify, "CLIENT_ID", "app-id")
     monkeypatch.setattr(netlify, "POLL_S", 0.0)
     monkeypatch.setattr(netlify.time, "sleep", lambda s: None)
-    monkeypatch.setattr(netlify, "ready", lambda outputs: [])
+    monkeypatch.setattr(netlify.matches, "ready", lambda outputs: [])
     yield fake
     server.shutdown()
 
@@ -124,6 +124,20 @@ def test_signs_in_through_a_ticket_and_makes_the_site_named_after_the_club(tmp_p
     assert {agent for *_, agent in api.calls} == {"volleyball-stats"}
     netlify.disconnect(tmp_path)
     assert netlify.state(tmp_path)["url"] is None and not (tmp_path / "netlify").exists()
+
+
+def test_a_site_not_made_at_the_sign_in_is_made_at_the_next_look(tmp_path, api, monkeypatch):
+    monkeypatch.setattr(netlify, "club_name", lambda outputs: "ASPOM Bègles")
+    netlify.connect(tmp_path)
+    api.tickets["t0"] = True
+    made = netlify.make_site
+    monkeypatch.setattr(netlify, "make_site", lambda *_: (_ for _ in ()).throw(RuntimeError("netlify down")))
+    with pytest.raises(RuntimeError):
+        netlify.check(tmp_path)
+    monkeypatch.setattr(netlify, "make_site", made)
+
+    # The ticket is exchanged once.
+    assert netlify.check(tmp_path)["url"].startswith("https://aspom-begles-stats")
 
 
 def test_no_sign_in_without_the_apps_client_id(tmp_path, api, monkeypatch):
@@ -226,7 +240,7 @@ class TestPages:
         match, _ = match
         outputs = match.parent.parent
         netlify.write(outputs / "netlify" / netlify.ACCOUNT, json.dumps({"token": "secret", "site": "s0", "url": "https://x.netlify.app/"}))
-        monkeypatch.setattr(netlify, "ready", lambda o: [])
+        monkeypatch.setattr(netlify.matches, "ready", lambda o: [])
         with pytest.raises(LookupError):
             netlify.publish(outputs, [])
 
@@ -234,7 +248,7 @@ class TestPages:
         match, _ = match
         outputs = match.parent.parent
         netlify.write(outputs / "netlify" / netlify.ACCOUNT, json.dumps({"token": "secret", "site": "s0", "url": "https://x.netlify.app/"}))
-        monkeypatch.setattr(netlify, "ready", lambda o: [(match, Path("v.mp4"), Path("c.json"), {})])
+        monkeypatch.setattr(netlify.matches, "ready", lambda o: [(match, Path("v.mp4"), Path("c.json"), {})])
 
         def build(outputs, chosen, theme, url, told):
             (netlify.folder(outputs) / netlify.SITE / "m").mkdir(parents=True)
@@ -255,7 +269,7 @@ class TestPages:
         outputs = match.parent.parent
         (match / "review" / "data.js").unlink()
         netlify.write(outputs / "netlify" / netlify.ACCOUNT, json.dumps({"token": "secret", "site": "s0", "url": "https://x.netlify.app/"}))
-        monkeypatch.setattr(netlify, "ready", lambda o: [(match, Path("v.mp4"), Path("c.json"), {})])
+        monkeypatch.setattr(netlify.matches, "ready", lambda o: [(match, Path("v.mp4"), Path("c.json"), {})])
         monkeypatch.setattr(netlify.matches, "ensure_review_page", lambda m, *_: (m / "review" / "data.js").write_text("x"))
 
         def build(outputs, chosen, theme, url, told):
@@ -285,7 +299,7 @@ class TestPages:
 
 def test_app_starts_the_publish_of_ready_matches_only(tmp_path, api, monkeypatch):
     monkeypatch.setattr(app, "OUTPUTS", tmp_path)
-    monkeypatch.setattr(netlify, "ready", lambda outputs: [(tmp_path / "matches" / "one", None, None, {})])
+    monkeypatch.setattr(netlify.matches, "ready", lambda outputs: [(tmp_path / "matches" / "one", None, None, {})])
     started = []
     monkeypatch.setattr(app.jobs, "start", lambda outputs, job_id, kind, steps: started.append(steps[0][1]))
     for wrong in (["two"], [], "one"):

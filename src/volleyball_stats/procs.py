@@ -196,11 +196,12 @@ def stop_tree(pid: int) -> None:
         pass
 
 
-def powershell(script: str, timeout: float = 30) -> str:
-    """What `script` prints, from Windows' PowerShell (its output as UTF-8)."""
+def powershell(script: str, timeout: float = 30, cwd: str | None = None) -> str:
+    """What `script` prints, from Windows' PowerShell (in UTF-8: else the console's code page, an accented user name's
+    folders read wrong)."""
     done = subprocess.run(
         ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding = [Text.Encoding]::UTF8; " + script],
-        capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL,
+        capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL, cwd=cwd,
     )  # fmt: skip
     return done.stdout.decode("utf-8", "replace").replace("\r", "")
 

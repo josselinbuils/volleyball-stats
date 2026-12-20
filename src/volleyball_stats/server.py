@@ -41,14 +41,14 @@ def save(outputs: Path, body: dict) -> None:
     files.write_text(outputs / sync.SERVER, json.dumps(hosting, indent=2) + "\n")
     for path in sorted((outputs / "matches").glob(f"*/{matches.PUBLISH}")):
         given = json.loads(path.read_text(encoding="utf-8"))
-        matches.update_publish(path.parent, **{k: v for k, v in hosting.items() if v and (k != "site" or not given.get("site"))})
+        matches.update_publish(path.parent, **{k: v for k, v in hosting.items() if (v or given.get(k)) and (k != "site" or not given.get("site"))})
 
 
 def listed(outputs: Path) -> list[dict]:
     """The matches online, then those ready to go online (`new`: their pipeline ended, their files there, a real match),
     newest first: their name, date, title and teams' names, their page's address, and when it last went up, whether the
     match changed since and what (`hosted.read_hosted`), whether it has the video (`chosen`: whether that is chosen)."""
-    from volleyball_stats import hosted, review_server
+    from volleyball_stats import hosted
 
     found = []
     for match, _, _, config in matches.online(outputs / "matches"):
@@ -70,14 +70,9 @@ def listed(outputs: Path) -> list[dict]:
             }
         )
     here = {m["name"] for m in found}
-    site = Path(SITE)
-    for m in review_server.match_list(outputs / "matches"):
-        match = outputs / "matches" / m["path"]
-        given = json.loads((match / files.SOURCE).read_text(encoding="utf-8"))
+    for match, _, _, m in matches.ready(outputs):
         config = files.read_json(match / matches.PUBLISH, {})
-        if m["path"] in here or not m["ready"] or m.get("missing") or not matches.imported(match, Path(given["video"])):
-            continue
-        if matches.hosted_folder(match, Path(config.get("site") or site).expanduser()):
+        if match.name in here or matches.hosted_folder(match, Path(config.get("site") or SITE).expanduser()):
             continue
         teams = m.get("teams")
         found.append(

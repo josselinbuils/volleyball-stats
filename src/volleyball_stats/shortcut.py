@@ -13,7 +13,7 @@ import subprocess
 import threading
 from pathlib import Path
 
-from volleyball_stats import club_settings, doctor, icon
+from volleyball_stats import club_settings, doctor, icon, procs
 
 NAME = "Volleyball Stats"
 # Bumped when the shortcut changes: each machine's is made again once.
@@ -90,11 +90,8 @@ def make_windows(pair: tuple[str, str]) -> list[Path]:
 
 
 def run_powershell(script: str) -> str:
-    """What `script` prints, from Windows' PowerShell (in UTF-8: else the console's code page, an accented user name's
-    folders read wrong)."""
-    script = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; " + script
-    done = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script], cwd=None if native() else "/mnt/c", capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60, encoding="utf-8", errors="replace")
-    return done.stdout.replace("\r", "").strip()
+    """`procs.powershell`, from a folder Windows knows."""
+    return procs.powershell(script, 60, None if native() else "/mnt/c").strip()
 
 
 def wsl_path(windows: str) -> Path:

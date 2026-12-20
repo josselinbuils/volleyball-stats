@@ -672,8 +672,8 @@ class Review:
             reader = threading.Thread(target=lambda: errors.extend(child.stderr), daemon=True)
             reader.start()
             for line in child.stdout:
-                if line.startswith(jobs.PROGRESS):
-                    self.shared(float(line.removeprefix(jobs.PROGRESS).split()[0]))
+                if (share := jobs.share_of(line)) is not None:
+                    self.shared(share)
             code = child.wait()
             reader.join()
             if code:
@@ -1142,9 +1142,13 @@ class Review:
         set_end(match, body.get("time"))
         end = match_end(match)
         if end is not None:
-            e.log, moved_names = reanchor(e.log, identity.read_names(match), questions.past_end(round(end * questions.fps)), questions.segment_of)
+            moved = questions.past_end(round(end * questions.fps))
+            e.log, moved_names = reanchor(e.log, identity.read_names(match), moved, questions.segment_of)
             write_names(match, moved_names)
             save(self.answers, e.log)
+            # Undo brings back answers pinned to the pieces now cut off.
+            for change in self.history:
+                change["log"], _ = reanchor(change["log"], [], moved, questions.segment_of)
         for change in self.history:
             change["names"] = None
         return reply(self.waiting(e.log))
@@ -1598,6 +1602,10 @@ class Handler(BaseHTTPRequestHandler):
         except (LookupError, TypeError, ValueError, AttributeError, StopIteration) as error:
             traceback.print_exc()
             found = reply({"error": repr(error)}, 400)
+        except Exception as error:  # noqa: BLE001
+            # Its own failure (a disk full, a step of an apply): told to the page, which else sees the connection cut.
+            traceback.print_exc()
+            found = reply({"error": repr(error)}, 500)
         # Then whatever happened to the response: a page gone before it (a closed tab) still restarts or quits the server.
         try:
             self.send(found)
@@ -1632,7 +1640,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def app_context(self) -> dict:
         review = self.server.review
-        return review.app_context() if review else {}
+        # None is open while one opens: the server answers for it.
+        return review.app_context() if review else {"busy": lambda: bool(self.server.opening)}
 
     def get(self) -> Reply:
         s, review = self.server, self.server.review

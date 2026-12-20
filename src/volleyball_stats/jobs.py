@@ -33,6 +33,18 @@ JOB_ID = re.compile(r"[\w.-]+")
 TELL_EVERY_S = 1.0
 
 
+def say(line: str) -> None:
+    """A line told in one write: `tell_every`'s thread writes too, and two lines glued read as neither."""
+    sys.stdout.write(line + "\n")
+    sys.stdout.flush()
+
+
+def share_of(line: str) -> float | None:
+    """The share (0-1) a PROGRESS line tells, None for another line or one cut."""
+    words = line.removeprefix(PROGRESS).split() if line.startswith(PROGRESS) else []
+    return number(words[0]) if words else None
+
+
 class Stages:
     """A command's stages told as it goes, for the app's job: `::stage KIND K/N` ("match 2/5": the second of five
     "match:NAME" stages of the `plan`, `::stage KIND` for one alone), then every TELL_EVERY_S the share done of the
@@ -125,8 +137,8 @@ class Stages:
             return
         kind = key.split(":")[0]
         alike = [k for k in self.plan if k.split(":")[0] == kind]
-        print(f"{STAGE}{kind}{f' {alike.index(key) + 1}/{len(alike)}' if ':' in key and key in alike else ''}", flush=True)
-        print(self.line(), flush=True)
+        say(f"{STAGE}{kind}{f' {alike.index(key) + 1}/{len(alike)}' if ':' in key and key in alike else ''}")
+        say(self.line())
 
 
 def tell_every(stages: weakref.ref, stopped: threading.Event) -> None:
@@ -137,7 +149,7 @@ def tell_every(stages: weakref.ref, stopped: threading.Event) -> None:
         if alive is None:
             return
         if alive.key:
-            print(alive.line(), flush=True)
+            say(alive.line())
         del alive
 
 
@@ -179,7 +191,7 @@ def tell(share: float) -> None:
     """A share told on stdout, for the process that started this one (`follow`); in a terminal (an installer's), a
     percentage written over the last."""
     if not sys.stdout.isatty():
-        print(f"{PROGRESS}{share:.4f}", flush=True)
+        say(f"{PROGRESS}{share:.4f}")
         return
     percent = f"{share:.0%}"
     if _told[-1:] != [percent]:
@@ -201,7 +213,7 @@ KEPT_LINES = 40
 def follow(command: list[str], share: Share, stopped: threading.Event | None = None, **options) -> None:
     """Runs `command` (`options` as Popen's), its shares told (`tell`) passed to `share`, its other lines and its errors
     through; `Failed` when it fails, unless `stopped` was set, which ends it."""
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", bufsize=1, **options)
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", bufsize=1, **options)
     assert process.stdout is not None and process.stderr is not None
     said: list[str] = []
 
@@ -222,10 +234,10 @@ def follow(command: list[str], share: Share, stopped: threading.Event | None = N
     if stopped is not None:
         threading.Thread(target=watch, daemon=True).start()
     for line in process.stdout:
-        if line.startswith(PROGRESS):
-            share(float(line.removeprefix(PROGRESS).split()[0]))
-        else:
+        if not line.startswith(PROGRESS):
             sys.stdout.write(line)
+        elif (done := share_of(line)) is not None:
+            share(done)
     code = process.wait()
     reader.join()
     if code and not (stopped is not None and stopped.is_set()):
@@ -377,6 +389,13 @@ def tail(path: Path) -> str:
 TOLD = {"part": "part", "left": "toldLeft", "late": "late"}
 
 
+def number(text: str) -> float | None:
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
 def told(text: str, total_s: float | None = None) -> dict:
     """What a log last tells: the share done (`progress`, 0-1), the stage, the stage's own share (`part`), the seconds
     left (`toldLeft`) and that they are unknown (`late`) when it tells them (`Stages`); ffmpeg's time over `total_s` for a
@@ -384,12 +403,14 @@ def told(text: str, total_s: float | None = None) -> dict:
     found: dict = {"progress": None, "stage": None}
     for line in text.split("\n"):
         if line.startswith(PROGRESS):
-            share, *extra = line.removeprefix(PROGRESS).split()
-            found = {"stage": found["stage"], "progress": float(share)}
-            for item in extra:
+            # A line cut or written over (the tail's first, a job killed) tells nothing.
+            if (share := share_of(line)) is None:
+                continue
+            found = {"stage": found["stage"], "progress": share}
+            for item in line.removeprefix(PROGRESS).split()[1:]:
                 key, _, value = item.partition("=")
-                if key in TOLD and value:
-                    found[TOLD[key]] = float(value)
+                if key in TOLD and (read := number(value)) is not None:
+                    found[TOLD[key]] = read
         elif line.startswith(STAGE):
             found = {"stage": line.removeprefix(STAGE).strip(), "progress": None}
     if total_s and found["progress"] is None:
@@ -433,11 +454,20 @@ def why(outputs: Path, job: dict, text: str) -> dict:
     return {"why": "restart" if boot and boot > job.get("stepStarted", job.get("started", 0)) else "closed"}
 
 
+def one(outputs: Path, job_id: str) -> dict | None:
+    """The job `job_id` as `state` tells it, None when it never ran."""
+    return next(iter(read(outputs, [record_of(outputs, job_id)])), None)
+
+
 def state(outputs: Path) -> list[dict]:
     """Every job as the app shows it: running, done or failed (with its step and error, and `why`), its progress and
     stage."""
+    return read(outputs, sorted(folder(outputs).glob("*.json")))
+
+
+def read(outputs: Path, records: list[Path]) -> list[dict]:
     found = []
-    for record in sorted(folder(outputs).glob("*.json")):
+    for record in records:
         try:
             job = json.loads(record.read_text(encoding="utf-8"))
         except (OSError, ValueError):

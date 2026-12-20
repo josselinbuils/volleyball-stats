@@ -598,6 +598,20 @@ def imported(match: Path, video: Path) -> bool:
     return video.parent.name == video.stem == match.name
 
 
+def ready(outputs: Path) -> list[tuple[Path, Path, Path, dict]]:
+    """The matches that can go online (their pipeline ended, their files there, a real match), with their video, court and
+    the list's item (`review_server.match_list`)."""
+    from volleyball_stats import review_server
+
+    found = []
+    for m in review_server.match_list(outputs / "matches"):
+        match = outputs / "matches" / m["path"]
+        given = json.loads((match / files.SOURCE).read_text(encoding="utf-8"))
+        if m["ready"] and not m.get("missing") and imported(match, Path(given["video"])):
+            found.append((match, Path(given["video"]), Path(given["court"]), m))
+    return found
+
+
 def club_team(match: Path, theme: str) -> int:
     """The team of the `theme` club: for the app's (CLUB) one of its teams, else its name's first word; the first if
     both or neither are."""

@@ -41,7 +41,7 @@ BUSY_LOAD = 0.5
 # The line starting each step's output: a caller reading it (the review's progress) knows which runs.
 STAGE = "::stage "
 # The line telling how much of the tracking is done (0-1), every PROGRESS_EVERY frames.
-PROGRESS, PROGRESS_EVERY = "::progress ", 500
+PROGRESS_EVERY = 500
 
 
 # Frames a step may run ahead of the other (`side_by_side`): over the ball's lag (ball.BATCH * stride + WINDOW frames).
@@ -178,7 +178,7 @@ def track(
             if stages:
                 stages.share_of_stage(index / frame_count)
             else:
-                print(f"{PROGRESS}{min(1.0, index / frame_count):.4f}", flush=True)
+                jobs.tell(min(1.0, index / frame_count))
     if ball_path:
         write_csv(ball_path, ["frame", "visible", "x", "y"], positions)
     if players_path:

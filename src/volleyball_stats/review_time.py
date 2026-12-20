@@ -130,7 +130,7 @@ def save_event(path: str, body: dict, status: int) -> dict:
 
 def read(match: Path) -> list[dict]:
     try:
-        lines = (match / FILE).read_text(encoding="utf-8").splitlines()
+        lines = (match / FILE).read_text(encoding="utf-8").split("\n")
     except OSError:
         return []
     out = []

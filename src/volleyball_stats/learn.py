@@ -290,7 +290,8 @@ def rerun(
                 on_stage(line.removeprefix(pipeline.STAGE).strip())
             elif line.startswith(jobs.PROGRESS):
                 found = jobs.told(line)
-                on_share(found["progress"])
+                if found["progress"] is not None:
+                    on_share(found["progress"])
                 if "part" in found:
                     on_part(found["part"])
             else:

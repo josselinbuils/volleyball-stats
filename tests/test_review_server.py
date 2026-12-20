@@ -64,6 +64,14 @@ class TestServer:
         assert status == 200 and headers["Content-Type"].startswith("text/html")
         assert ask(server, "GET", "/nothing")[0] == 404
 
+    def test_its_own_failure_is_told_not_the_connection_cut(self, server, monkeypatch):
+        def full():
+            raise OSError("No space left on device")
+
+        monkeypatch.setattr(review_server, "match_list", lambda out: full())
+        status, _, body = ask(server, "GET", "/matches.json")
+        assert status == 500 and "No space left" in json.loads(body)["error"]
+
     def test_opens_only_a_match_of_the_list(self, server):
         status, _, body = ask(server, "POST", "/open", json.dumps({"name": "none"}))
         assert (status, json.loads(body)) == (400, {"error": "no such match"})
@@ -149,6 +157,8 @@ class TestSwitch:
             assert ask(two, "POST", "/answer", "{}")[0] == 503
             assert ask(two, "POST", "/open", json.dumps({"name": "b"}))[0] == 409
             assert not two.may_stop()
+            status, _, body = ask(two, "POST", "/app/quit", "{}")
+            assert (status, json.loads(body)) == (409, {"error": "busy"})
         finally:
             two.gate.set()
 
@@ -508,6 +518,27 @@ class TestFilmRuns:
         r.post_stop({})
 
         assert seen == [False, False] and not r.stopping.is_set() and "pipeline" in r.took
+
+
+def test_undoing_after_the_match_s_end_moved_keeps_the_pins_on_pieces_shown(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from volleyball_stats import identity, review_server as rs
+    from volleyball_stats.review_server import Edit, Review
+
+    past, kept = {"track": 3, "frame": 900}, {"track": 3, "frame": 100}
+    merge = {"id": "merge:1:2:5", "choice": "same", "same": [[past, {"track": 4, "frame": 50}]]}
+    monkeypatch.setattr(rs, "set_end", lambda match, time: None)
+    monkeypatch.setattr(rs, "match_end", lambda match: 16.0)
+    monkeypatch.setattr(identity, "read_names", lambda match: [])
+    pieces = {900: (3, 800, 1000), 100: (3, 0, 200), 50: (4, 0, 200)}
+    questions = SimpleNamespace(fps=50.0, past_end=lambda until: {(3, 800, 1000): kept}, segment_of=lambda ref: pieces[ref["frame"]])
+    me = SimpleNamespace(match=tmp_path, questions=questions, answers=tmp_path / "answers.json", history=[{"log": [merge], "names": [1], "applied": False}], waiting=lambda log: {})
+    e = Edit("/end", [merge], [merge])
+
+    Review.post_end(me, e, {"time": 16.0})
+
+    assert e.log[0]["same"][0][0] == kept and me.history[0]["log"][0]["same"][0][0] == kept and me.history[0]["names"] is None
 
 
 def test_a_name_of_the_other_team_moves_the_card_there(tmp_path):
