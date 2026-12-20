@@ -10,6 +10,7 @@ import { MySeason } from '@/components/Season/MySeason';
 import { loadMatch } from '@/components/Season/helpers/loadMatch';
 import { buildSeason, matchesOf, seasonTeams, type SeasonData } from '@/components/Season/helpers/season';
 import { Badge } from '@/components/ui/badge';
+import { Spinner } from '@/components/ui/spinner';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -142,7 +143,10 @@ export function Season({ matches, club }: { matches: ListedMatch[]; club?: strin
           <Form season={season} />
         </>
       ) : (
-        <p className="px-1 text-muted-foreground">{t('season.loading')}</p>
+        <p role="status" className="flex items-center gap-2 px-1 text-muted-foreground">
+          <Spinner />
+          {t('season.loading')}
+        </p>
       )}
     </div>
   );

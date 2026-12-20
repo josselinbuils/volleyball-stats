@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 import type { ActionType, Contact, Group, Rally, Result } from '@/lib/match';
 import { clock, type Format } from '@/lib/format';
 import { answer, shownResult } from '@/helpers/contacts';
+import { lasted } from '@/helpers/lasted';
 
 /** Seconds of video played before and after a touch, and around a rally. */
 export const BEFORE = 2;
@@ -60,7 +61,7 @@ export function rallyClips(rallies: Rally[], duration: number): Clip[] {
     end: Math.min(duration, r.end + PAD),
     rally: r.i,
     time: r.start,
-    length: r.end - r.start,
+    length: lasted(r),
   }));
 }
 

@@ -1,6 +1,7 @@
 import type { LearnState } from '@/components/Update';
 import type { Team } from '@/lib/match';
-import { diskError } from '@/lib/errors';
+import type { TFunction } from 'i18next';
+import { diskError, type Explained } from '@/lib/errors';
 
 /** A check of the machine (doctor.py): its status and the values its text shows. */
 export interface Check {
@@ -187,11 +188,11 @@ export function validName(name: string): boolean {
   return /^[^,:]+$/.test(name.trim());
 }
 
-/** The text key and values saying why an import or a scan was refused (app.py's errors), and the server's own words
- * when it is none of them. */
 /** A net's height the import takes, in metres (import_match.NET_RANGE). */
 export const NET_RANGE = [1.6, 2.6] as const;
 
+/** The text key and values saying why an import or a scan was refused (app.py's errors), and the server's own words
+ * when it is none of them. */
 export function importError(error: string | undefined): [string, Record<string, string>, string?] {
   if (error?.startsWith('unreadable:')) {
     return ['app.import.unreadable', { name: error.slice('unreadable:'.length) }];
@@ -210,6 +211,12 @@ export function importError(error: string | undefined): [string, Record<string, 
     network: 'error.noAnswer',
   };
   return error && known[error] ? [known[error], {}] : ['app.import.failed', {}, error];
+}
+
+/** Why an import or a scan was refused, in words; only a failure the app does not name may tell more in its log. */
+export function importRefused(t: TFunction, error: string | undefined): Explained {
+  const [key, values, detail] = importError(error);
+  return { text: t(key, values), detail: detail ?? null, log: key === 'app.import.failed' };
 }
 
 /** The chapter holding `seconds` of a recording whose chapters last `chapters`, and where in it; the last one's end past it. */
@@ -244,7 +251,6 @@ export interface Camera {
   own?: boolean;
 }
 
-/** The camera's calibration (app.lens_state): its job, how it went once ended, and the cameras with a lens. */
 /** How a court sits in its picture (placement.judge): the lines out of it, what to change (the most useful first), the
  * camera's place in metres (along the court from the net, back from the near sideline, high) when its lens is known. */
 export interface Framing {
@@ -261,6 +267,7 @@ export interface PlacementState {
   court: boolean;
 }
 
+/** The camera's calibration (app.lens_state): its job, how it went once ended, and the cameras with a lens. */
 export interface LensState {
   job: (Job & { result?: { camera: Camera; views: number; coverage?: number; rms?: number; kept: boolean; why?: 'views' | 'coverage' | 'rms' } | null }) | null;
   lenses: Camera[];

@@ -1,47 +1,26 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CircleCheck, Copy, ExternalLink, LogIn, LogOut, QrCode, Square, SquareCheck, TriangleAlert, Upload } from 'lucide-react';
+import { CircleCheck, Copy, ExternalLink, LogIn, LogOut, QrCode, TriangleAlert, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ask } from '@/components/ask';
 import { ErrorNote } from '@/components/ErrorNote';
 import { JobLine, type Told } from '@/components/JobLine';
-import { LateCauses } from '@/components/LateCauses';
+import { MatchPicker, PickAll, usePicks, type Hosted } from '@/components/MatchPicker';
 import { Tip } from '@/components/Tip';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
-import { Checkbox } from '@/components/ui/checkbox';
-import { cn } from '@/lib/utils';
 import { useRunning } from '@/hooks/useRunning';
 import { call } from '@/lib/app';
 import { copyText } from '@/lib/clipboard';
 import { explain, type Explained } from '@/lib/errors';
-import { useFormat } from '@/lib/format';
-import type { PageChange } from '@/lib/hostedChanges';
 
-/** A match that can go on the site (netlify.state): `new` before its first deploy, else when and whether it is late. */
-interface NetlifyMatch {
-  name: string;
-  date: string | null;
-  title: string | null;
-  teams: (string | null)[] | null;
-  url: string | null;
-  at: string | null;
-  day: string | null;
-  behind: boolean;
-  changes: PageChange[] | null;
-  new: boolean;
-}
-
-interface NetlifyState {
+interface NetlifyState extends Hosted {
   /** Whether the app can sign in (its Netlify application set). */
   available: boolean;
   /** A sign-in waiting for the user's consent on Netlify's page. */
   connecting: boolean;
   url: string | null;
-  matches: NetlifyMatch[];
-  /** The code all pages on the site share (`hosted.site_code`): late when the app's changed since; null before a deploy. */
-  code: { behind: boolean; change: PageChange } | null;
   /** Deploys in the last 30 days, the free plan's a month, and from how many the card warns. */
   deploys: number;
   free: number;
@@ -51,11 +30,6 @@ interface NetlifyState {
 
 const POLL_MS = 2000;
 
-const due = (m: NetlifyMatch) => m.new || m.behind;
-
-// The pages' code in the matches picked: any match's deploy takes it too.
-const CODE = ':code';
-
 /** Netlify refused the app's token (`netlify.request`'s PermissionError). Here, not in `lib/errors.ts`: the public page shares that one. */
 const refused = (error: string | null | undefined) => error?.replace(/^\w+Error: /, '') === 'netlify';
 
@@ -63,11 +37,10 @@ const refused = (error: string | null | undefined) => error?.replace(/^\w+Error:
  * the app cannot sign in. */
 export function NetlifyCard() {
   const { t } = useTranslation();
-  const f = useFormat();
   const [state, setState] = useState<NetlifyState | null>(null);
   const [unread, setUnread] = useState<Explained | null>(null);
   const [error, setError] = useState<Explained | null>(null);
-  const [picked, setPicked] = useState<Set<string> | null>(null);
+  const picks = usePicks(state?.url ? state : null);
   const [copied, setCopied] = useState<boolean | null>(null);
   const [showQr, setShowQr] = useState(false);
   const [doing, run] = useRunning();
@@ -76,11 +49,6 @@ export function NetlifyCard() {
     if (r.ok) {
       setState(r);
       setUnread(null);
-      // At first the newest match due, else the code when late.
-      setPicked((p) => {
-        const newest = r.matches.find(due)?.name ?? (r.code?.behind ? CODE : null);
-        return p ?? (r.url ? new Set(newest ? [newest] : []) : null);
-      });
     } else {
       setUnread(explain(t, r.error, 'error.loadFailed'));
     }
@@ -101,7 +69,7 @@ export function NetlifyCard() {
   if (wasRunning !== running) {
     setWasRunning(running);
     if (!running) {
-      setPicked(null);
+      picks.reset();
     }
   }
 
@@ -160,39 +128,22 @@ export function NetlifyCard() {
       const r = await call<NetlifyState>('netlify/disconnect', {});
       if (r.ok) {
         setState(r);
-        setPicked(null);
+        picks.reset();
       } else {
         setError(explain(t, r.error));
       }
     });
   const signedOut: Explained = { text: t('netlify.signedOut'), detail: null, log: false };
-  const late = state.matches.filter(due).map((m) => m.name);
-  const chosen = late.filter((name) => picked?.has(name));
-  // The code goes with any match; alone when picked alone.
-  const codeDue = !!state.code?.behind;
-  const codeAlone = codeDue && !chosen.length && !!picked?.has(CODE);
-  const pickable = [...late, ...(codeDue ? [CODE] : [])];
-  const allPicked = pickable.length > 0 && pickable.every((name) => (name === CODE ? codeAlone || chosen.length > 0 : chosen.includes(name)));
   const publishing = doing === 'publish' || running;
   const publish = () =>
     run('publish', async () => {
       setError(null);
-      const r = await call<NetlifyState>('netlify/publish', { matches: chosen });
+      const r = await call<NetlifyState>('netlify/publish', { matches: picks.chosen });
       if (r.ok) {
         setState(r);
       } else {
         setError(refused(r.error) ? signedOut : explain(t, r.error));
       }
-    });
-  const pick = (name: string, on: boolean) =>
-    setPicked((p) => {
-      const next = new Set(p);
-      if (on) {
-        next.add(name);
-      } else {
-        next.delete(name);
-      }
-      return next;
     });
   const copy = async (url: string) => {
     try {
@@ -202,8 +153,6 @@ export function NetlifyCard() {
       setCopied(false);
     }
   };
-  const nameOf = (m: NetlifyMatch) => m.title ?? (m.teams ? t('matchTitle', { one: m.teams[0] ?? t('team', { n: 1 }), two: m.teams[1] ?? t('team', { n: 2 }) }) : m.name);
-
   if (!state.url) {
     return (
       <Card className="gap-3 px-4 py-3.5">
@@ -248,75 +197,13 @@ export function NetlifyCard() {
         </div>
       </div>
       {copied === false && <ErrorNote text={t('passwords.copyFailed')} />}
-      {state.matches.length ? (
-        <ul className="grid max-h-80 auto-rows-max divide-y overflow-y-auto overscroll-contain rounded-md border text-sm">
-          {state.code && (
-            <li className="flex min-w-0 items-center gap-3 px-3 py-2">
-              <Checkbox
-                aria-label={t('server.code')}
-                checked={codeDue && (codeAlone || chosen.length > 0)}
-                disabled={publishing || !codeDue || chosen.length > 0}
-                onCheckedChange={(checked) => pick(CODE, checked === true)}
-              />
-              <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{t('server.code')}</span>
-              <Tip label={codeDue ? <LateCauses changes={[state.code.change]} /> : undefined}>
-                <span className={cn('inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap', !codeDue && 'text-muted-foreground')}>
-                  {codeDue ? <span aria-hidden className="size-2 rounded-full bg-primary" /> : <CircleCheck aria-hidden className="size-4" />}
-                  {t(codeDue ? 'server.late' : 'server.upToDate')}
-                </span>
-              </Tip>
-            </li>
-          )}
-          {state.matches.map((m) => {
-            const name = nameOf(m);
-            return (
-              <li key={m.name} className="flex min-w-0 items-center gap-3 px-3 py-2">
-                <Checkbox aria-label={name} checked={due(m) && !!picked?.has(m.name)} disabled={publishing || !due(m)} onCheckedChange={(checked) => pick(m.name, checked === true)} />
-                {/* The date goes under the match when the row is narrow. */}
-                <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3">
-                  {m.url ? (
-                    <a href={m.url} target="_blank" rel="noreferrer" className="min-w-0 font-medium [overflow-wrap:anywhere] hover:underline">
-                      {name}
-                      <ExternalLink aria-hidden className="ml-1.5 inline size-3.5 align-[-2px] text-muted-foreground" />
-                    </a>
-                  ) : (
-                    <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{name}</span>
-                  )}
-                  {m.date && <span className="whitespace-nowrap text-muted-foreground">{f.date(m.date)}</span>}
-                </span>
-                <Tip
-                  label={
-                    m.at || m.changes?.length ? (
-                      <div className="grid gap-1">
-                        {m.at && <p className="m-0">{m.day ? t('review.hostedDay', { day: f.date(m.day), at: m.at }) : t('review.hosted', { at: m.at })}</p>}
-                        {m.behind && <LateCauses changes={m.changes} />}
-                      </div>
-                    ) : undefined
-                  }
-                >
-                  <span className={cn('inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap', !due(m) && 'text-muted-foreground')}>
-                    {due(m) ? <span aria-hidden className="size-2 rounded-full bg-primary" /> : <CircleCheck aria-hidden className="size-4" />}
-                    {t(m.new ? 'server.notOnline' : m.behind ? 'server.late' : 'server.upToDate')}
-                  </span>
-                </Tip>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="text-muted-foreground">{t('netlify.none')}</p>
-      )}
+      {state.matches.length ? <MatchPicker site={state} picks={picks} disabled={publishing} /> : <p className="text-muted-foreground">{t('netlify.none')}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button busy={publishing} disabled={!(chosen.length || codeAlone) || doing === 'disconnect'} onClick={() => void publish()}>
+        <Button busy={publishing} disabled={!picks.any || doing === 'disconnect'} onClick={() => void publish()}>
           <Upload aria-hidden />
-          {allPicked ? t('netlify.publishAll') : t('netlify.publish', { count: chosen.length })}
+          {picks.all ? t('netlify.publishAll') : t('netlify.publish', { count: picks.chosen.length })}
         </Button>
-        {pickable.length > 1 && (
-          <Button variant="outline" className="bg-card" disabled={publishing} onClick={() => setPicked(new Set(allPicked ? [] : pickable))}>
-            {allPicked ? <Square aria-hidden /> : <SquareCheck aria-hidden />}
-            {t(allPicked ? 'server.pickNone' : 'server.pickAll')}
-          </Button>
-        )}
+        <PickAll picks={picks} disabled={publishing} />
         <Button variant="ghost" className="ml-auto" busy={doing === 'disconnect'} disabled={publishing} onClick={() => void disconnect(false)}>
           <LogOut aria-hidden />
           {t('netlify.disconnect')}

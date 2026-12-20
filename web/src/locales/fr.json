@@ -22,7 +22,6 @@
   "replayTitle": "Revoir le jeu",
   "replayCaption": "Cliquez sur un échange pour le revoir.",
   "nowPlaying": "En cours",
-  "currentAction": "Action",
   "iOfN": "{{i}} sur {{n}}",
   "prev": "Précédent",
   "next": "Suivant",
@@ -242,7 +241,7 @@
   "scoreHint": "Calculé automatiquement à partir de la fin de chaque échange.",
   "review": {
     "reload": "Recharger",
-    "stale": "Non enregistré : la revue a changé dans une autre fenêtre. Rechargez la page.",
+    "stale": "Non enregistré : la relecture a changé dans une autre fenêtre. Rechargez la page.",
     "title": "Relecture",
     "intro": "Les doutes de l'analyse, les plus importants d'abord. « Appliquer » met vos réponses dans la page du match.",
     "introReviewed": "Match validé : restent les questions utiles aux prochains matchs.",
@@ -472,7 +471,7 @@
         "fault": {
           "term": "Faute de jeu",
           "text": "Une faute sans le ballon : filet, ligne centrale, rotation.",
-          "why": "L'analyse ne la voit pas : seule la revue l'ajoute, dans les fautes du joueur."
+          "why": "L'analyse ne la voit pas : seule la relecture l'ajoute, dans les fautes du joueur."
         },
         "missed": {
           "term": "Balle manquée",
@@ -1488,7 +1487,8 @@
     "deleteTitle": "Supprimer la sauvegarde du {{date}} ?",
     "keepTitle_one": "Supprimer {{count}} sauvegarde ?",
     "keepTitle_other": "Supprimer {{count}} sauvegardes ?",
-    "deleteText": "Elle est effacée du serveur pour de bon.",
+    "deleteText_one": "Elle est effacée du serveur pour de bon.",
+    "deleteText_other": "Elles sont effacées du serveur pour de bon.",
     "copiesFailed": "Sauvegardes illisibles.",
     "matchesN_one": "{{count}} match",
     "matchesN_other": "{{count}} matchs",
@@ -1501,7 +1501,6 @@
     "send": "Envoyer",
     "sending": "Envoi…",
     "cancel": "Annuler",
-    "thanks": "Merci ! Votre signalement aidera à corriger l'analyse.",
     "failed": "L'envoi n'a pas abouti : réessayez dans un moment.",
     "kinds": {
       "player": "Ce n'est pas le bon joueur",
@@ -2365,7 +2364,7 @@
     "video": "La vidéo n'a pas pu se charger.",
     "updating": "La mise à jour des matchs est en cours : réessayez à sa fin.",
     "running": "Déjà en cours : réessayez à sa fin.",
-    "undoLost": "Impossible d'annuler depuis le redémarrage de la revue : corrigez l'échange à la main.",
+    "undoLost": "Impossible d'annuler depuis le redémarrage de la relecture : corrigez l'échange à la main.",
     "newerCode": "Le code en ligne vient d'une app plus récente : mettez l'app à jour."
   },
   "tasks": {

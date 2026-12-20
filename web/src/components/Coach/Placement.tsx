@@ -1,22 +1,16 @@
 import { useMemo, useState } from 'react';
-import { Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Legend } from '@/components/Court';
-import { color, match, contacts as allContacts, playerLabel, teamColor, teamEdge, type Contact, type Group } from '@/lib/match';
+import { color, match, playerLabel, teamColor, teamEdge, type Contact, type Group } from '@/lib/match';
 import { useFollowing, useMe } from '@/lib/me';
-import { usePlayer } from '@/lib/player';
-import { contactClips } from '@/lib/playlist';
 import { Section } from '@/components/Coach/Section';
 import { BLOCKS, defenders, SIDES, spotsOf, type Played, type Side } from '@/components/Coach/helpers/defense';
-import { Tip } from '@/components/Tip';
+import { byLabel, CourtCard, PlayerSelect } from '@/components/Coach/CourtCard';
 import { Arrow, DOT, Glyph, HalfCourt as Court } from '@/components/Coach/CourtMarks';
-import { cn } from '@/lib/utils';
 
 // The attacker 1 m off the net, across as `match.defense` puts them, the spots drawn against them.
 const HIT_DEPTH = -1;
-// The player select's value for nobody.
-const NOBODY = 'nobody';
 // Where the setter plays in front: the team's at 2, else at 3.
 const SETTERS = [2, 3];
 // A mode's name in pages made before 6 Dec.
@@ -29,7 +23,7 @@ export function Placement({ g, contacts }: { g: Group; contacts: Contact[] }) {
   const [mode, setMode] = useState(0);
   const [setter, setSetter] = useState(2);
   const found = useMemo(() => defenders(contacts, g, match.people, mode, setter), [contacts, g, mode, setter]);
-  const players = useMemo(() => found.map((d) => ({ ...d, label: playerLabel(t, d.person) ?? d.key })).sort((a, b) => a.label.localeCompare(b.label)), [found, t]);
+  const players = useMemo(() => byLabel(t, found), [found, t]);
   // The viewer's own places first, when they played there.
   const [key, setKey] = useFollowing(useMe().player);
   if (!match.defense) {
@@ -63,19 +57,7 @@ export function Placement({ g, contacts }: { g: Group; contacts: Contact[] }) {
             ))}
           </SelectContent>
         </Select>
-        <Select value={picked?.key ?? NOBODY} onValueChange={(v) => setKey(v === NOBODY ? null : v)}>
-          <SelectTrigger aria-label={t('coach.placement.pick')} className="w-full bg-card sm:w-56">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NOBODY}>{t('coach.placement.nobody')}</SelectItem>
-            {players.map((p) => (
-              <SelectItem key={p.key} value={p.key}>
-                {p.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <PlayerSelect players={players} value={picked?.key ?? null} onChange={setKey} />
       </div>
       <Legend>
         <Glyph label={t('coach.placement.attacker')}>
@@ -113,12 +95,11 @@ export function Placement({ g, contacts }: { g: Group; contacts: Contact[] }) {
 /** A side and block's court, replaying the attacks the picked player stood 1 m or more off their spot. */
 function Card({ side, block, mode, setter, played, person, g }: { side: Side; block: number; mode: number; setter: number; played: Played[]; person: number | null; g: Group }) {
   const { t } = useTranslation();
-  const { play } = usePlayer();
-  const off = played.flatMap((p) => p.off).sort((a, b) => a.t - b.t);
-  const body = (
-    <>
-      {/* The block goes whole to a second line where both do not fit; two lines kept there, so the courts line up. */}
-      <span className="flex min-h-[2lh] items-start justify-between gap-2 lg:min-h-0">
+  return (
+    <CourtCard
+      // The block goes whole to a second line where both do not fit; two lines kept there, so the courts line up.
+      titleClass="min-h-[2lh] lg:min-h-0"
+      title={
         <span className="flex flex-wrap gap-x-1">
           <b className="font-semibold">
             {t(`coach.placement.sides.${side}`)}
@@ -126,33 +107,12 @@ function Card({ side, block, mode, setter, played, person, g }: { side: Side; bl
           </b>
           <span className="whitespace-nowrap text-muted-foreground">{t('coach.placement.blocks', { count: block })}</span>
         </span>
-        {off.length > 0 && <Play aria-hidden className="mt-1 size-3.5 shrink-0 text-muted-foreground" />}
-      </span>
+      }
+      off={person === null ? [] : played.flatMap((p) => p.off)}
+      playing={(tr) => tr('coach.placement.playing', { player: playerLabel(tr, person) })}
+    >
       <HalfCourt side={side} block={block} mode={mode} setter={setter} played={played} g={g} />
-    </>
-  );
-  const box = 'flex size-full flex-col gap-1.5 rounded-lg border bg-card px-2.5 py-2 text-left';
-  return (
-    <li>
-      {off.length && person !== null ? (
-        <Tip label={t('watchN', { count: off.length })}>
-          <button
-            type="button"
-            onClick={() =>
-              play(
-                (tr) => tr('coach.placement.playing', { player: playerLabel(tr, person) }),
-                contactClips(off, match.duration, allContacts).map(({ player: _, name: __, ...clip }) => clip),
-              )
-            }
-            className={cn(box, 'transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50')}
-          >
-            {body}
-          </button>
-        </Tip>
-      ) : (
-        <div className={box}>{body}</div>
-      )}
-    </li>
+    </CourtCard>
   );
 }
 

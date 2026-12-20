@@ -54,7 +54,7 @@ export function lineStarting(lines: Recorded['lines'], time: number, window: num
   return lines.findLast(([t]) => t <= time && time - t < window);
 }
 
-/** Whether the commentary is heard, as last chosen in this browser; at first, where the match's own voice speaks the page's language. */
+// Whether the commentary is heard, as last chosen in this browser.
 const ON_KEY = 'commentary';
 let chosen: boolean | null = (() => {
   try {
@@ -79,6 +79,7 @@ export function setCommentary(on: boolean) {
   switched.forEach((listener) => listener());
 }
 
+/** Whether the commentary is heard: as last chosen, at first where the match's own voice speaks the page's language. */
 export function useCommentary(): boolean {
   const { i18n } = useTranslation();
   const on = useSyncExternalStore(

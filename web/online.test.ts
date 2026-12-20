@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { normalizePath } from 'vite';
-import { keptTexts, namedKeys, sourceGraph } from './online';
+import { keptTexts, LOCAL, namedKeys, sourceGraph } from './online';
 
 const src = (path: string) => normalizePath(resolve(import.meta.dirname, 'src', path));
 
@@ -18,6 +19,17 @@ describe('sourceGraph', () => {
   it('skips the type-only imports', () => {
     // Matches.tsx takes only the type Due from Update.tsx.
     expect(sourceGraph(src('matches.tsx')).has(src('components/Update.tsx'))).toBe(false);
+  });
+});
+
+describe('LOCAL', () => {
+  it('names every module the online pages do not load, and none they do, the design system aside', () => {
+    const online = new Set([...sourceGraph(src('main.tsx')), ...sourceGraph(src('matches.tsx')), ...sourceGraph(src('scene3d/index.ts'))]);
+    const modules = (readdirSync(src(''), { recursive: true }) as string[])
+      .map((path) => normalizePath(path))
+      .filter((path) => /\.tsx?$/.test(path) && !/\.(test|d)\.ts$|^components\/ui\//.test(path));
+    const local = (path: string) => LOCAL.some((pattern) => pattern.test(path));
+    expect(modules.filter((path) => online.has(src(path)) === local(path))).toEqual([]);
   });
 });
 

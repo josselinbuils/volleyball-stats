@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Check, CircleAlert } from 'lucide-react';
 import { ErrorNote } from '@/components/ErrorNote';
-import { JobProgress, useDuration } from '@/components/JobProgress';
+import { JobProgress, useDuration, usePercent } from '@/components/JobProgress';
 import { Spinner } from '@/components/ui/spinner';
 import { explain } from '@/lib/errors';
 import { isHere, taskHref, useShownTasks, useTasks, type Task } from '@/lib/tasks';
@@ -38,12 +38,6 @@ function detail(t: TFunction, task: Task): string | null {
   // The analysis tells the review's stages (its card says them so), the update its own.
   const words = task.kind === 'review' || task.kind === 'pipeline' ? 'review' : task.kind === 'learn' ? 'update' : 'server';
   return t(`${words}.stage.${task.stage}`, { n: task.n, of: task.of, defaultValue: '' }) || null;
-}
-
-/** The share done, as the bars say it: never 100 % before the end. */
-function usePercent() {
-  const { i18n } = useTranslation();
-  return (x: number) => new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 0 }).format(Math.min(0.99, Math.max(0, x)));
 }
 
 /** A ring filled by the share done, else turning. */

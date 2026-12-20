@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { CircleCheck, Download, Expand, RotateCcw, Square, TriangleAlert } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -8,11 +8,10 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { RecordingChoice } from '@/components/Setup/RecordingChoice';
-import { useRunning } from '@/hooks/useRunning';
-import { call } from '@/lib/app';
-import { explain, type Explained } from '@/lib/errors';
+import { explain } from '@/lib/errors';
+import { useJobDialog } from './hooks/useJobDialog';
 import { SourcePicker, type Found } from './SourcePicker';
-import { importError, type Camera, type LensState } from './helpers/setup';
+import { importRefused, type Camera, type LensState } from './helpers/setup';
 
 /** A camera in words: its name (or "unknown"), its frame size and rate. */
 export function cameraName(t: TFunction, camera: Camera): string {
@@ -24,54 +23,10 @@ export function CalibrateDialog({ onClose }: { onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const percent = (x: number) => new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 0 }).format(x);
   const pixels = (x: number) => x.toLocaleString(i18n.language, { maximumFractionDigits: 1 });
-  const [state, setState] = useState<LensState | 'failed' | null>(null);
+  const { state, job, error, setError, again, setAgain, doing, start, stop } = useJobDialog<LensState>('lens');
   const [found, setFound] = useState<Found | null>(null);
   const [recording, setRecording] = useState(0);
-  const [error, setError] = useState<Explained | null>(null);
-  // A result read: the next calibration's video is picked again.
-  const [again, setAgain] = useState(false);
-  const [doing, run] = useRunning();
   const board = useRef<HTMLImageElement>(null);
-  const job = state && state !== 'failed' ? state.job : null;
-
-  const refresh = async () => {
-    const r = await call<LensState>('lens');
-    setState((was) => (r.ok ? r : was && was !== 'failed' ? was : 'failed'));
-  };
-  useEffect(() => {
-    void refresh();
-  }, []);
-  useEffect(() => {
-    if (!job?.running) {
-      return;
-    }
-    const timer = window.setInterval(() => void refresh(), 1000);
-    return () => window.clearInterval(timer);
-  }, [job?.running]);
-
-  const refuse = (code: string | undefined) => {
-    const [key, values, detail] = importError(code);
-    setError({ text: t(key, values), detail: detail ?? null, log: key === 'app.import.failed' });
-  };
-  const start = () =>
-    run('calibrate', async () => {
-      setError(null);
-      const r = await call<LensState>('lens/calibrate', { source: found?.source, recording: recording + 1 });
-      if (r.ok) {
-        setState(r);
-        setAgain(false);
-      } else {
-        setError(explain(t, r.error));
-      }
-    });
-  const stop = () =>
-    run('stop', async () => {
-      const r = await call('stop', { id: job?.id });
-      if (!r.ok) {
-        setError(explain(t, r.error));
-      }
-      await refresh();
-    });
   const full = () => {
     if (board.current?.requestFullscreen) {
       void board.current.requestFullscreen();
@@ -137,12 +92,16 @@ export function CalibrateDialog({ onClose }: { onClose: () => void }) {
               <li>
                 <div className="grid gap-2">
                   {t('app.lens.pick')}
-                  <SourcePicker onStart={() => (setError(null), setFound(null))} onFound={(r) => (setFound(r), setRecording(r.recordings.length - 1))} onError={refuse} />
+                  <SourcePicker
+                    onStart={() => (setError(null), setFound(null))}
+                    onFound={(r) => (setFound(r), setRecording(r.recordings.length - 1))}
+                    onError={(code) => setError(importRefused(t, code))}
+                  />
                 </div>
               </li>
             </ol>
             {found && found.recordings.length > 1 && <RecordingChoice recordings={found.recordings} value={recording} onChange={setRecording} />}
-            <Button busy={doing === 'calibrate'} disabled={!found || !!doing} onClick={() => void start()}>
+            <Button busy={doing === 'start'} disabled={!found || !!doing} onClick={() => void start('lens/calibrate', { source: found?.source, recording: recording + 1 })}>
               {t('app.lens.start')}
             </Button>
           </>

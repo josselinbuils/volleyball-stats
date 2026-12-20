@@ -347,9 +347,9 @@ then a view per action and "Tout", the whole table; a phone has a view per group
   that touch's faults, graded 0, and not in its own touch's, left ungraded: an attack lost on a bad set is the setter's fault;
 - blocks;
 - digs: from 5 digs a rating out of 5, as for receptions;
-- "Bilan": points, faults, and "Entre deux": the balls that landed in untouched within 2.5 m of two
-  teammates about as close as each other, or that the review says two players let fall ("Balle manquée" shared), the
-  pair on hover.
+- "Bilan": points and faults. "Entre deux" (the balls that landed in untouched within 2.5 m of two teammates about as
+  close as each other, or that the review says two players let fall) is counted (`between.ts`), its column taken off on
+  1 Nov for now.
 
 Its "Analyse" group lists each player's main thing to work on, its largest gap with the rest of the team (20 points at least), and, the rarest in their team first, two strengths at most, beside the MVP's badge:
 the rates at least 20 points above the rest of their team's; how present they are for their time on the court (on every ball,

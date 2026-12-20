@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FileVideo, Folder, FolderOpen, HardDrive, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
@@ -24,15 +24,20 @@ export function SourcePicker({ onStart, onFound, onError }: { onStart: () => voi
   const [path, setPath] = useState('');
   // The folder being read: a listed one's path, or the one typed.
   const [scanning, setScanning] = useState<string | null>(null);
+  const refused = useRef(onError);
   useEffect(() => {
     void Promise.all([
       fetch('/app/sources')
-        .then((r) => (r.ok ? (r.json() as Promise<Source[]>) : []))
-        .catch(() => [] as Source[]),
+        .then((r) => (r.ok ? (r.json() as Promise<Source[]>) : null))
+        .catch(() => null),
       call<{ available: boolean }>('picker'),
     ]).then(([found, own]) => {
       setPicker(own.ok && own.available);
-      setSources(found);
+      setSources(found ?? []);
+      // A list that did not come is no card missing.
+      if (!found) {
+        refused.current('network');
+      }
     });
   }, []);
 

@@ -1,6 +1,6 @@
 import type { Contact, Group, Rally, Timeout } from '@/lib/match';
 import { isTouch } from '@/helpers/contacts';
-import { longestRally, scoringTouch, targets } from '@/helpers/plays';
+import { longestRally, scoringTouch, targets, teamFirst } from '@/helpers/plays';
 import { lasted } from '@/helpers/lasted';
 
 // Points in a row, a deficit caught up and a touch count that make a moment.
@@ -57,7 +57,6 @@ export interface Chapter {
 }
 
 const other = (team: Group): Group => (team === 1 ? 2 : 1);
-const teamFirst = (score: Score, team: Group): Score => (team === 1 ? score : [score[1], score[0]]);
 
 /** The team a rally's score moved for, null when it did not move. */
 function scorer(before: Score, after: Score): Group | null {

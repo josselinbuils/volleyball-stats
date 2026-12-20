@@ -16,6 +16,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Badge } from '@/components/ui/badge';
 import { openMatch, pullMatch } from '@/lib/openMatch';
 import { withRemote } from '@/lib/remoteMatches';
+import { explain, type Explained } from '@/lib/errors';
 import { useReports } from '@/lib/reports';
 import { useTasks } from '@/lib/tasks';
 
@@ -41,7 +42,7 @@ export function AppMatches({ matches: here, club, first }: MatchList) {
   // The viewers' reports left to handle show on their match's card.
   const reports = useReports();
   const [opening, setOpening] = useState<string | null>(null);
-  const [failed, setFailed] = useState<'open' | 'pull' | 'busy' | null>(null);
+  const [failed, setFailed] = useState<Explained | null>(null);
   const tabs: ListTab<View>[] = [
     { id: 'matches', hash: '', label: t('matches.title') },
     ...(seasonTeams(matches, club?.teams).length ? [{ id: 'season' as const, hash: '#saison', label: t('season.title') }] : []),
@@ -56,16 +57,13 @@ export function AppMatches({ matches: here, club, first }: MatchList) {
     setFailed(null);
     (remote ? pullMatch(name) : openMatch(name)).catch((error: Error) => {
       setOpening(null);
-      setFailed(remote ? 'pull' : error.message === 'busy' ? 'busy' : 'open');
+      setFailed(explain(t, error.message, remote ? 'matches.pullFailed' : 'matches.openFailed'));
     });
   };
 
   return (
     <>
-      <ListPage
-        club={club}
-        note={failed && <ErrorNote text={t({ pull: 'matches.pullFailed', busy: 'error.busy', open: 'matches.openFailed' }[failed])} log={failed !== 'busy'} className="mt-1 text-sm" />}
-      >
+      <ListPage club={club} note={failed && <ErrorNote {...failed} className="mt-1 text-sm" />}>
         <Behind />
         {/* The first-run's review step opens the newest match analysed. */}
         <Setup first={first} onReview={ready && (() => open(ready.path))} reviewing={!!ready && opening === ready.path} />

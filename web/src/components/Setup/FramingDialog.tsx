@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { CircleCheck, RotateCcw, Square, TriangleAlert, Video } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
@@ -9,13 +9,12 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Spinner } from '@/components/ui/spinner';
 import { RecordingChoice } from '@/components/Setup/RecordingChoice';
 import { cn } from '@/lib/utils';
-import { useRunning } from '@/hooks/useRunning';
-import { call } from '@/lib/app';
-import { explain, type Explained } from '@/lib/errors';
-import { CourtPlacer, type Clicks } from './CourtDialog';
+import { explain } from '@/lib/errors';
+import { useJobDialog } from './hooks/useJobDialog';
+import { CourtPlacer } from './CourtDialog';
 import { useGyms } from './Gyms';
 import { SourcePicker, type Found } from './SourcePicker';
-import { importError, type Framing, type PlacementState } from './helpers/setup';
+import { importRefused, type Framing, type PlacementState } from './helpers/setup';
 
 /** What is out of the picture and what to change, else that the framing is fine. */
 export function FramingVerdict({ framing }: { framing: Framing }) {
@@ -44,58 +43,11 @@ export function FramingDialog({ onClose, onGuide }: { onClose: () => void; onGui
   const { t, i18n } = useTranslation();
   const metres = (x: number) => x.toLocaleString(i18n.language, { maximumFractionDigits: 1 });
   const [gyms] = useGyms();
-  const [state, setState] = useState<PlacementState | 'failed' | null>(null);
+  const { state, job, error, setError, again, setAgain, doing, send, start, stop } = useJobDialog<PlacementState>('placement');
   const [found, setFound] = useState<Found | null>(null);
   const [recording, setRecording] = useState(0);
-  const [error, setError] = useState<Explained | null>(null);
-  // A verdict read: the next test's video is picked again.
-  const [again, setAgain] = useState(false);
-  const [doing, run] = useRunning();
-  const job = state && state !== 'failed' ? state.job : null;
   // Each test's or fit's pictures, for the browser not to show the last one's.
   const version = job?.started ?? 0;
-
-  const refresh = async () => {
-    const r = await call<PlacementState>('placement');
-    setState((was) => (r.ok ? r : was && was !== 'failed' ? was : 'failed'));
-  };
-  useEffect(() => {
-    void refresh();
-  }, []);
-  useEffect(() => {
-    if (!job?.running) {
-      return;
-    }
-    const timer = window.setInterval(() => void refresh(), 1000);
-    return () => window.clearInterval(timer);
-  }, [job?.running]);
-
-  const refuse = (code: string | undefined) => {
-    const [key, values, detail] = importError(code);
-    setError({ text: t(key, values), detail: detail ?? null, log: key === 'app.import.failed' });
-  };
-  const started = (r: PlacementState & { ok: boolean; error?: string }) => {
-    if (!r.ok) {
-      return explain(t, r.error);
-    }
-    setState(r);
-    setAgain(false);
-    return null;
-  };
-  const start = () =>
-    run('test', async () => {
-      setError(null);
-      setError(started(await call<PlacementState>('placement/test', { source: found?.source, recording: recording + 1 })));
-    });
-  const fit = async (clicks: Clicks, court: string) => started(await call<PlacementState>('placement/fit', { clicks, court }));
-  const stop = () =>
-    run('stop', async () => {
-      const r = await call('stop', { id: job?.id });
-      if (!r.ok) {
-        setError(explain(t, r.error));
-      }
-      await refresh();
-    });
 
   const ready = state && state !== 'failed' && !job?.running && !again;
   const verdict = ready ? state.verdict : null;
@@ -127,9 +79,9 @@ export function FramingDialog({ onClose, onGuide }: { onClose: () => void; onGui
               <Video aria-hidden />
               {t('app.guide.open')}
             </Button>
-            <SourcePicker onStart={() => (setError(null), setFound(null))} onFound={(r) => (setFound(r), setRecording(r.recordings.length - 1))} onError={refuse} />
+            <SourcePicker onStart={() => (setError(null), setFound(null))} onFound={(r) => (setFound(r), setRecording(r.recordings.length - 1))} onError={(code) => setError(importRefused(t, code))} />
             {found && found.recordings.length > 1 && <RecordingChoice recordings={found.recordings} value={recording} onChange={setRecording} />}
-            <Button busy={doing === 'test'} disabled={!found || !!doing} onClick={() => void start()}>
+            <Button busy={doing === 'start'} disabled={!found || !!doing} onClick={() => void start('placement/test', { source: found?.source, recording: recording + 1 })}>
               {t('app.framing.start')}
             </Button>
           </>
@@ -148,7 +100,7 @@ export function FramingDialog({ onClose, onGuide }: { onClose: () => void; onGui
         {placing && (
           <>
             {job?.failed === 'fit' && <ErrorNote text={t('app.state.fitFailed')} />}
-            <CourtPlacer key={version} src={`/app/placement/image?kind=background&v=${version}`} gyms={gyms} onFit={fit} />
+            <CourtPlacer key={version} src={`/app/placement/image?kind=background&v=${version}`} gyms={gyms} onFit={(clicks, court) => send('placement/fit', { clicks, court })} />
           </>
         )}
         {verdict && (

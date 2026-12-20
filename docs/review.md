@@ -411,7 +411,7 @@ the card before, with the other matches' reports, 140 px in all).
   added in the review, at the moment it passes them. A fault as a playing fault is; the touch before keeps its result: the
   other team's serve or attack stays their point (`web.credited`), and it counts for its player as a missed reception after a
   serve, a missed dig after another touch of the other team (stats.ts), so the ace needs no receiver (`review_questions.aces`). Shared
-  ("Faute partagée avec"), it is in both players' "Entre deux" in place of the guess from where it landed (between.ts); "Le
+  ("Faute partagée avec"), it is between both players in place of the guess from where it landed (`between.ts`, its column off for now); "Le
   coin du coach" counts it as "Les ballons laissés" when shared or after the team's own touch, else as what beat it.
 - "À rejouer" (`redo`, beside the winners): the rally stays, its touches in play, nobody scores; picking a winner takes it
   back.

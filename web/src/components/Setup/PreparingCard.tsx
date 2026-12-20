@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeftRight, Camera, CircleCheck, Crosshair, Play, RotateCcw, HardDriveDownload, Square, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { ask } from '@/components/ask';
 import { ErrorNote } from '@/components/ErrorNote';
+import { Tip } from '@/components/Tip';
 import { Button } from '@/components/ui/button';
 import { useRunning } from '@/hooks/useRunning';
 import { Card } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useFormat, type Format } from '@/lib/format';
 import { CalibrateDialog } from './CalibrateDialog';
 import { CourtDialog } from './CourtDialog';
@@ -32,7 +33,6 @@ export function PreparingCard({ item, onChange }: { item: Preparing; onChange: (
   const duration = useDuration();
   const [placing, setPlacing] = useState(false);
   const [calibrating, setCalibrating] = useState(false);
-  const [confirm, setConfirm] = useState<'stop' | 'delete' | null>(null);
   const [busy, setBusy] = useState<Check | null>(null);
   const [error, setError] = useState<Explained | null>(null);
   // The pictures change when the sides swap or the court is placed again.
@@ -59,6 +59,15 @@ export function PreparingCard({ item, onChange }: { item: Preparing; onChange: (
       setVersion((v) => v + 1);
       await onChange();
     });
+  const confirmed = async (what: 'stop' | 'delete') => {
+    const question =
+      what === 'stop'
+        ? { title: t('app.stopTitle'), text: t('app.stopText', { context: item.state === 'running' ? 'resume' : undefined }), confirm: t('app.stop') }
+        : { title: t('app.deleteTitle'), text: t('app.deleteText'), confirm: t('app.delete') };
+    if (await ask({ ...question, danger: true })) {
+      await act(what, what === 'stop' ? { id: item.name } : {});
+    }
+  };
   // The card or disk the video came from, told by a notification of the system once free, kept on screen until closed.
   const card = item.card;
   const cardBusy = useRef(card?.busy);
@@ -99,9 +108,11 @@ export function PreparingCard({ item, onChange }: { item: Preparing; onChange: (
           <h3 className="text-lg leading-snug font-semibold [overflow-wrap:anywhere]">{names ? t('matchTitle', { one: names[0], two: names[1] }) : item.name}</h3>
         </div>
         {!job?.running && item.state !== 'elsewhere' && (
-          <Button variant="ghost" size="icon-sm" aria-label={t('app.delete')} busy={doing === 'delete'} disabled={!!doing} onClick={() => setConfirm('delete')}>
-            <Trash2 aria-hidden />
-          </Button>
+          <Tip label={t('app.delete')}>
+            <Button variant="ghost" size="icon-sm" aria-label={t('app.delete')} busy={doing === 'delete'} disabled={!!doing} onClick={() => void confirmed('delete')}>
+              <Trash2 aria-hidden />
+            </Button>
+          </Tip>
         )}
       </div>
       {job?.running ? (
@@ -206,7 +217,7 @@ export function PreparingCard({ item, onChange }: { item: Preparing; onChange: (
           </Button>
         )}
         {job?.running && (
-          <Button variant="outline" busy={doing === 'stop'} disabled={!!doing} onClick={() => setConfirm('stop')}>
+          <Button variant="outline" busy={doing === 'stop'} disabled={!!doing} onClick={() => void confirmed('stop')}>
             <Square aria-hidden />
             {t('app.stop')}
           </Button>
@@ -224,30 +235,6 @@ export function PreparingCard({ item, onChange }: { item: Preparing; onChange: (
             }
           }}
         />
-      )}
-      {confirm && (
-        <Dialog open onOpenChange={(open) => !open && setConfirm(null)}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{t(confirm === 'stop' ? 'app.stopTitle' : 'app.deleteTitle')}</DialogTitle>
-              <DialogDescription>{confirm === 'stop' ? t('app.stopText', { context: item.state === 'running' ? 'resume' : undefined }) : t('app.deleteText')}</DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setConfirm(null)}>
-                {t('app.cancel')}
-              </Button>
-              <Button
-                variant="destructive"
-                onClick={() => {
-                  setConfirm(null);
-                  void (confirm === 'stop' ? act('stop', { id: item.name }) : act('delete'));
-                }}
-              >
-                {t(confirm === 'stop' ? 'app.stop' : 'app.delete')}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
       )}
     </Card>
   );

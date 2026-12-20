@@ -23,6 +23,12 @@ export function useDuration() {
   return (s: number) => duration(t, s);
 }
 
+/** The share done, as the bars say it: never 100 % before the end. */
+export function usePercent() {
+  const { i18n } = useTranslation();
+  return (x: number) => new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 0 }).format(Math.min(0.99, Math.max(0, x)));
+}
+
 /** Under this many seconds in all, a run says only the time left: no end time, no time spent. */
 const SHORT = 600;
 
@@ -60,7 +66,7 @@ export function JobProgress({
   const { t, i18n } = useTranslation();
   useShownHere(task);
   const duration = useDuration();
-  const percent = (x: number) => new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 0 }).format(Math.min(0.99, Math.max(0, x)));
+  const percent = usePercent();
   const share = fraction;
   const end = left != null && new Date(Date.now() + left * 1000).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' });
   const short = (elapsed ?? 0) + (left ?? 0) < SHORT;

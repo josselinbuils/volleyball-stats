@@ -22,13 +22,15 @@ function read(m: ListedMatch): Promise<Data> {
 
 /** A listed match's data.js, once. By script, to work from file://; one at a time, each writing the same `window.MATCH`. */
 export function loadMatch(m: ListedMatch): Promise<Data> {
-  const known = loaded.get(m.path);
+  // A match remade while the page is open is read again.
+  const key = `${m.path}?${m.v ?? ''}`;
+  const known = loaded.get(key);
   if (known) {
     return known;
   }
   const data = queue.then(() => read(m));
   queue = data.catch(() => undefined);
-  data.catch(() => loaded.delete(m.path));
-  loaded.set(m.path, data);
+  data.catch(() => loaded.delete(key));
+  loaded.set(key, data);
   return data;
 }

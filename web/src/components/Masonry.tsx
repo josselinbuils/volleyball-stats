@@ -9,6 +9,8 @@ const WIDE = '(min-width: 64rem)';
  * one under another, below. An item keeps its element (and its state) when it moves. The gap comes from `className`. */
 export function Masonry({ children, className }: { children: ReactNode; className?: string }) {
   const items = Children.toArray(children);
+  // The items shown: one swapped for another is measured too.
+  const keys = items.map((item, k) => (item as { key?: string }).key ?? k).join(' ');
   const box = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(() => typeof matchMedia === 'function' && matchMedia(WIDE).matches);
   const [layout, setLayout] = useState<ReturnType<typeof pack> & { gap: number }>();
@@ -41,7 +43,7 @@ export function Masonry({ children, className }: { children: ReactNode; classNam
     }
     place();
     return () => observer.disconnect();
-  }, [wide, items.length]);
+  }, [wide, keys]);
 
   return (
     <div ref={box} className={cn('flex flex-col', wide && 'relative', className)} style={wide && layout ? { height: layout.height } : undefined}>

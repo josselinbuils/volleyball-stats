@@ -13,7 +13,7 @@ import { suggestedTeams, type ClubState } from '@/components/helpers/club';
 import { Input } from '@/components/ui/input';
 import { ColourInput } from '@/components/ColourInput';
 import { RecordingChoice } from '@/components/Setup/RecordingChoice';
-import { NET_RANGE, importError, parseTime, validName } from './helpers/setup';
+import { NET_RANGE, importRefused, parseTime, validName } from './helpers/setup';
 
 interface TeamField {
   name: string;
@@ -48,11 +48,7 @@ export function ImportDialog({ onClose }: { onClose: (started: boolean) => void 
       }
     });
   }, []);
-  const refuse = (error: string | undefined) => {
-    const [key, values, detail] = importError(error);
-    // Only a failure the app does not name may tell more in its log.
-    setError({ text: t(key, values), detail: detail ?? null, log: key === 'app.import.failed' });
-  };
+  const refuse = (code: string | undefined) => setError(importRefused(t, code));
   const read = (r: Found) => {
     setFound(r);
     setRecording(r.recordings.length - 1);

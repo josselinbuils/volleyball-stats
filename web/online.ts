@@ -13,11 +13,13 @@ const CSS = `${SRC}/index.css`;
 const LOCALES = `${SRC}/locales`;
 const EXTENSIONS = ['', '.ts', '.tsx', '/index.ts', '/index.tsx'];
 // The app's own modules, by their path under src/: only review-app.js and app.js load them.
-const LOCAL = [
+export const LOCAL = [
   /^components\/(Review|Setup|Progress|Teams)\//,
-  /^components\/(AppList|AppMatches|SiteTab|Tasks|Behind|ReportsNotice|Update|ExportSite|VideoPassword|NetlifyCard|SocialCard|ColourInput|Masonry)\.tsx$/,
+  /^components\/(AppList|AppMatches|SiteTab|Tasks|Behind|ReportsNotice|Update|ExportSite|VideoPassword|NetlifyCard|SocialCard|ColourInput|Masonry|MatchPicker|JobLine|JobProgress|LateCauses|PasswordField|ClubDialog|Zoomable|ask)\.tsx$/,
+  /^components\/helpers\/club\.ts$/,
+  /^hooks\/(usePhotos|useReported|useFullscreen|useKeydown)\.ts$/,
   /^(reviewApp|appPanel)\.tsx$/,
-  /^lib\/(review|reports|tasks|openMatch|remoteMatches|sheet|pageErrors|keys|sticky|masonry)\.ts$/,
+  /^lib\/(review|reports|tasks|openMatch|remoteMatches|sheet|pageErrors|keys|sticky|masonry|hostedChanges|reload)\.ts$/,
 ];
 // An import or a re-export, and its source: type-only ones load nothing.
 const IMPORT = /^\s*(?:import|export)\s+(type\s+)?(?:([^'";]*?)\s+from\s+)?['"]([^'"]+)['"]/gm;

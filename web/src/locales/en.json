@@ -22,7 +22,6 @@
   "replayTitle": "Replay the play",
   "replayCaption": "Click a rally to watch it.",
   "nowPlaying": "Now playing",
-  "currentAction": "Action",
   "iOfN": "{{i}} of {{n}}",
   "prev": "Previous",
   "next": "Next",
@@ -461,12 +460,12 @@
         },
         "second": {
           "term": "2nd touch with both hands",
-          "text": "Set if their team plays next, else Relance, even a set gone over by mistake.",
+          "text": "Set if their team plays next, else Free ball, even a set gone over by mistake.",
           "why": "\"Sets attacked\" counts the sets their team attacks: a set lost to the other side is not one."
         },
         "third": {
           "term": "3rd touch with both hands",
-          "text": "Relance.",
+          "text": "Free ball.",
           "why": "The team's last touch sends the ball over without attacking."
         },
         "fault": {
@@ -1266,7 +1265,7 @@
       "dig": "Defence",
       "serveSpeed": "Serve speed",
       "attackSpeed": "Attack speed",
-      "jump": "Jump"
+      "jump": "Vertical leap"
     },
     "units": {
       "points": "{{v}}",
@@ -1488,7 +1487,8 @@
     "deleteTitle": "Delete the backup of {{date}}?",
     "keepTitle_one": "Delete {{count}} backup?",
     "keepTitle_other": "Delete {{count}} backups?",
-    "deleteText": "It is erased from the server for good.",
+    "deleteText_one": "It is erased from the server for good.",
+    "deleteText_other": "They are erased from the server for good.",
     "copiesFailed": "Backups unreadable.",
     "matchesN_one": "{{count}} match",
     "matchesN_other": "{{count}} matches",
@@ -1501,7 +1501,6 @@
     "send": "Send",
     "sending": "Sending…",
     "cancel": "Cancel",
-    "thanks": "Thank you! Your report will help correct the analysis.",
     "failed": "It could not be sent: try again in a moment.",
     "kinds": {
       "player": "It's not the right player",
@@ -1540,7 +1539,7 @@
           "jump": "Record to confirm: highest jump"
         },
         "doubleTouch": "The same touch seen twice?",
-        "overThenSameTeam": "The same team plays on after an attack or a relance",
+        "overThenSameTeam": "The same team plays on after an attack or a free ball",
         "setToOtherTeam": "A set followed by the other team",
         "setFirst": "A set as first touch",
         "digLater": "A dig or reception after the team's own touch",

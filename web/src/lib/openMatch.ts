@@ -1,20 +1,24 @@
+/** The review server asked to `open` or `pull` the match `name`: its refusal thrown, a code ("busy": a run goes on another
+ * match, "network" without an answer) or its own words. */
+async function asked(what: 'open' | 'pull', name: string): Promise<void> {
+  const response = await fetch(`/${what}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) }).catch(() => {
+    throw new Error('network');
+  });
+  if (!response.ok) {
+    const said = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(said?.error ?? `${what}: ${response.status}`);
+  }
+}
+
 /** Asks the review server to open the match `name`, then goes to its review once it is open. */
 export async function openMatch(name: string): Promise<void> {
-  const response = await fetch('/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
-  if (!response.ok) {
-    // The server's refusal code ("busy": a run goes on another match) when it names one.
-    const said = (await response.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(said?.error ?? `open: ${response.status}`);
-  }
+  await asked('open', name);
   await reachedMatch(name);
 }
 
 /** Brings the match `name` from the server, then shows the list again. */
 export async function pullMatch(name: string): Promise<void> {
-  const response = await fetch('/pull', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
-  if (!response.ok) {
-    throw new Error(`pull: ${response.status}`);
-  }
+  await asked('pull', name);
   location.reload();
 }
 

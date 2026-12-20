@@ -66,12 +66,12 @@ export function seek(media: Media, time: number): void {
   media.currentTime = time;
 }
 
-/** Plays the video if paused, else pauses it. */
 /** The box holding `media` and its controls, the one going full screen: the video's `[data-player]` ancestor. */
 export function boxOf(media: Media | null): HTMLElement | null {
   return (media instanceof HTMLVideoElement && media.closest<HTMLElement>('[data-player]')) || (media?.parentElement ?? null);
 }
 
+/** Plays the video if paused, else pauses it. */
 export function togglePlay(video: Media | null): void {
   if (video?.paused) {
     video.play().catch(() => {});
