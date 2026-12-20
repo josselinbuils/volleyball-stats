@@ -21,7 +21,7 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from fractions import Fraction
 from pathlib import Path
 
@@ -77,7 +77,27 @@ def scaled(width: int, height: int, target: int = WIDTH) -> tuple[int, int]:
     return target, 2 * round(height * target / width / 2)
 
 
-@functools.cache
+def by_file(read: Callable) -> Callable:
+    """`read(video)` kept for the process while the video's file stays the same (size and date): a server runs for days, and
+    a video imported or made again keeps its path."""
+
+    @functools.cache
+    def kept(path: str, size: int, modified: int):
+        return read(Path(path))
+
+    @functools.wraps(read)
+    def of(video: Path):
+        try:
+            stat = os.stat(video)
+        except OSError:
+            return read(video)
+        return kept(str(video), stat.st_size, stat.st_mtime_ns)
+
+    of.cache_clear = kept.cache_clear
+    return of
+
+
+@by_file
 def cuda(video: Path) -> bool:
     """Whether ffmpeg decodes `video` on an NVIDIA GPU."""
     probe = ["ffmpeg", "-v", "error", "-hwaccel", "cuda", "-i", str(video), "-frames:v", "1", "-f", "null", "-"]
@@ -122,7 +142,7 @@ def scale_cuda() -> bool:
         return False
 
 
-@functools.cache
+@by_file
 def hardware(video: Path) -> tuple[str, ...]:
     """ffmpeg's flags decoding `video` on the GPU; none when it cannot."""
     if cuda(video):
@@ -150,7 +170,7 @@ def fps(video: Path) -> float:
     return rate
 
 
-@functools.cache
+@by_file
 def timestamps(video: Path) -> np.ndarray:
     """Each frame's time in seconds from the video's start, as ffmpeg's -ss counts it: a camera's are
     slightly irregular, so a frame's index alone does not say where it is. Kept on disk: listing them

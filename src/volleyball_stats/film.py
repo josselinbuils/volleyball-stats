@@ -1248,7 +1248,7 @@ class Maker:
                 last = b
         if len(tail) < 2:
             return
-        width = 0.21 * ppm
+        width = 2 * BALL_R * ppm
         pad = int(max(12, 1.2 * width))
         points = np.array(tail)
         x0, y0 = points.min(0) - pad

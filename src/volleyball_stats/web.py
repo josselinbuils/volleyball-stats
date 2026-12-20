@@ -131,7 +131,7 @@ def result(contact: dict, after: dict | None, played: bool = False) -> str:
     on the contact's side, out, at the foot of the net or in the net; "play" otherwise, for the
     floor and net contacts themselves, and when a touch is `played` after that landing in the rally:
     no landing then (a serve brushing the net on its way over, a floor taken for a low touch)."""
-    if contact["type"] in ("floor", "net") or after is None or after["type"] not in ("floor", "net") or played:
+    if contact["type"] in NO_PLAYER or after is None or after["type"] not in NO_PLAYER or played:
         return "play"
     where = landing(after["x"], after["y"]) if after["type"] == "floor" and after["x"] is not None else None
     if where == "net" and contact["type"] == "block":
@@ -143,7 +143,7 @@ def settle(found: list[dict], winners: list[int | None]) -> None:
     """Each rally's last touch, in `found` (the page's contacts), a point when its team won the rally
     (`winners`, by rally), else a fault: the points step also weighs the next serve, where a landing
     alone leaves half the rallies of the first ASPOM match to nobody."""
-    last = {c["rally"]: c for c in found if c["type"] not in ("floor", "net")}
+    last = {c["rally"]: c for c in found if c["type"] not in NO_PLAYER}
     for rally, c in last.items():
         if winners[rally] is not None and c["team"] is not None:
             c["result"] = "point" if winners[rally] == c["team"] else "error"
@@ -189,7 +189,7 @@ def contacts(typed: list[dict], windows: list[tuple[int, int]], players: dict[in
         })
     for k, contact in enumerate(out):
         rest = [c for c in out[k + 1 :] if c["rally"] == contact["rally"]]
-        contact["result"] = result(contact, rest[0] if rest else None, any(c["type"] not in ("floor", "net") for c in rest[1:]))
+        contact["result"] = result(contact, rest[0] if rest else None, any(c["type"] not in NO_PLAYER for c in rest[1:]))
     return out
 
 
@@ -330,7 +330,7 @@ def receivers(found: list[dict], typed: list[dict], players: dict[int, list[dict
         elif frame in said:
             contact["receiver"] = None if said[frame] is None else who(None, frame, said[frame])
         # A reception touched and missed is a fault of its own: no receiver to add.
-        elif after and after["rally"] == contact["rally"] and after["side"] != contact["side"] and after["type"] in ("floor", "net"):
+        elif after and after["rally"] == contact["rally"] and after["side"] != contact["side"] and after["type"] in NO_PLAYER:
             at = int(typed[k + 1]["frame"])
             found_by = receiver(after, players.get(at, []), lambda track: who(track, at))
             if found_by is not None:
@@ -726,7 +726,7 @@ def credited(found: list[dict], typed: list[dict]) -> None:
     """The statistics' reading of a rally's end, over labels that stay what happened (the owner's rule, 4 Nov): a serve, attack or
     block in play the other team's next touch, the rally's last, loses counts as a point, and an attack blocked for a point as a
     fault. `result` is that reading, `label` what such a touch keeps for the review (`labelled`)."""
-    touches = [(c, int(row["frame"])) for c, row in zip(found, typed) if c["type"] not in ("floor", "net")]
+    touches = [(c, int(row["frame"])) for c, row in zip(found, typed) if c["type"] not in NO_PLAYER]
     last = {c["rally"]: id(c) for c, _ in touches}
     for (a, _), (b, _) in zip(touches, touches[1:]):
         if a["result"] != "play" or b["rally"] != a["rally"] or last[b["rally"]] != id(b) or b["team"] in (None, a["team"]):

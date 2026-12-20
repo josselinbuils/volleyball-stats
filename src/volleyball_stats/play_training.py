@@ -63,7 +63,7 @@ def spans(match: Path) -> list[Span] | None:
         return None
     last: dict[int, float] = {}
     for c in page["contacts"]:
-        if c["type"] not in ("floor", "net", "fault", "missed"):
+        if c["type"] not in {*web.NO_PLAYER, *web.NO_BALL}:
             last[c["rally"]] = max(last.get(c["rally"], 0.0), c["t"])
     return sorted((r["start"], last.get(k, r["start"]), r["end"]) for k, r in enumerate(page["rallies"]))
 

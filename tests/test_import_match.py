@@ -92,6 +92,15 @@ class TestImport:
         self.run(monkeypatch, tmp_path, str(picked[0]), str(picked[1]), "--teams", "A,B")
         assert probe(tmp_path / "data" / "2026-11-02-a-vs-b" / "2026-11-02-a-vs-b.mp4").frames == 100
 
+    def test_joins_a_video_that_does_not_say_its_frames(self, tmp_path, monkeypatch):
+        card = self.card(tmp_path)
+        whole = sorted((card / "DCIM" / "DJI_001").glob("DJI*.MP4"))[0]
+        fragmented = tmp_path / "20261102.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-i", str(whole), "-c", "copy", "-movflags", "frag_keyframe+empty_moov+default_base_moof", str(fragmented)], check=True)
+        assert probe(fragmented).frames == 0
+        self.run(monkeypatch, tmp_path, str(fragmented), "--teams", "A,B", "--date", "02/11/2026")
+        assert probe(tmp_path / "data" / "2026-11-02-a-vs-b" / "2026-11-02-a-vs-b.mp4").frames == 50
+
     def test_cuts_from_the_keyframe_before_the_start(self, tmp_path, monkeypatch):
         self.run(monkeypatch, tmp_path, str(self.card(tmp_path)), "--teams", "A,B", "--from", "2.4", "--to", "5", "--date", "03/11/2026")
 

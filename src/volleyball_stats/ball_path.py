@@ -16,6 +16,7 @@ import numpy as np
 
 from volleyball_stats import ball as tracker
 from volleyball_stats import decode, files, jobs, tables
+from volleyball_stats.ballsize import BALL_M
 from volleyball_stats.court import Calibration, distort, undistort
 
 BALL_CACHE = "film_ball.json"
@@ -31,7 +32,7 @@ CHAIN_FRAMES, KINK_PX, INLIER_PX = 60, 8.0, 16.0
 # frames SIZE_GAP away so that all of it shows. Single frames read too small at times, so a flight is judged by its upper sizes.
 SMALL_FLIGHT, SIZE_GAP, SIZE_LEAST_POINTS = 0.7, 10, 5
 # A ball's diameter, and the volume it plays in around the court, in metres.
-BALL_M, VOLUME_X, VOLUME_Y, VOLUME_H = 0.21, 13.0, 7.0, 10.0
+VOLUME_X, VOLUME_Y, VOLUME_H = 13.0, 7.0, 10.0
 # Flights this close join up: a line drawn over a longer hole is a guess, and no effect is better than one on nothing. After the
 # last touch this long unseen, the ball is lost.
 JOIN_FRAMES, LOST_FRAMES = 10, 8
@@ -404,7 +405,7 @@ def search_ball(match: Path, video: Path, court: Path, shown: list[tuple[int, fl
     marks_of = marks(page)
     wanted: dict[int, set[int]] = {}
     for rally, a, b in shown:
-        wanted.setdefault(rally, set()).update(range(round((a - WINDOW_PAD_S) * FPS), round((b + WINDOW_PAD_S) * FPS) + 1))
+        wanted.setdefault(rally, set()).update(range(max(round((a - WINDOW_PAD_S) * FPS), 0), round((b + WINDOW_PAD_S) * FPS) + 1))
     device = tracker.default_device()
     model = tracker.load_model(device)
 
@@ -431,9 +432,10 @@ def search_ball(match: Path, video: Path, court: Path, shown: list[tuple[int, fl
         """Searches `frames`, around `centre`, in the sharper crop where the wider one misses or doubts."""
         asked = set(frames)
         for a, b in ranges(frames):
-            read = pictures(video, times, a - 1, b - a + 3)
+            start = max(a - 1, 0)
+            read = pictures(video, times, start, b - start + 2)
             rolling, pending = [], []
-            current = a - 2
+            current = start - 1
 
             def flush() -> None:
                 results = look([(pictures, centre(q), q) for q, pictures in pending], CROPS[0], avoid)
@@ -465,8 +467,9 @@ def search_ball(match: Path, video: Path, court: Path, shown: list[tuple[int, fl
             return
         merged = {**detected, **found}
         place, at, velocity = np.array(merged[known[-1]][:2], float), known[-1], np.zeros(2)
-        rolling, current = [], last - 2
-        for picture in pictures(video, times, last - 1, frames[-1] - last + 3):
+        start = max(last - 1, 0)
+        rolling, current = [], start - 1
+        for picture in pictures(video, times, start, frames[-1] - start + 2):
             current += 1
             rolling = [*rolling[-2:], picture]
             if len(rolling) < 3 or current - 1 <= last:
@@ -493,10 +496,13 @@ def search_ball(match: Path, video: Path, court: Path, shown: list[tuple[int, fl
     def measure(frames: list[int]) -> None:
         """The size of every detection at `frames`."""
         gap = at_rate(SIZE_GAP)
+        # Nothing before them to measure against.
+        sized.update(q for q in frames if q < gap)
         for a, b in ranges(frames):
             kept: dict[int, np.ndarray] = {}
-            current = a - gap - 2
-            for picture in pictures(video, times, a - gap - 1, b - a + 2 * gap + 2):
+            start = max(a - gap - 1, 0)
+            current = start - 1
+            for picture in pictures(video, times, start, b - start + gap + 1):
                 current += 1
                 kept[current] = picture
                 q = current - gap

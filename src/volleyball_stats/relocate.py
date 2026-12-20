@@ -194,19 +194,20 @@ def check(app: Path, folder: Path, following: Path | None) -> None:
                 raise Refused(say(f"pas assez de place dans {folder} : {need[0]} Go à déplacer, {need[1]} Go libres", f"not enough room in {folder}: {need[0]} GB to move, {need[1]} GB free"))
 
 
-def brought(config: dict) -> dict:
+def brought(config: dict, folder: Path | None = None) -> dict:
     """The values of publish.json's `config` naming by its whole path (another machine's or the app's former folder's, Windows'
-    backslashes too) a file of data/matches/ not found there, as found from the app's folder."""
+    backslashes too) a file of data/matches/ not found there, or found in `folder` too, as found from the app's folder."""
     paths = {key: value.replace("\\", "/") for key, value in config.items() if isinstance(value, str)}
-    return {key: "data/matches/" + path.split("/data/matches/", 1)[1] for key, path in paths.items() if "/data/matches/" in path and not Path(config[key]).expanduser().exists()}
+    inside = {key: "data/matches/" + path.split("/data/matches/", 1)[1] for key, path in paths.items() if "/data/matches/" in path}
+    return {key: path for key, path in inside.items() if (folder and (folder / path).exists()) or not Path(config[key]).expanduser().exists()}
 
 
 def relative_copies(folder: Path) -> None:
-    """The videos' copies in publish.json, kept by their whole path, found from the app's folder instead. The file's time
-    stays: the match would look changed here (`sync.changed`)."""
+    """The videos' copies in publish.json, kept by their whole path, found from the app's folder instead: that of the app
+    left still leads there until it goes. The file's time stays: the match would look changed here (`sync.changed`)."""
     for path in (folder / "outputs").glob("matches/*/publish.json"):
         config = json.loads(path.read_text(encoding="utf-8"))
-        changed = brought(config)
+        changed = brought(config, folder)
         if changed:
             seen = path.stat()
             path.write_text(json.dumps({**config, **changed}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")

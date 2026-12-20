@@ -5,7 +5,7 @@ import cv2
 import numpy as np
 import pytest
 
-from volleyball_stats import ball_path, decode
+from volleyball_stats import ball_path, decode, files
 
 
 class TestBallPath:
@@ -200,3 +200,22 @@ class TestPictures:
         longer = np.concatenate([times, [times[-1] + 0.02]])
 
         assert len(list(ball_path.pictures(video, longer, 25, 10))) == 5
+
+    def test_a_moment_at_the_start_of_the_video_is_searched_from_its_first_frame(self, tmp_path, monkeypatch):
+        import torch
+
+        from volleyball_stats.court import Calibration
+
+        video = small_video(tmp_path / "m.mp4")
+        (tmp_path / "ball.csv").write_text("frame,visible,x,y\n3,1,30,20\n8,1,34,22\n", encoding="utf-8")
+        Calibration(np.array([[3.0, 0.2, 32.0], [0.1, 1.5, 20.0], [0.0, 0.01, 1.0]]), size=[64, 48]).save(tmp_path / "court.json")
+        read = []
+        monkeypatch.setattr(ball_path, "pictures", lambda video, times, frame, count, real=ball_path.pictures: read.append(frame) or real(video, times, frame, count))
+        # The model sees nothing.
+        monkeypatch.setattr(ball_path.tracker, "default_device", lambda: "cpu")
+        monkeypatch.setattr(ball_path.tracker, "load_model", lambda device: lambda inputs: [torch.full((len(inputs), 3, ball_path.tracker.HEIGHT, ball_path.tracker.WIDTH), -9.0)])
+        ball_path.use_video(video)
+
+        assert ball_path.search_ball(tmp_path, video, tmp_path / "court.json", [(0, 0.06, 0.2)], {"contacts": [{"rally": 0, "f": 3, "t": 0.06}]}) == {}
+
+        assert min(read) == 0 and min(files.read_json(tmp_path / ball_path.BALL_CACHE)["seen"]) == 0

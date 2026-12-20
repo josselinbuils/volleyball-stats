@@ -71,6 +71,9 @@ def test_links_the_folder_the_app_moves_to(tmp_path, disk, folder):
     app = make(tmp_path / "app", None if folder == "app" else tmp_path / "old")
     relocate.move(app, tmp_path / folder, tmp_path / "next")
     whole(tmp_path / "next", tmp_path / folder)
+    # The video's copies found from the app's folder, the one left still leading to them.
+    publish = tmp_path / "next/outputs/matches" / NAME / "publish.json"
+    assert json.loads(publish.read_text(encoding="utf-8"))["light"] == f"data/matches/{NAME}/copies/light.mp4"
     # The app left still works, should what follows fail; then it goes on.
     whole(app, tmp_path / folder)
     relocate.move(app, tmp_path / folder, tmp_path / "next")

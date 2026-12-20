@@ -129,7 +129,7 @@ def frame_at(chapters: list[Chapter], at: float, width: int = PREVIEW_WIDTH) -> 
 # What the copy (or the re-encoding) and the index's move to the front of the file (+faststart, a second pass ffmpeg tells
 # nothing of) took here, by second of video, kept beside the matches; before any, a camera card's (about 90 MB/s), the 5080's.
 TIMINGS, TOOK = "import_timings.json", {"copy": 0.09, "encode": 0.4, "index": 0.02}
-# The re-encoded video's size at most, a share of the card's (0.13 measured on the camera's 4K).
+# The re-encoded video's size at most, a share of the card's (about 0.16 on the camera's 4K).
 COMPACT_SHARE = 0.25
 
 
@@ -195,13 +195,17 @@ def join(chapters: list[Chapter], target: Path, start: float | None, end: float 
             # driver): the camera's video copied as it is, as where nothing compacts.
             print("The GPU could not compress the video: copied as it is", flush=True)
             part.unlink(missing_ok=True)
+            whole = 2 * sum(c.path.stat().st_size for c in chapters)
+            if doctor.room(target.parent)[0] < whole:
+                raise RuntimeError(f"{whole / 1e9:.0f} GB free needed to copy the video as it is")
             write(None)
         made = probe(part)
         expected = min(end or total, total) - (start or 0.0)
         if abs(made.duration - expected) > CUT_TOLERANCE_S:
             raise RuntimeError(f"The video lasts {made.duration:.1f} s instead of {expected:.1f} s")
         frames = sum(c.frames for c in chapters)
-        if not (start or end) and made.frames != frames:
+        # A chapter may not say its own (a fragmented MP4: a phone's or an editor's).
+        if not (start or end) and all(c.frames for c in chapters) and made.frames != frames:
             raise RuntimeError(f"The video has {made.frames} frames instead of {frames}")
         part.replace(target)
     finally:

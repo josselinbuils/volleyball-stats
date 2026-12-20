@@ -151,11 +151,16 @@ class TestFrames:
             reader.start()
         for reader in readers:
             reader.join()
+        # Another file under the same path, as a match imported again: its own times.
+        seen = path.stat()
+        os.utime(path, ns=(seen.st_atime_ns, seen.st_mtime_ns + 10**9))
+        assert len(decode.timestamps(path)) == 12 and read == [path, path]
+        os.utime(path, ns=(seen.st_atime_ns, seen.st_mtime_ns))
         # As the next start of the app.
         decode.timestamps.cache_clear()
 
-        assert len(decode.timestamps(path)) == 12 and read == [path]
-        assert len(list(kept.glob("*.npy"))) == 1 and not (kept / "old.npy").exists()
+        assert len(decode.timestamps(path)) == 12 and read == [path, path]
+        assert len(list(kept.glob("*.npy"))) == 2 and not (kept / "old.npy").exists()
         assert decode.TIMES.is_relative_to(Path.home())
 
     def test_from_a_frame_of_a_video_cut_without_re_encoding_gives_that_of_a_decoding_from_the_start(self, tmp_path):
