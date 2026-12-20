@@ -84,6 +84,20 @@ class TestReports:
         assert "auto.noWinner" in [r["kind"] for r in before]
         assert renamed_reports(page(10.0), page(9.5)) == {b["key"]: a["key"] for b, a in zip(before, after)}
 
+    def test_a_set_the_other_team_plays_next_on_a_checked_rally_is_renamed(self):
+        touch = lambda t, kind, team: {"t": t, "type": kind, "team": team, "side": "left", "rally": 0, "result": "play", "person": None}  # noqa: E731
+        page = lambda start: {"rallies": [{"start": start, "end": 20.0, "set": 1, "key": round(start * 50), "winner": 1}], "contacts": [touch(11, "serve", 2), touch(12, "pass", 1), touch(13, "set", 1), touch(14, "dig", 2)], "teams": None}  # noqa: E731
+        report = lambda p: next(r["key"] for r in review_questions.unusual(p, {p["rallies"][0]["key"]}) if r["kind"] == "auto.setOver")  # noqa: E731
+        assert renamed_reports(page(10.0), page(9.5))[report(page(10.0))] == report(page(9.5))
+
+    def test_a_board_that_stood_still_is_renamed(self):
+        # One reading after each rally, the same: the second is to replay.
+        page = lambda start: {"fps": 50, "rallies": [{"start": 0.0, "end": 5.0, "set": 1}, {"start": start, "end": 20.0, "set": 1}, {"start": 30.0, "end": 40.0, "set": 1}], "contacts": [], "teams": None}  # noqa: E731
+        texts = {f: ["3002"] for f in range(40 * 50)}
+        still = lambda p: [r["key"] for r in review_questions.board_still(p, texts)]  # noqa: E731
+        assert len(still(page(10.0))) == 1
+        assert renamed_reports(page(10.0), page(9.5), texts)[still(page(10.0))[0]] == still(page(9.5))[0]
+
     def test_people_of_a_page_just_built(self):
         rallies = [{"start": 0.0, "end": 1.0, "set": 1}]
         contact = {"t": 0.1, "type": "serve", "team": 1, "side": "left", "rally": 0, "result": "error", "person": 0}

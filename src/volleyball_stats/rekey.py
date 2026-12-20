@@ -8,11 +8,10 @@ overlaps most; one overlapping none keeps its key (the page then leaves its answ
 
 import argparse
 import csv
-import json
 import shutil
 from pathlib import Path
 
-from volleyball_stats import files, review, review_answers, review_questions, web
+from volleyball_stats import files, review, review_answers, review_questions, scoreboard, web
 from volleyball_stats.court import Calibration
 
 Window = tuple[int, int]
@@ -105,27 +104,29 @@ def moved(log: list[dict], before: list[Window], after: list[Window], lead: int,
     return [entry(e) for e in log]
 
 
-def renamed_reports(before: dict, after: dict) -> dict[str, str]:
+def renamed_reports(before: dict, after: dict, texts: dict[int, list[str]] | None = None, crossed: list[int] | None = None) -> dict[str, str]:
     """The automatic reports' keys of page `before` (its data.js MATCH) to those of
-    page `after` (`web.match_data`'s): the same reason on the rally it overlaps most."""
+    page `after` (`web.match_data`'s): the same reason on the rally it overlaps most. Those read off the score board's
+    `texts` and the ball's net crossings (`crossed`) with them."""
     def windows(page: dict) -> list[Window]:
         return [(round(r["start"] * 100), round(r["end"] * 100)) for r in page["rallies"]]
 
-    def rally_at(page: dict) -> dict[float, int]:
-        """A report sits at its rally's start or end."""
-        return {t: k for k, r in enumerate(page["rallies"]) for t in (r["start"], r["end"])}
+    def reports(page: dict) -> dict[tuple[str, int], str]:
+        """Each report's key by its reason and rally."""
+        # All the rallies as checked: a set played over is told of those alone.
+        out = review_questions.unusual(page, {r.get("key") for r in page["rallies"]})
+        out += review_questions.board_still(page, texts) if texts else []
+        out += review_questions.not_over(page, crossed) if crossed is not None else []
+        # A report sits at its rally's start or end, one on a touch inside it.
+        edges = {t: k for k, r in enumerate(page["rallies"]) for t in (r["start"], r["end"])}
+        inside = lambda t: next((k for k, r in enumerate(page["rallies"]) if r["start"] <= t <= r["end"]), None)  # noqa: E731
+        return {(r["kind"], k): r["key"] for r in out if (k := edges.get(r["time"], inside(r["time"]))) is not None}
 
     # `unusual` reads a page as data.js holds it: people by str, where `match_data` has int.
     after = {**after, "people": {str(p): q for p, q in (after.get("people") or {}).items()}}
     to = overlaps(windows(before), windows(after), 0)
-    at_before, at_after = rally_at(before), rally_at(after)
-    new = {(r["kind"], at_after[r["time"]]): r["key"] for r in review_questions.unusual(after)}
-    out = {}
-    for r in review_questions.unusual(before):
-        k = to.get(at_before[r["time"]])
-        if k is not None and (r["kind"], k) in new:
-            out[r["key"]] = new[(r["kind"], k)]
-    return out
+    new = reports(after)
+    return {key: new[kind, to[k]] for (kind, k), key in reports(before).items() if k in to and (kind, to[k]) in new}
 
 
 def with_reports(log: list[dict], keys: dict[str, str]) -> list[dict]:
@@ -153,10 +154,27 @@ def moved_comments(comments: dict[int, str], before: list[Window], after: list[W
     return out
 
 
-def read_page(path: Path) -> dict:
-    """A page's data.js MATCH."""
-    text = path.read_text(encoding="utf-8").strip()
-    return json.loads(text[text.index("=") + 1 :].rstrip(";"))
+def carry(match: Path, old: list[Window], page_before: dict | None, lead: int) -> None:
+    """The answers and the comments of `match` moved from the rally windows `old`, a page `page_before` of then, onto those of
+    its rallies.csv."""
+    new, path = read_windows(match / "rallies.csv"), match / files.ANSWERS
+    adopted = found(added_rallies(page_before, old), old, new, lead) if page_before else {}
+    if path.exists():
+        review_answers.save(path, moved(review_answers.load_log(path), old, new, lead, adopted))
+    if (match / review.COMMENTS).exists():
+        review.write_comments(match, moved_comments(review.read_comments(match), old, new, lead, adopted))
+
+
+def carry_reports(match: Path, video: Path, court: Path, page_before: dict) -> int:
+    """The automatic reports answered on `page_before` named as on the page the match now gives, its answers moved (`carry`):
+    how many of its reports have a new name."""
+    path, calibration = match / files.ANSWERS, Calibration.load(court)
+    if not path.exists():
+        return 0
+    page, _ = web.match_data(match, video, calibration)
+    keys = renamed_reports(page_before, page, scoreboard.load(match), review_questions.crossings(match, calibration, page_before["fps"]))
+    review_answers.save(path, with_reports(review_answers.load_log(path), keys))
+    return len(keys)
 
 
 def main() -> None:
@@ -167,19 +185,10 @@ def main() -> None:
     parser.add_argument("--video", type=Path, required=True)
     parser.add_argument("--court", type=Path, required=True)
     args = parser.parse_args()
-    path = args.match / files.ANSWERS
-    shutil.copy2(path, args.match / "identity_answers.before-rekey.json")
-    page_before = read_page(args.page_before)
-    lead = round(web.LEAD_S * page_before["fps"])
-    before, after = read_windows(args.before), read_windows(args.match / "rallies.csv")
-    adopted = found(added_rallies(page_before, before), before, after, lead)
-    log = moved(review_answers.load_log(path), before, after, lead, adopted)
-    review_answers.save(path, log)
-    review.write_comments(args.match, moved_comments(review.read_comments(args.match), before, after, lead, adopted))
-    page, _ = web.match_data(args.match, args.video, Calibration.load(args.court))
-    keys = renamed_reports(read_page(args.page_before), page)
-    review_answers.save(path, with_reports(log, keys))
-    print(f"{len(keys)} automatic reports renamed")
+    shutil.copy2(args.match / files.ANSWERS, args.match / "identity_answers.before-rekey.json")
+    page_before = files.read_js(args.page_before)
+    carry(args.match, read_windows(args.before), page_before, round(web.LEAD_S * page_before["fps"]))
+    print(f"{carry_reports(args.match, args.video, args.court, page_before)} automatic reports renamed")
 
 
 if __name__ == "__main__":

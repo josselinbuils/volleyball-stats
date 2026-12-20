@@ -213,3 +213,46 @@ class TestRerunFailed:
             with pytest.raises(subprocess.CalledProcessError):
                 learn.rerun(match, tmp_path / "v.mp4", tmp_path / "c.json")
         assert (match / "before-rerun" / "rallies.csv").read_text(encoding="utf-8") == "original"
+
+    def test_stopped_once_the_answers_moved_the_next_one_moves_them_from_there(self, tmp_path, monkeypatch):
+        # The rally starts at 2000, then 2060 on a run whose page fails, then 2130: the answers and the comments end there.
+        match = tmp_path / "m"
+        (match / "review").mkdir(parents=True)
+        window = lambda start: f"start_frame,end_frame\n{start},{start + 500}\n"  # noqa: E731
+        (match / "rallies.csv").write_text(window(2000), encoding="utf-8")
+        (match / "identity_answers.json").write_text(json.dumps({"log": [{"id": "edit:1", "checked": [2000]}]}), encoding="utf-8")
+        (match / "rally_comments.json").write_text(json.dumps({"2000": "seen"}), encoding="utf-8")
+        (match / "review" / "data.js").write_text(f"window.MATCH = {json.dumps({'fps': 50, 'rallies': [{'key': 2000, 'start': 40.0, 'end': 50.0, 'set': 1}], 'contacts': []})};\n", encoding="utf-8")
+        starts = iter([2060, 2130])
+
+        class Run:
+            args, returncode, stdout = ["match"], 0, iter([])
+
+            def __init__(self, *_, **__):
+                (match / "rallies.csv").write_text(window(next(starts)), encoding="utf-8")
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+        def fails(*_):
+            raise OSError("disk full")
+
+        monkeypatch.setattr(learn, "scores", lambda *_, **__: {})
+        monkeypatch.setattr(learn, "record", lambda *_: {})
+        monkeypatch.setattr(learn.subprocess, "Popen", Run)
+        monkeypatch.setattr(learn.decode, "fps", lambda video: 50.0)
+        monkeypatch.setattr("volleyball_stats.rekey.carry_reports", fails)
+        with pytest.raises(OSError):
+            learn.rerun(match, tmp_path / "v.mp4", tmp_path / "c.json")
+        monkeypatch.setattr("volleyball_stats.rekey.carry_reports", lambda *_: 0)
+        learn.rerun(match, tmp_path / "v.mp4", tmp_path / "c.json")
+        assert json.loads((match / "identity_answers.json").read_text(encoding="utf-8"))["log"][0]["checked"] == [2130]
+        assert json.loads((match / "rally_comments.json").read_text(encoding="utf-8")) == {"2130": "seen"}
+        # A comment moves without any answer.
+        (match / "identity_answers.json").unlink()
+        starts = iter([2190])
+        learn.rerun(match, tmp_path / "v.mp4", tmp_path / "c.json")
+        assert json.loads((match / "rally_comments.json").read_text(encoding="utf-8")) == {"2190": "seen"}

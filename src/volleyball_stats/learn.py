@@ -298,24 +298,15 @@ def rerun(
     if run.returncode:
         raise subprocess.CalledProcessError(run.returncode, run.args)
     on_stage("answers")
-    fps = decode.fps(video)
-    path = match / files.ANSWERS
-    if not path.exists():
-        pending.unlink()
-        return record(match, video, court, replaced, update)
-    shutil.copy2(path, before / files.ANSWERS)
-    lead = round(actions.LEAD_S * fps)
-    old, new = rekey.read_windows(before / "rallies.csv"), rekey.read_windows(match / "rallies.csv")
-    page_before = before / "review-data.js"
-    adopted = rekey.found(rekey.added_rallies(rekey.read_page(page_before), old), old, new, lead) if page_before.exists() else {}
-    log = rekey.moved(review_answers.load_log(path), old, new, lead, adopted)
-    review_answers.save(path, log)
-    if (match / review.COMMENTS).exists():
-        shutil.copy2(match / review.COMMENTS, before / review.COMMENTS)
-        review.write_comments(match, rekey.moved_comments(review.read_comments(match), old, new, lead, adopted))
-    if (before / "review-data.js").exists():
-        page, _ = web.match_data(match, video, Calibration.load(court))
-        review_answers.save(path, rekey.with_reports(log, rekey.renamed_reports(rekey.read_page(before / "review-data.js"), page)))
+    for name in (files.ANSWERS, review.COMMENTS):
+        if (match / name).exists():
+            shutil.copy2(match / name, before / name)
+    page_before = files.read_js(before / "review-data.js")
+    rekey.carry(match, rekey.read_windows(before / "rallies.csv"), page_before, round(actions.LEAD_S * decode.fps(video)))
+    # The answers name the new windows from here: stopped before its end, the next rerun moves them from those.
+    shutil.copy2(match / "rallies.csv", before / "rallies.csv")
+    if page_before:
+        rekey.carry_reports(match, video, court, page_before)
     pending.unlink()
     return record(match, video, court, replaced, update)
 

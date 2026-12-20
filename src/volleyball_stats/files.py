@@ -76,6 +76,14 @@ def read_json(path: Path, default=None):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
 
 
+def read_js(path: Path, default=None):
+    """The value the page's script `path` sets (`window.X = …;`), `default` without the file."""
+    if not path.exists():
+        return default
+    text = path.read_text(encoding="utf-8")
+    return json.loads(text[text.index("=") + 1 :].strip().rstrip(";"))
+
+
 def write_text(path: Path, text: str) -> None:
     with replacing(path) as f:
         f.write(text)
