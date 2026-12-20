@@ -13,6 +13,8 @@ from pathlib import Path
 
 import numpy as np
 
+from volleyball_stats import files
+
 # Seconds of track on each side of a frame fitting its incoming and outgoing velocities.
 WINDOW = 0.17
 # Velocity change in px/s above which a frame is a contact, the middle of the plateau found in
@@ -41,8 +43,7 @@ Contact = tuple[int, int, int]
 
 def read_track(path: Path) -> np.ndarray:
     """Ball position per frame, (frames, 2), NaN when not visible."""
-    with open(path, encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
+    rows = files.read_csv(path)
     track = np.full((int(rows[-1]["frame"]) + 1, 2), np.nan)
     for row in rows:
         if row["visible"] == "1":

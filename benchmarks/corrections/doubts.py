@@ -8,7 +8,7 @@ is finer): port again when checks.ts changes, or run the TypeScript on the run's
 import json, sys
 from collections import Counter
 from pathlib import Path
-from volleyball_stats import actions, learn, web
+from volleyball_stats import actions, files, learn, web
 
 BASE = Path("outputs/benchmarks/corrections")
 DOUBLE_SAME, DOUBLE_OTHER = 0.3, 0.25
@@ -55,9 +55,9 @@ def main() -> None:
     folder = BASE / name / "runs" / run / name
     fixes = json.loads((BASE / name / "runs" / run / "corrections.json").read_text(encoding="utf-8"))
     fps = truth["fps"]
-    rows = learn.read_rows(folder / "actions.csv")
-    windows = learn.read_rows(folder / "rallies.csv")
-    points = {r["start_frame"]: r for r in learn.read_rows(folder / "points.csv")}
+    rows = files.read_csv(folder / "actions.csv")
+    windows = files.read_csv(folder / "rallies.csv")
+    points = {r["start_frame"]: r for r in files.read_csv(folder / "points.csv")}
     lead, within = round(actions.LEAD_S * fps), round(learn.SAME_S * fps)
 
     def overlapping(start, end):

@@ -140,11 +140,11 @@ def pair(truth: list[int], found: list[int], within: int) -> dict[int, int]:
 def corrections(folder: Path, truth: dict) -> tuple[dict, list[dict], dict[int, int]]:
     """The checked metrics, every correction and each rally's count, `folder`'s pipeline output against the frozen truth."""
     fps = truth["fps"]
-    rows = learn.read_rows(folder / "actions.csv")
+    rows = files.read_csv(folder / "actions.csv")
     _, by_name = learn.players(folder)
     names = {(team, number): name for (team, name), number in by_name.items()}
-    windows = learn.read_rows(folder / "rallies.csv")
-    points = {r["start_frame"]: r for r in learn.read_rows(folder / "points.csv")} if (folder / "points.csv").exists() else {}
+    windows = files.read_csv(folder / "rallies.csv")
+    points = {r["start_frame"]: r for r in files.read_csv(folder / "points.csv")} if (folder / "points.csv").exists() else {}
     lead, within = round(actions.LEAD_S * fps), round(learn.SAME_S * fps)
     found = kept = typed = player = asked = won = shown = mine = nonredo = 0
     out, per = [], {}

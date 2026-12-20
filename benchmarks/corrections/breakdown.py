@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from volleyball_stats import actions, attribution, contacts, learn, match, rallies
+from volleyball_stats import actions, attribution, contacts, files, learn, match, rallies
 from volleyball_stats.court import Calibration
 
 from bench import in_rally, load_truth
@@ -54,7 +54,7 @@ def breakdown(name: str, run: str) -> list[str]:
     fps = truth["fps"]
     lead, within = round(actions.LEAD_S * fps), round(learn.SAME_S * fps)
     given = json.loads((ROOT / "outputs/matches" / name / "source.json").read_text(encoding="utf-8"))
-    windows = [(int(r["start_frame"]), int(r["end_frame"])) for r in learn.read_rows(folder / "rallies.csv")]
+    windows = files.read_windows(folder / "rallies.csv")
     rows = attribution.read_players(folder / "players.csv")
     seen, raw, typed_frames, far = raw_contacts(folder, ROOT / given["court"], fps, windows, rows, lead)
     by_key = {r["key"]: r for r in truth["rallies"]}
@@ -124,7 +124,7 @@ def breakdown(name: str, run: str) -> list[str]:
     for c in lost:
         r = next(r for r in truth["rallies"] if r["start"] == c["t"])
         last = max((t["frame"] for t in r["touches"]), default=None)
-        mine = [int(x["frame"]) for x in learn.read_rows(folder / "actions.csv") if r["start_frame"] - lead <= int(x["frame"]) <= r["end_frame"]]
+        mine = [int(x["frame"]) for x in files.read_csv(folder / "actions.csv") if r["start_frame"] - lead <= int(x["frame"]) <= r["end_frame"]]
         if c["truth_winner"] is None:
             cause = "truth has no winner (not a redo)"
         elif c["window"] is None:

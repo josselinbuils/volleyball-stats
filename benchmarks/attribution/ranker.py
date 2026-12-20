@@ -24,7 +24,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import bench  # noqa: E402
 
-from volleyball_stats import actions, attribution, ball3d, ballsize, contacts, decode, files, identity, jobs, ranker, trainings, web  # noqa: E402
+from volleyball_stats import actions, attribution, ball3d, ballsize, contacts, decode, files, identity, jobs, ranker, trainings  # noqa: E402
 from volleyball_stats.court import Calibration  # noqa: E402
 
 CACHE = Path("outputs/benchmarks/ranker")
@@ -62,7 +62,7 @@ def candidates_features(
 
 def answered(match: Path) -> tuple[list, dict, list]:
     """A match's touches answered in its review as actions.csv types them, who each answer names, and identities.csv's table."""
-    rows_csv = {int(r["frame"]): r for r in web.read_csv(match / "actions.csv")}
+    rows_csv = {int(r["frame"]): r for r in files.read_csv(match / "actions.csv")}
     answers = json.loads((match / "identity_answers.json").read_text(encoding="utf-8"))
     table = identity.read_identities(match / "identities.csv")
     given = identity.named(table, identity.read_names(match))
@@ -100,8 +100,8 @@ def from_match(match: Path, video: Path, court: Path | None = None, share: jobs.
     typed, truth, table = answered(match)
     part = jobs.parts(share, work(match, court))
     rows = attribution.read_players(match / "players.csv")
-    windows = [(int(r["start_frame"]), int(r["end_frame"])) for r in web.read_csv(match / "rallies.csv")]
-    every = [(int(r["frame"]), int(r["x"]), int(r["y"]), r["type"], r["side"]) for r in web.read_csv(match / "actions.csv")]
+    windows = files.read_windows(match / "rallies.csv")
+    every = [(int(r["frame"]), int(r["x"]), int(r["y"]), r["type"], r["side"]) for r in files.read_csv(match / "actions.csv")]
     calibration = Calibration.load(court) if court else None
     places = ball3d.flight_places(every, windows, round(actions.LEAD_S * fps), match / "ball.csv", calibration, fps) if court else None
     part("read")(1.0)
@@ -111,7 +111,7 @@ def from_match(match: Path, video: Path, court: Path | None = None, share: jobs.
     by_track = defaultdict(list)
     for r in table:
         by_track[r[0]].append(r)
-    sets = [(int(r["start_frame"]), r["set"]) for r in web.read_csv(match / "rallies.csv")]
+    sets = [(int(r["start_frame"]), r["set"]) for r in files.read_csv(match / "rallies.csv")]
     out = []
     for t, c, x, ru in zip(typed, found, feats, rule):
         if not c:

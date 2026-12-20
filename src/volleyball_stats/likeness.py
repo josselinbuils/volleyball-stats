@@ -25,7 +25,6 @@ HAIR, FACE, LIMBS = 2, 11, (12, 13, 14, 15)
 
 # What the page draws (web/src/lib/looks.ts holds their colours and the figures).
 HAIRS = ("black", "dark", "brown", "blond", "red", "grey")
-STYLES = ("short", "mid", "ponytail", "long")
 SKINS = 5
 FIGURES = ("man", "woman")
 # What the Names tab sets: the figure, and the hair colour over the guess's, or bald (never guessed: see `guess`).

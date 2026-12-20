@@ -444,6 +444,22 @@ def highlight_moments(page: dict, picks: set[int] = frozenset()) -> list[tuple[d
     return out
 
 
+def rallies_of(rallies: list[dict], used: list[int]) -> dict[str, dict]:
+    """The rallies a film shows, as its pictures draw them."""
+    before = scores_before(rallies)
+    return {
+        str(k): {
+            "start": rallies[k]["start"],
+            "end": rallies[k]["end"],
+            "set": rallies[k]["set"],
+            "before": before[k],
+            "score": rallies[k].get("score"),
+            "touches": [[c["i"], c["t"], c["type"], c.get("person"), c.get("result"), c.get("speed"), c.get("reach"), c.get("x"), c.get("y"), c.get("attackSpeed")] for c in rallies[k]["contacts"]],
+        }
+        for k in used
+    }
+
+
 def highlight_film(page: dict, site: Path, stamp: str) -> dict | None:
     """What the match's film shows."""
     rallies, contacts, people = page["rallies"], page["contacts"], page.get("people") or {}
@@ -471,7 +487,6 @@ def highlight_film(page: dict, site: Path, stamp: str) -> dict | None:
         if span["replayed"]:
             add("replay", (REPLAY_BEFORE_S + REPLAY_AFTER_S) / REPLAY_SPEED, c["t"] - REPLAY_BEFORE_S, REPLAY_SPEED, c)
     add("outro", OUTRO_S, moments[-1][0]["t"], 1, moments[-1][0])
-    before = scores_before(rallies)
     used = sorted({s["rally"] for s in shots})
     fast = fastest(contacts, people, "serve")
     hard = fastest(contacts, people, "attack")
@@ -502,17 +517,7 @@ def highlight_film(page: dict, site: Path, stamp: str) -> dict | None:
         "sets": sets,
         "won": [sum(won), len(won) - sum(won)],
         "longest": max((sum(is_touch(c) for c in r["contacts"]) for r in rallies), default=0),
-        "rallies": {
-            str(k): {
-                "start": rallies[k]["start"],
-                "end": rallies[k]["end"],
-                "set": rallies[k]["set"],
-                "before": before[k],
-                "score": rallies[k].get("score"),
-                "touches": [[c["i"], c["t"], c["type"], c.get("person"), c.get("result"), c.get("speed"), c.get("reach"), c.get("x"), c.get("y"), c.get("attackSpeed")] for c in rallies[k]["contacts"]],
-            }
-            for k in used
-        },
+        "rallies": rallies_of(rallies, used),
     }
     film["hash"] = hashlib.sha256(json.dumps(film, sort_keys=True).encode()).hexdigest()[:12]
     film["file"] = "highlights.mp4"
@@ -558,17 +563,7 @@ def plan(page: dict, site: Path, stamp: str = "") -> dict[str, dict]:
             "points": sum(c.get("result") == "point" for c in mine),
             "fastest": max((c["speed"] for c in mine if c.get("speed") is not None), default=0),
             "fastestAttack": max((c["attackSpeed"] for c in mine if c.get("attackSpeed") is not None), default=0),
-            "rallies": {
-                str(k): {
-                    "start": rallies[k]["start"],
-                    "end": rallies[k]["end"],
-                    "set": rallies[k]["set"],
-                    "before": scores_before(rallies)[k],
-                    "score": rallies[k].get("score"),
-                    "touches": [[c["i"], c["t"], c["type"], c.get("person"), c.get("result"), c.get("speed"), c.get("reach"), c.get("x"), c.get("y"), c.get("attackSpeed")] for c in rallies[k]["contacts"]],
-                }
-                for k in used
-            },
+            "rallies": rallies_of(rallies, used),
         }
         film["hash"] = hashlib.sha256(json.dumps(film, sort_keys=True).encode()).hexdigest()[:12]
         film["file"] = file_name(name, first["team"])

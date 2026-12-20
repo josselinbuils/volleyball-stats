@@ -309,7 +309,7 @@ def build(outputs: Path, chosen: list[tuple[Path, Path, Path]], theme: str, url:
     retired: list[str] = []
     matches.build(site, theme, url, retired)
     matches.write_code(site)
-    outside = matches.unguarded_footage(site) or sorted(p for p in site.rglob("*") if p.suffix.lower() in (*web.VIDEOS, ".webm"))
+    outside = matches.unguarded_footage(site) or sorted(p for p in site.rglob("*") if p.suffix.lower() in (*files.VIDEOS, ".webm"))
     if outside:
         raise RuntimeError(f"footage in the site: {', '.join(p.relative_to(site).as_posix() for p in outside[:5])}: not deployed")
     return retired

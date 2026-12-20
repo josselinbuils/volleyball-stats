@@ -13,7 +13,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from volleyball_stats import decode, files, jobs, web
+from volleyball_stats import decode, files, jobs
 
 FILE = "scoreboard.csv"
 # The board stands on the floor near the camera: the frame's rows below this share of its height.
@@ -92,9 +92,8 @@ def load(match: Path) -> dict[int, list[str]]:
     path = match / FILE
     found: dict[int, list[str]] = {}
     if path.exists():
-        with open(path, encoding="utf-8") as f:
-            for r in csv.DictReader(f):
-                found.setdefault(int(r["frame"]), []).extend([r["text"]] if r["text"] else [])
+        for r in files.read_csv(path):
+            found.setdefault(int(r["frame"]), []).extend([r["text"]] if r["text"] else [])
     return found
 
 
@@ -102,7 +101,7 @@ def run(match: Path, video: Path, share: jobs.Share = jobs.quiet) -> None:
     """Reads the board before each serve of the match's rallies (rallies.csv), the frames not read yet; the share of them
     read is told to `share` as it goes."""
     fps = decode.fps(video)
-    rows = web.read_csv(match / "rallies.csv")
+    rows = files.read_csv(match / "rallies.csv")
     rallies = [(int(r["start_frame"]) / fps, int(r["end_frame"]) / fps, int(r.get("set") or 1)) for r in rows]
     texts = load(match)
     wanted = {f for a, b, _ in gaps(rallies) for f in grid(a, b, fps)} - texts.keys()

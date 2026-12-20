@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { CircleCheck, ExternalLink, Square, SquareCheck } from 'lucide-react';
-import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import { matchName } from '@/lib/matchName';
 import { LateCauses } from '@/components/LateCauses';
 import { Tip } from '@/components/Tip';
 import { Button } from '@/components/ui/button';
@@ -37,10 +37,6 @@ const CODE = ':code';
 
 /** A match the upload can take: late online, or not online yet. */
 const due = (m: HostedMatch) => m.behind || m.new;
-
-/** A match by its title, else its teams, else its folder. */
-export const matchName = (t: TFunction, m: Pick<HostedMatch, 'name' | 'title' | 'teams'>) =>
-  m.title ?? (m.teams ? t('matchTitle', { one: m.teams[0] ?? t('team', { n: 1 }), two: m.teams[1] ?? t('team', { n: 2 }) }) : m.name);
 
 /** The matches of `site` picked to go online: at first the newest one due, else the code when late. `reset` picks so again. */
 export function usePicks(site: Hosted | null) {

@@ -15,7 +15,7 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
-from volleyball_stats import attribution, identity, web
+from volleyball_stats import attribution, files, identity
 from volleyball_stats.actions import LEAD_S
 from volleyball_stats.players import Row
 from volleyball_stats.review_questions import UNKNOWN, doubtful
@@ -30,8 +30,8 @@ def main() -> None:
     parser.add_argument("--rerank", action="store_true", help="Also score attribution.ranked run again on players.csv")
     parser.add_argument("--video", type=Path, help="With --rerank, also score attribution.by_wrists on this video")
     args = parser.parse_args()
-    actions = web.read_csv(args.match / "actions.csv")
-    windows = [(int(r["start_frame"]) - round(LEAD_S * args.fps), int(r["end_frame"])) for r in web.read_csv(args.match / "rallies.csv")]
+    actions = files.read_csv(args.match / "actions.csv")
+    windows = [(int(r["start_frame"]) - round(LEAD_S * args.fps), int(r["end_frame"])) for r in files.read_csv(args.match / "rallies.csv")]
     why = {r["frame"]: reason for r, reason in doubtful(actions, windows)}
     row = {r["frame"]: r for r in actions}
     path = args.match / "identity_answers.json"

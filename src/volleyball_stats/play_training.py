@@ -78,15 +78,10 @@ def labels(found: list[Span], count: int) -> tuple[np.ndarray, np.ndarray]:
     return label, sure
 
 
-def sources(match: Path) -> list[tuple[Path, Path]]:
+def sources(match: Path) -> trainings.Found:
     """The matches beside `match` (it too) the model can learn from on this machine, each with its video: every rally
     checked, the review's page and the video here."""
-    found = []
-    for source in sorted(match.parent.glob(f"*/{files.SOURCE}")):
-        video = ROOT / json.loads(source.read_text(encoding="utf-8"))["video"]
-        if video.exists() and spans(source.parent) is not None:
-            found.append((source.parent, video))
-    return found
+    return trainings.sources(match, lambda folder: spans(folder) is not None)
 
 
 def signature(found: list[tuple[Path, Path]]) -> dict[str, str]:

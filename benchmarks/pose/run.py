@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import cache  # noqa: E402
 import models  # noqa: E402
 
-from volleyball_stats import actions, attribution, decode, jumps, ranker, web  # noqa: E402
+from volleyball_stats import actions, attribution, decode, files, jumps, ranker  # noqa: E402
 
 FPS = 50.0
 ROOT = cache.ROOT
@@ -28,7 +28,7 @@ ROOT = cache.ROOT
 
 def candidate_boxes(folder: Path, keys: list[str]) -> dict[str, list[np.ndarray]]:
     """Each touch's candidates' boxes, as by_wrists sees them."""
-    by_frame = {int(r["frame"]): r for r in web.read_csv(folder / "actions.csv")}
+    by_frame = {int(r["frame"]): r for r in files.read_csv(folder / "actions.csv")}
     typed = []
     for key in keys:
         frame = int(key.split(":")[0])

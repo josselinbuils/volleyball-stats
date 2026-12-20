@@ -19,6 +19,7 @@ from volleyball_stats import files
 
 # Beside the weights, which the backup shares. ponytail: between two machines the newest file wins, so a training made
 # on each since their last sync loses one's verdicts; a line a verdict, joined as the viewers' reports are, if it happens.
+ROOT = Path(__file__).resolve().parents[2]
 FILE = Path("learned") / "trainings.json"
 # The weights a training replaced, a folder a model. Outside the shared folder: each machine keeps the ones it replaced.
 PREVIOUS = Path("learned_previous")
@@ -33,6 +34,16 @@ Z = 2.0
 
 # A match folder and its video.
 Found = Sequence[tuple[Path, Path]]
+
+
+def sources(match: Path, learns: Callable[[Path], bool]) -> Found:
+    """The matches beside `match` (it too) a model `learns` from on this machine, each with its video, which is here."""
+    found = []
+    for source in sorted(match.parent.glob(f"*/{files.SOURCE}")):
+        video = ROOT / json.loads(source.read_text(encoding="utf-8"))["video"]
+        if video.exists() and learns(source.parent):
+            found.append((source.parent, video))
+    return found
 
 
 def signature(found: Found, teaches: Callable[[Path], object]) -> dict[str, str]:

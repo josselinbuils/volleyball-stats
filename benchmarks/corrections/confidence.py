@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 from doubts import doubtful
-from volleyball_stats import actions, learn, playing, review_questions, web
+from volleyball_stats import actions, files, playing, review_questions, web
 
 BASE = Path("outputs/benchmarks/corrections")
 MATCHES = ("2026-10-29-aspom-1-vs-aspom-2", "2026-11-02-avia-1-vs-aspom-2", "2026-11-12-aspom-1-vs-le-haillan-1", "2026-11-16-eysines-3-vs-aspom-2")
@@ -100,10 +100,10 @@ def match_rows(name: str, run: str) -> tuple[list[dict], list[int], list[int], i
     truth = json.loads((BASE / name / "truth.json").read_text(encoding="utf-8"))
     per = json.loads((BASE / name / "runs" / run / "summary.json").read_text(encoding="utf-8"))["per_rally"]
     fps = truth["fps"]
-    rows = learn.read_rows(folder / "actions.csv")
-    windows = learn.read_rows(folder / "rallies.csv")
-    points = {r["start_frame"]: r for r in learn.read_rows(folder / "points.csv")}
-    seen = {int(r["frame"]): r["visible"] == "1" for r in learn.read_rows(folder / "ball.csv")}
+    rows = files.read_csv(folder / "actions.csv")
+    windows = files.read_csv(folder / "rallies.csv")
+    points = {r["start_frame"]: r for r in files.read_csv(folder / "points.csv")}
+    seen = {int(r["frame"]): r["visible"] == "1" for r in files.read_csv(folder / "ball.csv")}
     ball = np.array([seen.get(f, False) for f in range(max(seen) + 1)], dtype=bool)
     play = playing.load(folder / "play.npz")[:2] + (None,) if (folder / "play.npz").exists() else (np.array([]), np.array([]), None)
     gesture = json.loads((folder / "gesture.json").read_text(encoding="utf-8")) if (folder / "gesture.json").exists() else {"contacts": []}

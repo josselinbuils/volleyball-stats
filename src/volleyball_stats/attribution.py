@@ -9,7 +9,8 @@ feet stand clearly on the other side of the net then: a track that swapped playe
 For the same reason a track of the other side whose feet stand well inside the contact's side is a
 candidate. A ball inside two boxes goes to the bigger one, the player nearer the camera. Floor and
 net contacts have no player. For touches below the head, `by_wrists` then reorders the candidates
-near the ball by the players' wrists (pose). Two candidates about as near the ball make the pick a
+near the ball by the players' wrists (pose); on footage of `ranker.MIN_HEIGHT` rows or more, the learned order (`ranker`)
+reorders those of every touch by their whole pose instead. Two candidates about as near the ball make the pick a
 doubt, asked in the review. See benchmarks/attribution/README.md for the numbers behind the constants.
 
     uv run python -m volleyball_stats.attribution ACTIONS_CSV PLAYERS_CSV --fps FPS [--out DIR]
@@ -372,8 +373,7 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=Path("outputs"))
     args = parser.parse_args()
 
-    with open(args.actions, encoding="utf-8") as f:
-        typed = [(int(r["frame"]), int(r["x"]), int(r["y"]), r["type"], r["side"]) for r in csv.DictReader(f)]
+    typed = [(int(r["frame"]), int(r["x"]), int(r["y"]), r["type"], r["side"]) for r in files.read_csv(args.actions)]
     found = attribute(typed, read_players(args.players), args.fps)
     args.out.mkdir(parents=True, exist_ok=True)
     path = args.out / f"{args.actions.stem.removesuffix('_actions')}_attribution.csv"

@@ -74,8 +74,7 @@ def read_detected(match: Path, fps: float) -> list[tuple[int, int]]:
     """A match's detected timeouts, detected now when an older run left none."""
     path = match / DETECTED
     if path.exists():
-        with path.open(encoding="utf-8") as f:
-            return [(int(r["start_frame"]), int(r["end_frame"])) for r in csv.DictReader(f)]
+        return files.read_windows(path)
     if (match / "rallies.csv").exists() and (match / "players.csv").exists():
         return detect(match, fps)
     return []

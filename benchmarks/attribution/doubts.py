@@ -17,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import ranker as order  # noqa: E402
 
-from volleyball_stats import attribution, learn, ranker, review_questions, web  # noqa: E402
+from volleyball_stats import attribution, files, learn, ranker, review_questions  # noqa: E402
 
 SHARES = (0.5, 0.6, 0.7, 0.8, 0.9)
 
@@ -34,7 +34,7 @@ def main() -> None:
     for folder, *_ in given:
         mine = lambda d: order.own(d, folder)  # noqa: E731
         model = ranker.fit(order.trainable([d for d in data if not mine(d)]))
-        gaps = {int(r["frame"]): float(r["gap"]) if r.get("gap") else None for r in web.read_csv(folder / "actions.csv")}
+        gaps = {int(r["frame"]): float(r["gap"]) if r.get("gap") else None for r in files.read_csv(folder / "actions.csv")}
         for d in filter(mine, data):
             scored = None if d["x"] is None else ranker.scores(model, d["x"])
             pick = 0 if scored is None else int(scored.argmax())

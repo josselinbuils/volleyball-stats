@@ -4,7 +4,6 @@ pictures of the identities it could be; then the touches, aces, rallies, viewers
 values worth asking about.
 """
 
-import csv
 import hashlib
 import json
 import re
@@ -138,7 +137,7 @@ class Questions:
             if number and (track, start, end) in at:
                 self.card_rows.setdefault((team, number), []).append(at[track, start, end])
         self.read = card_numbers(self.table, jerseys.load(self.match, rare=True), self.picture_counts())
-        actions = web.read_csv(self.match / "actions.csv") if (self.match / "actions.csv").exists() else []
+        actions = files.read_csv(self.match / "actions.csv") if (self.match / "actions.csv").exists() else []
         rallies, _ = web.rally_table(self.match) if (self.match / "rallies.csv").exists() else ([], [])
         lead = round(web.LEAD_S * self.fps)
         windows, actions = web.with_added(
@@ -579,8 +578,7 @@ class Questions:
         touches, the name and jersey number given, the roster's players of its team (`teams`'
         names) who look most like it and, unnamed, the name proposed (`propose`)."""
         names = identity.named(self.table, identity.read_names(self.match))
-        with open(self.match / "actions.csv", encoding="utf-8") as f:
-            touches = Counter((int(r["team"]), int(r["identity"])) for r in csv.DictReader(f) if r.get("identity"))
+        touches = Counter((int(r["team"]), int(r["identity"])) for r in files.read_csv(self.match / "actions.csv") if r.get("identity"))
         seconds = identity.on_court(self.table, self.fps)
         out, left = [], identity.leftovers(seconds, names)
         unnamed = [k for k in seconds if k not in left and not names.get(k, {}).get("name")]

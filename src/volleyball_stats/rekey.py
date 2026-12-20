@@ -7,7 +7,6 @@ overlaps most; one overlapping none keeps its key (the page then leaves its answ
 """
 
 import argparse
-import csv
 import shutil
 from pathlib import Path
 
@@ -15,11 +14,6 @@ from volleyball_stats import files, review, review_answers, review_questions, sc
 from volleyball_stats.court import Calibration
 
 Window = tuple[int, int]
-
-
-def read_windows(path: Path) -> list[Window]:
-    with open(path, encoding="utf-8") as f:
-        return [(int(r["start_frame"]), int(r["end_frame"])) for r in csv.DictReader(f)]
 
 
 def overlaps(before: list[Window], after: list[Window], lead: int) -> dict[int, int]:
@@ -157,7 +151,7 @@ def moved_comments(comments: dict[int, str], before: list[Window], after: list[W
 def carry(match: Path, old: list[Window], page_before: dict | None, lead: int) -> None:
     """The answers and the comments of `match` moved from the rally windows `old`, a page `page_before` of then, onto those of
     its rallies.csv."""
-    new, path = read_windows(match / "rallies.csv"), match / files.ANSWERS
+    new, path = files.read_windows(match / "rallies.csv"), match / files.ANSWERS
     adopted = found(added_rallies(page_before, old), old, new, lead) if page_before else {}
     if path.exists():
         review_answers.save(path, moved(review_answers.load_log(path), old, new, lead, adopted))
@@ -187,7 +181,7 @@ def main() -> None:
     args = parser.parse_args()
     shutil.copy2(args.match / files.ANSWERS, args.match / "identity_answers.before-rekey.json")
     page_before = files.read_js(args.page_before)
-    carry(args.match, read_windows(args.before), page_before, round(web.LEAD_S * page_before["fps"]))
+    carry(args.match, files.read_windows(args.before), page_before, round(web.LEAD_S * page_before["fps"]))
     print(f"{carry_reports(args.match, args.video, args.court, page_before)} automatic reports renamed")
 
 

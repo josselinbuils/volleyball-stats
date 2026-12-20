@@ -1,16 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { matchName } from '@/lib/matchName';
 
 const EVERY_MS = 60_000;
 
 /** A match's viewers' reports no review handled yet (app.py's /app/reports), by their keys. */
 export type MatchReports = { name: string; keys: string[]; teams: (string | null)[] | null };
-
-/** The match's title by its teams, else its name. */
-export function reportsTitle(t: (key: string, options?: Record<string, unknown>) => string, m: MatchReports) {
-  const teams = m.teams?.filter(Boolean);
-  return teams?.length === 2 ? t('matchTitle', { one: teams[0], two: teams[1] }) : m.name;
-}
 
 /** The viewers' reports left to handle, by match, read every minute (the app fetches them online every 10: `feedback.watch`);
  * those come since the page opened told in a notification of the system, allowed at the first click on the page. */
@@ -36,7 +31,7 @@ export function useReports(): MatchReports[] | null {
         if (more.length && 'Notification' in window && Notification.permission === 'granted') {
           const t = said.current;
           const shown = new Notification(t('reports.new', { count: more.reduce((sum, m) => sum + m.keys.length, 0) }), {
-            body: more.map((m) => reportsTitle(t, m)).join(' · '),
+            body: more.map((m) => matchName(t, m)).join(' · '),
             tag: 'reports',
           });
           shown.onclick = () => window.focus();

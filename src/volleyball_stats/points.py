@@ -282,15 +282,12 @@ def main() -> None:
     parser.add_argument("--fps", type=float, required=True, help="The video's frame rate")
     args = parser.parse_args()
 
-    with open(args.match / "rallies.csv", encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
+    rows = files.read_csv(args.match / "rallies.csv")
     windows = [(int(r["start_frame"]), int(r["end_frame"])) for r in rows]
     lefts = [int(r.get("left") or 1) for r in rows]
     sets = [int(r.get("set") or 1) for r in rows]
-    with open(args.match / "actions.csv", encoding="utf-8") as f:
-        typed = [(int(r["frame"]), int(r["x"]), int(r["y"]), r["type"], r["side"]) for r in csv.DictReader(f)]
-    with open(args.match / "net.csv", encoding="utf-8") as f:
-        crossings = [int(r["frame"]) for r in csv.DictReader(f)]
+    typed = [(int(r["frame"]), int(r["x"]), int(r["y"]), r["type"], r["side"]) for r in files.read_csv(args.match / "actions.csv")]
+    crossings = [int(r["frame"]) for r in files.read_csv(args.match / "net.csv")]
     calibration = Calibration.load(args.court) if args.court else None
     teams_path = args.match / "teams.json"
     given = json.loads(teams_path.read_text(encoding="utf-8")).get("scores") or [] if teams_path.exists() else []

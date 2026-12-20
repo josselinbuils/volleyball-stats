@@ -22,6 +22,7 @@ import {
   Flag,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { matchName } from '@/lib/matchName';
 import { ask, choose } from '@/components/ask';
 import { ErrorNote } from '@/components/ErrorNote';
 import { Button } from '@/components/ui/button';
@@ -152,7 +153,7 @@ function MatchSwitch({ title, disabled, mayLeave, onFailed }: { title: string; d
             <DropdownMenuItem key={m.path} disabled={!m.ready} onSelect={() => m.path !== match.name && void go(m.path)}>
               <Check aria-hidden className={cn(m.path !== match.name && 'invisible')} />
               <span className="grid min-w-0">
-                <span className="truncate">{m.title ?? (m.teams ? t('matchTitle', { one: m.teams[0].name, two: m.teams[1].name }) : m.name)}</span>
+                <span className="truncate">{matchName(t, m)}</span>
                 <span className="text-xs text-muted-foreground">{m.ready ? m.date && f.date(m.date) : t('matches.processing')}</span>
               </span>
             </DropdownMenuItem>

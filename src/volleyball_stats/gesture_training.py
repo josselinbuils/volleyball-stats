@@ -77,15 +77,10 @@ def labels(rallies: list[dict], table: Sequence[dict], fps: float) -> np.ndarray
     return y
 
 
-def sources(match: Path) -> list[tuple[Path, Path]]:
+def sources(match: Path) -> trainings.Found:
     """The matches beside `match` (it too) the model can learn from on this machine, each with its video: every rally
     checked, the pipeline's tables and the video here."""
-    found = []
-    for source in sorted(match.parent.glob(f"*/{files.SOURCE}")):
-        folder, video = source.parent, ROOT / json.loads(source.read_text(encoding="utf-8"))["video"]
-        if video.exists() and (folder / "actions.csv").exists() and truth(folder, 50.0) is not None:
-            found.append((folder, video))
-    return found
+    return trainings.sources(match, lambda folder: (folder / "actions.csv").exists() and truth(folder, 50.0) is not None)
 
 
 def signature(found: list[tuple[Path, Path]]) -> dict[str, str]:
@@ -116,10 +111,10 @@ def contacts(match: Path, video: Path) -> list[dict]:
 
     fps = decode.fps(video)
     calibration = Calibration.load(ROOT / json.loads((match / files.SOURCE).read_text(encoding="utf-8"))["court"])
-    rows = learn.read_rows(match / "actions.csv")
+    rows = files.read_csv(match / "actions.csv")
     typed = [(int(r["frame"]), int(r["x"]), int(r["y"]), r["type"], r["side"]) for r in rows]
     touchers = [int(r["track"]) if r["track"] != "" else None for r in rows]
-    windows = [(int(w["start_frame"]), int(w["end_frame"])) for w in learn.read_rows(match / "rallies.csv")]
+    windows = files.read_windows(match / "rallies.csv")
     places = ball3d.flight_places(typed, windows, round(actions.LEAD_S * fps), match / "ball.csv", calibration, fps) if calibration.lens else {}
     boxes = gesture.boxes_near(attribution.read_players(match / "players.csv"), {t[0] for t in typed})
     return gesture.table(typed, touchers, windows, fps, calibration, places, boxes, decode.size(video))

@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from added import touches  # noqa: E402
 
-from volleyball_stats import attribution, review_questions, web  # noqa: E402
+from volleyball_stats import attribution, files, review_questions, web  # noqa: E402
 from volleyball_stats.review_questions import UNKNOWN, Questions  # noqa: E402
 
 
@@ -29,7 +29,7 @@ def main() -> None:
         at = {t["frame"]: k for k, t in enumerate(rows)}
         questions = None
         counts: dict[str, Counter] = {way: Counter() for way in ways}
-        for r in web.read_csv(match / "actions.csv"):
+        for r in files.read_csv(match / "actions.csv"):
             if r["type"] in web.NO_PLAYER or not r["team"] or r["identity"] not in UNKNOWN:
                 continue
             frame = int(r["frame"])

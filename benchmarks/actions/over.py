@@ -8,7 +8,7 @@ import argparse
 from collections import Counter
 from pathlib import Path
 
-from volleyball_stats import actions, web
+from volleyball_stats import actions, files, web
 
 
 def kept(match: Path) -> tuple[float, dict[int, str]]:
@@ -24,9 +24,9 @@ def main() -> None:
     total = Counter()
     for match in sorted(m for m in args.outputs.iterdir() if (m / "actions.csv").exists() and (m / "net.csv").exists() and (m / "review" / "data.js").exists()):
         fps, truth = kept(match)
-        rows = web.read_csv(match / "actions.csv")
+        rows = files.read_csv(match / "actions.csv")
         typed = [(int(r["frame"]), int(r["x"]), int(r["y"]), r["type"], r["side"]) for r in rows]
-        crossings = sorted(int(r["frame"]) for r in web.read_csv(match / "net.csv"))
+        crossings = sorted(int(r["frame"]) for r in files.read_csv(match / "net.csv"))
         counts = Counter()
         for before, after in zip(typed, actions.sent_over(typed, crossings, fps)):
             if before[3] == after[3]:

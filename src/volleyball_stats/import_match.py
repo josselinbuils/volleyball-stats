@@ -61,7 +61,6 @@ def probe(path: Path) -> Chapter:
 
 
 # A camera's (MP4) or a phone's (MOV, M4V): their streams copy into the match's MP4 alike.
-VIDEOS = (".mp4", ".mov", ".m4v")
 
 
 def videos(source: Path | list[Path]) -> list[Path]:
@@ -71,7 +70,7 @@ def videos(source: Path | list[Path]) -> list[Path]:
         return sorted({p for one in source for p in videos(one)}, key=lambda p: p.name)
     if source.is_file():
         return [source]
-    return sorted((p for p in source.rglob("*") if p.suffix.lower() in VIDEOS and not any(part.startswith(".") for part in p.relative_to(source).parts)), key=lambda p: p.name)
+    return sorted((p for p in source.rglob("*") if p.suffix.lower() in files.VIDEOS and not any(part.startswith(".") for part in p.relative_to(source).parts)), key=lambda p: p.name)
 
 
 def recordings(chapters: list[Chapter]) -> list[list[Chapter]]:

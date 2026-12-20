@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { CircleCheck, CloudDownload, CloudUpload, DatabaseBackup, ExternalLink, Eye, FolderOpen, PlugZap, RotateCcw, ShieldCheck, Trash2, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { matchName } from '@/lib/matchName';
 import { ErrorNote } from '@/components/ErrorNote';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -10,7 +11,7 @@ import { JobLine, type Told } from '@/components/JobLine';
 import { ExportSite } from '@/components/ExportSite';
 import { Masonry } from '@/components/Masonry';
 import { NetlifyCard } from '@/components/NetlifyCard';
-import { matchName, MatchPicker, PickAll, usePicks, type Hosted, type HostedMatch } from '@/components/MatchPicker';
+import { MatchPicker, PickAll, usePicks, type Hosted, type HostedMatch } from '@/components/MatchPicker';
 import { SocialCard } from '@/components/SocialCard';
 import { VideoPassword } from '@/components/VideoPassword';
 import { HostChoice, type HostBody } from '@/components/Review/HostChoice';

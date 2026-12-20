@@ -474,8 +474,7 @@ def sent_over(typed: list[Typed], crossings: list[int], fps: float) -> list[Type
 
 
 def read_rows(path: Path) -> list[list[int]]:
-    with open(path, encoding="utf-8") as f:
-        return [[int(v) for v in row.values()] for row in csv.DictReader(f)]
+    return [[int(v) for v in row.values()] for row in files.read_csv(path)]
 
 
 def main() -> None:

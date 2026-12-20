@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Download, FolderDown, Square, SquareCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { matchName } from '@/lib/matchName';
 import { ErrorNote } from '@/components/ErrorNote';
 import { JobLine, type Told } from '@/components/JobLine';
 import { Button } from '@/components/ui/button';
@@ -109,13 +110,12 @@ export function ExportSite() {
       {state.matches.length ? (
         <ul className="grid max-h-64 auto-rows-max divide-y overflow-y-auto overscroll-contain rounded-md border text-sm">
           {state.matches.map((m) => {
-            const names = m.teams?.map((team, k) => team.name ?? t('team', { n: k + 1 }));
             return (
               <li key={m.path}>
                 <label className="flex min-w-0 items-center gap-3 px-3 py-2">
                   <Checkbox checked={chosen.has(m.path)} disabled={running} onCheckedChange={(checked) => toggle(m.path, checked === true)} />
                   <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3">
-                    <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{m.title ?? (names ? t('matchTitle', { one: names[0], two: names[1] }) : m.name)}</span>
+                    <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{matchName(t, m)}</span>
                     {m.date && <span className="whitespace-nowrap text-muted-foreground">{f.date(m.date)}</span>}
                   </span>
                 </label>

@@ -1186,8 +1186,7 @@ def leftovers(seconds: dict[tuple[int, int], float], names: dict[tuple[int, int]
 
 def read_identities(path: Path) -> list[tuple[int, int, int, int, int]]:
     """identities.csv rows: track, start frame, end frame, team, identity."""
-    with open(path, encoding="utf-8") as f:
-        return [tuple(int(r[k]) for k in ("track", "start_frame", "end_frame", "team", "identity")) for r in csv.DictReader(f)]
+    return [tuple(int(r[k]) for k in ("track", "start_frame", "end_frame", "team", "identity")) for r in files.read_csv(path)]
 
 
 def lookup(table: list[tuple[int, int, int, int, int]], track: int | None, frame: int) -> tuple[int, int] | None:
@@ -1298,13 +1297,11 @@ def rerun(match: Path, video: Path, squad: tuple[int, int] | None = None, share:
     goes (the review's apply)."""
     # Its parts' shares of the time, measured on the match of 10 Dec (18 Dec): reading players.csv, then `run`.
     part = jobs.parts(share, {"read": 0.2, "run": 4.2})
-    with open(match / "rallies.csv", encoding="utf-8") as f:
-        rallies = list(csv.DictReader(f))
+    rallies = files.read_csv(match / "rallies.csv")
     windows = [(int(r["start_frame"]), int(r["end_frame"])) for r in rallies]
     left = [int(r["left"]) if r.get("left") else None for r in rallies]
     actions = match / "actions.csv"
-    with open(actions, encoding="utf-8") as f:
-        typed = list(csv.DictReader(f))
+    typed = files.read_csv(actions)
     fps = decode.fps(video)
     rows = read_boxes(match / "players.csv", part("read"))
     table = run(match, video, rows, windows, left, fps, squad, [(int(r["frame"]), int(r["track"])) for r in typed if r.get("track")], part("run"))

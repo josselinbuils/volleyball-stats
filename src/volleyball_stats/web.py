@@ -20,7 +20,6 @@ theme from branding/NAME/brand.json (logo, colours), `none` for the neutral one;
 import argparse
 import base64
 from copy import deepcopy
-import csv
 import functools
 import hashlib
 import html
@@ -68,7 +67,6 @@ POSTER_WIDTH = 800
 # What the page shows of the video: nothing or all of it.
 FOOTAGE = ("none", "full")
 # Video files a previous build may have left in the site folder, by lowercase extension.
-VIDEOS = (".mp4", ".mov", ".m4v")
 # The club logo shows at most 64 px tall: kept at twice that for sharp high-density screens, never enlarged.
 LOGO_PX = 128
 LOGO_QUALITY = 90
@@ -88,11 +86,6 @@ LOSING_TOUCHES = ("pass", "set", "relance", "block", "dig", "missed")
 NO_BALL = ("fault", "missed")
 # A sponsor's picture on the 3D view's boards, in pixels tall.
 SPONSOR_PX = 160
-
-
-def read_csv(path: Path) -> list[dict[str, str]]:
-    with open(path, encoding="utf-8") as f:
-        return list(csv.DictReader(f))
 
 
 def track_feet(track: int, frame: int, players: dict[int, list[dict]], gap: int) -> tuple[float, float] | None:
@@ -789,8 +782,8 @@ def split_rallies(rows: list[dict], scores: list[dict], frames: list[int]) -> tu
 
 def rally_table(match: Path) -> tuple[list[dict], list[dict]]:
     """rallies.csv's and points.csv's rows ({} each without it), split by the review's answers."""
-    rows = read_csv(match / "rallies.csv")
-    scores = read_csv(match / "points.csv") if (match / "points.csv").exists() else [{}] * len(rows)
+    rows = files.read_csv(match / "rallies.csv")
+    scores = files.read_csv(match / "points.csv") if (match / "points.csv").exists() else [{}] * len(rows)
     return split_rallies(rows, scores, [a["frame"] for a in answers(match, "split")])
 
 
@@ -799,7 +792,7 @@ def no_rallies(match: Path, fps: float) -> set[int]:
     those after the end of the match."""
     said = {r["start"] for r in answers(match, "rally") if not r["play"]}
     end = match_end(match)
-    return said if end is None else said | {int(r["start_frame"]) for r in read_csv(match / "rallies.csv") if int(r["start_frame"]) >= end * fps}
+    return said if end is None else said | {int(r["start_frame"]) for r in files.read_csv(match / "rallies.csv") if int(r["start_frame"]) >= end * fps}
 
 
 def merge_rallies(windows: list[tuple[int, int]], rows: list[dict], scores: list[dict], merged: set[int]) -> tuple[list, list, list]:
@@ -866,9 +859,9 @@ def match_data(match: Path, video: Path, calibration: Calibration, share: jobs.S
     rally_rows, scores = rally_table(match)
     windows = [(int(r["start_frame"]), int(r["end_frame"])) for r in rally_rows]
     # A rally the review split in two: its first part, whose winner was the whole's.
-    ends = {r["start_frame"]: r["end_frame"] for r in read_csv(match / "rallies.csv")}
+    ends = {r["start_frame"]: r["end_frame"] for r in files.read_csv(match / "rallies.csv")}
     cut = {int(r["start_frame"]) for r in rally_rows if ends.get(r["start_frame"], r["end_frame"]) != r["end_frame"]}
-    actions = read_csv(match / "actions.csv")
+    actions = files.read_csv(match / "actions.csv")
     gap = round(GAP_S * fps)
     teams = read_teams(match)
     with_teams = bool(teams) and (match / "tracks.csv").exists()
@@ -901,7 +894,7 @@ def match_data(match: Path, video: Path, calibration: Calibration, share: jobs.S
     windows, rally_rows, scores, actions = drop_rallies(windows, rally_rows, scores, actions, no_rallies(match, fps), round(LEAD_S * fps))
     # The player rows around the touches place them.
     near = {f for row in actions for f in range(int(row["frame"]) - gap, int(row["frame"]) + gap + 1)}
-    track_team = {int(r["track"]): int(r["team"]) for r in read_csv(match / "tracks.csv")} if with_teams else {}
+    track_team = {int(r["track"]): int(r["team"]) for r in files.read_csv(match / "tracks.csv")} if with_teams else {}
     teams = teams if with_teams else None
     who, table = people(track_team, identities, given)
     by_frame: dict[int, list[dict]] = {}
@@ -1423,7 +1416,7 @@ def write_site(data: dict, players: dict | None, video: Path | None, site: Path,
     lay(TEMPLATE, site)
     # A previous build's footage goes, whatever the case of its name: the page may now hold none.
     for old in site.iterdir():
-        if old.name == "poster.webp" or old.suffix.lower() in VIDEOS:
+        if old.name == "poster.webp" or old.suffix.lower() in files.VIDEOS:
             old.unlink()
     first = data["rallies"][0] if data["rallies"] else {"start": 0, "end": 0}
     data = {**data, "video": video and video.name}

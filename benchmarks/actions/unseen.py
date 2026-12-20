@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from volleyball_stats import actions, attribution, learn, rallies, review_questions, unseen
+from volleyball_stats import actions, attribution, files, learn, rallies, review_questions, unseen
 from volleyball_stats.court import Calibration
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -59,14 +59,14 @@ def examples(name: str, run: str) -> list[dict]:
     truth = bench.load_truth(name, folder)
     fps = truth["fps"]
     lead = round(actions.LEAD_S * fps)
-    given = sorted(learn.read_rows(folder / "actions.csv"), key=lambda r: int(r["frame"]))
+    given = sorted(files.read_csv(folder / "actions.csv"), key=lambda r: int(r["frame"]))
     typed = [(int(r["frame"]), int(r["x"]), int(r["y"]), r["type"], r["side"]) for r in given]
     touchers = [int(r["track"]) if r["track"] else None for r in given]
-    windows = [(int(r["start_frame"]), int(r["end_frame"])) for r in learn.read_rows(folder / "rallies.csv")]
-    crossings = [int(r["frame"]) for r in learn.read_rows(folder / "net.csv")]
+    windows = files.read_windows(folder / "rallies.csv")
+    crossings = [int(r["frame"]) for r in files.read_csv(folder / "net.csv")]
     moments = unseen.Moments(attribution.read_players(folder / "players.csv"), rallies.load_track(folder / "ball.csv"), crossings, Calibration.load(folder / "court.json"), fps)
     pieces: dict[int, list] = {}
-    for r in learn.read_rows(folder / "identities.csv"):
+    for r in files.read_csv(folder / "identities.csv"):
         pieces.setdefault(int(r["track"]), []).append((int(r["start_frame"]) - 5, int(r["end_frame"]) + 5, r["identity"]))
     _, by_name = learn.players(folder)
     who_at = lambda track, frame: next((i for a, b, i in pieces.get(track, []) if a <= frame <= b and i not in review_questions.UNKNOWN), None)  # noqa: E731

@@ -24,7 +24,7 @@ spec = importlib.util.spec_from_file_location("jumps_bench", HERE.parent / "jump
 jb = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(jb)
 
-from volleyball_stats import actions, attribution, jumps, ranker, web  # noqa: E402
+from volleyball_stats import actions, attribution, files, jumps, ranker  # noqa: E402
 from volleyball_stats.court import Calibration  # noqa: E402
 
 MATCHES = ["2026-10-29-aspom-1-vs-aspom-2", "2026-11-02-avia-1-vs-aspom-2"]
@@ -92,7 +92,7 @@ def relance_scores(model: str) -> dict:
         frames = np.array([f for f, _ in touches])
         cache = cache_of(model, match, "relances")
         kept = json.loads(cache.read_text(encoding="utf-8"))
-        rows = [r for r in web.read_csv(folder / "actions.csv") if r["type"] in ("attack", "relance") and str(int(r["frame"])) in kept]
+        rows = [r for r in files.read_csv(folder / "actions.csv") if r["type"] in ("attack", "relance") and str(int(r["frame"])) in kept]
         typed = [(int(r["frame"]), int(r["x"]), int(r["y"]), "attack", r["side"]) for r in rows]
         actions.decode.frames_at = lambda video, wanted: iter(())  # the cache holds the frames the rule reads
         marked = actions.mark_relances(Path(json.loads((folder / "source.json").read_text(encoding="utf-8"))["video"]), typed, FPS, cache)

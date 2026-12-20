@@ -789,7 +789,7 @@ def set_start(match: Path, fps: float, add: float | None = None, remove: str | N
     starts = data.get("sets") or ["0:00"]
     scores = dict(zip(starts, data.get("scores") or []))
     if add is not None:
-        windows = [(int(r["start_frame"]), int(r["end_frame"])) for r in web.read_csv(match / "rallies.csv")]
+        windows = files.read_windows(match / "rallies.csv")
         k = next((k for k, (_, end) in enumerate(windows) if end >= add * fps), None)
         if not k:
             raise ValueError(f"no set can start at {add} s")

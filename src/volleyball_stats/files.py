@@ -5,6 +5,7 @@ ponytail: no fsync, a power cut may still lose the last write; fsync the file an
 that matters.
 """
 
+import csv
 import hashlib
 import inspect
 import json
@@ -21,6 +22,9 @@ from typing import IO
 SOURCE = "source.json"
 # The review's answers and their log (`review_answers`).
 ANSWERS = "identity_answers.json"
+
+# A video's extensions, as a camera writes them.
+VIDEOS = (".mp4", ".mov", ".m4v")
 
 
 def root(match: Path) -> Path:
@@ -80,6 +84,16 @@ def replacing(path: Path, mode: str = "w", **kwargs) -> Iterator[IO]:
 def read_json(path: Path, default=None):
     """`path`'s JSON, `default` without the file."""
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
+
+
+def read_csv(path: Path) -> list[dict[str, str]]:
+    with open(path, encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def read_windows(path: Path) -> list[tuple[int, int]]:
+    """The first and last frames of each row of `path` (rallies.csv, timeouts.csv)."""
+    return [(int(r["start_frame"]), int(r["end_frame"])) for r in read_csv(path)]
 
 
 def read_npz(path: Path) -> dict | None:

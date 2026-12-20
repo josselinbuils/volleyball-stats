@@ -588,7 +588,7 @@ def unguarded_footage(site: Path) -> list[Path]:
     found = []
     for path in site.rglob("*"):
         parts = path.relative_to(site).parts
-        if path.is_file() and "video" not in parts[:-1] and (path.suffix.lower() in (*web.VIDEOS, ".webm") or path.name == "poster.webp" or "players" in parts[:-1]):
+        if path.is_file() and "video" not in parts[:-1] and (path.suffix.lower() in (*files.VIDEOS, ".webm") or path.name == "poster.webp" or "players" in parts[:-1]):
             found.append(path)
     return sorted(found)
 

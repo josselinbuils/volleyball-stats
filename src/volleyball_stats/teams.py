@@ -647,8 +647,7 @@ def main() -> None:
 
     from volleyball_stats.attribution import read_players
 
-    with open(args.rallies, encoding="utf-8") as f:
-        windows = [(int(r["start_frame"]), int(r["end_frame"])) for r in csv.DictReader(f)]
+    windows = files.read_windows(args.rallies)
     teams = assign(args.video, read_players(args.players), windows, decode.fps(args.video))
     args.out.mkdir(parents=True, exist_ok=True)
     path = args.out / f"{args.video.stem}_tracks.csv"

@@ -20,7 +20,6 @@ NAME (the button inside a match's review), that match alone after the same train
 """
 
 import argparse
-import csv
 import json
 import os
 import shutil
@@ -48,11 +47,6 @@ TOOK = {"training": 120.0, "match": 900.0, "play": 2100.0, "gesture": 3600.0}
 Score = tuple[int, int]
 
 
-def read_rows(path: Path) -> list[dict]:
-    with open(path, encoding="utf-8") as f:
-        return list(csv.DictReader(f))
-
-
 def players(match: Path) -> tuple[list, dict[tuple[int, str], int]]:
     """identities.csv's table and each named player's identity, by team and name."""
     table = identity.read_identities(match / "identities.csv")
@@ -70,7 +64,7 @@ def from_answers(match: Path, fps: float) -> dict[str, Score]:
     answers = files.read_json(match / files.ANSWERS, None)
     if answers is None:
         return {}
-    rows = read_rows(match / "actions.csv")
+    rows = files.read_csv(match / "actions.csv")
     by_frame = {int(r["frame"]): r for r in rows}
     frames = sorted(by_frame)
     within = round(SAME_S * fps)
@@ -90,7 +84,7 @@ def from_answers(match: Path, fps: float) -> dict[str, Score]:
     out["contacts: false ones gone"] = (sum(f not in by_frame for f in false), len(false))
     types = {a["frame"]: a["type"] for a in answers.get("action", []) if "type" in a}
     out["actions: types set"] = (sum(by_frame.get(f, {}).get("type") == kind for f, kind in types.items()), len(types))
-    starts = {int(r["start_frame"]) for r in read_rows(match / "rallies.csv")}
+    starts = {int(r["start_frame"]) for r in files.read_csv(match / "rallies.csv")}
     said = {a["start"]: a["play"] for a in answers.get("rally", [])}
     out["rallies: kept"] = (sum(s in starts for s, play in said.items() if play), sum(said.values()))
     out["rallies: dropped"] = (sum(s not in starts for s, play in said.items() if not play), sum(not p for p in said.values()))
@@ -102,12 +96,12 @@ def from_labels(match: Path, fps: float, name: str) -> dict[str, Score]:
     their servers and winners (the end serving next)."""
     labels = []
     for path in sorted((ROOT / "benchmarks/rallies/ground_truth").glob(f"{name}_*.csv")):
-        span = [(int(r["start_frame"]), "left" if r["note"].startswith("left serves") else "right") for r in read_rows(path)]
+        span = [(int(r["start_frame"]), "left" if r["note"].startswith("left serves") else "right") for r in files.read_csv(path)]
         labels += [(start, side, after[1] if after else None) for (start, side), after in zip(span, [*span[1:], None])]
     if not labels:
         return {}
-    windows = read_rows(match / "rallies.csv")
-    points = {r["start_frame"]: r for r in read_rows(match / "points.csv")} if (match / "points.csv").exists() else {}
+    windows = files.read_csv(match / "rallies.csv")
+    points = {r["start_frame"]: r for r in files.read_csv(match / "points.csv")} if (match / "points.csv").exists() else {}
     found = served = won = asked = 0
     for start, server, winner in labels:
         w = min(windows, key=lambda w: abs(int(w["start_frame"]) - start), default=None)
@@ -133,9 +127,9 @@ def from_checked(match: Path, page: dict, fps: float) -> dict[str, Score]:
     rallies = [(k, r) for k, r in enumerate(page["rallies"]) if r["key"] in keys]
     if not rallies:
         return {}
-    rows = read_rows(match / "actions.csv")
+    rows = files.read_csv(match / "actions.csv")
     _, by_name = players(match)
-    points = {int(r["start_frame"]): r for r in read_rows(match / "points.csv")} if (match / "points.csv").exists() else {}
+    points = {int(r["start_frame"]): r for r in files.read_csv(match / "points.csv")} if (match / "points.csv").exists() else {}
     lead, within = round(actions.LEAD_S * fps), round(SAME_S * fps)
     people = {str(k): v for k, v in page["people"].items()}
     found = kept = typed = player = asked = won = 0
@@ -303,7 +297,7 @@ def rerun(
         if (match / name).exists():
             shutil.copy2(match / name, before / name)
     page_before = files.read_js(before / "review-data.js")
-    rekey.carry(match, rekey.read_windows(before / "rallies.csv"), page_before, round(actions.LEAD_S * decode.fps(video)))
+    rekey.carry(match, files.read_windows(before / "rallies.csv"), page_before, round(actions.LEAD_S * decode.fps(video)))
     # The answers name the new windows from here: stopped before its end, the next rerun moves them from those.
     shutil.copy2(match / "rallies.csv", before / "rallies.csv")
     if page_before:

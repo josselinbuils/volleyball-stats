@@ -19,7 +19,7 @@ export const LOCAL = [
   /^components\/helpers\/club\.ts$/,
   /^hooks\/(usePhotos|useReported|useFullscreen|useKeydown)\.ts$/,
   /^(reviewApp|appPanel)\.tsx$/,
-  /^lib\/(review|reports|tasks|openMatch|remoteMatches|sheet|pageErrors|keys|sticky|masonry|hostedChanges|reload)\.ts$/,
+  /^lib\/(review|reports|matchName|tasks|openMatch|remoteMatches|sheet|pageErrors|keys|sticky|masonry|hostedChanges|reload)\.ts$/,
 ];
 // An import or a re-export, and its source: type-only ones load nothing.
 const IMPORT = /^\s*(?:import|export)\s+(type\s+)?(?:([^'";]*?)\s+from\s+)?['"]([^'"]+)['"]/gm;

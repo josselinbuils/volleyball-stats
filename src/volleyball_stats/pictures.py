@@ -2,7 +2,6 @@
 picked in the review instead (`swap_photo`), and their scores and appearances kept beside the match (PHOTO_SCORES,
 PHOTO_VECTORS). `web.build` puts them on the page."""
 
-import csv
 import functools
 import hashlib
 import json
@@ -275,8 +274,7 @@ def photos(match: Path, video: Path, people: dict[int, dict], folder: Path, team
         side = ROOM * (y2 - y1)
         return (x1 + x2) / 2 - side >= 0 and (x1 + x2) / 2 + side <= width and y1 > 0 and y2 < height - 1
 
-    with open(match / "rallies.csv", encoding="utf-8") as f:
-        rallies = [(int(r["start_frame"]), int(r["end_frame"])) for r in csv.DictReader(f)]
+    rallies = files.read_windows(match / "rallies.csv")
     margin = IN_PLAY_S * fps
 
     def in_play(frame: int) -> bool:
