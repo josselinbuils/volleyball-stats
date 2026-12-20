@@ -35,7 +35,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from volleyball_stats import club_settings, decode, defense, files, framing, icon, jobs, jumps, likeness, tables, timeline, timeouts, video_copies
+from volleyball_stats import club_settings, decode, defense, files, framing, icon, jobs, jumps, likeness, rallies, tables, timeline, timeouts, video_copies
 from volleyball_stats.ball3d import LOWEST_NET_M, court_off, fit_touches, measure, touch_places
 from volleyball_stats.speech import voice_index
 from volleyball_stats.actions import LEAD_S, UNDER_PX, player_under
@@ -163,7 +163,7 @@ def contacts(typed: list[dict], windows: list[tuple[int, int]], players: dict[in
     out: list[dict] = []
     for row in typed:
         frame, kind = int(row["frame"]), row["type"]
-        rally = next(i for i, (start, end) in enumerate(windows) if start - lead <= frame <= end)
+        rally = rallies.rally_of(frame, windows, lead)
         here = players.get(frame, [])
         boxes = np.array([[float(p[k]) for k in ("x1", "y1", "x2", "y2")] for p in here]).reshape(-1, 4)
         feet = np.array([[float(p["court_x"]), float(p["court_y"])] for p in here]).reshape(-1, 2)

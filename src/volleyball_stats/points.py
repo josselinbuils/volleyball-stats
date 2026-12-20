@@ -27,7 +27,7 @@ from pathlib import Path
 
 import numpy as np
 
-from volleyball_stats import files
+from volleyball_stats import files, rallies
 from volleyball_stats.actions import LEAD_S, NET_M, Typed
 from volleyball_stats.court import LENGTH, WIDTH, Calibration
 from volleyball_stats.teams import parse_score
@@ -228,7 +228,7 @@ def by_rally(frames: list, windows: list[tuple[int, int]], lead: int) -> list[li
     out: list[list] = [[] for _ in windows]
     for item in frames:
         frame = item[0] if isinstance(item, tuple) else item
-        k = next((i for i, (s, e) in enumerate(windows) if s - lead <= frame <= e), None)
+        k = rallies.rally_of(frame, windows, lead)
         if k is not None:
             out[k].append(item)
     return out

@@ -342,6 +342,7 @@ def relance_cues(ball: tuple[float, float], box: np.ndarray, feet: list[float]) 
 
 
 def overlap(box: np.ndarray, boxes: np.ndarray) -> np.ndarray:
+    """IoU of `box` with each of `boxes` (xyxy)."""
     x1, y1 = np.maximum(box[:2], boxes[:, :2]).T
     x2, y2 = np.minimum(box[2:], boxes[:, 2:]).T
     inter = np.clip(x2 - x1, 0, None) * np.clip(y2 - y1, 0, None)

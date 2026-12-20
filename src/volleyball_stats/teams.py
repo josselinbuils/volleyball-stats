@@ -31,7 +31,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from volleyball_stats import decode, files, jobs
+from volleyball_stats import decode, files, jobs, rallies
 from volleyball_stats.players import Row
 
 SAMPLES = 8
@@ -321,7 +321,7 @@ def contact_teams(typed: list[tuple], windows: list[tuple[int, int]], left: list
     window started `lead` frames early as actions.classify's; None when the rally's sides are unknown."""
     out: list[int | None] = []
     for frame, *_, side in typed:
-        k = next((i for i, (s, e) in enumerate(windows) if s - lead <= frame <= e), None)
+        k = rallies.rally_of(frame, windows, lead)
         team = None if k is None else left[k]
         out.append(None if team is None else team if side == "left" else 3 - team)
     return out

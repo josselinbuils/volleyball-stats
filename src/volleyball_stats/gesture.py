@@ -17,7 +17,8 @@ from pathlib import Path
 
 import numpy as np
 
-from volleyball_stats import actions, decode, files, jobs, ranker
+from volleyball_stats import actions, decode, files, jobs, rallies, ranker
+from volleyball_stats.playing import device, stamp
 
 FILE = "gesture.json"
 WEIGHTS = Path("learned") / "gesture"
@@ -50,22 +51,10 @@ def weights(match: Path) -> Path:
     return files.root(match) / WEIGHTS
 
 
-def stamp(folder: Path) -> int | None:
-    """Which weights `folder` holds (their file's time, kept by the copies between machines), None without any."""
-    path = folder / MODEL
-    return int(path.stat().st_mtime) if path.exists() else None
-
-
 def wanted(video: Path, match: Path) -> bool:
     """Whether the stage runs on `video`: the weights are here and it is the camera's footage they were trained on (as the
     learned order's, `ranker.MIN_HEIGHT`)."""
     return stamp(weights(match)) is not None and decode.size(video)[1] >= ranker.MIN_HEIGHT
-
-
-def device() -> str:
-    import torch
-
-    return "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
 
 
 def boxes_near(rows: Sequence, frames: set[int]) -> dict[int, dict[int, tuple]]:
@@ -86,7 +75,7 @@ def table(
     lead = round(actions.LEAD_S * fps)
     rows = []
     for (frame, x, y, kind, side), track in zip(typed, touchers):
-        rally = next((k for k, (start, end) in enumerate(windows) if start - lead <= frame <= end), None)
+        rally = rallies.rally_of(frame, windows, lead)
         rows.append({"frame": int(frame), "x": int(x), "y": int(y), "rules": kind, "side": side, "track": track, "rally": -1 - len(rows) if rally is None else rally})
     by_rally: dict[int, list[dict]] = {}
     for t in rows:

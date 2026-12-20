@@ -39,7 +39,6 @@ from volleyball_stats.review_answers import (
     follow_teams,
     given_sets,
     load_log,
-    load_roster,
     mark_odd,
     name_absent,
     name_merges,

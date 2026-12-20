@@ -10,6 +10,7 @@ import argparse
 import csv
 import subprocess
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
@@ -78,6 +79,11 @@ CARRY_GAP_S, CARRY_MIN = 2.5, 3
 JOIN_S = 1.5
 
 Rally = tuple[int, int]
+
+
+def rally_of(frame: int, windows: Sequence[Rally], lead: int) -> int | None:
+    """Index of the first rally window, started `lead` frames early, holding `frame`."""
+    return next((k for k, (start, end) in enumerate(windows) if start - lead <= frame <= end), None)
 
 
 def load_track(path: Path) -> np.ndarray:

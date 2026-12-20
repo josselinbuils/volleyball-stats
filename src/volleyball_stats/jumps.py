@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from volleyball_stats import decode, files, jobs, tables
+from volleyball_stats import actions, decode, files, jobs, tables
 from volleyball_stats.ball import default_device
 from volleyball_stats.ball3d import G, project, projection
 from volleyball_stats.court import Calibration, undistort
@@ -98,14 +98,6 @@ def at(rows: Rows, frames: range, hole: int) -> np.ndarray:
     return out
 
 
-def iou(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """IoU of box `a` with each of boxes `b` (xyxy)."""
-    w = np.clip(np.minimum(a[2], b[:, 2]) - np.maximum(a[0], b[:, 0]), 0, None)
-    h = np.clip(np.minimum(a[3], b[:, 3]) - np.maximum(a[1], b[:, 1]), 0, None)
-    inter = w * h
-    return inter / ((a[2] - a[0]) * (a[3] - a[1]) + (b[:, 2] - b[:, 0]) * (b[:, 3] - b[:, 1]) - inter)
-
-
 def pose_all(video: Path, attacks: list[tuple[int, int]], rows: dict[tuple[int, int], Rows], fps: float, cache: Path | None = None, share: jobs.Share = jobs.quiet) -> dict[str, list]:
     """Each attack's (frame, track) keypoints over its `window`: per frame the 17 (x, y, confidence) in the video's pixels
     of the pose matching the track's box (`rows`, by attack), None when none does; kept in `cache` (JSON, by
@@ -146,7 +138,7 @@ def pose_all(video: Path, attacks: list[tuple[int, int]], rows: dict[tuple[int, 
             found = result.boxes.xyxy.cpu().numpy() + np.array([x0, y0, x0, y0])
             if len(found) == 0:
                 continue
-            overlap = iou(boxes[(f, t)][k], found)
+            overlap = actions.overlap(boxes[(f, t)][k], found)
             if overlap.max() >= MATCH_IOU:
                 points = result.keypoints.data.cpu().numpy()[int(overlap.argmax())] + np.array([x0, y0, 0])
                 out[f"{f}:{t}"][k] = np.round(points, 1).tolist()

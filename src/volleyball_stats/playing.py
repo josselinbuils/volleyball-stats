@@ -59,7 +59,7 @@ def live(p: np.ndarray, step: float, threshold: float = THRESHOLD, gap_s: float 
 
 def moved(windows: list[rallies.Rally], fps: float, times: np.ndarray, p: np.ndarray, uses: tuple[str, ...] = USES) -> list[rallies.Rally]:
     """The windows (in order) with their ends and starts moved by P(play), as `uses` asks."""
-    if not len(times) or not windows:
+    if len(times) < 2 or not windows:
         return windows
     step = float(times[1] - times[0])
     on = live(p, step)
@@ -115,11 +115,7 @@ def without_idle(
     left = [w for k, w in enumerate(windows) if k not in idle]
     again = added(left, fps, times, p) if times is not None and p is not None and idle else left
     new = set(again) - set(left)
-
-    def first(frame: int, among: list[rallies.Rally]) -> int | None:
-        return next((k for k, (s, e) in enumerate(among) if s - lead <= frame <= e), None)
-
-    return again, [k for k, f in enumerate(frames) if first(f, windows) not in idle or first(f, list(new)) is not None]
+    return again, [k for k, f in enumerate(frames) if rallies.rally_of(f, windows, lead) not in idle or rallies.rally_of(f, list(new), lead) is not None]
 
 
 def confirmed(windows: list[rallies.Rally], fps: float, times: np.ndarray, p: np.ndarray) -> set[int]:

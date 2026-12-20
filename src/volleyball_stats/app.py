@@ -31,7 +31,7 @@ from contextlib import nullcontext
 from pathlib import Path, PureWindowsPath
 from urllib.parse import parse_qs
 
-from volleyball_stats import awake, backup, club_settings, doctor, estimate, feedback, files, first_steps, git_check, jobs, netlify, presence, procs, resume, roster, server, shortcut, sync, updates
+from volleyball_stats import awake, backup, club_settings, doctor, estimate, files, first_steps, git_check, jobs, netlify, presence, procs, resume, roster, server, shortcut, sync, updates
 
 DATA = Path("data/matches")
 OUTPUTS = Path("outputs")

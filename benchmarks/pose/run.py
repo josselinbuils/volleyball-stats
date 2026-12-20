@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import cache  # noqa: E402
 import models  # noqa: E402
 
-from volleyball_stats import attribution, decode, jumps, web  # noqa: E402
+from volleyball_stats import actions, attribution, decode, jumps, ranker, web  # noqa: E402
 
 FPS = 50.0
 ROOT = cache.ROOT
@@ -60,7 +60,7 @@ def wrists(model, name: str, match: str, folder: Path) -> dict:
                 wanted = boxes.get(key)
                 if wanted:
                     ref = np.array(wanted) - np.array([x0, y0, x0, y0])
-                    keep = [any(attribution.iou(tuple(b), tuple(r)) >= 0.3 for r in ref) for b in seen]
+                    keep = [any(ranker.iou(tuple(b), tuple(r)) >= 0.3 for r in ref) for b in seen]
                     seen = seen[keep]
                 points = model.keypoints(image, seen)
                 found = (seen, points)
@@ -96,7 +96,7 @@ def jump_poses(model, match: str, folder: Path) -> dict:
                 b, kp = found
                 if len(b) == 0:
                     continue
-                overlap = jumps.iou(boxes[k], b + np.array([x0, y0, x0, y0]))
+                overlap = actions.overlap(boxes[k], b + np.array([x0, y0, x0, y0]))
                 if overlap.max() >= jumps.MATCH_IOU:
                     result[k] = np.round(kp[int(overlap.argmax())] + np.array([x0, y0, 0]), 1).tolist()
         else:

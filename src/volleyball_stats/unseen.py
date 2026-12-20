@@ -9,6 +9,7 @@ The same network tells the real one of two sets, or of two attacks, running (`do
 Trained by `benchmarks/actions/unseen.py` on the reviewed matches (unseen_touch.json beside this module).
 """
 
+import bisect
 import json
 import os
 from itertools import pairwise
@@ -17,7 +18,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from volleyball_stats import ranker
+from volleyball_stats import ranker, rallies
 from volleyball_stats.actions import Typed
 from volleyball_stats.attribution import Row
 from volleyball_stats.court import Calibration
@@ -134,6 +135,8 @@ def missing(typed: list[Typed], touchers: list[int | None], windows: list[tuple[
     out = []
     for w, (start, end) in enumerate(windows):
         over = windows[w - 1][1] if w else -1
+        # Past the rally's end, but not in the next one.
+        past = min(end + round(PAST_S * fps), windows[w + 1][0] - lead - 1) if w + 1 < len(windows) else end + round(PAST_S * fps)
         played = [k for k, t in enumerate(typed) if start - lead <= t[0] <= end and t[3] != "net"]
         if played and typed[played[0]][3] == "pass":
             serve = before("serve", "reception", typed, touchers, played[0], None, fps)
@@ -141,7 +144,7 @@ def missing(typed: list[Typed], touchers: list[int | None], windows: list[tuple[
         for k, after in pairwise([*played, None]):
             kind, side = typed[k][3:]
             if kind == "set" and after is None:
-                out.append(after_set("end", typed, touchers, k, end + round(PAST_S * fps), fps))
+                out.append(after_set("end", typed, touchers, k, past, fps))
             elif kind == "set" and typed[after][4] != side and typed[after][3] in LOW | {"floor"}:
                 out.append(after_set("floor" if typed[after][3] == "floor" else "low", typed, touchers, k, typed[after][0], fps))
             elif kind in FIRST and after is not None and typed[after][4] == side and typed[after][3] in LAST and typed[after][0] - typed[k][0] >= LONG_S * fps:
@@ -215,10 +218,13 @@ def doubled(typed: list[Typed], touchers: list[int | None], windows: list[tuple[
 
 
 def touches(typed: list[Typed], touchers: list[int | None], windows: list[tuple[int, int]], moments: Moments, lead: int, models: dict) -> list[tuple[Typed, int, float]]:
-    """The touches missing from `typed`: (contact, track, how sure its player is)."""
+    """The touches missing from `typed`: (contact, track, how sure its player is), each at a frame no contact holds: the
+    rally's order and the review's answers go by it."""
     fps, ball, out = moments.fps, moments.ball, []
     for gap in missing(typed, touchers, windows, lead, fps):
         columns, who, when = moments.columns(gap)
+        free = ~np.isin(when, [t[0] for t in [*typed, *(found[0] for found in out)]])
+        columns, who, when = columns[free], who[free], when[free]
         if not len(columns):
             continue
         frame, track, sure, whose = picked(models[gap.kind], columns, who, when, fps)
@@ -227,3 +233,24 @@ def touches(typed: list[Typed], touchers: list[int | None], windows: list[tuple[
             x, y = (round(float(c)) for c in ball[frame]) if seen else moments.height(track, frame)
             out.append(((frame, x, y, gap.kind, gap.side), track, whose))
     return out
+
+
+def completed(
+    typed: list[Typed], touchers: list[int | None], gaps: list[float | None], sure: dict[int, float], windows: list[tuple[int, int]], moments: Moments, lead: int, models: dict
+) -> tuple[list[Typed], list[int | None], list[float | None], list[tuple[int, int]]]:
+    """The contacts with their touchers and gaps but those the ball's track tells twice (`doubled`), and with those it misses
+    (`touches`), their rally reaching them; how sure each one's player is goes to `sure`, by frame."""
+    twice = set(doubled(typed, touchers, windows, moments, lead, models))
+    typed, touchers, gaps = ([x for k, x in enumerate(of) if k not in twice] for of in (typed, touchers, gaps))
+    windows = list(windows)
+    for contact, toucher, whose in touches(typed, touchers, windows, moments, lead, models):
+        k = bisect.bisect([t[0] for t in typed], contact[0])
+        typed.insert(k, contact)
+        touchers.insert(k, toucher)
+        gaps.insert(k, None)
+        sure[contact[0]] = whose
+        if rallies.rally_of(contact[0], windows, lead) is None:
+            w = rallies.rally_of(typed[k + 1 if contact[3] == "serve" else k - 1][0], windows, lead)
+            # A serve is `lead` before its rally's window at most, as the others.
+            windows[w] = (min(contact[0] + lead, windows[w][0]), max(contact[0], windows[w][1]))
+    return typed, touchers, gaps, windows

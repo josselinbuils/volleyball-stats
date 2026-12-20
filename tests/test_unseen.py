@@ -97,3 +97,38 @@ class TestTouches:
         assert set(models) == set(unseen.SPANS)
         for model in models.values():
             assert unseen.ranker.scores(model, np.zeros((3, unseen.COLUMNS), np.float32)).shape == (3,)
+
+    def test_nothing_at_a_frame_a_contact_holds(self, monkeypatch):
+        monkeypatch.setattr(unseen.ranker, "scores", lambda model, x: 100 * x[:, 0])
+        typed = told((100, "set", "left"), (160, "dig", "right"))
+        rows = [*walk(1, "left", -2), *walk(2, "left", -3, jump=160), *walk(3, "right", 2)]
+
+        (((frame, *_), _, _),) = unseen.touches(typed, [1, None], [(50, 300)], unseen.Moments(rows, np.full((400, 2), np.nan), [], Flat(), FPS), 10, {"attack": None})
+
+        assert 150 <= frame < 160
+
+
+class TestCompleted:
+    def completed(self, monkeypatch, typed, windows, rows):
+        monkeypatch.setattr(unseen.ranker, "scores", lambda model, x: 100 * x[:, 0])
+        sure = {}
+        n = len(typed)
+        found = unseen.completed(typed, [1] * n, [0.5] * n, sure, windows, unseen.Moments(rows, np.full((400, 2), np.nan), [], Flat(), FPS), 10, dict.fromkeys(("attack", "serve", "set")))
+        return (*found, sure)
+
+    def test_an_attack_ending_its_rally_stretches_it_never_into_the_next(self, monkeypatch):
+        rows = [*walk(1, "left", -2), *walk(2, "left", -3, jump=160)]
+
+        typed, touchers, gaps, windows, sure = self.completed(monkeypatch, told((100, "set", "left")), [(50, 120)], rows)
+        assert [t[3] for t in typed] == ["set", "attack"] and touchers == [1, 2] and gaps == [0.5, None]
+        assert windows == [(50, typed[1][0])] and list(sure) == [typed[1][0]]
+
+        typed, _, _, windows, _ = self.completed(monkeypatch, told((100, "set", "left")), [(50, 120), (156, 300)], rows)
+        assert all(t[0] < 146 for t in typed) and windows[1] == (156, 300)
+
+    def test_a_serve_opens_its_rally_its_lead_before_the_window(self, monkeypatch):
+        rows = [*walk(1, "left", -5), *walk(2, "right", 9, jump=120)]
+
+        typed, _, _, windows, _ = self.completed(monkeypatch, told((200, "pass", "left")), [(190, 300)], rows)
+
+        assert typed[0][3] == "serve" and windows == [(typed[0][0] + 10, 300)]

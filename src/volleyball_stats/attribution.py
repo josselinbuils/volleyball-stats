@@ -51,11 +51,10 @@ FAR = 0.5
 # A touch with the ball at FEET or lower of its nearest candidate's box height is a bounce beside
 # them (first ASPOM match, checked rallies: 7 false, no real one; at 0.85, 8 and 4).
 FEET = 0.9
-# Touches below the head (`by_wrists`): a candidate whose wrists (pose keypoints over WRIST_CONF, of
+# Touches below the head (`ranker.BELOW_HEAD`, `by_wrists`): a candidate whose wrists (pose keypoints over WRIST_CONF, of
 # the pose box overlapping the track's by WRIST_IOU or more, frames t-1..t+1) all stand over
 # WRIST_VETO box heights from the ball goes last; among the others within WRIST_MARGIN box heights
 # of the nearest, the one whose wrists come nearest to the ball wins (`wrist_order`).
-BELOW_HEAD = {"pass", "set", "dig", "relance"}
 WRIST_VETO, WRIST_MARGIN, WRIST_CONF, WRIST_IOU = 0.4, 0.2, 0.7, 0.5
 # Metres from the ball's 3D place beyond which a candidate's distance says no more (`court_metres`).
 COURT_MAX_M = 6.0
@@ -64,9 +63,6 @@ POSE_CROP = 0.74
 
 Box = tuple[float, float, float, float]
 Candidate = tuple[float, float, int]
-
-
-PLAYER_COLUMNS = ",".join(tables.PLAYERS)
 
 
 def read_players(path: Path, share: Callable[[float], None] = lambda _: None) -> list[Row]:
@@ -212,7 +208,7 @@ def by_wrists(
     With a `learned` ranker, `sure` gets each ranked touch's first candidate's softmax share, by frame (`ranker.sure`)."""
     by_track, gap = tracks(rows), round(GAP_S * fps)
     kept = json.loads(cache.read_text(encoding="utf-8")) if cache and cache.exists() else {}
-    posed = lambda kind, found: len(found) >= 2 and (learned is not None or kind in BELOW_HEAD)  # noqa: E731
+    posed = lambda kind, found: len(found) >= 2 and (learned is not None or kind in ranker.BELOW_HEAD)  # noqa: E731
     wanted = [(frame, x, y) for (frame, x, y, kind, _), found in zip(typed, candidates) if posed(kind, found) and f"{frame}:{x}:{y}" not in kept]
     if wanted:
         from volleyball_stats.tools import yolo

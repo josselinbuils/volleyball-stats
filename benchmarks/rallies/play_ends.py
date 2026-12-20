@@ -114,10 +114,6 @@ def main() -> None:
             print(kw, scores(moved(wins, fps, times, p, **kw), fps))
 
 
-if __name__ == "__main__":
-    main()
-
-
 def checked_scores(name: str, tag: str, **kw) -> None:
     """checked.py's score of the windows match.py writes, the ends as they are and moved by P(play)."""
     import checked
@@ -145,8 +141,12 @@ def checked_scores(name: str, tag: str, **kw) -> None:
     touches = [c["f"] for c in page["contacts"] if c["rally"] in ch]
     for label, wins in (("as is", base), ("moved", moved(base, fps, times, p, **kw))):
         wins, typed = match.typed_windows(wins, found, crossings, fps, net_x, cal, rows, track, whistle_times)
-        rally = [match.rally_of(t[0], wins, lead) for t in typed]
+        rally = [rallies.rally_of(t[0], wins, lead) for t in typed]
         typed, _ = actions.mark_dead(typed, [c[0][2] if c else None for c in attribution.ranked(typed, rows, fps)], rally)
         idle = actions.no_play(typed, rally, wins, crossings, fps)
         wins = [w for k, w in enumerate(wins) if k not in idle]
         print(name, label, checked.score([w for w in wins if first <= w[0] <= last], [t[0] for t in typed], spans, touches, lead, within), flush=True)
+
+
+if __name__ == "__main__":
+    main()

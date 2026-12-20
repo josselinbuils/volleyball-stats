@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from volleyball_stats import files, identity, jerseys, likeness, pictures, roster as rosters, timeouts, web
+from volleyball_stats import files, identity, jerseys, likeness, pictures, rallies, roster as rosters, timeouts, web
 from volleyball_stats.teams import clock, match_end, parse_colour, seconds
 
 if TYPE_CHECKING:
@@ -194,7 +194,7 @@ def window_of(frame: int, windows: list[tuple[int, int]], lead: int, serve: bool
     """The index of the window a touch at `frame` belongs to: the one it falls in (from `lead`
     frames before it); else a `serve` the next one's (the rally missed it), another touch the last
     one started before it; before them all, the first. None without windows."""
-    inside = next((k for k, (start, end) in enumerate(windows) if start - lead <= frame <= end), None)
+    inside = rallies.rally_of(frame, windows, lead)
     if inside is not None:
         return inside
     after = next((k for k, (start, _) in enumerate(windows) if start > frame), None)

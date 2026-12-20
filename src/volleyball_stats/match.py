@@ -12,7 +12,6 @@ for its first open to be quick (--no-page to leave them to the review).
 """
 
 import argparse
-import bisect
 import csv
 import os
 import queue
@@ -311,11 +310,6 @@ def write_csv(path: Path, header: list[str], rows: list) -> None:
         csv.writer(f).writerows([header, *rows])
 
 
-def rally_of(frame: int, windows: list[tuple[int, int]], lead: int) -> int | None:
-    """Index of the rally window, started `lead` frames early, holding `frame`."""
-    return next((k for k, (start, end) in enumerate(windows) if start - lead <= frame <= end), None)
-
-
 def table(typed: list[actions.Typed], groups: list, names: dict) -> list[str]:
     """Markdown table of the actions per group (team or side), `groups` holding each contact's."""
     counts = Counter((t[3], g) for t, g in zip(typed, groups))
@@ -374,11 +368,10 @@ def report(
     ]
     if sets and max(sets) > 1:
         lead = round(actions.LEAD_S * fps)
-        contact_sets = [sets[k] if (k := rally_of(t[0], windows, lead)) is not None else None for t in typed]
+        contact_sets = [sets[k] if (k := rallies.rally_of(t[0], windows, lead)) is not None else None for t in typed]
         for number in range(1, max(sets) + 1):
             inside = [k for k, c in enumerate(contact_sets) if c == number]
-            rallies = sum(s == number for s in sets)
-            lines += ["", f"## Set {number}", "", f"- Rallies: {rallies}, contacts: {len(inside)}", ""]
+            lines += ["", f"## Set {number}", "", f"- Rallies: {sets.count(number)}, contacts: {len(inside)}", ""]
             lines += table([typed[k] for k in inside], [groups[k] for k in inside], labels)
     lines += ["", "Processing time: " + ", ".join(f"{step} {seconds / 60:.1f} min" for step, seconds in timings.items())]
     return "\n".join(lines) + "\n"
@@ -576,7 +569,7 @@ def main() -> None:
         candidates = [[] if t[3] == "floor" else c for t, c in zip(typed, seen)]
         gaps = [attribution.gap_to_next(c) for c in candidates]
         # A dead ball is one track nearest the ball touch after touch, whatever the wrists say.
-        dead, _ = actions.mark_dead(typed, [c[0][2] if c else None for c in candidates], [rally_of(t[0], windows, lead) for t in typed], alive)
+        dead, _ = actions.mark_dead(typed, [c[0][2] if c else None for c in candidates], [rallies.rally_of(t[0], windows, lead) for t in typed], alive)
         stage("wrists")
         start = time.perf_counter()
         # The learned order on the camera footage it was trained on, the wrists' rule elsewhere.
@@ -597,7 +590,7 @@ def main() -> None:
         touchers = [None if a[3] != b[3] or not c else c[0][2] for a, b, c in zip(typed, dead, candidates)]
         typed = dead
     kept = playing.confirmed(windows, fps, *play[:2]) if play and "keep" in play[2] else None
-    idle = actions.no_play(typed, [rally_of(t[0], windows, lead) for t in typed], windows, crossings, fps, kept)
+    idle = actions.no_play(typed, [rallies.rally_of(t[0], windows, lead) for t in typed], windows, crossings, fps, kept)
     if idle:
         # The play an idle window held gives its place to a rally. ponytail: its touches stay typed floor; typed again there
         # they read right (3 Dec match: types 146 -> 137) but each then asks a player, mostly wrong (135 -> 149): retype them
@@ -611,6 +604,10 @@ def main() -> None:
         places = ball3d.flight_places(typed, windows, lead, track_path, calibration, fps, part("places")) if calibration.lens else {}
         part("places")(1.0)
         typed = gesture.retype(args.video, out, typed, touchers, windows, rows, calibration, places, fps, part("types"))
+        # Those it says nobody touched have no toucher: the page put the landing at that player's feet, and read the point there.
+        for k, t in enumerate(typed):
+            if t[3] in attribution.NO_PLAYER:
+                touchers[k] = gaps[k] = None
         # The contacts typed "floor" until then have no toucher: those the gesture makes touches get theirs (29 Oct match:
         # 15 of 16 right, each a question to the owner before).
         late = [k for k, (t, track) in enumerate(zip(typed, touchers)) if track is None and t[3] not in attribution.NO_PLAYER]
@@ -619,28 +616,20 @@ def main() -> None:
             near = attribution.ranked(given, rows, fps)
             if sized:
                 widths = ballsize.widths(args.video, [t for t, c in zip(given, near) if len(c) >= 2], track_path, fps, out / ballsize.FILE)
-            for k, c in zip(late, attribution.by_wrists(args.video, given, near, rows, fps, out / "wrists.json", learned, places, widths, calibration, sure=sure, ball=ball)):
+            for k, c, boxes in zip(late, attribution.by_wrists(args.video, given, near, rows, fps, out / "wrists.json", learned, places, widths, calibration, sure=sure, ball=ball), near):
                 if c:
-                    touchers[k], gaps[k] = c[0][2], attribution.gap_to_next(c)
+                    touchers[k], gaps[k] = c[0][2], attribution.gap_to_next(boxes)
         timings["gesture"] = time.perf_counter() - start
     else:
         (out / gesture.FILE).unlink(missing_ok=True)
-    crossings = in_rallies(crossings, windows, lead)
-    typed = actions.sent_over(typed, sorted(crossings), fps)
+    inside = in_rallies(crossings, windows, lead)
+    typed = actions.sent_over(typed, sorted(inside), fps)
     if learned and calibration is not None:
-        # The touches the ball's track tells twice, then those it misses, their rally reaching them.
-        moments, models = unseen.Moments(rows, ball, crossings, calibration, fps), unseen.load(out)
-        for k in sorted(unseen.doubled(typed, touchers, windows, moments, lead, models), reverse=True):
-            del typed[k], touchers[k], gaps[k]
-        for contact, toucher, whose in unseen.touches(typed, touchers, windows, moments, lead, models):
-            k = bisect.bisect([t[0] for t in typed], contact[0])
-            typed.insert(k, contact)
-            touchers.insert(k, toucher)
-            gaps.insert(k, None)
-            sure[contact[0]] = whose
-            if rally_of(contact[0], windows, lead) is None:
-                w = rally_of(typed[k + 1 if contact[3] == "serve" else k - 1][0], windows, lead)
-                windows[w] = (min(contact[0], windows[w][0]), max(contact[0], windows[w][1]))
+        moments = unseen.Moments(rows, ball, inside, calibration, fps)
+        typed, touchers, gaps, windows = unseen.completed(typed, touchers, gaps, sure, windows, moments, lead, unseen.load(out))
+        # The rallies reaching a touch the ball's track missed may hold one more crossing.
+        inside = in_rallies(crossings, windows, lead)
+    crossings = inside
     write_csv(out / "net.csv", ["frame"], [[f] for f in crossings])
     if args.players:
         stage("teams")

@@ -48,7 +48,7 @@ def main() -> None:
     track = rallies.load_track(args.match / "ball.csv")
     windows, found, crossings = match.rally_windows(track, whistles, fps, net_x, calibration, [(r.frame, *r.court) for r in rows])
     windows, typed = match.typed_windows(windows, found, crossings, fps, net_x, calibration, rows, track, whistles)
-    rally = [match.rally_of(t[0], windows, lead) for t in typed]
+    rally = [rallies.rally_of(t[0], windows, lead) for t in typed]
     typed, _ = actions.mark_dead(typed, [c[0][2] if c else None for c in attribution.ranked(typed, rows, fps)], rally)
     idle = actions.no_play(typed, rally, windows, crossings, fps)
     windows = [w for k, w in enumerate(windows) if k not in idle]
