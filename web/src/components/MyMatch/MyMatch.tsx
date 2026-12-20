@@ -93,7 +93,7 @@ function Player({ player }: { player: string }) {
   const title = (tr: TFunction) => playerLabel(tr, line.id) ?? '';
   const row: CardRow = { key: line.id, name, title, stats: line.stats };
   const leads = tops(line.stats, mates, TOPS);
-  const moments = highlights(rallies, player, match.people, undefined, targets(match.scores));
+  const moments = highlights(rallies, player, match.people, undefined, match.scores);
   const run = serveRun(rallies, player, match.people);
   const partners = duos(contacts, player, match.people);
   const work = toWorkOn(line.stats, team)[0];

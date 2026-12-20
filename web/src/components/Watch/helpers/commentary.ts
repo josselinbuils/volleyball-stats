@@ -1,7 +1,7 @@
 import { ofName } from '@/lib/format';
 import type { Contact, Group, Rally } from '@/lib/match';
 import { isTouch, noBall } from '@/helpers/contacts';
-import { LATE_BY, scoresBefore, scoringTouch, targets } from '@/helpers/plays';
+import { endsSet, LATE_BY, scoresBefore, scoringTouch, targets } from '@/helpers/plays';
 
 /** A line of commentary: `key` under `broadcast.lines`, `vars` its values, shown from `t`. `strong` lines are spoken over
  * the one going on. */
@@ -95,8 +95,9 @@ function stakes(rally: Rally, before: [number, number] | undefined, names: Names
 
 /** The commentary of each of `rallies` by index: the stakes, a line a touch, a word on a long rally, the end. `replayed`
  * names who a replay follows, with when it starts. */
-export function commentary(rallies: Rally[], names: Names, target = targets()): Map<number, Line[]> {
+export function commentary(rallies: Rally[], names: Names, given: (string | null)[] = []): Map<number, Line[]> {
   const before = scoresBefore(rallies);
+  const target = targets(given);
   const out = new Map<number, Line[]>();
   rallies.forEach((r, k) => {
     const lines: Line[] = [];
@@ -119,7 +120,7 @@ export function commentary(rallies: Rally[], names: Names, target = targets()): 
         lines.push({ t: c.t + 0.3, key: 'longRally', vars: {}, strong: false });
       }
     });
-    const end = endLine(r, names, rallies[k + 1]?.set !== r.set && r.score !== null);
+    const end = endLine(r, names, r.score !== null && endsSet(rallies, k, given));
     if (end) {
       lines.push(end);
     }

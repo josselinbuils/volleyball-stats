@@ -14,6 +14,8 @@ import json
 import re
 from pathlib import Path
 
+from volleyball_stats.points import LATE_BY, ends_set, target_in
+
 TOUCHES = ("serve", "pass", "set", "attack", "relance", "block", "dig")
 # From this many touches a rally is a long one; from this many, the longest so far is remarked on, and joked about.
 LONG_RALLY = 8
@@ -24,9 +26,6 @@ SERVE_LEAD_S = 0.9
 CALL_LEAD_S = 0.05
 # Nothing runs over a line about to start by less than this.
 BREATH_S = 0.15
-# Set points and late ties: from this many points before the end of a set.
-SET_AT, LAST_SET_AT, TIE_WITHIN = 25, 15, 5
-LAST_SET = 5
 # A remark between rallies waits for the rally's end to be said, and ends this long before the next serve.
 REMARK_ROOM_S = 1.0
 # A joke at most every this many rallies; a streak from this many points; a lead this wide is a gap; a comeback from this far.
@@ -254,8 +253,8 @@ class Story:
         self.worst = {1: 0, 2: 0}
         self.down = {1: 0, 2: 0}
 
-    def after(self, k: int, rally: dict, touches: list[dict], scored: dict | None, before: list[int], name, team, ways: Ways, set_over: bool) -> tuple[list[str], str | None]:
-        """The remarks on rally `k` (the first is said), and a joke if one is due."""
+    def after(self, k: int, rally: dict, touches: list[dict], scored: dict | None, before: list[int], name, team, ways: Ways, set_over: bool, to: int) -> tuple[list[str], str | None]:
+        """The remarks on rally `k` of a set to `to` points (the first is said), and a joke if one is due."""
         winner = rally.get("winner")
         seed = _seed(rally, k)
         if rally.get("redo") or not winner:
@@ -329,7 +328,7 @@ class Story:
         self.serve_faults = self.serve_faults + 1 if last and last["type"] == "serve" and last["result"] == "error" else 0
         if self.serve_faults >= 2:
             jokes.append("serve_faults")
-        if score and score[0] == score[1] and score[0] >= SET_AT - TIE_WITHIN:
+        if score and score[0] == score[1] and score[0] >= to - LATE_BY:
             jokes.append("tight")
         if set_over and score:
             mine, theirs = (score[0], score[1]) if winner == 1 else (score[1], score[0])
@@ -396,11 +395,11 @@ def script(data: dict) -> list[dict]:
         if first:
             before = [0, 0]
             story.new_set()
-        to = LAST_SET_AT if r["set"] == LAST_SET else SET_AT
+        to = target_in(data, r["set"])
         start = r["start"] - 0.7
         if max(before) >= to - 1 and before[0] != before[1]:
             lines.append({"t": start, "text": f"Balle de set pour {team(1 if before[0] > before[1] else 2)} !", "strong": True})
-        elif before[0] == before[1] and before[0] >= to - TIE_WITHIN:
+        elif before[0] == before[1] and before[0] >= to - LATE_BY:
             lines.append({"t": start, "text": f"Égalité, {before[0]} partout.", "strong": True})
         scored = _scored(touches)
         for n, c in enumerate(touches):
@@ -416,7 +415,7 @@ def script(data: dict) -> list[dict]:
                 lines.append({"t": c["t"] - CALL_LEAD_S, "text": said, "short": who, "strong": False, "kind": c["type"]})
         if len(touches) >= LONG_RALLY:
             lines.append({"t": touches[LONG_RALLY - 2]["t"], "text": ways("long", LONG, k, ), "strong": False, "kind": "reaction"})
-        set_over = k + 1 == len(rallies) or rallies[k + 1]["set"] != r["set"]
+        set_over = ends_set(data, k)
         set_end = None
         winner = r.get("winner")
         ends_match = False
@@ -428,7 +427,7 @@ def script(data: dict) -> list[dict]:
         end = _end(r, k, contacts, name, team, set_end, before, ways)
         if end:
             lines.append(end)
-        remarks, joke = story.after(k, r, touches, scored, before, name, team, ways, set_over)
+        remarks, joke = story.after(k, r, touches, scored, before, name, team, ways, set_over, to)
         nxt = rallies[k + 1]["start"] if k + 1 < len(rallies) else max(data.get("duration") or 0, r["end"] + 12)
         said_after = [*remarks[:1], *([joke] if joke else [])]
         if ends_match:

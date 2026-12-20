@@ -65,6 +65,16 @@ export function targetOf(set: number, given?: string | null): number {
   return to15 ? SHORT_SET : SET_POINTS;
 }
 
+/** Whether rally `k` of `rallies` ended its set: the next one is of another set or, the recording's last, its score is the set's
+ * `given` final one or a won set's; not a recording cut short (`points.ends_set`). */
+export function endsSet(rallies: Pick<Rally, 'set' | 'score'>[], k: number, given: (string | null)[] = []): boolean {
+  const { set, score } = rallies[k];
+  if (rallies[k + 1]) {
+    return rallies[k + 1].set !== set;
+  }
+  return score !== null && (score.join('-') === given[set - 1] || (Math.max(...score) >= targetOf(set, given[set - 1]) && Math.abs(score[0] - score[1]) >= 2));
+}
+
 /** The points each set was played to, from the match's `given` final scores by set. */
 export const targets =
   (given: (string | null)[] = []) =>

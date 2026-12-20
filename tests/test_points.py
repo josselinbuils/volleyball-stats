@@ -1,7 +1,11 @@
+import json
+from pathlib import Path
+
 import numpy as np
+import pytest
 
 from volleyball_stats.court import Calibration
-from volleyball_stats.points import by_rally, combine, landing, next_servers, points, running_score, server_side, set_drift, set_winners, side_lost
+from volleyball_stats.points import by_rally, combine, ends_set, landing, next_servers, points, running_score, server_side, set_drift, set_winners, side_lost, target
 
 # Court meters to pixels: 40 px per meter along the length, the net at x = 612.
 CAL = Calibration(np.array([[40.0, 0.0, 612.0], [0.0, 20.0, 400.0], [0.0, 0.0, 1.0]]))
@@ -93,3 +97,15 @@ def test_compares_the_estimated_set_totals_with_the_given_scores():
 
 def test_groups_items_by_rally_window_started_early():
     assert by_rally([(8, "a"), (25, "b"), 41, (70, "c")], [(10, 30), (40, 50)], 3) == [[(8, "a"), (25, "b")], [41]]
+
+
+@pytest.mark.parametrize("case", json.loads(Path(__file__).with_name("set_ends.json").read_text(encoding="utf-8")), ids=str)
+def test_a_set_s_target_and_whether_its_last_rally_ended_it(case):
+    # The page reads the same cases (plays.test.ts).
+    scores = [*[None] * (case["set"] - 1), case["given"]]
+    assert target(case["set"], case["given"]) == case["target"]
+    assert ends_set({"rallies": [{"set": case["set"], "score": case["score"]}], "scores": scores}, 0) == case["ends"]
+
+
+def test_a_set_followed_by_another_ended():
+    assert ends_set({"rallies": [{"set": 1, "score": [24, 22]}, {"set": 2, "score": [1, 0]}]}, 0)

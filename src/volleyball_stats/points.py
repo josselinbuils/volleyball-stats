@@ -44,6 +44,8 @@ NOT_TOUCHES = ("floor", "net")
 # it, the recording may have stopped mid-set. A set's 25, less the rallies missed (22 to 34 found on seven matches).
 # ponytail: a fifth set, to 15, keeps its last rally's own end unless its score is given.
 SET_OVER = 18
+# A set is played to 25, the fifth to 15, as one the given score ends at 15; a score is late from LATE_BY points short of it.
+SET_POINTS, SHORT_SET, TIE_BREAK_SET, LATE_BY = 25, 15, 5, 5
 
 
 def other(side: str) -> str:
@@ -143,6 +145,42 @@ def set_winners(found: list[tuple[int | None, int | None]], sets: list[int], giv
         if one != two:
             out[k] = (1 if one > two else 2, None)
     return out
+
+
+def target(number: int, given: str | None = None) -> int:
+    """The points set `number` was played to: 15 in the fifth, or when its `given` final score ("15-9") ends at 15 two up or past
+    it two apart; else 25, a recording cut short of the set's end included (the page's `targetOf`)."""
+    final = parse_score(given or "")
+    if number == TIE_BREAK_SET:
+        return SHORT_SET
+    lost, won = sorted(map(int, final.split("-"))) if final else (0, 0)
+    short = won - lost >= 2 if won == SHORT_SET else SHORT_SET < won < SET_POINTS and won - lost == 2
+    return SHORT_SET if short else SET_POINTS
+
+
+def target_in(page: dict, number: int) -> int:
+    """The points set `number` of the page's match was played to."""
+    return target(number, _given(page, number))
+
+
+def _given(page: dict, number: int) -> str | None:
+    scores = page.get("scores") or []
+    return scores[number - 1] if number <= len(scores) else None
+
+
+def ends_set(page: dict, k: int) -> bool:
+    """Whether the page's rally `k` ended its set: the next one is of another set or, the recording's last, its score is the
+    set's given final one or a won set's; not a recording cut short (the page's `endsSet`)."""
+    rallies = page["rallies"]
+    number, score = rallies[k]["set"], rallies[k].get("score")
+    if k + 1 < len(rallies):
+        return rallies[k + 1]["set"] != number
+    return bool(score) and ("-".join(map(str, score)) == _given(page, number) or max(score) >= target_in(page, number) and abs(score[0] - score[1]) >= 2)
+
+
+def is_late(page: dict, number: int, score: list[int], before: list[int]) -> bool:
+    """Whether a point making `before` `score` in set `number` was played close, near the set's end."""
+    return max(score) >= target_in(page, number) - LATE_BY and abs(score[0] - score[1]) <= 1 and abs(before[0] - before[1]) <= 1
 
 
 def running_score(found: list[tuple[int | None, int | None]], sets: list[int]) -> list[tuple[int, int]]:

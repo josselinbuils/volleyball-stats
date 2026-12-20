@@ -141,7 +141,8 @@ deficits of 4 caught up, set points saved, the longest rally, a timeout after 3 
 wins it 4 of the next 6), each replaying; the timeouts (`timeouts.py`, the review's) as dashed lines on the curve, each
 replaying the 6 points after it. Both follow the set filter. A set is played to 25, the fifth to 15, as one whose given score
 ends at 15 (`targetOf`, `helpers/plays.ts`): set points, late ties (from 5 short of it) and points when it counts follow it in
-the story, the commentary, the strengths and "Mon match"; a recording cut short stays a set to 25.
+the story, the commentary, the strengths, "Mon match", the voice and the films (`points.target`); a recording cut short stays a
+set to 25, and its last point wins neither the set nor the match (`endsSet`, `points.ends_set`).
 
 "Mon match" also shows one thing to work on beside the strengths (`toWorkOn`), with an "Exercices" button for the skill
 it trains (`skillOf`, `components/Drills`), and a "Ma saison" link to the list's Saison tab on that player, shown only when

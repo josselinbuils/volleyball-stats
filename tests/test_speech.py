@@ -85,10 +85,18 @@ class TestScript:
         assert "Égalité, vingt partout." in texts(match(tied, []))
 
     def test_ends_a_set_and_the_match(self):
-        rallies = [rally(10, [25, 20]), rally(40, [1, 0], set_number=2)]
-        found = texts(match(rallies, [touch(0, 11, "attack", 2, 1, "point"), touch(1, 41, "attack", 2, 1, "point")]))
+        contacts = [touch(0, 11, "attack", 2, 1, "point"), touch(1, 41, "attack", 2, 1, "point")]
+        found = texts(match([rally(10, [25, 20]), rally(40, [25, 18], set_number=2)], contacts))
         assert any("ASPOM un remporte le set, vingt-cinq à vingt !" in t for t in found)
         assert any("et le match !" in t for t in found)
+        # A recording cut short ends neither the set nor the match.
+        cut = texts(match([rally(10, [25, 20]), rally(40, [18, 15], set_number=2)], contacts))
+        assert not any("et le match !" in t or t.startswith("Merci") for t in cut)
+
+    def test_calls_the_set_point_of_a_set_given_to_15(self):
+        rallies = [rally(10, [14, 11], set_number=3), rally(40, [15, 11], set_number=3)]
+        assert "Balle de set pour ASPOM un !" not in texts(match(rallies, []))
+        assert "Balle de set pour ASPOM un !" in texts({**match(rallies, []), "scores": ["25-20", "20-25", "15-11"]})
 
     def test_notices_a_long_rally(self):
         contacts = [touch(0, 10 + k, "dig", 2, 1) for k in range(9)]

@@ -1,0 +1,12 @@
+[
+  { "set": 1, "given": null, "score": [25, 23], "target": 25, "ends": true },
+  { "set": 1, "given": null, "score": [26, 25], "target": 25, "ends": false },
+  { "set": 2, "given": null, "score": [18, 15], "target": 25, "ends": false },
+  { "set": 1, "given": "27-25", "score": [27, 25], "target": 25, "ends": true },
+  { "set": 1, "given": "25-20", "score": [22, 18], "target": 25, "ends": false },
+  { "set": 1, "given": "18-12", "score": [18, 12], "target": 25, "ends": true },
+  { "set": 3, "given": "15-9", "score": [15, 9], "target": 15, "ends": true },
+  { "set": 3, "given": "15-17", "score": [15, 16], "target": 15, "ends": false },
+  { "set": 5, "given": null, "score": [15, 13], "target": 15, "ends": true },
+  { "set": 5, "given": null, "score": [14, 12], "target": 15, "ends": false }
+]

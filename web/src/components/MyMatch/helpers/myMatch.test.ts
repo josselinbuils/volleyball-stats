@@ -35,7 +35,13 @@ describe('myMatch', () => {
     it('finds a late tie from 10 in a set to 15', () => {
       const rallies = [rally(0, [touch(0, 'serve', 1)], [9, 10], 2), rally(1, [touch(1, 'attack', 1, 'point')], [10, 10]), rally(2, [touch(2, 'serve', 1)], [10, 11], 2)];
       expect(highlights(rallies, ALEX, people).map((h) => h.kind)).toEqual([]);
-      expect(highlights(rallies, ALEX, people, 4, () => 15).map((h) => h.kind)).toEqual(['lateTie']);
+      expect(highlights(rallies, ALEX, people, 4, ['15-12']).map((h) => h.kind)).toEqual(['lateTie']);
+    });
+
+    it('does not call the last point of a recording cut short the one winning its set', () => {
+      const rallies = [rally(0, [touch(0, 'serve', 1, 'point')], [18, 15])];
+      expect(highlights(rallies, ALEX, people).map((h) => h.kind)).toEqual(['ace']);
+      expect(highlights(rallies, ALEX, people, 4, ['18-15']).map((h) => h.kind)).toEqual(['setWon']);
     });
 
     it("tells nothing of a point lost or another player's", () => {

@@ -4,6 +4,7 @@ import { lines, meanAttackRating, meanDigRating, meanRating, meanServeRating, ty
 import { strengths, toWorkOn } from '@/components/Stats/helpers/strengths';
 import { timeOnCourt } from '@/helpers/players';
 import type { Contact, Data, Group } from '@/lib/match';
+import { setScores } from '@/components/Header/helpers/score';
 import { targets } from '@/helpers/plays';
 import { measures } from '@/components/MyMatch/helpers/myMatch';
 import { skillOf } from '@/components/Drills/helpers/drills';
@@ -108,18 +109,6 @@ function values(s: Stats): Record<Measure, number | null> {
   };
 }
 
-/** Each set's final points, team 1's first, in set order: as given (by set number, as the header), else from its last rally. */
-function setScores(data: Data): [number, number][] {
-  const given = data.scores ?? [];
-  const last = new Map(data.rallies.flatMap((r) => (r.score ? [[r.set, r.score] as const] : [])));
-  const numbers = [...new Set([...data.rallies.map((r) => r.set), ...given.flatMap((s, k) => (s ? [k + 1] : []))])].sort((a, b) => a - b);
-  return numbers.flatMap((n) => {
-    const final = given[n - 1]?.match(/^(\d+)-(\d+)$/);
-    const score = final ? ([Number(final[1]), Number(final[2])] as [number, number]) : last.get(n);
-    return score ? [score] : [];
-  });
-}
-
 const emptyValues = (n: number) => Object.fromEntries(MEASURES.map((m) => [m, Array<number | null>(n).fill(null)])) as Values;
 
 /** What `team` did over its `played` matches, oldest first, with the stats and the strengths of the match pages. */
@@ -189,7 +178,7 @@ export function buildSeason(team: string, played: { match: ListedMatch; data: Da
         players.set(key, player);
       }
     }
-    const scores = setScores(data).map(([one, two]): [number, number] => (g === 1 ? [one, two] : [two, one]));
+    const scores = setScores(data.rallies.map((r) => ({ set: r.set, score: r.score ?? null })), data.scores ?? []).map(({ score: [one, two] }): [number, number] => (g === 1 ? [one, two] : [two, one]));
     return {
       path: match.path,
       date: match.date,

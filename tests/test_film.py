@@ -40,7 +40,7 @@ class TestMoments:
             c["rally"] = rallies.index(next(r for r in rallies if c in r["contacts"]))
         mine = [serve, slow, ace_rally, won]
 
-        found = film.moments_of(rallies, {1}, mine)
+        found = film.moments_of({"rallies": rallies}, {1}, mine)
 
         assert found[0] is serve
         assert ace_rally in found and won in found
@@ -53,12 +53,12 @@ class TestMoments:
         mine = [*points, dig]
         rallies = [rally(k, [c], [k, 0]) for k, c in enumerate(mine)]
 
-        assert dig not in film.moments_of(rallies, {1}, mine)
-        assert dig in film.moments_of(rallies, {1}, mine, [dig])
+        assert dig not in film.moments_of({"rallies": rallies}, {1}, mine)
+        assert dig in film.moments_of({"rallies": rallies}, {1}, mine, [dig])
 
     def test_leaves_out_what_they_got_wrong(self):
         fault = contact(0, 10.0, "attack", 1, result="error")
-        assert film.moments_of([rally(0, [fault], [0, 1], 2)], {1}, [fault]) == []
+        assert film.moments_of({"rallies": [rally(0, [fault], [0, 1], 2)]}, {1}, [fault]) == []
 
     def test_mixes_the_kinds_of_touch_while_there_is_anything_else_to_show(self):
         serves = [contact(k, 10.0 * k, "serve", 1, result="point", rally=k) for k in range(5)]
@@ -66,15 +66,22 @@ class TestMoments:
         mine = [*serves, *others]
         rallies = [rally(k, [c], [k, 0]) for k, c in enumerate(mine)]
 
-        found = film.moments_of(rallies, {1}, mine)
+        found = film.moments_of({"rallies": rallies}, {1}, mine)
 
         assert len(found) == film.MOMENTS
         assert sum(c["type"] == "serve" for c in found) <= film.SAME_KIND + 1
         assert {"dig", "pass", "set", "block"} <= {c["type"] for c in found}
 
+    def test_a_tie_is_late_near_the_end_of_a_set_to_15(self):
+        digs = [contact(k, 10.0 * k, "dig", 2, rally=k) for k in range(2)]
+        tie = contact(2, 20.0, "attack", 1, result="point", rally=2)
+        rallies = [rally(0, [digs[0]], [12, 13], 2), rally(1, [digs[1]], [13, 13], 2), rally(2, [tie], [14, 13]), rally(3, [contact(3, 30.0, "dig", 2, rally=3)], [14, 14], 2)]
+        assert film.highlights({"rallies": rallies}, {1}) == []
+        assert film.highlights({"rallies": rallies, "scores": ["15-17"]}, {1}) == [tie]
+
     def test_shows_a_kind_again_when_the_player_has_nothing_else(self):
         serves = [contact(k, 10.0 * k, "serve", 1, rally=k) for k in range(film.MOMENTS)]
-        assert len(film.moments_of([rally(k, [c], [0, k + 1], 2) for k, c in enumerate(serves)], {1}, serves)) == film.MOMENTS
+        assert len(film.moments_of({"rallies": [rally(k, [c], [0, k + 1], 2) for k, c in enumerate(serves)]}, {1}, serves)) == film.MOMENTS
 
     def test_keeps_the_same_kind_apart_where_it_can_the_best_last(self):
         kinds = ["serve", "attack", "attack", "block", "attack"]

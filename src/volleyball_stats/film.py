@@ -32,7 +32,7 @@ from volleyball_stats import ball_path, decode, files, fonts, jobs
 from volleyball_stats.court import distort, undistort
 from volleyball_stats.web import BALL_R, HALF_X, HALF_Y, film_keys
 from volleyball_stats.ball_path import BALL_CACHE, SOURCE_H, at_rate, film_path, frame_times, per_frame, pictures, search_ball
-from volleyball_stats.points import set_scores
+from volleyball_stats.points import ends_set, is_late, set_scores
 
 FILMS = "films"
 MANIFEST = "manifest.json"
@@ -78,7 +78,7 @@ HOOK_BEFORE_S, HOOK_AFTER_S = 1.0, 0.8
 # of flight across, and keeps the ball within this share of the picture's half.
 ON_PLAYER_BEFORE_S, ON_PLAYER_AFTER_S, FLIGHT_IN_VIEW_S, BALL_IN_VIEW = 1.0, 0.5, 0.8, 0.8
 # How a point is a moment (the page's `highlights`).
-LONG_RALLY, LATE = 7, 20
+LONG_RALLY = 7
 KINDS = ("setWon", "longRally", "lateTie", "ace", "block")
 TOUCHES = {"serve", "pass", "set", "attack", "relance", "block", "dig"}
 
@@ -213,26 +213,25 @@ def scores_before(rallies: list[dict]) -> dict[int, list[int]]:
     return out
 
 
-def highlights(rallies: list[dict], key: set[int]) -> list[dict]:
+def highlights(page: dict, key: set[int]) -> list[dict]:
     """A player's best points, at most MOMENTS: winning a set, ending a long rally, a late tie, then aces and blocks."""
+    rallies = page["rallies"]
     before = scores_before(rallies)
     found = []
     for k, r in enumerate(rallies):
         c = scoring_touch(r)
         if not c or r.get("winner") != c["g"] or not r.get("score") or c.get("person") not in key:
             continue
-        was = before[r["i"]]
         touches = sum(is_touch(q) for q in r["contacts"])
         score = r["score"] if c["g"] == 1 else r["score"][::-1]
-        late = max(r["score"]) >= LATE and abs(r["score"][0] - r["score"][1]) <= 1 and abs(was[0] - was[1]) <= 1
-        following = rallies[k + 1]["set"] if k + 1 < len(rallies) else None
-        kind = "setWon" if following != r["set"] and score[0] > score[1] else "longRally" if touches >= LONG_RALLY else "lateTie" if late else "ace" if c["type"] == "serve" else "block" if c["type"] == "block" else None
+        late = is_late(page, r["set"], r["score"], before[r["i"]])
+        kind = "setWon" if ends_set(page, k) and score[0] > score[1] else "longRally" if touches >= LONG_RALLY else "lateTie" if late else "ace" if c["type"] == "serve" else "block" if c["type"] == "block" else None
         if kind:
             found.append((kind, c))
     return [c for _, c in sorted(found, key=lambda x: (KINDS.index(x[0]), x[1]["t"]))[:MOMENTS]]
 
 
-def moments_of(rallies: list[dict], key: set[int], mine: list[dict], picks: list[dict] = ()) -> list[dict]:
+def moments_of(page: dict, key: set[int], mine: list[dict], picks: list[dict] = ()) -> list[dict]:
     """A player's moments in the order the film shows them: their fastest serve, then their points building up to the best, the
     touches picked in the review always, as the best."""
     played = [c for c in mine if is_touch(c) and c.get("result") != "error"]
@@ -242,10 +241,10 @@ def moments_of(rallies: list[dict], key: set[int], mine: list[dict], picks: list
     for c in timed:
         if fastest is None or c["speed"] > fastest["speed"]:
             fastest = c
-    touches_in = lambda c: sum(is_touch(q) for q in rallies[c["rally"]]["contacts"])  # noqa: E731
+    touches_in = lambda c: sum(is_touch(q) for q in page["rallies"][c["rally"]]["contacts"])  # noqa: E731
     candidates = [
         *forced,
-        *highlights(rallies, key),
+        *highlights(page, key),
         *sorted((c for c in played if c.get("result") == "point"), key=lambda c: -c["t"]),
         *sorted((c for c in played if c.get("result") != "point"), key=lambda c: -touches_in(c)),
     ]
@@ -373,11 +372,10 @@ def highlight_moments(page: dict, picks: set[int] = frozenset()) -> list[tuple[d
     last = played[-1]
 
     def worth(r: dict) -> float:
-        c, score, was, n = rally_touch(r, people), r.get("score") or [0, 0], before[r["i"]], count(r)
-        following = rallies[r["i"] + 1]["set"] if r["i"] + 1 < len(rallies) else None
+        c, n = rally_touch(r, people), count(r)
         scored = c is scoring_touch(r)
-        late = max(score) >= LATE and abs(score[0] - score[1]) <= 1 and abs(was[0] - was[1]) <= 1
-        return (3.0 if following != r["set"] else 0) + (3.0 if late else 0) + (0.2 * min(n, 15) if n >= LONG_RALLY else 0) + (2 + (c.get("speed") or 0) / 40 if scored and c["type"] == "serve" else 0) + (3.0 if scored and c["type"] == "block" else 0) + (1.5 if scored and c["type"] == "attack" else 0) + (1.5 if (c.get("reach") or 0) >= 3.2 else 0)
+        late = is_late(page, r["set"], r.get("score") or [0, 0], before[r["i"]])
+        return (3.0 if ends_set(page, r["i"]) else 0) + (3.0 if late else 0) + (0.2 * min(n, 15) if n >= LONG_RALLY else 0) + (2 + (c.get("speed") or 0) / 40 if scored and c["type"] == "serve" else 0) + (3.0 if scored and c["type"] == "block" else 0) + (1.5 if scored and c["type"] == "attack" else 0) + (1.5 if (c.get("reach") or 0) >= 3.2 else 0)
 
     def clip(r: dict) -> tuple[float, float]:
         c = rally_touch(r, people)
@@ -539,7 +537,7 @@ def plan(page: dict, site: Path, stamp: str = "") -> dict[str, dict]:
         first = next(q for q in people.values() if q.get("name") == name and q.get("team") == team)
         key = {int(p) for p, q in people.items() if q.get("name") == name and q.get("team") == team and q.get("number") is not None}
         mine = [c for c in contacts if c.get("person") in key]
-        moments = moments_of(rallies, key, mine, [c for c in picks if c in mine])
+        moments = moments_of(page, key, mine, [c for c in picks if c in mine])
         if len(moments) < LEAST_MOMENTS:
             continue
         shots, length = shots_of(moments, rallies)

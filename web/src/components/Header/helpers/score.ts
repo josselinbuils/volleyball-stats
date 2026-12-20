@@ -9,16 +9,16 @@ export interface SetScore {
   final: boolean;
 }
 
-/** Each set's final score in set order: from `given` ("25-21", by set) when known, else its last
- * scored rally's. Sets without either are left out. */
-export function setScores(rallies: Rally[], given: (string | null)[]): SetScore[] {
-  const sets = [...new Set(rallies.map((r) => r.set))].sort((a, b) => a - b);
+/** Each set's final score in set order: from `given` ("25-21", by set) when known, the sets not filmed too, else its last
+ * scored rally's (`points.set_scores`). Sets without either are left out. */
+export function setScores(rallies: Pick<Rally, 'set' | 'score'>[], given: (string | null)[]): SetScore[] {
+  const sets = [...new Set([...rallies.map((r) => r.set), ...given.flatMap((s, k) => (s ? [k + 1] : []))])].sort((a, b) => a - b);
   return sets.flatMap((set): SetScore[] => {
     const final = given[set - 1]?.match(/^(\d+)-(\d+)$/);
     if (final) {
       return [{ set, score: [Number(final[1]), Number(final[2])], final: true }];
     }
-    const last = rallies.filter((r) => r.set === set && r.score !== null).at(-1);
+    const last = rallies.filter((r) => r.set === set && r.score).at(-1);
     return last?.score ? [{ set, score: last.score, final: false }] : [];
   });
 }

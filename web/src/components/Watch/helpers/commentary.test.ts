@@ -14,7 +14,7 @@ describe('commentary', () => {
   }
 
   // The set goes on after the rallies given, unless they say otherwise.
-  const lines = (rallies: Rally[], i = 0, target = 25) => commentary([...rallies, rally(99, [], null, [0, 0])], names, () => target).get(i) ?? [];
+  const lines = (rallies: Rally[], i = 0, given: string[] = []) => commentary([...rallies, rally(99, [], null, [0, 0])], names, given).get(i) ?? [];
   const last = (rallies: Rally[], i = 0) => lines(rallies, i).at(-1);
 
   it('tells each touch by name, in time', () => {
@@ -54,6 +54,10 @@ describe('commentary', () => {
   it('marks the end of a set', () => {
     const rallies = [rally(0, [touch(0, 'serve', 1, 2, 'point')], 1, [25, 20]), rally(1, [touch(30, 'serve', 2, 3)], 2, [0, 1], { set: 2 })];
     expect(last(rallies)?.key).toBe('servePointSet');
+    // The recording's last rally: a set won, then a recording cut short.
+    const alone = (score: [number, number]) => commentary([rally(0, [touch(0, 'serve', 1, 2, 'point')], 1, score)], names).get(0)?.at(-1)?.key;
+    expect(alone([25, 20])).toBe('servePointSet');
+    expect(alone([18, 15])).toBe('servePoint');
   });
 
   it('calls a set point and a late tie before the serve', () => {
@@ -64,8 +68,8 @@ describe('commentary', () => {
     expect(lines(before(20, 20), 1)[0]).toMatchObject({ key: 'tie', vars: { n: 20 } });
     expect(lines(before(10, 10), 1)[0].key).not.toBe('tie');
     // In a set to 15.
-    expect(lines(before(14, 12), 1, 15)[0]).toMatchObject({ key: 'setPoint', vars: { team: 'T1' } });
-    expect(lines(before(10, 10), 1, 15)[0]).toMatchObject({ key: 'tie', vars: { n: 10 } });
+    expect(lines(before(14, 12), 1, ['15-12'])[0]).toMatchObject({ key: 'setPoint', vars: { team: 'T1' } });
+    expect(lines(before(10, 10), 1, ['15-12'])[0]).toMatchObject({ key: 'tie', vars: { n: 10 } });
   });
 
   it('notices a long rally', () => {
