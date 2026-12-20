@@ -14,7 +14,6 @@ a match, made again when missing: safe to delete).
 """
 
 import argparse
-import hashlib
 import json
 import math
 import os
@@ -29,7 +28,6 @@ from volleyball_stats import files, jobs, playing, review_answers, trainings, we
 
 # Its weights are CC BY-NC 4.0.
 BASE = "MCG-NJU/videomae-base-finetuned-kinetics"
-TRAINED = "trained.json"
 CACHE = Path("cache") / "play"
 # The frames' format (`playing`'s FPS, WIDTH, HEIGHT, FULL_HEIGHT) of the notes written before they named it (6 Dec).
 FORMAT_BEFORE = [8, 448, 224, 252]
@@ -43,9 +41,8 @@ SMALL_BATCH = 2
 # no play starts DEAD_AFTER_S after it, or at the window's end when later; between them, and EDGE_S around a serve, a
 # clip is left out: its label is unsure.
 PLAY_AFTER_S, DEAD_AFTER_S, EDGE_S = 0.5, 3.0, 0.25
-# Matches whose training the check refused (`check`), kept beside the weights so the same ones are not tried again, and
-# the cache's folder of the weights trained to be checked.
-REFUSED, HELD = "refused.json", "held"
+# The cache's folder of the weights trained to be checked.
+HELD = "held"
 # The parts of a training's work, measured once on the PC (frames cached, four matches): the frames, the model trained
 # without the match held out, its P(play) there, that of the weights in place and of the ones kept aside
 # (`trainings.KNOWN`, when they never saw it), the windows with no model (the audio read), the training on all.
@@ -94,38 +91,27 @@ def sources(match: Path) -> list[tuple[Path, Path]]:
 
 def signature(found: list[tuple[Path, Path]]) -> dict[str, str]:
     """What each match teaches, by name: any change to its checked rallies moves it."""
-    return {m.name: hashlib.sha256(json.dumps(spans(m)).encode()).hexdigest()[:16] for m, _ in found}
+    return trainings.signature(found, spans)
 
 
 def trained(folder: Path) -> dict:
-    """What the weights of `folder` were trained on (TRAINED), empty without weights."""
-    path = folder / TRAINED
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() and playing.stamp(folder) is not None else {}
+    """What the weights of `folder` were trained on, empty without weights."""
+    return trainings.trained(folder, playing.stamp(folder))
 
 
 def due(match: Path) -> list[tuple[Path, Path]]:
-    """The matches to train on, none when the weights already know them as they are, or when this machine lacks one
-    they were trained on (its video or its review): fewer matches would not replace them."""
-    found = sources(match)
-    before = trained(playing.weights(match)).get("matches", {})
-    now = signature(found)
-    return found if found and now != before and set(before) <= set(now) and now != refused(playing.weights(match)) else []
-
-
-def refused(folder: Path) -> dict[str, str] | None:
-    """The matches (`signature`) the check last refused to train the weights of `folder` on."""
-    path = folder / REFUSED
-    return json.loads(path.read_text(encoding="utf-8"))["matches"] if path.exists() else None
+    """The matches to train on, none when there is nothing new to learn (`trainings.due`)."""
+    found, folder = sources(match), playing.weights(match)
+    return found if trainings.due(signature(found), trained(folder).get("matches", {}), folder) else []
 
 
 def held_out(found: list[tuple[Path, Path]], folder: Path) -> tuple[Path, Path] | None:
-    """The match to check a training on: the last of `found` the weights of `folder` do not know as it is; None under two
-    matches, with nothing left to train on without it."""
+    """The match to check a training on (`trainings.held_out`); None under two matches, with nothing left to train on
+    without it."""
     if len(found) < 2:
         return None
-    before = trained(folder).get("matches", {})
-    now = signature(found)
-    return ([f for f in found if before.get(f[0].name) != now[f[0].name]] or found)[-1]
+    name = trainings.held_out(signature(found), trained(folder).get("matches", {}))
+    return next(f for f in found if f[0].name == name)
 
 
 def places(windows: list[tuple[int, int]], fps: float, label: np.ndarray, sure: np.ndarray) -> np.ndarray:
@@ -288,15 +274,15 @@ def train(
     folder = folder or outputs / playing.WEIGHTS
     folder.mkdir(parents=True, exist_ok=True)
     if aside:
-        trainings.keep([folder / name for name in ("config.json", playing.MODEL, TRAINED)], aside)
+        trainings.keep([folder / name for name in ("config.json", playing.MODEL, trainings.TRAINED)], aside)
     # The weights last: their time says which ones a match's P(play) was made with.
     os.replace(made / "config.json", folder / "config.json")
     os.replace(made / playing.MODEL, folder / playing.MODEL)
     files.write_text(
-        folder / TRAINED,
+        folder / trainings.TRAINED,
         json.dumps({"trained": time.strftime("%Y-%m-%d %H:%M"), "matches": signature(found), "steps": steps, "base": BASE, "device": on, **({"checked": checked} if checked else {})}, indent=1) + "\n",
     )
-    (folder / REFUSED).unlink(missing_ok=True)
+    (folder / trainings.REFUSED).unlink(missing_ok=True)
     shutil.rmtree(made, ignore_errors=True)
 
 
@@ -338,8 +324,7 @@ def learn(found: list[tuple[Path, Path]], outputs: Path, weights: Path, steps: i
             flush=True,
         )
         if not trainings.settle(outputs, NAME, weights, checked["held"], checked["none"], right, checked["model"] > checked["none"], BLOCK, lambda line: print(line, flush=True)):
-            weights.mkdir(parents=True, exist_ok=True)
-            files.write_text(weights / REFUSED, json.dumps({"matches": signature(found), **checked}, indent=1) + "\n")
+            trainings.refuse(weights, signature(found), checked)
             print("The play model's weights are not replaced: trained without it, it would not place that match's rallies better than no model, or clearly worse than them.", flush=True)
             return False
     train(found, outputs, steps, on, folder=weights, share=part("train"), checked=checked, aside=trainings.previous(outputs, NAME) if checked and "current" in checked else None)

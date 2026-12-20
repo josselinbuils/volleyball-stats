@@ -26,7 +26,7 @@ def weights(outputs, matches: dict[str, str], folder=playing.WEIGHTS) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     for name in ("config.json", playing.MODEL):
         (folder / name).touch()
-    (folder / play_training.TRAINED).write_text(json.dumps({"matches": matches}), encoding="utf-8")
+    (folder / trainings.TRAINED).write_text(json.dumps({"matches": matches}), encoding="utf-8")
 
 
 class TestSpans:
@@ -123,6 +123,14 @@ class TestHeldOut:
 
         assert play_training.held_out(found, tmp_path / playing.WEIGHTS)[0].name == "b"
         assert play_training.held_out(found, tmp_path / "none")[0].name == "c"
+
+    def test_one_they_never_saw_before_one_changed_since_they_are_told_from_it_only_there(self, tmp_path):
+        a = make(tmp_path, "a", [100, 200])
+        make(tmp_path, "b", [100, 200])
+        found = play_training.sources(a)
+        weights(tmp_path, {"b": "old"})
+
+        assert play_training.held_out(found, tmp_path / playing.WEIGHTS)[0].name == "a"
 
     def test_none_with_a_single_match(self, tmp_path):
         a = make(tmp_path, "a", [100, 200])
@@ -254,4 +262,4 @@ def test_a_card_short_of_memory_trains_on_fewer_clips_at_a_time(tmp_path, monkey
     # 8 refused, then 4, then 2 at a time for good: every step's 8 clips still counted.
     assert seen == [8, 4, 2, 2, 2, 2, 2, 2, 2, 2]
     assert sum("short of memory" in line for line in told) == 2
-    assert (tmp_path / "w" / play_training.TRAINED).exists()
+    assert (tmp_path / "w" / trainings.TRAINED).exists()

@@ -5,6 +5,7 @@ lose to them, and the training replaces nothing when it clearly loses itself. Ea
 the Progrès tab reads them.
 """
 
+import hashlib
 import json
 import os
 import shutil
@@ -21,10 +22,45 @@ from volleyball_stats import files
 FILE = Path("learned") / "trainings.json"
 # The weights a training replaced, a folder a model. Outside the shared folder: each machine keeps the ones it replaced.
 PREVIOUS = Path("learned_previous")
+# Beside a model's weights: what they were trained on, and the matches whose training was refused (not tried again as
+# they are).
+TRAINED, REFUSED = "trained.json", "refused.json"
 # What `settle` calls the weights a training is told from: the ones in place, the ones kept aside.
 KNOWN = ("current", "previous")
 # How many standard deviations of chance a loss must pass to be clear (one case in forty for two models alike).
 Z = 2.0
+
+
+# A match folder and its video.
+Found = Sequence[tuple[Path, Path]]
+
+
+def signature(found: Found, teaches: Callable[[Path], object]) -> dict[str, str]:
+    """What each match teaches (`teaches`), by name: any change to it moves it."""
+    return {m.name: hashlib.sha256(json.dumps(teaches(m)).encode()).hexdigest()[:16] for m, _ in found}
+
+
+def trained(folder: Path, made: object) -> dict:
+    """What the weights of `folder` were trained on, empty without weights (`made` None)."""
+    return {} if made is None else files.read_json(folder / TRAINED, {})
+
+
+def due(now: dict[str, str], before: dict[str, str], folder: Path) -> bool:
+    """Whether the matches of `now` (`signature`) are worth a training of the weights of `folder`, which know `before`:
+    not when they know them as they are, when one they know is missing here (its video or its review: fewer matches would
+    not replace them), nor when the last training on them was refused."""
+    return bool(now) and now != before and set(before) <= set(now) and now != files.read_json(folder / REFUSED, {}).get("matches")
+
+
+def refuse(folder: Path, now: dict[str, str], about: dict) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    files.write_text(folder / REFUSED, json.dumps({"matches": now, **about}, indent=1) + "\n")
+
+
+def held_out(now: dict[str, str], before: dict[str, str]) -> str:
+    """The match of `now` to tell a training on, the newest: of those the weights, which know `before`, never saw (only
+    there are they told from it), else of those changed since, else of all."""
+    return ([m for m in now if m not in before] or [m for m in now if before[m] != now[m]] or list(now))[-1]
 
 
 def worse(new: Sequence[bool], old: Sequence[bool], block: int = 1) -> bool:

@@ -16,7 +16,6 @@ far longer on a Mac or a processor alone.
 """
 
 import argparse
-import hashlib
 import json
 import math
 import os
@@ -29,7 +28,6 @@ import numpy as np
 
 from volleyball_stats import actions, files, gesture, jobs, learn, review_answers, trainings, web
 
-TRAINED, REFUSED = "trained.json", "refused.json"
 ROOT = Path(__file__).resolve().parents[2]
 # The recipe measured on four matches (`benchmarks/actions/README.md`): 4 epochs of clips 2 at a time, their gradients
 # added up 4 times; the heads 80 epochs of 64 rows.
@@ -92,27 +90,19 @@ def sources(match: Path) -> list[tuple[Path, Path]]:
 
 def signature(found: list[tuple[Path, Path]]) -> dict[str, str]:
     """What each match teaches, by name: any change to its checked touches moves it."""
-    return {m.name: hashlib.sha256(json.dumps(truth(m, 50.0)).encode()).hexdigest()[:16] for m, _ in found}
+    return trainings.signature(found, lambda match: truth(match, 50.0))
 
 
 def trained(folder: Path) -> dict:
-    path = folder / TRAINED
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() and gesture.stamp(folder) is not None else {}
-
-
-def refused(folder: Path) -> dict[str, str] | None:
-    path = folder / REFUSED
-    return json.loads(path.read_text(encoding="utf-8"))["matches"] if path.exists() else None
+    """What the weights of `folder` were trained on, empty without weights."""
+    return trainings.trained(folder, gesture.stamp(folder))
 
 
 def due(match: Path) -> list[tuple[Path, Path]]:
-    """The matches to train on, none when the weights already know them as they are, when this machine lacks one they
-    were trained on, or under two matches (ponytail: the heads need scores of a match the model did not see; one match
+    """The matches to train on, none when there is nothing new to learn (`trainings.due`) or under two matches (ponytail: the heads need scores of a match the model did not see; one match
     would need its rallies cut in folds, as measured first)."""
-    found = sources(match)
-    folder = gesture.weights(match)
-    before, now = trained(folder).get("matches", {}), signature(found)
-    return found if len(found) >= 2 and now != before and set(before) <= set(now) and now != refused(folder) else []
+    found, folder = sources(match), gesture.weights(match)
+    return found if len(found) >= 2 and trainings.due(signature(found), trained(folder).get("matches", {}), folder) else []
 
 
 def contacts(match: Path, video: Path) -> list[dict]:
@@ -251,7 +241,7 @@ def save(net, heads: list, folder: Path, about: dict) -> None:
     net.body.config.to_json_file(str(folder / gesture.CONFIG))
     save_file({k: v.detach().contiguous().cpu() for k, v in net.state_dict().items()}, str(made))
     os.replace(made, folder / gesture.MODEL)
-    files.write_text(folder / TRAINED, json.dumps(about, indent=1) + "\n")
+    files.write_text(folder / trainings.TRAINED, json.dumps(about, indent=1) + "\n")
 
 
 def learn_from(found: list[tuple[Path, Path]], outputs: Path, weights: Path, epochs: int = EPOCHS, held: Path | None = None, told=print, share: jobs.Share = jobs.tell) -> bool:
@@ -274,10 +264,10 @@ def learn_from(found: list[tuple[Path, Path]], outputs: Path, weights: Path, epo
         missing.append(sum(gesture.key(c) not in cut_before for c in t))
     labelled = [int((y >= 0).sum()) for y in ys]
     total = sum(labelled)
-    # The match the weights are told on: the newest one those in place never saw, else the newest.
-    seen = trained(weights).get("matches", {})
-    last = max((i for i, (m, _) in enumerate(found) if m.name not in seen), default=len(found) - 1)
-    known = trainings.known(outputs, NAME, weights, trained, found[last][0].name)
+    # The match the weights are told on.
+    name = trainings.held_out(signature(found), trained(weights).get("matches", {}))
+    last = next(i for i, (m, _) in enumerate(found) if m.name == name)
+    known = trainings.known(outputs, NAME, weights, trained, name)
     work = {"clips": CUT_S * sum(missing) + 1}
     for k, fold in enumerate(folds):
         work[f"fold{k}"] = EPOCH_S * epochs * (total - sum(labelled[i] for i in fold)) + SCORE_S * sum(len(tables[i]) for i in fold)
@@ -329,7 +319,6 @@ def learn_from(found: list[tuple[Path, Path]], outputs: Path, weights: Path, epo
                 save(net, heads, held / found[i][0].name, {"trained": time.strftime("%Y-%m-%d %H:%M"), "without": found[i][0].name, "matches": signature([found[j] for j in rest])})
     told(f"held out: {gain:+d} right types over the rules ({rules} of {of})")
     nets.clear()
-    name = found[last][0].name
     for k, (which, folder) in enumerate(known.items()):
         try:
             net = gesture.load(folder, on)
@@ -343,8 +332,7 @@ def learn_from(found: list[tuple[Path, Path]], outputs: Path, weights: Path, epo
         if on == "cuda":
             torch.cuda.empty_cache()
     if not trainings.settle(outputs, NAME, weights, name, checked[name]["rules"], hits, gain > 0, told=told):
-        weights.mkdir(parents=True, exist_ok=True)
-        files.write_text(weights / REFUSED, json.dumps({"matches": signature(found), "checked": checked}, indent=1) + "\n")
+        trainings.refuse(weights, signature(found), {"checked": checked})
         told("The gesture model's weights are not replaced: trained without each match, it would not type its touches better than the rules, or clearly worse than them.")
         return False
     told("model on all the matches")
@@ -352,9 +340,9 @@ def learn_from(found: list[tuple[Path, Path]], outputs: Path, weights: Path, epo
     heads = fit_heads(np.concatenate(x), np.concatenate(ys), on)
     about = {"trained": time.strftime("%Y-%m-%d %H:%M"), "matches": signature(found), "epochs": epochs, "base": gesture.BASE, "device": on, "checked": checked, "gain": gain}
     if "current" in hits:
-        trainings.keep([weights / kept for kept in (gesture.CONFIG, gesture.MODEL, TRAINED)], trainings.previous(outputs, NAME))
+        trainings.keep([weights / kept for kept in (gesture.CONFIG, gesture.MODEL, trainings.TRAINED)], trainings.previous(outputs, NAME))
     save(net, heads, weights, about)
-    (weights / REFUSED).unlink(missing_ok=True)
+    (weights / trainings.REFUSED).unlink(missing_ok=True)
     return True
 
 

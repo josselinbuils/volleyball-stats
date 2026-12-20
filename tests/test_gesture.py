@@ -161,15 +161,15 @@ class TestDue:
         folder = tmp_path / gesture.WEIGHTS
         folder.mkdir(parents=True)
         signature = gesture_training.signature(gesture_training.sources(a))
-        (folder / gesture_training.REFUSED).write_text(json.dumps({"matches": signature}), encoding="utf-8")
+        (folder / trainings.REFUSED).write_text(json.dumps({"matches": signature}), encoding="utf-8")
         assert gesture_training.due(a) == []
 
-        (folder / gesture_training.REFUSED).unlink()
+        (folder / trainings.REFUSED).unlink()
         (folder / gesture.MODEL).touch()
-        (folder / gesture_training.TRAINED).write_text(json.dumps({"matches": signature}), encoding="utf-8")
+        (folder / trainings.TRAINED).write_text(json.dumps({"matches": signature}), encoding="utf-8")
         assert gesture_training.due(a) == []
 
-        (folder / gesture_training.TRAINED).write_text(json.dumps({"matches": {**signature, "a": "old"}}), encoding="utf-8")
+        (folder / trainings.TRAINED).write_text(json.dumps({"matches": {**signature, "a": "old"}}), encoding="utf-8")
         assert len(gesture_training.due(a)) == 2
 
 
@@ -208,7 +208,7 @@ class TestLearnFrom:
         folder.mkdir(parents=True)
         for name in (gesture.CONFIG, gesture.MODEL):
             (folder / name).touch()
-        (folder / gesture_training.TRAINED).write_text(json.dumps({"matches": matches}), encoding="utf-8")
+        (folder / trainings.TRAINED).write_text(json.dumps({"matches": matches}), encoding="utf-8")
 
     def run(self, tmp_path, monkeypatch, new: int, **others: int):
         """A training on two matches whose fold models type `new` touches right, the weights in place (`current`) and
@@ -243,7 +243,7 @@ class TestLearnFrom:
     def test_refused_otherwise(self, tmp_path, monkeypatch):
         done, saved = self.run(tmp_path, monkeypatch, 0)
 
-        assert not done and not saved and (tmp_path / gesture.WEIGHTS / gesture_training.REFUSED).exists()
+        assert not done and not saved and (tmp_path / gesture.WEIGHTS / trainings.REFUSED).exists()
 
     def test_the_weights_it_replaces_are_kept_aside_once_told_on_a_match_they_never_saw(self, tmp_path, monkeypatch):
         self.weights(tmp_path / gesture.WEIGHTS, {"a": "known"})
@@ -258,7 +258,7 @@ class TestLearnFrom:
 
         done, saved = self.run(tmp_path, monkeypatch, 1, current=6)
 
-        assert not done and not saved and (tmp_path / gesture.WEIGHTS / gesture_training.REFUSED).exists()
+        assert not done and not saved and (tmp_path / gesture.WEIGHTS / trainings.REFUSED).exists()
 
     def test_the_weights_of_before_come_back_when_those_in_place_clearly_lose_to_them_there(self, tmp_path, monkeypatch):
         self.weights(tmp_path / gesture.WEIGHTS, {"a": "known"})

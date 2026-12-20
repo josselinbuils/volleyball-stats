@@ -24,7 +24,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import bench  # noqa: E402
 
-from volleyball_stats import actions, attribution, ball3d, ballsize, contacts, files, identity, jobs, ranker, trainings, web  # noqa: E402
+from volleyball_stats import actions, attribution, ball3d, ballsize, contacts, decode, files, identity, jobs, ranker, trainings, web  # noqa: E402
 from volleyball_stats.court import Calibration  # noqa: E402
 
 CACHE = Path("outputs/benchmarks/ranker")
@@ -96,7 +96,7 @@ def work(match: Path, court: Path | None = None) -> dict[str, float]:
 def from_match(match: Path, video: Path, court: Path | None = None, share: jobs.Share = jobs.quiet) -> list[dict]:
     """The answered touches of a match: group "MATCH set N"; with its `court`, the ball's 3D places
     are among the features. Its share done (`work`) told to `share` as it goes."""
-    fps = 50.0
+    fps = decode.fps(video)
     typed, truth, table = answered(match)
     part = jobs.parts(share, work(match, court))
     rows = attribution.read_players(match / "players.csv")
@@ -117,7 +117,7 @@ def from_match(match: Path, video: Path, court: Path | None = None, share: jobs.
         if not c:
             continue
         right = [identity.lookup(by_track[k[2]], k[2], t[0]) == truth[t[0]] for k in c]
-        group = f"{match.name} set {max((s for s0, s in sets if s0 - 50 <= t[0]), default='1')}"
+        group = f"{match.name} set {max((s for s0, s in sets if s0 - round(fps) <= t[0]), default='1')}"
         out.append({"group": group, "frame": t[0], "tracks": [k[2] for k in c], "x": x, "right": right, "rule": ru[0][2]})
     return out
 
