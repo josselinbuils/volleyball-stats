@@ -11,6 +11,7 @@ import { CHIP, Chips } from '@/components/Chips';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Toggle } from '@/components/ui/toggle';
 import { DRILLS, SKILLS, WALL, drillsOf, type At, type Diagram, type Drill, type Skill } from '@/components/Drills/helpers/drills';
+import { calm } from '@/lib/motion';
 import { beats, type Beat } from '@/components/Drills/helpers/motion';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -193,7 +194,7 @@ function Legend({ wall }: { wall?: boolean }) {
 // A fitness drill's picture in place of a diagram, as big.
 const FITNESS: Record<string, LucideIcon> = { fitnessBalance: Footprints, fitnessLanding: ChevronsUp, fitnessShoulder: Dumbbell, fitnessPlank: Timer };
 
-const STILL = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const STILL = typeof matchMedia === 'function' && calm();
 
 /** A fitness drill's picture: its icon on the court's colour, as big as a diagram, level with the cards beside it (none on a
  * phone's one column). */
@@ -307,11 +308,11 @@ export function DrillsButton({ skill, className, row }: { skill: Cause; classNam
   );
 }
 
-/** Every drill, picked by the skill to work on (all of them grouped by skill, or one skill's), how many the viewer are and
- * whether they are at home. */
 // The counts to pick: 1 to one fewer than the biggest drill needs (that many or more is any count).
 const COUNTS = ['all', ...Array.from({ length: Math.max(...DRILLS.map((d) => d.players)) - 1 }, (_, k) => String(k + 1))];
 
+/** Every drill, picked by the skill to work on (all of them grouped by skill, or one skill's), how many the viewer are and
+ * whether they are at home. */
 export function DrillList() {
   const { t } = useTranslation();
   const [skill, setSkill] = useState<Skill | 'all'>('all');

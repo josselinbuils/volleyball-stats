@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 import type { SceneState } from '@/scene3d/scene';
 import { Confetti } from '@/components/Game/Confetti';
 import { GameScene } from '@/components/Game/GameScene';
-import { calm } from '@/components/Game/helpers/motion';
+import { calm } from '@/lib/motion';
 import { frameAt, placeAt, pointAt, STILL, type Clip } from '@/components/Game/helpers/play';
 import { callPose, cheerView, pointPose, REFEREE_S, REFEREE_VIEW, replayAt, touchCounted } from '@/components/Game/helpers/referee';
 import { GOOD_M, LEVELS, QUESTIONS, reached, rounds, SPRINT, type Level, type Round, type Text } from '@/components/Game/helpers/scenes';

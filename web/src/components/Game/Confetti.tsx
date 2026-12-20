@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { calm } from '@/components/Game/helpers/motion';
+import { calm } from '@/lib/motion';
 
 const PIECES = 130;
 const FALL_S = 4;

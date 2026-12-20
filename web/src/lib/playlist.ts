@@ -98,18 +98,17 @@ export function rallyNear<R extends { start: number; end: number }>(rallies: R[]
   return rallyAt(rallies, time) ?? rallies.find((r) => r.start - PAD > time) ?? rallies[rallies.length - 1];
 }
 
+/** What a touch's clip shows: its action, team and player, each only when its playlist mixes them; `name` names a team. */
+export const clipTouch = (clip: Clip, t: TFunction, name: (g: Group) => string): (string | 0 | undefined)[] => [
+  clip.type && t(clip.result ? `actions.${clip.type}.${clip.result}` : `types.${clip.type}`, { defaultValue: t(`types.${clip.type}`) }),
+  clip.team && name(clip.team),
+  clip.name ?? (clip.player && t('player', { n: clip.player })),
+];
+
 /** What a clip shows, `name` naming a team. */
 export function clipLabel(clip: Clip, t: TFunction, f: Format, name: (g: Group) => string): string {
   if (clip.length !== undefined) {
     return [t('rally', { n: clip.rally + 1 }), clock(clip.time), f.secs(clip.length)].join(' · ');
   }
-  return [
-    clip.type && t(clip.result ? `actions.${clip.type}.${clip.result}` : `types.${clip.type}`, { defaultValue: t(`types.${clip.type}`) }),
-    clip.team && name(clip.team),
-    clip.name ?? (clip.player && t('player', { n: clip.player })),
-    t('rallyLower', { n: clip.rally + 1 }),
-    clock(clip.time),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  return [...clipTouch(clip, t, name), t('rallyLower', { n: clip.rally + 1 }), clock(clip.time)].filter(Boolean).join(' · ');
 }

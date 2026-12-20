@@ -4,14 +4,16 @@ import { useTranslation } from 'react-i18next';
 import { SkipIcon } from '@/components/SkipIcon';
 import { VideoButton } from '@/components/VideoButton';
 import { clock } from '@/lib/format';
-import { contacts, match, rallies as every } from '@/lib/match';
+import { contacts, match } from '@/lib/match';
 import { isTouch } from '@/helpers/contacts';
 import { nearTouch, SLOW_RATE } from '@/helpers/slow';
 import { boxOf, seek, togglePlay, usePlayer, useVideoTime } from '@/lib/player';
 import { useSet } from '@/lib/sets';
 import { cn } from '@/lib/utils';
 import { around, isDownload, merged, placer, seekLine, unshifted, within } from '@/components/Watch/helpers/seekBar';
-import { span as allowed } from '@/components/Watch/helpers/span';
+import { useChoice } from '@/components/Watch/useChoice';
+import { useSpan } from '@/components/Watch/useSpan';
+import { useFullscreenElement } from '@/hooks/useFullscreenElement';
 import { useWatchList } from '@/components/Watch/useWatchList';
 import { speaks } from '@/components/Watch/Commentary';
 import { setCommentary, useCommentary } from '@/lib/voice';
@@ -30,13 +32,6 @@ const TOUCH_TIMES = contacts
   .map((c) => c.t)
   .sort((a, b) => a - b);
 
-function savedSlow(): boolean {
-  try {
-    return localStorage.getItem(SLOW_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
 // How often the seek bar reads what the browser holds of the video.
 const HELD_MS = 500;
 // Chromium (Chrome, Edge, Android) reports a video's loaded parts at their bytes' share of the file (`placer`).
@@ -69,35 +64,23 @@ export function VideoControls({
   // In a playlist, the clip playing and those after it.
   const clips = useRef<[number, number][] | null>(null);
   clips.current = playlist ? playlist.clips.slice(playlist.at).map((c): [number, number] => [c.start, c.end]) : null;
-  const { set, rallies } = useSet();
+  const { rallies } = useSet();
   // In full screen, where the bar under the player is out of sight: previous and next, and the list of what plays.
   const { playing, entries, at, step } = useWatchList();
   const [listed, setListed] = useState(false);
-  const span = useMemo(() => allowed(rallies, set === null, match.duration, every), [rallies, set]);
+  const span = useSpan();
   // Tenths of a second: enough for the timeline, without a render per frame.
-  const time = Math.min(
-    span.end,
-    Math.max(
-      span.start,
-      useVideoTime((now) => Math.round(now * 10) / 10),
-    ),
-  );
+  const time = span.within(useVideoTime((now) => Math.round(now * 10) / 10));
   const [state, setState] = useState({
     paused: true,
     muted: false,
-    full: false,
   });
-  const [slow, setSlow] = useState(savedSlow);
+  const full = useFullscreenElement() !== null;
+  const [slowed, setSlowed] = useChoice(SLOW_KEY, ['0', '1'], '0');
+  const slow = slowed === '1';
   const commentary = useCommentary();
   const [canSpeak] = useState(() => match.voice || speaks());
-  const toggleSlow = () => {
-    setSlow(!slow);
-    try {
-      localStorage.setItem(SLOW_KEY, slow ? '0' : '1');
-    } catch {
-      // Kept for this page only.
-    }
-  };
+  const toggleSlow = () => setSlowed(slow ? '0' : '1');
   // Slowed down only around each touch.
   useEffect(() => {
     if (!video || !slow) {
@@ -126,7 +109,6 @@ export function VideoControls({
       setState({
         paused: video.paused,
         muted: video.muted,
-        full: document.fullscreenElement !== null,
       });
     // The video stays inside the allowed stretch: before it, it starts there; past it, it stops.
     const keep = () => {
@@ -145,7 +127,6 @@ export function VideoControls({
     };
     const events = ['play', 'pause', 'volumechange'] as const;
     events.forEach((e) => video.addEventListener(e, sync));
-    document.addEventListener('fullscreenchange', sync);
     video.addEventListener('timeupdate', keep);
     video.addEventListener('seeking', keep);
     video.addEventListener('play', restart);
@@ -153,7 +134,6 @@ export function VideoControls({
     keep();
     return () => {
       events.forEach((e) => video.removeEventListener(e, sync));
-      document.removeEventListener('fullscreenchange', sync);
       video.removeEventListener('timeupdate', keep);
       video.removeEventListener('seeking', keep);
       video.removeEventListener('play', restart);
@@ -252,9 +232,9 @@ export function VideoControls({
       (video as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null)?.webkitEnterFullscreen?.();
     }
   };
-  const skip = (by: number) => video && seek(video, Math.min(span.end, Math.max(span.start, video.currentTime + by)));
+  const skip = (by: number) => video && seek(video, span.within(video.currentTime + by));
   // Full screen on a phone held upright: two rows of buttons under the timeline, moving through the list on the first.
-  const stepped = state.full && entries.length > 0;
+  const stepped = full && entries.length > 0;
   const second = stepped && 'max-sm:order-2';
   const skipButton = (by: number) => (
     <VideoButton light={light} className={cn('relative', second)} label={t(by < 0 ? 'backVideo' : 'forwardVideo', { s: SKIP })} onClick={() => skip(by)}>
@@ -346,7 +326,7 @@ export function VideoControls({
           </>
         )}
       </ViewMenu>
-      {state.full && layout && onLayout && <LayoutMenu layout={layout} onLayout={onLayout} className={cn(second)} />}
+      {full && layout && onLayout && <LayoutMenu layout={layout} onLayout={onLayout} className={cn(second)} />}
       {stepped && <span aria-hidden className="hidden max-sm:order-1 max-sm:block max-sm:basis-full" />}
       {stepped && (
         <VideoButton light={light} label={t('watchList')} pressed={listed} onClick={() => setListed(!listed)}>
@@ -354,8 +334,8 @@ export function VideoControls({
         </VideoButton>
       )}
       {fullscreen && (
-        <VideoButton light={light} label={t(state.full ? 'exitFullscreen' : 'fullscreen')} onClick={toggleFullscreen}>
-          {state.full ? <Minimize aria-hidden /> : <Maximize aria-hidden />}
+        <VideoButton light={light} label={t(full ? 'exitFullscreen' : 'fullscreen')} onClick={toggleFullscreen}>
+          {full ? <Minimize aria-hidden /> : <Maximize aria-hidden />}
         </VideoButton>
       )}
     </div>

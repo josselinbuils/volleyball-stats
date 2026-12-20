@@ -15,6 +15,7 @@ import { rallyAt } from '@/lib/playlist';
 import { ballAt, landingsAt, lastTouch, sidesAt, touchesAt, trailAt } from '@/components/Watch/helpers/replay';
 import { sceneAt } from '@/components/Watch/helpers/sceneAt';
 import { bodyOf, posesAt, SPEED_S } from '@/components/Watch/helpers/pose';
+import { useChoice } from '@/components/Watch/useChoice';
 import { Scene3D } from '@/components/Watch/Scene3D';
 import { Ball } from '@/components/Ball';
 import { canDraw3d } from '@/lib/scene3d';
@@ -52,22 +53,8 @@ export function Replay({ captioned = true }: { captioned?: boolean }) {
   // Where the pointer went down: a click plays or pauses, a drag turning the 3D view does not.
   const down = useRef({ x: 0, y: 0 });
   // The view chosen last time, remembered by the browser when it can.
-  const [view, setView] = useState<View>(() => {
-    try {
-      const stored = localStorage.getItem(STORED);
-      return (stored === '3d' || stored === 'tv') && canDraw3d() ? stored : '2d';
-    } catch {
-      return '2d';
-    }
-  });
-  const choose = (next: View) => {
-    setView(next);
-    try {
-      localStorage.setItem(STORED, next);
-    } catch {
-      // Private browsing: the choice lasts for the page only.
-    }
-  };
+  const [saved, choose] = useChoice(STORED, VIEWS, '2d');
+  const view = saved !== '2d' && canDraw3d() ? saved : '2d';
   const chosen = useMemo(() => replays(rallies), []);
   const tv = view === 'tv';
   // A replay shows an earlier moment of its rally in the dead time after it.

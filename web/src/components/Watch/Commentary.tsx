@@ -179,12 +179,16 @@ export function Commentary({ time, rally, replay }: { time: number; rally: numbe
         speechSynthesis.cancel();
       }
     };
+    // Back on a line, it is said again.
+    const again = () => (spoken.current = null);
     video.addEventListener('pause', pause);
     video.addEventListener('play', play);
+    video.addEventListener('seeking', again);
     sound?.addEventListener('volumechange', mute);
     return () => {
       video.removeEventListener('pause', pause);
       video.removeEventListener('play', play);
+      video.removeEventListener('seeking', again);
       sound?.removeEventListener('volumechange', mute);
     };
   }, [video, sound, on]);

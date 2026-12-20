@@ -89,15 +89,17 @@ export function replayAt(rallies: Rally[], chosen: Map<number, Contact>, time: n
 }
 
 /** Each of `rallies` to watch one after another: from just before its serve to the end of its replay when it has one, else to
- * the end of its score being told; a rally followed by one of `timeouts` then shows its card. */
+ * the end of its score being told; a rally followed by one of `timeouts` then shows its card. Each leaves the next one its
+ * serve, and starts past the one before it. */
 export function broadcastClips(rallies: Rally[], chosen: Map<number, Contact>, duration: number, timeouts: Timeout[] = []): Clip[] {
   return rallies.map((r, k) => {
-    const after = told(r, rallies[k + 1]);
-    const end = r.end + after + (chosen.has(r.i) ? REPLAY_S : 0);
-    const pause = timeouts.find((o) => o.start >= r.end - 1 && o.start < (rallies[k + 1]?.start ?? Infinity));
+    const next = rallies[k + 1];
+    const end = r.end + told(r, next) + (chosen.has(r.i) ? REPLAY_S : 0);
+    const pause = timeouts.find((o) => o.start >= r.end - 1 && o.start < (next?.start ?? Infinity));
+    const shown = pause ? Math.max(end, Math.min(pause.end, Math.max(end, pause.start) + TIMEOUT_CARD_S)) : end;
     return {
-      start: Math.max(0, r.start - 1),
-      end: Math.min(duration, pause ? Math.min(pause.end, Math.max(end, pause.start) + TIMEOUT_CARD_S) : end),
+      start: Math.max(0, rallies[k - 1]?.end ?? 0, r.start - 1),
+      end: Math.min(duration, shown, next ? Math.max(r.end, next.start - 1) : Infinity),
       rally: r.i,
       time: r.start,
       length: r.end - r.start,

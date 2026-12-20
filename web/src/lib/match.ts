@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 import type { Look } from '@/lib/looks';
 import type { LineCall } from '@/components/Watch/helpers/lineCall';
 import { playerMarks } from '@/helpers/players';
+import { shownTimeouts } from '@/helpers/timeouts';
 import { ofName } from '@/lib/format';
 
 /** `fault`: a playing fault, made without the ball (net, centre line, rotation); only the review adds it. */
@@ -272,7 +273,7 @@ export const contacts: Contact[] = data.contacts.map((c, i) => ({
 for (const c of contacts) {
   rallies[c.rally].contacts.push(c);
 }
-export const timeouts: Timeout[] = data.timeouts ?? [];
+export const timeouts: Timeout[] = shownTimeouts(data.timeouts ?? [], rallies);
 /** The timeout `time` falls in, null between two rallies played on. */
 export const timeoutAt = (time: number): Timeout | null => timeouts.find((o) => o.start <= time && time < o.end) ?? null;
 /** The set numbers of the match, in order. */

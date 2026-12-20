@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { SetFilter } from '@/components/Header/SetFilter';
 import { MeButton } from '@/components/MePicker';
+import { calm } from '@/lib/motion';
 import { match } from '@/lib/match';
 import { cn } from '@/lib/utils';
 
@@ -12,7 +13,7 @@ const SECTIONS = ['mine', 'story', 'stats', 'replay', 'court', 'trophies', 'coac
 const GAP = 12;
 
 const sectionName = (t: TFunction, id: string) => t(`nav.${id === 'replay' ? (match.video ? 'video' : 'replay') : id}`);
-const smooth = (): ScrollBehavior => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+const smooth = (): ScrollBehavior => (calm() ? 'auto' : 'smooth');
 
 /** The bar staying at the top of the screen while the page scrolls: what every section follows (the set filter, who
  * the viewer is) and links to the sections, the one on screen marked; the links scroll sideways when they do not fit. */

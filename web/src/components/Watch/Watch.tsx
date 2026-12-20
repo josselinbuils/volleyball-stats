@@ -28,19 +28,12 @@ import { cameraAt, throughCut, zoomOn } from '@/components/Watch/helpers/zoom';
 import { useHandZoom } from '@/components/Watch/useHandZoom';
 import { useAutoHide } from '@/components/Watch/useAutoHide';
 import { useChoice } from '@/components/Watch/useChoice';
+import { useFullscreenElement } from '@/hooks/useFullscreenElement';
 import { copyFor, QUALITIES } from '@/components/Watch/helpers/quality';
 
 const UNZOOMED = { scale: 1, x: 0, y: 0 };
 // Whether the video shows the ball's trail, the score and the measured numbers, kept in this browser: shown unless turned off.
 const DRAWN_KEY = 'videoOverlay';
-
-function savedDrawn(): boolean {
-  try {
-    return localStorage.getItem(DRAWN_KEY) !== '0';
-  } catch {
-    return true;
-  }
-}
 // Wider than this on the screen (in its pixels), the 720p copy would be stretched: the player takes the 1440p one.
 const WIDE_PX = 1600;
 // A playlist's clips loaded ahead of the one playing, one after another.
@@ -64,15 +57,9 @@ export function Watch() {
   // (`match.zoomed`); the source on this machine, or copies made before 16 Nov, are zoomed by it here.
   const ball = useVideoData();
   // What the pipeline knows drawn on the video (`Overlay`), by the zoom's loop: the two move as one.
-  const [drawn, setDrawn] = useState(savedDrawn);
-  const toggleDrawn = () => {
-    setDrawn(!drawn);
-    try {
-      localStorage.setItem(DRAWN_KEY, drawn ? '0' : '1');
-    } catch {
-      // Kept for this page only.
-    }
-  };
+  const [overlay, setOverlay] = useChoice(DRAWN_KEY, ['0', '1'], '1');
+  const drawn = overlay === '1';
+  const toggleDrawn = () => setOverlay(drawn ? '0' : '1');
   const paint = useRef<Paint>(null);
   // The zoom by hand, over the automatic one.
   const hand = useHandZoom(video instanceof HTMLVideoElement ? video : null);
@@ -126,12 +113,7 @@ export function Watch() {
   }, [video, playlist]);
   // The report button sits over the video, its form free to run past it, but full screen shows only
   // the video's box: the button moves into it then.
-  const [full, setFull] = useState(false);
-  useEffect(() => {
-    const sync = () => setFull(document.fullscreenElement !== null);
-    document.addEventListener('fullscreenchange', sync);
-    return () => document.removeEventListener('fullscreenchange', sync);
-  }, []);
+  const full = useFullscreenElement() !== null;
   // By itself, the 720p copy while the player is small, the 1440p one in full screen or wide; else the one picked.
   const [quality, setQuality] = useChoice('videoQuality', QUALITIES, 'auto');
   const [wide, setWide] = useState(false);

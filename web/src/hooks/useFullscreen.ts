@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 
+import { useFullscreenElement } from '@/hooks/useFullscreenElement';
 import { covered } from '@/lib/keys';
 
 // Chrome and Edge, on a secure page (this machine's own is one), not Brave: TypeScript has no types for it.
@@ -9,20 +10,6 @@ const keyboard = () => (navigator as Navigator & { keyboard?: KeyboardLock }).ke
 
 const isField = (target: EventTarget | null) => target instanceof HTMLElement && target.matches('[role="combobox"]');
 const inDialog = (block: HTMLElement | null) => !!block?.closest('[role="dialog"]');
-
-const onFullscreen = (change: () => void) => {
-  document.addEventListener('fullscreenchange', change);
-  return () => document.removeEventListener('fullscreenchange', change);
-};
-
-/** The element in full screen, null if none. */
-export function useFullscreenElement() {
-  return useSyncExternalStore(
-    onFullscreen,
-    () => document.fullscreenElement,
-    () => null,
-  );
-}
 
 /** How long after an Escape that closed something a browser leaving the full screen does it for that same key. */
 const SAME_KEY_MS = 300;

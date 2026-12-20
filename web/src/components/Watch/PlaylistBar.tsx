@@ -4,11 +4,12 @@ import { Button } from '@/components/ui/button';
 import { Swatch } from '@/components/Swatch';
 import { clock, useFormat } from '@/lib/format';
 import { isTouch, shownResult } from '@/helpers/contacts';
-import { contacts, groupName, match, playerLabel, rallies as allRallies, teamColor, teamRing } from '@/lib/match';
-import { seek as seekTo, usePlayer, useVideoTime } from '@/lib/player';
-import { clipLabel, PAD, rallyAt, rallyClips, rallyNear } from '@/lib/playlist';
+import { contacts, groupName, playerLabel, rallies as allRallies, teamColor, teamRing } from '@/lib/match';
+import { usePlayer, useVideoTime } from '@/lib/player';
+import { clipLabel, rallyAt } from '@/lib/playlist';
 import { useSet } from '@/lib/sets';
 import { lastTouch } from '@/components/Watch/helpers/replay';
+import { useWatchList } from '@/components/Watch/useWatchList';
 import { Tip } from '@/components/Tip';
 import { lasted } from '@/helpers/lasted';
 
@@ -20,17 +21,11 @@ import { lasted } from '@/helpers/lasted';
 export function PlaylistBar() {
   const { t } = useTranslation();
   const f = useFormat();
-  const { playlist, play, go, stop, video } = usePlayer();
-  const { set, rallies } = useSet();
-  const near = useVideoTime((time) => rallyNear(rallies, time)?.i ?? -1);
-  const k = rallies.findIndex((r) => r.i === near);
-  const rally = rallies[k];
-  const seek = (to: number) => {
-    if (video) {
-      seekTo(video, Math.max(0, rallies[to].start - PAD));
-    }
-  };
-  const playFrom = () => play((tr) => (set === null ? tr('rallies') : tr('set', { n: set })), rallyClips(rallies, match.duration), k, true);
+  const { playlist, go, stop } = usePlayer();
+  const { rallies } = useSet();
+  // With nothing playing, the rally the video is on.
+  const { at: k, step, pick } = useWatchList();
+  const rally = playlist ? undefined : rallies[k];
 
   const clip = playlist?.clips[playlist.at];
   const shown = useVideoTime((time) => clip?.contact ?? lastTouch(rallyAt(allRallies, time)?.contacts ?? [], time)?.i ?? -1);
@@ -103,19 +98,19 @@ export function PlaylistBar() {
             rally && (
               <>
                 <Tip label={t('prevRally')}>
-                  <Button variant="outline" className="bg-card @max-sm:px-3" disabled={k === 0} onClick={() => seek(k - 1)}>
+                  <Button variant="outline" className="bg-card @max-sm:px-3" disabled={k === 0} onClick={() => step(-1)}>
                     <ChevronLeft aria-hidden />
                     <span className="@max-sm:sr-only">{t('prev')}</span>
                   </Button>
                 </Tip>
                 <Tip label={t('nextRally')}>
-                  <Button variant="outline" className="bg-card @max-sm:px-3" disabled={k === rallies.length - 1} onClick={() => seek(k + 1)}>
+                  <Button variant="outline" className="bg-card @max-sm:px-3" disabled={k === rallies.length - 1} onClick={() => step(1)}>
                     <span className="@max-sm:sr-only">{t('next')}</span>
                     <ChevronRight aria-hidden />
                   </Button>
                 </Tip>
                 <Tip label={t('watchRally')}>
-                  <Button onClick={playFrom}>
+                  <Button onClick={() => pick(k)}>
                     <Play aria-hidden className="fill-current" />
                     {t('playRally')}
                   </Button>

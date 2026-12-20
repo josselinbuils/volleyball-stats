@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/Tip';
 import { Zoomable } from '@/components/Zoomable';
-import { useFullscreenElement } from '@/hooks/useFullscreen';
+import { useFullscreenElement } from '@/hooks/useFullscreenElement';
 import { seekLine } from '@/components/Watch/helpers/seekBar';
 import { Spinner } from '@/components/ui/spinner';
 import { clock } from '@/lib/format';

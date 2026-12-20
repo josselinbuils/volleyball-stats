@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Spinner } from '@/components/ui/spinner';
 import { onServerBusy, serverBusy } from '@/lib/review';
-import { useFullscreenElement } from '@/hooks/useFullscreen';
+import { useFullscreenElement } from '@/hooks/useFullscreenElement';
 
 // A request answered faster than this feels instant: no indicator for it.
 const DELAY_MS = 150;

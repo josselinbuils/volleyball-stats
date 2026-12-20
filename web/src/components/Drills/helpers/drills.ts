@@ -282,7 +282,7 @@ export const DRILLS: Drill[] = [
   {
     id: 'digSystem',
     skill: 'defense',
-    players: 5,
+    players: 6,
     diagram: {
       players: [[-0.8, -3], [-6, -3.3], [-7.5, 0], [-6, 3.3], TARGET],
       feeders: [[1.2, -3.3]],

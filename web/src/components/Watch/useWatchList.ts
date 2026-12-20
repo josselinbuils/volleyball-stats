@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 import { clock, type Format } from '@/lib/format';
 import { contacts, groupName, match, rallies as allRallies, type Contact, type Rally } from '@/lib/match';
 import { seek, usePlayer, useVideoTime } from '@/lib/player';
-import { PAD, rallyClips, rallyNear, type Clip } from '@/lib/playlist';
+import { clipTouch, PAD, rallyClips, rallyNear, type Clip } from '@/lib/playlist';
 import { isTouch } from '@/helpers/contacts';
 import { useSet } from '@/lib/sets';
 import { lasted } from '@/helpers/lasted';
@@ -56,11 +56,7 @@ export function entryTime(e: Entry): string {
 export function entryDetail(e: Entry, t: TFunction, f: Format): string {
   const { clip, contact } = e;
   if (contact && clip) {
-    return [
-      clip.type && t(clip.result ? `actions.${clip.type}.${clip.result}` : `types.${clip.type}`, { defaultValue: t(`types.${clip.type}`) }),
-      clip.team && groupName(t, clip.team),
-      clip.name ?? (clip.player && t('player', { n: clip.player })),
-    ]
+    return clipTouch(clip, t, (g) => groupName(t, g))
       .filter(Boolean)
       .join(' · ');
   }

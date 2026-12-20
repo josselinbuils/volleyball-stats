@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { loadBall3d } from '@/lib/ball3d';
 import { clock } from '@/lib/format';
-import { match, rallies as every, versioned } from '@/lib/match';
-import { loadScene, sceneColors } from '@/lib/scene3d';
+import { match, versioned } from '@/lib/match';
+import { sceneColors } from '@/lib/scene3d';
 import { seek, togglePlay, usePlayer, useVideoTime } from '@/lib/player';
-import { useSet } from '@/lib/sets';
 import type { Scene, SceneState, VrAction } from '@/scene3d/scene';
-import { span as allowed } from '@/components/Watch/helpers/span';
+import { SceneStatus } from '@/components/SceneStatus';
+import { useSpan } from '@/components/Watch/useSpan';
+import { useScene } from '@/hooks/useScene';
 import { useWatchList } from '@/components/Watch/useWatchList';
 import { Hint } from '@/components/Tip';
 import { Button } from '@/components/ui/button';
@@ -46,10 +47,9 @@ const SKIP = 10;
  * acting on the video, as the page's controls do. `act` hears them. */
 function VrControls({ scene, act }: { scene: Scene; act: { current: (action: VrAction | 'select') => void } }) {
   const { video } = usePlayer();
-  const { set, rallies } = useSet();
   const { entries, at, step } = useWatchList();
-  const span = useMemo(() => allowed(rallies, set === null, match.duration, every), [rallies, set]);
-  const time = Math.min(span.end, Math.max(span.start, useVideoTime(Math.floor)));
+  const span = useSpan();
+  const time = span.within(useVideoTime(Math.floor));
   const [playing, setPlaying] = useState(!!video && !video.paused);
   useEffect(() => {
     if (!video) {
@@ -76,7 +76,7 @@ function VrControls({ scene, act }: { scene: Scene; act: { current: (action: VrA
     } else if (typeof action === 'number') {
       seek(video, span.start + action * (span.end - span.start));
     } else if (action === 'back' || action === 'forward') {
-      seek(video, Math.min(span.end, Math.max(span.start, video.currentTime + (action === 'back' ? -SKIP : SKIP))));
+      seek(video, span.within(video.currentTime + (action === 'back' ? -SKIP : SKIP)));
     } else {
       const by = action === 'next' ? 1 : -1;
       if (entries[at + by]) {
@@ -104,9 +104,6 @@ export function Scene3D({
   vr?: boolean;
 }) {
   const { t } = useTranslation();
-  const box = useRef<HTMLDivElement>(null);
-  const scene = useRef<Scene | null>(null);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const offered = useVrOffered();
   // In the headset, on the way there, or why it failed.
   const [inVr, setInVr] = useState(false);
@@ -114,6 +111,17 @@ export function Scene3D({
   const [vrError, setVrError] = useState<string | null>(null);
   // The headset's presses, heard by `VrControls` while it shows the view.
   const act = useRef<(action: VrAction | 'select') => void>(() => {});
+  const { box, scene, ready, error, retry } = useScene(versioned('scene3d.js'), (mount, into) =>
+    mount(into, match.club?.sponsors ?? [], {
+      onSession: (session) => {
+        // The video's time and the page's loops run on the headset's frames while it shows the view.
+        frameSource(session);
+        setInVr(!!session);
+      },
+      onSelect: () => act.current('select'),
+      onControl: (action) => act.current(action),
+    }),
+  );
   // The theme, the `dark` class on <html>, or the scene moving into full screen's dark panel (its size changes): it
   // recolours, paused or not.
   const [theme, setTheme] = useState(0);
@@ -132,30 +140,8 @@ export function Scene3D({
   }, []);
 
   useEffect(() => {
-    let gone = false;
     loadBall3d();
-    loadScene(versioned('scene3d.js'))
-      .then(() => {
-        if (!gone && box.current && window.VolleyScene) {
-          scene.current = window.VolleyScene.mount(box.current, match.club?.sponsors ?? [], {
-            onSession: (session) => {
-              // The video's time and the page's loops run on the headset's frames while it shows the view.
-              frameSource(session);
-              setInVr(!!session);
-            },
-            onSelect: () => act.current('select'),
-            onControl: (action) => act.current(action),
-          });
-          setStatus('ready');
-        }
-      })
-      .catch(() => setStatus('failed'));
-    return () => {
-      gone = true;
-      frameSource(null);
-      scene.current?.dispose();
-      scene.current = null;
-    };
+    return () => frameSource(null);
   }, []);
 
   // Whether the view is on screen: out of it, the video's frames draw nothing (the headset's always do).
@@ -170,12 +156,12 @@ export function Scene3D({
 
   // The page's colours, read on every update and theme change.
   useEffect(() => {
-    if (status !== 'ready' || !scene.current || (!seen && !inVr)) {
+    if (!ready || !scene.current || (!seen && !inVr)) {
       return;
     }
     const element = box.current ?? document.documentElement;
     scene.current.update({ ...state, colors: sceneColors(element) });
-  }, [state, status, theme, seen, inVr]);
+  }, [state, ready, theme, seen, inVr, box, scene]);
 
   return (
     <div className="relative aspect-[16/10] w-full overflow-hidden rounded-md bg-muted/40 [:fullscreen_&]:aspect-auto [:fullscreen_&]:h-full [:fullscreen_&]:rounded-none">
@@ -186,9 +172,9 @@ export function Scene3D({
         onPointerLeave={() => onHover(null)}
       />
       {inVr && scene.current && <VrControls scene={scene.current} act={act} />}
-      {status !== 'ready' && <p className="absolute inset-0 m-0 grid place-items-center text-sm text-muted-foreground">{t(status === 'failed' ? 'scene3d.failed' : 'scene3d.loading')}</p>}
+      {!ready && <SceneStatus error={error} retry={retry} />}
       {overlay}
-      {status === 'ready' && (vr || inVr) && offered && (
+      {ready && (vr || inVr) && offered && (
         // Its own clicks: not the view's, which play or pause.
         <div className="absolute bottom-2 left-2 grid justify-items-start gap-1" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
           {vrError && <ErrorNote {...explain(t, vrError, 'scene3d.vrFailed')} className="rounded-md bg-card/85 px-2 py-1 text-xs" />}

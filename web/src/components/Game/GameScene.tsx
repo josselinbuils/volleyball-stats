@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
-import { loadScene, rgb, sceneColors } from '@/lib/scene3d';
-import type { Scene, SceneState } from '@/scene3d/scene';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { SceneStatus } from '@/components/SceneStatus';
+import { useScene } from '@/hooks/useScene';
+import { rgb, sceneColors } from '@/lib/scene3d';
+import type { SceneState } from '@/scene3d/scene';
 import type { Point } from '@/components/Game/helpers/spots';
 import { cn } from '@/lib/utils';
 
@@ -35,32 +36,12 @@ export function GameScene({
   className?: string;
   children?: ReactNode;
 }) {
-  const { t } = useTranslation();
-  const box = useRef<HTMLDivElement>(null);
-  const scene = useRef<Scene | null>(null);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  // The list's own copy beside it, online the site's (its meta).
+  const { box, scene, ready, error, retry } = useScene('scene3d.js', (mount, into) => mount(into, []));
   const pressed = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
-    let gone = false;
-    // The list's own copy beside it, online the site's (its meta).
-    loadScene('scene3d.js')
-      .then(() => {
-        if (!gone && box.current && window.VolleyScene) {
-          scene.current = window.VolleyScene.mount(box.current, []);
-          setStatus('ready');
-        }
-      })
-      .catch(() => setStatus('failed'));
-    return () => {
-      gone = true;
-      scene.current?.dispose();
-      scene.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (status !== 'ready') {
+    if (!ready) {
       return;
     }
     const element = box.current ?? document.documentElement;
@@ -85,7 +66,7 @@ export function GameScene({
       cancelAnimationFrame(id);
       observer.disconnect();
     };
-  }, [status, frame]);
+  }, [ready, frame, box, scene]);
 
   return (
     <div className={cn('relative w-full overflow-hidden bg-muted/40', className)}>
@@ -105,7 +86,7 @@ export function GameScene({
           }
         }}
       />
-      {status !== 'ready' && <p className="absolute inset-0 m-0 grid place-items-center text-sm text-muted-foreground">{t(status === 'failed' ? 'scene3d.failed' : 'scene3d.loading')}</p>}
+      {!ready && <SceneStatus error={error} retry={retry} />}
       {children}
     </div>
   );

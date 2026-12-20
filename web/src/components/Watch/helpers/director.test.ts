@@ -79,6 +79,16 @@ describe('director', () => {
       expect(clips[1].end).toBe(50.5);
     });
 
+    it('leaves the next rally its serve, and starts past the one before', () => {
+      const close = [rally(0, 0, kill(0)), rally(1, 8, kill(8)), rally(2, 13.5, kill(13.5))];
+      const clips = broadcastClips(close, new Map(), 1000, [{ start: 5, end: 8, team: 1 }]);
+      expect(clips.map((c) => [c.start, c.end])).toEqual([
+        [0, 7],
+        [7, 13],
+        [13, 24],
+      ]);
+    });
+
     it('stays within the video', () => {
       const rallies = apart(1);
       expect(broadcastClips(rallies, new Map(), 6)[0].end).toBe(6);

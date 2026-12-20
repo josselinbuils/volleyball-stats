@@ -28,9 +28,9 @@ const SIDE_BANNER_H = 1.7;
 const SIDE_BANNERS = [-14, -5, 4];
 const FAR_BANNER = { x: -7.5, h: 2, width: 4 };
 
-/** A point in court metres to the scene's axes: x, height up, y towards the viewer. */
 /** The hall's floor between its walls, in court metres: across to ±x, from `far` to `near` along y. */
 export const FLOOR = { x: WALL_X, far: FAR_Y, near: NEAR_Y };
+/** A point in court metres to the scene's axes: x, height up, y towards the viewer. */
 export const at = (x: number, y: number, h = 0) => new THREE.Vector3(x, h, y);
 
 /** Whether a point of the scene (`at`'s axes) is under the roof's slopes, carried on past the walls. */

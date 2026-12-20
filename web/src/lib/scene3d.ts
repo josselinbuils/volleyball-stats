@@ -1,18 +1,23 @@
 import type { SceneState } from '@/scene3d/scene';
 
-let loading: Promise<void> | null = null;
+type Mount = NonNullable<Window['VolleyScene']>['mount'];
 
-/** scene3d.js, at `fallback` beside the page (online, the site's copy its meta names), loaded once on the first 3D view. */
-export function loadScene(fallback: string): Promise<void> {
+let loading: Promise<Mount> | null = null;
+
+/** scene3d.js, at `fallback` beside the page (online, the site's copy its meta names), loaded once on the first 3D view, and again after a
+ * failure: what mounts a scene. */
+export function loadScene(fallback: string): Promise<Mount> {
   loading ??= new Promise((resolve, reject) => {
     const script = document.createElement('script');
     // Online, the site's one named by its content (`matches.share_code`); beside the page in the review.
     script.src = document.querySelector<HTMLMetaElement>('meta[name="scene3d"]')?.content || fallback;
-    script.onload = () => resolve();
-    script.onerror = () => {
+    const failed = () => {
       loading = null;
+      script.remove();
       reject(new Error('scene3d.js'));
     };
+    script.onload = () => (window.VolleyScene ? resolve(window.VolleyScene.mount) : failed());
+    script.onerror = failed;
     document.head.append(script);
   });
   return loading;

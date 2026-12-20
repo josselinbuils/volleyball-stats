@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next';
 import type { Clock } from '@/lib/clock';
 import { rallies, type Rally } from '@/lib/match';
 import { nextFrame } from '@/lib/frames';
+import { calm } from '@/lib/motion';
 import { isPhone } from '@/lib/phone';
 import { PAD, rallyAt, type Clip } from '@/lib/playlist';
 
@@ -141,7 +142,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         setSheet(true);
       } else if (box.top < 0 || box.bottom > innerHeight) {
         // Only the page scrolls: scrollIntoView would also scroll that box's hidden overflow, moving the controls inside it.
-        const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const smooth = !calm();
         scrollTo({ top: scrollY + box.top + (box.height - innerHeight) / 2, behavior: smooth ? 'smooth' : 'auto' });
       }
     },

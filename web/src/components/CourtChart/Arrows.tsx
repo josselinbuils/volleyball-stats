@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { color, playerMark, teamColor, teamEdge, type Contact, type Placed } from '@/lib/match';
 import { crowded, type Arrow } from '@/components/CourtChart/helpers/arrows';
 import { SvgButton } from '@/components/CourtChart/SvgButton';
-import { Tip } from '@/components/Tip';
 import { useRoving } from '@/lib/roving';
 
 const DIM = 0.12;
@@ -66,19 +65,17 @@ export function Arrows({ arrows, describe, onPlay }: { arrows: Arrow[]; describe
   );
 }
 
-/** A player's dot in their team's colour, with their mark when known and their name on hover. */
+/** A player's dot in their team's colour, with their mark when known. */
 function Dot({ c }: { c: Placed }) {
   const mark = playerMark(c.person);
   return (
-    <Tip label={c.name}>
-      <g>
-        <circle cx={c.x} cy={c.y} className="dot-mark" fill={teamColor(c.g)} stroke={teamEdge(c.g)} />
-        {mark !== null && (
-          <text x={c.x} y={c.y} className="dot-text" fill={`var(--team${c.g}-text)`}>
-            {mark}
-          </text>
-        )}
-      </g>
-    </Tip>
+    <g>
+      <circle cx={c.x} cy={c.y} className="dot-mark" fill={teamColor(c.g)} stroke={teamEdge(c.g)} />
+      {mark !== null && (
+        <text x={c.x} y={c.y} className="dot-text" fill={`var(--team${c.g}-text)`}>
+          {mark}
+        </text>
+      )}
+    </g>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { ArrowLeftRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { calm } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import { Legend } from '@/components/Court';
 import { clock, useFormat } from '@/lib/format';
@@ -36,7 +37,7 @@ export function RallyCards() {
     const box = list.current;
     const item = box?.children[at] as HTMLElement | undefined;
     if (box && item && (item.offsetLeft < box.scrollLeft || item.offsetLeft + item.offsetWidth > box.scrollLeft + box.clientWidth)) {
-      const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const smooth = !calm();
       box.scrollTo({ left: item.offsetLeft - (box.children[0] as HTMLElement).offsetLeft, behavior: smooth ? 'smooth' : 'auto' });
     }
   }, [at, entries.length, whole]);

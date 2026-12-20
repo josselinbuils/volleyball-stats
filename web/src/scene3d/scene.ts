@@ -237,7 +237,6 @@ const stripes = () => {
   return texture;
 };
 
-/** A jersey number painted on a transparent square, for the front and back of a shirt. */
 /** The ball's skin, a Molten match ball's (`moltenAt`): the panels twisting around the sphere's poles. */
 function ballSkin(): THREE.CanvasTexture {
   const [w, h] = [512, 256];
@@ -297,6 +296,7 @@ function moodSign(mood: Mood): THREE.SpriteMaterial {
   return new THREE.SpriteMaterial({ map, depthTest: false });
 }
 
+/** A jersey number painted on a transparent square, for the front and back of a shirt. */
 function shirtNumber(text: string, color: string): THREE.MeshBasicMaterial {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
