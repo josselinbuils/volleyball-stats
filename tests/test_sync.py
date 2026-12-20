@@ -150,6 +150,13 @@ class TestRelativeCopies:
         given = json.loads((tmp_path / "publish.json").read_text(encoding="utf-8"))
         assert given == {"light": "data/matches/m/reencoded/a.mp4", "small": str(tmp_path / "publish.json"), "key": "~/.ssh/k"}
 
+    def test_a_windows_path_becomes_the_projects(self, tmp_path):
+        (tmp_path / "publish.json").write_text(json.dumps({"light": "D:\\volleyball-stats\\data\\matches\\m\\reencoded\\a.mp4"}), encoding="utf-8")
+
+        sync.relative_copies(tmp_path)
+
+        assert json.loads((tmp_path / "publish.json").read_text(encoding="utf-8")) == {"light": "data/matches/m/reencoded/a.mp4"}
+
 
 class TestChanged:
     def test_a_file_changed_since_the_last_sync(self, tmp_path):

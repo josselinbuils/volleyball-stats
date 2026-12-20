@@ -21,7 +21,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
-from volleyball_stats import backup, files, jobs, matches, roster, transfer, video_copies
+from volleyball_stats import backup, files, jobs, matches, relocate, roster, transfer
 
 # Per machine, not copied: the server's version this machine's copy started from, and its files' signature then.
 STATE = backup.STATE
@@ -567,14 +567,9 @@ def relative_copies(match: Path) -> None:
     if not path.exists():
         return
     config = json.loads(path.read_text(encoding="utf-8"))
-    moved = False
-    for key in (*video_copies.COPIES, *video_copies.FORMER):
-        value = config.get(key)
-        if value and not Path(value).expanduser().exists() and "/data/matches/" in value:
-            config[key] = "data/matches/" + value.split("/data/matches/", 1)[1]
-            moved = True
+    moved = relocate.brought(config)
     if moved:
-        files.write_text(path, json.dumps(config, indent=1, ensure_ascii=False) + "\n")
+        files.write_text(path, json.dumps({**config, **moved}, indent=1, ensure_ascii=False) + "\n")
 
 
 def merged(mine: dict, theirs: dict, ours: Callable[[str], bool]) -> dict:
