@@ -9,12 +9,11 @@ the count of players whether a hole filled shows a body twice.
 
 import argparse
 import gzip
-import json
 from pathlib import Path
 
 import numpy as np
 
-from volleyball_stats import web
+from volleyball_stats import files, web
 from volleyball_stats.court import Calibration
 
 
@@ -54,8 +53,7 @@ def main() -> None:
     parser.add_argument("--court", type=Path, required=True)
     args = parser.parse_args()
     data, players = web.match_data(args.match, args.video, Calibration.load(args.court))
-    text = (args.match / "review" / "ball3d.js").read_text(encoding="utf-8")
-    flat = json.loads(text[text.index("=") + 1 :].strip().rstrip(";"))
+    flat = files.read_js(args.match / "review" / "ball3d.js")
     places = {int(flat[k]): np.array(flat[k + 1 : k + 4]) for k in range(0, len(flat), 4)}
     report("tracked", players["samples"], data, players["step"], places)
     report("natural", web.natural_motion(players["samples"], players["step"] / data["fps"], {int(person): q["team"] for person, q in data["people"].items()}), data, players["step"], places)

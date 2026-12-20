@@ -5,7 +5,6 @@ the pipeline's actions.csv with its type before and after, against the type the 
 """
 
 import argparse
-import json
 from collections import Counter
 from pathlib import Path
 
@@ -14,8 +13,7 @@ from volleyball_stats import actions, web
 
 def kept(match: Path) -> tuple[float, dict[int, str]]:
     """The match's frame rate and the review's type by frame, from its data.js."""
-    text = (match / "review" / "data.js").read_text(encoding="utf-8")
-    data = json.loads(text[text.index("{") : text.rindex("}") + 1])
+    data = web.page_data(match / "review")
     return data["fps"], {int(c["f"]): c["type"] for c in data["contacts"]}
 
 

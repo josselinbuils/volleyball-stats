@@ -5,13 +5,13 @@ frames, sightings, feet), and whether a player's measures agree with each other.
     uv run python benchmarks/ball3d/measures.py outputs/matches/2026-10-29-aspom-1-vs-aspom-2 outputs/matches/2026-10-29-aspom-1-vs-aspom-2/court.json
 """
 
-import json
 import sys
 from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
 
+from volleyball_stats import files, web
 from volleyball_stats.ball3d import LOWEST_NET_M, attack_height, attack_speed, camera_place, fit_rally, projection, read_sightings, serve_speed
 from volleyball_stats.court import Calibration, undistort
 
@@ -23,10 +23,9 @@ def main(match: Path, court: Path) -> None:
     P = projection(calibration)
     assert P is not None
     width = (calibration.size or [3840])[0]
-    text = next(p for p in (match / "site" / "data.js", match / "review" / "data.js") if p.exists()).read_text(encoding="utf-8")
-    data = json.JSONDecoder().raw_decode(text[text.index("{") :])[0]
+    data = web.page_data(match / "site") or web.page_data(match / "review")
     fps = data["fps"]
-    net = (json.loads((match / "teams.json").read_text(encoding="utf-8")).get("net") if (match / "teams.json").exists() else None) or LOWEST_NET_M
+    net = files.read_json(match / "teams.json", {}).get("net") or LOWEST_NET_M
     rallies = defaultdict(list)
     for c in data["contacts"]:
         if c["type"] != "fault" and c.get("f") is not None:

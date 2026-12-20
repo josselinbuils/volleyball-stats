@@ -10,7 +10,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from volleyball_stats import attribution, identity, review_questions
+from volleyball_stats import attribution, identity, review_questions, web
 from volleyball_stats.review_questions import Questions
 
 
@@ -22,8 +22,7 @@ def not_twice(nearest: list[str], kind: str, before: dict | None, after: dict | 
 
 def touches(match: Path) -> tuple[float, list[dict]]:
     """The match's frame rate and its reviewed touches in order, each with its rally, type and player ("TEAM:IDENTITY", by its name), from the review's data.js."""
-    text = (match / "review" / "data.js").read_text(encoding="utf-8")
-    data = json.loads(text[text.index("{") : text.rindex("}") + 1])
+    data = web.page_data(match / "review")
     given = identity.named(identity.read_identities(match / "identities.csv"), identity.read_names(match))
     of = {(team, g["name"]): f"{team}:{n}" for (team, n), g in given.items() if g.get("name")}
     out = []

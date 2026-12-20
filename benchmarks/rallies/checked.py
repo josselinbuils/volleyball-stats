@@ -1,4 +1,4 @@
-"""Rally windows, as match.py writes them (after `actions.no_play`), scored on the rallies a match's review checked, labels of
+"""Rally windows, as match.py writes them without the play model (after `actions.no_play`; with it: `play_uses.py`), scored on the rallies a match's review checked, labels of
 the whole match.
 
     uv run --group bench python benchmarks/rallies/checked.py outputs/matches/MATCH --video VIDEO --court COURT_JSON

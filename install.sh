@@ -59,7 +59,7 @@ if ! command -v uv >/dev/null 2>&1; then
   mkdir -p "$HOME/.local/share/volleyball-stats" && : >"$HOME/.local/share/volleyball-stats/uv-installed"
 fi
 # A developer's git checkout stays one (its owner pulls); else GitHub's archive, which the app updates by itself.
-if [ ! -d "$DIR/.git" ]; then
+if [ ! -e "$DIR/.git" ]; then
   say "Téléchargement de volleyball-stats…" "Downloading volleyball-stats…"
   work=$(mktemp -d)
   curl -fsSL "$RAW/src/volleyball_stats/updates.py" -o "$work/updates.py"
@@ -86,11 +86,13 @@ if [ -n "$VOLLEYBALL_STATS_APP" ]; then
   exit 0
 fi
 if [ "$(uname -s)" = Darwin ]; then
-  next="open \"Volleyball Stats\" in Applications"
+  say "Démarrage de volleyball-stats : quelques minutes la première fois. Ensuite, ouvrez « Volleyball Stats » dans Applications." \
+    "Starting volleyball-stats: the first start takes a few minutes. Next time, open \"Volleyball Stats\" in Applications."
 elif [ -n "$WSL_DISTRO_NAME" ]; then
-  next="open \"Volleyball Stats\" on the desktop"
+  say "Démarrage de volleyball-stats : quelques minutes la première fois. Ensuite, ouvrez « Volleyball Stats » sur le bureau." \
+    "Starting volleyball-stats: the first start takes a few minutes. Next time, open \"Volleyball Stats\" on the desktop."
 else
-  next="open \"Volleyball Stats\" in the applications menu"
+  say "Démarrage de volleyball-stats : quelques minutes la première fois. Ensuite, ouvrez « Volleyball Stats » dans le menu des applications." \
+    "Starting volleyball-stats: the first start takes a few minutes. Next time, open \"Volleyball Stats\" in the applications menu."
 fi
-say "Starting volleyball-stats: the first start takes a few minutes. Next time, $next."
 exec "$UV" run stats

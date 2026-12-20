@@ -43,10 +43,7 @@ done
 
 Whole clips rather than windows around the contacts: the method needs a track around each contact
 only, but a track cut at a window edge loses the offline stitching and filtering of `players.py`.
-13, 34 and 35 minutes on the M4 Pro (MPS), three clips in parallel. `players.track` crashes on
-`side_long`: on a frame where BoT-SORT returns no track, `track_frames` indexes its 1-D empty output
-(`tracks[:, [4, 7]]`); the tracks here were made with that output reshaped to `(0, 8)`, which is
-the fix.
+13, 34 and 35 minutes on the M4 Pro (MPS), three clips in parallel.
 
 ## Ground truth
 

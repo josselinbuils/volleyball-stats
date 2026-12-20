@@ -20,7 +20,7 @@ MATCHES = Path("outputs/matches")
 ANSWER_MAX_S = 300
 # The fixes, by what they correct.
 GROUPS = {"player": ("player", "partner"), "type": ("type",), "touch": ("add", "remove", "restore"), "result": ("result", "cause", "winner", "replay", "wrongCall"),
-          "rally": ("start", "end", "endBack", "join", "noPlay", "restoreRally")}
+          "rally": ("start", "end", "endBack", "join", "noPlay", "restoreRally", "timeout")}
 
 
 def clock(seconds: float) -> str:

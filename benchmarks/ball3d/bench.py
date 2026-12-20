@@ -5,13 +5,13 @@ hidden (a third of the touches at a time, so from the flights alone).
     uv run python benchmarks/ball3d/bench.py outputs/matches/2026-10-29-aspom-1-vs-aspom-2 outputs/matches/2026-10-29-aspom-1-vs-aspom-2/court.json
 """
 
-import json
 import sys
 from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
 
+from volleyball_stats import web
 from volleyball_stats.ball3d import HEIGHTS, OTHER_HEIGHT, camera_place, fit_rally, project, projection, read_sightings
 from volleyball_stats.court import Calibration
 
@@ -21,8 +21,7 @@ def main(match: Path, court: Path) -> None:
     P = projection(calibration)
     assert P is not None
     print("camera x, y, height:", camera_place(P).round(2))
-    text = (match / "site" / "data.js").read_text(encoding="utf-8")
-    data = json.loads(text[text.index("{") : text.rindex("}") + 1])
+    data = web.page_data(match / "site")
     rallies = defaultdict(list)
     for c in data["contacts"]:
         if c["type"] != "fault" and c.get("f") is not None:

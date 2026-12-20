@@ -1,6 +1,6 @@
 """Scores a model's cache files (run.py) against the reviewed matches, offline, as the pipeline would use them: the
 right picks on the answered touches (rule and learned order held out), the jump benchmark's measures, the attack and
-relance types of the checked rallies. `yolo11m-pose` reads the pipeline's own caches.
+relance types of the checked rallies. `pipeline` reads the pipeline's own caches.
 
     python benchmarks/pose/score.py MODEL [--clips] [--parts wrists jumps relances] [--conf 0.7] [--keypoint-conf 0.3]
 """

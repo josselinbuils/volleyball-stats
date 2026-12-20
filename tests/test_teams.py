@@ -233,7 +233,7 @@ class TestDate:
         video.write_bytes(b"")
         monkeypatch.setattr(teams.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, "2026-11-12T12:30:00.000000Z\n", ""))
 
-        assert recording_date(video) == "2026-11-12"
+        assert recording_date(video) == datetime.fromisoformat("2026-11-12T12:30:00+00:00").astimezone().date().isoformat()
 
     def test_falls_back_to_the_modification_date_without_a_tag_or_ffprobe(self, tmp_path, monkeypatch):
         video = tmp_path / "match.mp4"

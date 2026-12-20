@@ -255,7 +255,7 @@ keeps the pose rule's type. A set that crosses the net within 1.3 s of its touch
 two sets 144 (149 at their best on all; a logit on height, speed and rise 150 over 5 folds). All types: 764 -> 777 of 871.
 
 
-## A learned type from the gesture (11-12 Nov, `learned/`, dropped for now)
+## A learned type from the gesture (11-12 Nov, `learned/`; in the pipeline since 20 Nov, `gesture.py`)
 
 The owner's reviewed types as labels: one example per pipeline contact of the checked rallies (917 and 1167; "none" for a
 contact that is no touch, 46 and 73), a clip of 16 frames every 3 around it cut on the credited player and the ball

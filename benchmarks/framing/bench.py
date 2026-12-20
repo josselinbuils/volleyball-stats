@@ -17,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-from volleyball_stats import framing, web
+from volleyball_stats import files, framing, web
 from volleyball_stats.web import page_data
 
 # The page's zoom.ts: the ball's place averaged over SMOOTH_S, kept EDGE inside the view, the views averaged over AHEAD_S.
@@ -68,8 +68,7 @@ def drawn(match: Path) -> Path:
 
 def score(match: Path) -> dict:
     data = page_data(match / "review")
-    text = drawn(match).read_text(encoding="utf-8")
-    samples = np.array(json.loads(text[text.index("{") : text.rindex("}") + 1])["samples"], dtype=float).reshape(-1, 3)
+    samples = np.array(files.read_js(drawn(match))["samples"], dtype=float).reshape(-1, 3)
     fps = data["fps"]
     width, height = web.decode.size(Path(json.loads((match / "source.json").read_text(encoding="utf-8"))["video"]))
     boxes = framing.read_boxes(match / "players.csv", (width, height), fps)

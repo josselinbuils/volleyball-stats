@@ -88,6 +88,7 @@ def main() -> None:
         x_tr = np.concatenate([ftr.reshape(len(ftr), -1), t_tr], 1)
         x_te = np.concatenate([fte.reshape(len(fte), -1), t_te], 1)
         r = cross_predict(lambda: Net(c, t_tr.shape[1]), tr, te, x_tr, x_te, epochs=80, seeds=5)
+        (OUT / "preds").mkdir(parents=True, exist_ok=True)
         np.savez(OUT / "preds" / f"skel{'+tab' if tab else ''}_{tr['match'][:10]}.npz", **r)
         print("done", "tab" if tab else "skeleton only", flush=True)
 

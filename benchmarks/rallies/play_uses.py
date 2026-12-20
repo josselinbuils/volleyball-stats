@@ -3,7 +3,7 @@ first match), the model always held out.
 
     uv run python benchmarks/rallies/play_uses.py MATCH P_NPZ [--uses ends starts add keep alive ends,starts,add,keep,alive]
 
-P_NPZ is the held-out model's output on MATCH (`play.py` / `play_candidates.py`).
+P_NPZ is the held-out model's output on MATCH (`play.py`).
 """
 
 import argparse

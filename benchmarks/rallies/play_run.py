@@ -1,6 +1,6 @@
 """`benchmarks/corrections/bench.py run` with a held-out P(play) file put in the scratch copy first, so the rerun uses it.
 
-    uv run python benchmarks/rallies/play_run.py RUN MATCH P_NPZ [--uses ends,starts,keep,alive]
+    uv run python benchmarks/rallies/play_run.py RUN MATCH P_NPZ [--uses ends,starts,add,keep,alive]
 
 Then score it as any run: `bench.py score RUN MATCH --compare players-near`, `breakdown.py RUN`.
 """

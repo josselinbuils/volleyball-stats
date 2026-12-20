@@ -1,7 +1,7 @@
 """How well a per-rally score from the pipeline's own output foretells a checked rally needing no correction: one match
 held out in turn, on a scored run of this benchmark (`bench.py score RUN`).
 
-    uv run python benchmarks/corrections/confidence.py RUN [--rule]
+    uv run python benchmarks/corrections/confidence.py RUN
 
 Each checked rally is read on the pipeline's window overlapping it (as the review shows it before the check): its
 touches, their doubts (`doubts.doubtful`), the learned order's margins, the identities' confidence, the ball seen, P(play)

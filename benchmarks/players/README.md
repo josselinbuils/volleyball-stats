@@ -17,9 +17,7 @@ sideline at y = 4.5), and the team as the side of the net (`left`/`right`). `--o
 the video with the tracks drawn. From Python, `players.track(video, calibration)` returns the same
 rows. Weights download to `models/yolo11m.pt` on first use.
 
-`ultralytics` is only in the `bench` dependency group: it has to move to the main dependencies
-before `match.py` can call this module. Its trackers import `lap`, which is not installed; until it
-is, `players.make_tracker` stands in ultralytics' own assignment solver for it.
+`ultralytics`' trackers import `lap`, which is not installed: `players.make_tracker` stands in ultralytics' own assignment solver for it.
 
 ## Run
 

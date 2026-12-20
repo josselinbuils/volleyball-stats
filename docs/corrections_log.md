@@ -132,7 +132,7 @@ the two matches (none between 1.3 and 1.4 s): to check on the third match. The s
 
 Model A (`benchmarks/ball/finetune.py`; WASB fine-tuned on the first match's labels, the same size and input) finds 99.4% of
 the second match's labelled balls against 81.3%, 97% of those only the 1024 teacher saw, median error 2.9 px against 4.3
-(`finetune_eval.py`, at 0.2; 97.9% at 0.5). The whole second match re-tracked (`finetune_track.py`, resumable, about 55 min
+(`finetune_eval.py`, at 0.2; 97.9% at 0.5). The whole second match re-tracked (`finetune_track.py`, since deleted, resumable, about 55 min
 alone) and rerun (`bench.py run --ball`), against today's 389:
 
 | Run | To add | To remove | Types | Players | Winners | Total |
