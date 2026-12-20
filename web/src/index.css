@@ -18,7 +18,8 @@
 
 @theme inline {
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-heading: var(--font-sans);
+  /* The club's font too (`applyTheme`), as the text around. */
+  --font-heading: inherit;
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);

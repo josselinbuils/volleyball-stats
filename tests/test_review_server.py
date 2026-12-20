@@ -58,6 +58,15 @@ class TestServer:
             status, headers, _ = ask(server, "GET", path)
             assert (status, headers["Location"]) == (302, there)
 
+    def test_a_match_opened_in_a_new_tab_shows_the_list(self, server):
+        match = server.out / "2026-01-01-a-vs-b"
+        match.mkdir(parents=True)
+        (match / "source.json").write_text("{}", encoding="utf-8")
+        for path in ("/matches/2026-01-01-a-vs-b", "/matches/2026-01-01-a-vs-b/"):
+            status, headers, _ = ask(server, "GET", path)
+            assert (status, headers["Location"]) == (302, "/matches/")
+        assert ask(server, "GET", "/matches/other")[0] == 404
+
     def test_without_a_match_it_serves_the_list(self, server):
         assert json.loads(ask(server, "GET", "/current")[2]) == {"name": None}
         status, headers, _ = ask(server, "GET", "/matches/")

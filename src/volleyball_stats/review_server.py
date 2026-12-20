@@ -1690,6 +1690,10 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/matches.json":
             return reply(match_list(s.out))
         if url.path.startswith("/matches/"):
+            # A match's card opened in a new tab: a match opens from the list alone.
+            name = unquote(url.path).removeprefix("/matches/")
+            if name and files.under(s.out, f"{name}/{files.SOURCE}"):
+                return moved("/matches/")
             page = list_page(url.path, s.out, s.theme)
             return Reply(*page) if page else NOT_FOUND
         if url.path.startswith("/preview/"):
