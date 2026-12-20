@@ -4,6 +4,8 @@ import {
   cutChanges,
   settled,
   closedEnd,
+  partKeys,
+  wonBy,
   aboutEnd,
   changedSince,
   comingFirstTouch,
@@ -529,7 +531,29 @@ describe('closedEnd', () => {
     expect(closedEnd(20, { time: 10, type: 'attack' }, [])).toBe(12.5);
     expect(closedEnd(11, { time: 10, type: 'attack' }, [])).toBe(11);
     expect(closedEnd(20, { time: 10, type: 'fault' }, [11])).toBe(10);
+    // A ball let fall ends where it lands, as on the page.
+    expect(closedEnd(20, { time: 10, type: 'missed' }, [11])).toBe(11);
     expect(closedEnd(20, undefined, [11])).toBe(20);
+  });
+});
+
+describe('partKeys', () => {
+  it('gives the keys of every rally joined to one, its own alone without', () => {
+    const joins = (k: number) => k === 1 || k === 2;
+    const keyOf = (k: number) => k * 100;
+    expect([0, 1, 2, 3, 4].map((k) => partKeys(k, joins, keyOf))).toEqual([[0], [100, 200, 300], [100, 200, 300], [100, 200, 300], [400]]);
+  });
+});
+
+describe('wonBy', () => {
+  it('gives the rally to the last touch by a point, to the other team by a fault, to nobody in play', () => {
+    expect(wonBy({ type: 'attack', team: 1, result: 'point' })).toBe(1);
+    expect(wonBy({ type: 'attack', team: 1, result: 'error' })).toBe(2);
+    expect(wonBy({ type: 'dig', team: 2, result: 'play' })).toBeUndefined();
+    expect(wonBy(undefined)).toBeUndefined();
+    // A playing fault and a ball let fall always are one, whatever their result says.
+    expect(wonBy({ type: 'fault', team: 1, result: 'play' })).toBe(2);
+    expect(wonBy({ type: 'missed', team: 2, result: 'point' })).toBe(1);
   });
 });
 

@@ -45,6 +45,8 @@ import {
   aboutEnd,
   joinEnd,
   joinStart,
+  partKeys,
+  wonBy,
   liveReports,
   changedSince,
   closedEnd,
@@ -397,10 +399,11 @@ export function ReportEditor({
     fixed('type', row.rally, { frame: row.frame, was: row.type, to: type });
     changeRow(row, { type, ...(noBall({ type }) ? { result: 'error', cause: 0 } : {}) });
   };
-  // A touch added takes its player's team.
+  // A touch takes its player's team; the other team's, it is no longer shared nor put on its old one's touch.
   const setPlayer = (row: Row, who: string) => {
     fixed('player', row.rally, { frame: row.frame, was: row.player, to: who });
-    return row.added ? editAdded(row.frame, { player: who, team: teamOf(who) }) : changeRow(row, { player: who });
+    const moved = teamOf(who) !== row.team ? { partner: 'none', cause: 0 } : {};
+    return row.added ? editAdded(row.frame, { player: who, team: teamOf(who), ...moved }) : changeRow(row, { player: who, ...moved });
   };
   // A touch's result or the touch its fault came from.
   const setResult = (row: Row, said: Fix) => {
@@ -588,6 +591,8 @@ export function ReportEditor({
   }, []);
   /** Whether the rally `key` is checked as it shows: an edit not saved yet unchecks it; a check held during a run counts. */
   const isChecked = (key: number) => !held.unchecked.includes(key) && (held.checked.includes(key) || (checked.has(key) && !unsaved.has(key)));
+  /** So for the rally `k`, whole: with those it is joined to. */
+  const isWholeChecked = (k: number) => partKeys(k, joins, keyOf).every(isChecked);
 
   useReported(
     allRows.filter((row) => !row.removed && !noBall(row)).map((row) => row.time),
@@ -652,6 +657,13 @@ export function ReportEditor({
       // No guess leaves the field to fill, as without one.
       .catch(() => undefined);
   };
+  const drop = (row: Row) => {
+    if (row.added) {
+      setAdded((all) => all.filter((a) => a.frame !== row.frame));
+    } else {
+      edit(row, { player: 'none' });
+    }
+  };
   // A rally's last touch removed, the touch now last ends it as it ended: a point if its team won it, else a fault
   // (a touch in play said none: the rally's winner given).
   const remove = (row: Row) => {
@@ -663,11 +675,7 @@ export function ReportEditor({
     if (mine.at(-1) === row && won !== null && !calledWrong(k) && before && before.result === 'play' && !noBall(before)) {
       changeRow(before, { result: before.team === won ? 'point' : 'error' });
     }
-    if (row.added) {
-      setAdded((all) => all.filter((a) => a.frame !== row.frame));
-    } else {
-      edit(row, { player: 'none' });
-    }
+    drop(row);
   };
   // Put back as its rally's last touch ending it, the touch before it is in play again, as when it was removed.
   const restore = (row: Row) => {
@@ -841,10 +849,8 @@ export function ReportEditor({
   // Joined only to the next rally of its set.
   const canJoin = shown[here + 1]?.set === rally?.set;
 
-  // What looks wrong in each rally shown, as it stands with the corrections: a rally joined to the
-  // next one is checked with its touches, one said no play not at all.
-  // A rally's winner: the one set, else the one its last touch's result says, else the page's.
   const lastOf = (k: number) => mineOf(k).at(-1);
+  // A rally's winner: the one its last touch says (`wonBy`), else the one set, else the page's.
   const winnerOf = (k: number): Group | null => {
     if (toReplay(k)) {
       return null;
@@ -852,33 +858,34 @@ export function ReportEditor({
     if (calledWrong(k)) {
       return fixOf(k)?.winner ?? shown[joinEnd(k, joins)]?.winner ?? null;
     }
-    // As on the page: the last touch says it, a point for its team or a fault for the other's; one
-    // in play, or none, leaves the winner given.
-    const last = lastOf(k);
-    const said = last?.result === 'point' ? last.team : last?.result === 'error' ? ((3 - last.team) as Group) : undefined;
-    return said ?? fixOf(k)?.winner ?? shown[joinEnd(k, joins)]?.winner ?? null;
+    return wonBy(lastOf(k)) ?? fixOf(k)?.winner ?? shown[joinEnd(k, joins)]?.winner ?? null;
   };
-  const setLastResult = (k: number, result: string) => {
-    const last = lastOf(k);
-    if (last?.added) {
+  // A playing fault or a ball let fall stays one.
+  const setLastResult = (last: Row | undefined, result: string) => {
+    if (!last || noBall(last)) {
+      return;
+    }
+    if (last.added) {
       editAdded(last.frame, { result });
-    } else if (last) {
+    } else {
       edit(last, { result });
     }
   };
-  // A winner picked makes the rally's last touch a point for them or a fault of the other team.
+  // A winner picked makes the rally's last touch a point for them or a fault of the other team. A playing fault or a ball
+  // let fall of theirs ending it did not happen: it goes.
   const pickWinner = (k: number, w: Group) => {
     fixed('winner', k);
-    const last = lastOf(k);
-    if (last) {
-      setLastResult(k, last.team === w ? 'point' : 'error');
-    }
+    const mine = mineOf(k);
+    const until = mine.findLastIndex((row) => !noBall(row) || row.team !== w);
+    mine.slice(until + 1).forEach(drop);
+    const last = mine[until];
+    setLastResult(last, last?.team === w ? 'point' : 'error');
     editRally(k, { winner: w, redo: false, wrong: false });
   };
   // To replay: nobody gets the point, its last touch stays in play.
   const pickReplay = (k: number) => {
     fixed('replay', k);
-    setLastResult(k, 'play');
+    setLastResult(lastOf(k), 'play');
     editRally(k, { winner: undefined, redo: true, wrong: false });
   };
   // The referee's error: the winner stays the team that got the point, the last touch says what
@@ -891,7 +898,7 @@ export function ReportEditor({
       return;
     }
     if (last) {
-      setLastResult(k, (last.team === w) === on ? 'error' : 'point');
+      setLastResult(last, (last.team === w) === on ? 'error' : 'point');
     }
     editRally(k, { winner: w, wrong: on });
   };
@@ -905,9 +912,11 @@ export function ReportEditor({
   // A touchless rally whose end was said explains a point: it is validated, not deleted at once.
   const canDelete = (k: number) => isEmpty(k) && fixOf(k)?.play !== false && fixOf(k)?.winner === undefined && !toReplay(k) && !calledWrong(k);
   const otherRallies = (key: number) => (changes.rallies ?? []).filter((r) => r.start !== key);
-  // The rally whose change is being saved: its button shows a loader, the others wait.
+  // The change being saved, by its action and rally: its button shows a loader, the others wait.
   const [saving, run] = useRunning();
-  const busyOn = (k: number) => saving === String(keyOf(k));
+  type Action = 'check' | 'uncheck' | 'delete' | 'restore' | 'putBack';
+  const actionOn = (what: Action, k: number) => `${what}:${keyOf(k)}`;
+  const busyOn = (what: Action, k: number) => saving === actionOn(what, k);
   /** Corrections changed by an action and saved with it, a rally checked or unchecked: shown at once. */
   const apply = (c: ReportChanges, rally: Edit) => {
     load(c);
@@ -940,7 +949,8 @@ export function ReportEditor({
     return apply(restored(changes, key, restorable[String(key)]), { checked: [key] });
   };
   const canPutBack = (k: number) => !!restorable[String(keyOf(k))] && !checked.has(keyOf(k)) && !isDeleted(k);
-  // `validated`: as it would stand checked.
+  // What looks wrong in a rally, as it stands with the corrections: one joined to the next is checked with its touches,
+  // one said no play not at all. `validated`: as it would stand checked.
   const problemsAt = (k: number, validated: boolean) => {
     // After the referee's error the serve may follow what really happened or the point given: no check.
     const before = joinStart(k - 1, joins);
@@ -952,7 +962,7 @@ export function ReportEditor({
     if (fixOf(k)?.play === false || joins(k - 1)) {
       continue;
     }
-    const f = problemsAt(k, isChecked(keyOf(k)));
+    const f = problemsAt(k, isWholeChecked(k));
     found.set(k, f);
   }
   const problemsOf = (row: Row): Problem[] => {
@@ -998,7 +1008,7 @@ export function ReportEditor({
       return;
     }
     fixed('check', k);
-    if ((await run(String(keyOf(k)), () => send({ changes, checked: [keyOf(k)] }))) && k === here) {
+    if ((await run(actionOn('check', k), () => send({ changes, checked: partKeys(k, joins, keyOf) }))) && k === here) {
       goOn(joinEnd(k, joins));
     }
   };
@@ -1017,7 +1027,7 @@ export function ReportEditor({
     } else if (setEnds(last)) {
       onPause(timeOf());
     } else {
-      onOnward(keyOf(last));
+      onOnward(keyOf(joinStart(last, joins)));
     }
   };
   const changeTimeout = async (o: Timeout, key: string, change: TimeoutChange) => {
@@ -1028,7 +1038,7 @@ export function ReportEditor({
     }
   };
   // Whether the rally's header offers "Valider".
-  const validatable = (k: number) => !isDeleted(k) && !isChecked(keyOf(k)) && !canDelete(k);
+  const validatable = (k: number) => !isDeleted(k) && !isWholeChecked(k) && !canDelete(k);
   // A rally to validate keeps its last touch named, its "Valider" with it, until the next rally's first touch: the video
   // stops after its end, past the automatic zoom's hold.
   const ending = inHere && !inHere.removed && lastOf(joinStart(inHere.rally, joins)) === inHere && validatable(inHere.rally);
@@ -1058,7 +1068,9 @@ export function ReportEditor({
             setResult: named.removed ? undefined : (result) => setResult(named, { result }),
             setPlayer: named.removed ? undefined : (who) => setPlayer(named, who),
             validate:
-              closing === null ? undefined : { label: t('review.validateRally', { n: closing + 1 }), busy: busyOn(closing), disabled: saving !== null, run: () => void validateRef.current(closing) },
+              closing === null
+                ? undefined
+                : { label: t('review.validateRally', { n: closing + 1 }), busy: busyOn('check', closing), disabled: saving !== null, run: () => void validateRef.current(closing) },
           }
         : asking
           ? { parts: [t('review.timeout')], warning: t('review.timeoutAsk'), type: '', result: '', player: '', likely: [] }
@@ -1207,10 +1219,18 @@ export function ReportEditor({
     </Tip>
   );
   /** A button of a rally's header on that rally, waiting while anything saves. */
-  const headerButton = (k: number, label: string, Icon: LucideIcon, text: string, onClick: () => unknown, look?: string) => (
+  const headerButton = (k: number, what: Action, label: string, Icon: LucideIcon, text: string, onClick: (k: number) => Promise<unknown>) => (
     <Tip label={label}>
-      <Button variant="outline" size="xs" className="shrink-0 bg-card text-foreground" aria-label={label} busy={busyOn(k)} disabled={saving !== null} onClick={() => void onClick()}>
-        <Icon aria-hidden className={look} />
+      <Button
+        variant="outline"
+        size="xs"
+        className="shrink-0 bg-card text-foreground"
+        aria-label={label}
+        busy={busyOn(what, k)}
+        disabled={saving !== null}
+        onClick={() => void run(actionOn(what, k), () => onClick(k))}
+      >
+        <Icon aria-hidden />
         {text}
       </Button>
     </Tip>
@@ -1231,7 +1251,6 @@ export function ReportEditor({
       calledWrong(k) && t('review.reportWrongCall'),
     ].filter(Boolean);
     const score = joins(k) ? null : scores[joinStart(k, joins)];
-    const act = (what: (k: number) => Promise<unknown>) => () => run(String(key), () => what(k));
     return (
       <div className="flex min-h-8 items-center pr-1">
         <Tip label={t('review.reportRallyPlay')}>
@@ -1267,7 +1286,7 @@ export function ReportEditor({
           </span>
         )}
         {isDeleted(k) ? (
-          headerButton(k, t('review.restoreRally', { n }), Undo2, t('review.restore'), act(restoreRally))
+          headerButton(k, 'restore', t('review.restoreRally', { n }), Undo2, t('review.restore'), restoreRally)
         ) : whole ? (
           <>
             {!canDelete(k) && deletable(k) && (
@@ -1277,22 +1296,22 @@ export function ReportEditor({
                   size="icon-xs"
                   className="shrink-0"
                   aria-label={t('review.deleteRally', { n })}
-                  busy={busyOn(k)}
+                  busy={busyOn('delete', k)}
                   disabled={saving !== null}
-                  onClick={() => void act(deleteRally)()}
+                  onClick={() => void run(actionOn('delete', k), () => deleteRally(k))}
                 >
                   <Trash2 aria-hidden />
                 </Button>
               </Tip>
             )}
-            {canPutBack(k) && headerButton(k, t('review.putBackRally', { n }), Undo2, t('review.putBack'), act(putBack))}
-            {isChecked(key) ? (
-              headerButton(k, t('review.uncheckRally', { n }), CircleOff, t('review.uncheck'), () => {
+            {canPutBack(k) && headerButton(k, 'putBack', t('review.putBackRally', { n }), Undo2, t('review.putBack'), putBack)}
+            {isWholeChecked(k) ? (
+              headerButton(k, 'uncheck', t('review.uncheckRally', { n }), CircleOff, t('review.uncheck'), () => {
                 fixed('uncheck', k);
-                return run(String(key), () => send({ changes, unchecked: [key] }));
+                return send({ changes, unchecked: partKeys(k, joins, keyOf) });
               })
             ) : canDelete(k) ? (
-              headerButton(k, t('review.deleteRally', { n }), Trash2, t('review.delete'), act(deleteRally))
+              headerButton(k, 'delete', t('review.deleteRally', { n }), Trash2, t('review.delete'), deleteRally)
             ) : (
               <Tip label={withKey(t, t('review.validateRally', { n }), shownKey('validate'))}>
                 <Button
@@ -1300,7 +1319,7 @@ export function ReportEditor({
                   size="xs"
                   className="shrink-0 bg-card text-foreground"
                   aria-label={t('review.validateRally', { n })}
-                  busy={busyOn(k)}
+                  busy={busyOn('check', k)}
                   disabled={saving !== null}
                   onClick={() => void validate(k)}
                 >

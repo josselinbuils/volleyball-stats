@@ -17,6 +17,6 @@ export function worked(elapsed: number, visible: boolean, sinceInput: number, pl
 
 /** The rally the match tab's video at `at` (s) works on: the one playing, or the next one coming (the time between two goes
  * to the rally sought or about to be watched); null after the last. */
-export function rallyAt(spans: { key: number; end: number }[], at: number): number | null {
+export function workedRally(spans: { key: number; end: number }[], at: number): number | null {
   return spans.find((r) => at <= r.end + 1)?.key ?? null;
 }

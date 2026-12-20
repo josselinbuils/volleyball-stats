@@ -8,6 +8,14 @@ export interface Held {
 
 export const NONE_HELD: Held = { checked: [], unchecked: [] };
 
+/** The checks `older` then `newer` as one: what the newer say of a rally wins. */
+export function mergeHeld(older: Held, newer: Held): Held {
+  return {
+    checked: [...new Set([...older.checked.filter((k) => !newer.unchecked.includes(k)), ...newer.checked])],
+    unchecked: [...new Set([...older.unchecked.filter((k) => !newer.checked.includes(k)), ...newer.unchecked])],
+  };
+}
+
 /** The Match tab's corrections not saved yet, kept in the browser until they are: a reload, a closed window or the review's
  * server stopping loses none. `from`: the corrections saved when they were kept, as the server gave them; `held`: the checks
  * waiting with them. */

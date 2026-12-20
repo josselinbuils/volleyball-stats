@@ -104,7 +104,7 @@ function toSeconds(time: string): number {
 }
 
 /** The match's name, opening the list of the others to go to one of them. */
-function MatchSwitch({ title, disabled, mayLeave, onFailed }: { title: string; disabled: boolean; mayLeave: () => Promise<boolean>; onFailed: () => void }) {
+function MatchSwitch({ title, disabled, mayLeave, onFailed }: { title: string; disabled: boolean; mayLeave: () => Promise<boolean>; onFailed: (error: string) => void }) {
   const { t } = useTranslation();
   const f = useFormat();
   const [matches, setMatches] = useState<Listed[] | 'failed' | null>(null);
@@ -122,9 +122,9 @@ function MatchSwitch({ title, disabled, mayLeave, onFailed }: { title: string; d
       return;
     }
     setOpening(true);
-    openMatch(path).catch(() => {
+    openMatch(path).catch((thrown: unknown) => {
       setOpening(false);
-      onFailed();
+      onFailed(thrown instanceof Error ? thrown.message : String(thrown));
     });
   };
   return (
@@ -216,7 +216,7 @@ export function ReviewHeader({
   /** On the Match tab: where the video stands, ending the match there (taken away with ''), and the set starts to change
    * there. */
   here?: { at: () => number; onEnd: (time: string) => void; sets: string[]; onSet: (change: { add: number } | { remove: string }) => void };
-  onFailed: () => void;
+  onFailed: (error: string) => void;
 }) {
   const { t } = useTranslation();
   const f = useFormat();

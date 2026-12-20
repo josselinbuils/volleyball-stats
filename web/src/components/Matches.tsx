@@ -72,7 +72,7 @@ export function useListTab<T extends string>(tabs: ListTab<T>[]): [T, (id: T) =>
     const follow = () => setTab(named());
     window.addEventListener('hashchange', follow);
     return () => window.removeEventListener('hashchange', follow);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the tabs shown, not the array made each render
+    // The tabs shown, not the array made each render.
   }, [tabs.map((t) => t.id).join()]);
   const pick = (id: T) => {
     setTab(id);

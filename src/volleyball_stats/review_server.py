@@ -1252,6 +1252,10 @@ class Review:
                 log[:] = superseded(log, self.shown)
             ok = [int(k) for k in body.get("checked") or []] if edit else []
             off = [int(k) for k in body.get("unchecked") or []] if edit else []
+            # A rally once several joined (the page shows its first key) is unchecked whole: their locks go with it.
+            joined = {j["start"] for e in log for j in e.get("join", [])} if off else set()
+            if joined:
+                off += [k for k, first in web.joined_to(web.rally_table(match)[0], joined).items() if first in off and k not in off]
             # What each rally unchecked by an edit was when last checked: to put it back.
             was = {str(k): v for k, v in (body.get("was") or {}).items() if int(k) in off and isinstance(v, dict)} if edit else {}
             asked = {entry["id"] for entry in log}

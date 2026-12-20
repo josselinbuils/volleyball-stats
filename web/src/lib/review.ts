@@ -253,7 +253,6 @@ export type Training = {
 /** The seconds a match's review (`match`, its folder) was worked in each tab, a run waited on left out. */
 export type ReviewTime = { match: string; by: Record<'names' | 'questions' | 'match', number> };
 
-/** By kind of film: how many there should be, how many are missing or out of date. */
 /** By kind, how many films the match should have and the names of those missing or out of date. */
 export type FilmCounts = Record<'players' | 'highlights', { total: number; stale: string[] }>;
 
@@ -268,11 +267,10 @@ declare global {
 
 export const review = window.REVIEW ?? null;
 
-// The log as the last answer from the server left it: corrections sent with it, refused ("stale") when another window saved since.
+// The corrections saved as this page last sent them: the next ones go with it, refused ("stale") when another window saved
+// some since. What other requests answer never moves it: this page does not show the other window's.
 let seen = review?.seen;
 
-/** What the review server tells after a request: the answers saved, those and the names not applied
- * yet, whether the identities and the pages were rebuilt, and the answer an undo removed. */
 /** A timeout, in frames; its team once the owner picked it. */
 export interface Timeout {
   start: number;
@@ -283,6 +281,8 @@ export interface Timeout {
 /** A timeout added at a frame, or one's team, bounds or removal. */
 export type TimeoutChange = { frame: number } | { start: number; end: number; team: Group | null } | { start: number; end: number; removed: true };
 
+/** What the review server tells after a request: the answers saved, those and the names not applied
+ * yet, whether the identities and the pages were rebuilt, and the answer an undo removed. */
 export interface Saved {
   answered?: number;
   seen?: string;
@@ -332,9 +332,6 @@ export function onServerBusy(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Sends an answer, a name, pictures marked as someone else, a team's name and colour, an undo or
- * the apply request to the review server. */
-/** What stopped the server's last run, until dismissed: null without one, or without a server. */
 /** The cards' pictures as they now are: the moments to pick, whether they are still out of date, why the new ones
  * failed, and each person's picture on the match page, by their key. */
 export type Photos = Pick<ReviewData, 'photos' | 'photosPending' | 'photosError'> & { people: Record<string, string | null> };
@@ -347,6 +344,7 @@ export async function readPhotos(): Promise<Photos> {
   return (await response.json()) as Photos;
 }
 
+/** What stopped the server's last run, until dismissed: null without one, or without a server. */
 export async function readFailure(): Promise<Failure | null> {
   try {
     const failure = (await (await fetch('failure')).json()) as Partial<Failure>;
@@ -391,6 +389,8 @@ export async function readBehind(): Promise<Late> {
 /** The requests that may make films: made for the viewers, in the language the page is shown in. */
 const FILMING: readonly string[] = ['films', 'film', 'highlights', 'host', 'hostAll'];
 
+/** Sends an answer, a name, pictures marked as someone else, a team's name and colour, an undo or
+ * the apply request to the review server. */
 export async function post(
   path:
     | 'answer'
@@ -425,7 +425,8 @@ export async function post(
     | 'sync/keep',
   body: object = {},
 ): Promise<Saved> {
-  const text = JSON.stringify(path === 'answer' && 'changes' in body && seen ? { ...body, seen } : FILMING.includes(path) ? { ...body, lang: i18n.language } : body);
+  const corrects = path === 'answer' && 'changes' in body;
+  const text = JSON.stringify(corrects && seen ? { ...body, seen } : FILMING.includes(path) ? { ...body, lang: i18n.language } : body);
   // An answer sent as the page goes (a reload, the window closed) still lands: `keepalive` takes up to 64 kB.
   const keepalive = (path === 'answer' || path === 'comment') && text.length < 60_000;
   // No answer at all (the server stopped): said so.
@@ -452,7 +453,9 @@ export async function post(
     throw Object.assign(new Error(`${path}: ${response.status}`), { refused: said?.error });
   }
   const saved = (await response.json()) as Saved;
-  seen = saved.seen ?? seen;
+  if (corrects) {
+    seen = saved.seen ?? seen;
+  }
   return saved;
 }
 

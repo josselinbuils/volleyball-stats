@@ -87,7 +87,7 @@ export function useRunProgress(running: string | undefined, onFailed: (failure: 
     if (running) {
       return follow();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page opens
+    // Once, as the page opens.
   }, [running]);
   return { progress, setProgress, watch, follow };
 }

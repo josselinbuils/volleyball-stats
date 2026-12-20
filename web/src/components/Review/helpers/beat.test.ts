@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BEAT_S, IDLE_S, rallyAt, WAIT_IDLE_S, worked } from '@/components/Review/helpers/beat';
+import { BEAT_S, IDLE_S, workedRally, WAIT_IDLE_S, worked } from '@/components/Review/helpers/beat';
 
 describe('worked', () => {
   it('counts a visible page with recent input or a video playing', () => {
@@ -22,15 +22,15 @@ describe('worked', () => {
   });
 });
 
-describe('rallyAt', () => {
+describe('workedRally', () => {
   const spans = [
     { key: 100, end: 20 },
     { key: 900, end: 50 },
   ];
   it('gives the rally playing, else the next one', () => {
-    expect(rallyAt(spans, 5)).toBe(100);
-    expect(rallyAt(spans, 20.5)).toBe(100);
-    expect(rallyAt(spans, 30)).toBe(900);
-    expect(rallyAt(spans, 60)).toBeNull();
+    expect(workedRally(spans, 5)).toBe(100);
+    expect(workedRally(spans, 20.5)).toBe(100);
+    expect(workedRally(spans, 30)).toBe(900);
+    expect(workedRally(spans, 60)).toBeNull();
   });
 });

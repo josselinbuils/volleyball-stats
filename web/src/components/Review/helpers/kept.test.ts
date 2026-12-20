@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { fate, forget, keep, readKept } from '@/components/Review/helpers/kept';
+import { fate, forget, keep, mergeHeld, readKept } from '@/components/Review/helpers/kept';
 
 const saved = { touches: [{ frame: 10, player: '1:2' }] };
 const changes = {
@@ -45,5 +45,11 @@ describe('kept corrections', () => {
     expect(fate(kept, saved)).toBe('restore');
     expect(fate(kept, JSON.parse(JSON.stringify(changes)))).toBe('saved');
     expect(fate(kept, { touches: [] })).toBe('ask');
+  });
+});
+
+describe('mergeHeld', () => {
+  it('adds the newer checks to the older, the newer winning on a rally both name', () => {
+    expect(mergeHeld({ checked: [1, 2], unchecked: [3] }, { checked: [3, 4], unchecked: [2] })).toEqual({ checked: [1, 3, 4], unchecked: [2] });
   });
 });

@@ -106,7 +106,7 @@ export function closedEnd(end: number, last: { time: number; type: string } | un
     return end;
   }
   const lands = landings.find((time) => time >= last.time) ?? Infinity;
-  return Math.min(end, noBall(last) ? last.time : Math.min(lands, last.time + CLOSE_S));
+  return Math.min(end, last.type === 'fault' ? last.time : Math.min(lands, last.time + CLOSE_S));
 }
 
 /** The first of the rallies joined together that `k` is one of; `joins` says a rally is joined to the next one. */
@@ -123,6 +123,21 @@ export function joinEnd(k: number, joins: (k: number) => boolean): number {
     k++;
   }
   return k;
+}
+
+/** The keys (`keyOf`) of the rallies joined together that `k` is one of: checked or unchecked as one. */
+export function partKeys(k: number, joins: (k: number) => boolean, keyOf: (k: number) => number): number[] {
+  const first = joinStart(k, joins);
+  return Array.from({ length: joinEnd(k, joins) - first + 1 }, (_, n) => keyOf(first + n));
+}
+
+/** The team a rally's `last` touch says won it, as on the page (`web.followed`): its own by a point, the other by a fault (a
+ * playing fault or a ball let fall always is one); undefined in play, or without a touch. */
+export function wonBy(last: { type: string; team: Group; result: string } | undefined): Group | undefined {
+  if (!last || (last.result !== 'point' && last.result !== 'error' && !noBall(last))) {
+    return undefined;
+  }
+  return last.result === 'point' && !noBall(last) ? last.team : ((3 - last.team) as Group);
 }
 
 /** `questions` without the automatic reports the editor's warnings stand for (`LIVE_PROBLEMS`): on their touch, gone once

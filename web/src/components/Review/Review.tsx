@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, CircleOff, CirclePause, HelpCircle, ListChecks, Maximize, Minimize, PenLine, Scissors, Square, Undo2, UserX, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
-import { explain, type Explained } from '@/lib/errors';
+import { explain, type Explained, refusedFor } from '@/lib/errors';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Behind } from '@/components/Behind';
@@ -68,7 +68,7 @@ import { useAppDown } from '@/components/Review/hooks/useAppDown';
 import { forget } from '@/components/Review/helpers/kept';
 import { did } from '@/components/Review/helpers/did';
 import { useReviewTime } from '@/components/Review/hooks/useReviewTime';
-import { rallyAt } from '@/components/Review/helpers/beat';
+import { workedRally } from '@/components/Review/helpers/beat';
 import { runGoing, useRunProgress } from '@/components/Review/hooks/useRunProgress';
 import { Spinner } from '@/components/ui/spinner';
 import { combined, covered, keyName, pressable, typing } from '@/lib/keys';
@@ -86,9 +86,9 @@ const PICKED_MS = 250;
 const KEY_OFF = '[body:has(:is(input:not([type=checkbox],[type=radio]),textarea,select):focus)_&]:invisible';
 const ELSEWHERE_EVERY_MS = 60_000;
 type Tab = 'questions' | 'names' | 'match' | 'rules';
-// The tab survives the reload that applies the answers.
 /** The page's rallies, by the key the review checks them by. */
 const keys = rallies.map((r) => r.key ?? Math.round(r.start * match.fps));
+// The tab survives the reload that applies the answers.
 const HASHES: Record<Tab, string> = { names: '', questions: '#questions', match: '#match', rules: '#rules' };
 
 /** The review: the players' names, then the identity step's doubts one at a time, answered on the
@@ -188,9 +188,9 @@ export function Review({
   const films = savedFilms ?? { players: { total: 0, stale: [] }, highlights: { total: 0, stale: [] } };
   const [busy, setBusy] = useState<Action | 'update' | null>(updating ? 'update' : running ? (ACTIONS.find((a) => a === running) ?? 'apply') : null);
   const [showOther, setShowOther] = useState(false);
-  // A save that failed: true, or the server's reason when it refused (an undo after a restart).
   // The names the cards list: the teams' panel changes them.
   const [roster, setRoster] = useState(listed);
+  // A save that failed: true, or the server's reason when it refused (an undo after a restart).
   const [error, setError] = useState<boolean | (Explained & { stale?: boolean; network?: boolean })>(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   useEffect(() => {
@@ -261,7 +261,7 @@ export function Review({
   );
   const matchTime = useRef(0);
   // The owner's time on the review, measured (`review_time.py`).
-  useReviewTime(tab, () => (tab === 'match' ? { at: matchTime.current, rally: rallyAt(pageSpans(rallies, match.fps), matchTime.current) } : null), busy !== null);
+  useReviewTime(tab, () => (tab === 'match' ? { at: matchTime.current, rally: workedRally(pageSpans(rallies, match.fps), matchTime.current) } : null), busy !== null);
   const show = async (next: Tab) => {
     if (next !== tab && !(await mayLeave())) {
       return;
@@ -460,10 +460,10 @@ export function Review({
       leaving.current = false;
       setProgress(null);
       setBusy(null);
-      const said = why(thrown);
-      const failed = said === true ? await readFailure() : null;
+      // A step that failed is told whole, with its log (the server's answer names its last line only).
+      const failed = refusedFor((thrown as { refused?: string } | null)?.refused) ? null : await readFailure();
       setFailure(failed);
-      setError(failed ? false : said);
+      setError(failed ? false : why(thrown));
     }
   };
 
@@ -816,9 +816,9 @@ export function Review({
                 }
               : undefined
           }
-          onFailed={() => {
+          onFailed={(error) => {
             leaving.current = false;
-            setError(true);
+            setError(explain(t, error));
           }}
         />
         {progress && (

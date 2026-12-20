@@ -388,8 +388,8 @@ def test_corrections_sent_from_a_state_another_window_changed_are_refused(tmp_pa
 
     refused = Review.post_answer(me, Edit("/answer", list(log), list(log)), {**sent, "seen": fingerprint([])})
     assert refused.status == 409 and json.loads(refused.body) == {"error": "stale"}
-    # A restart adds the app's own entries under a page still open: nobody's answers.
-    restarted = [{"id": "lock", "choice": "locked", "applied": True}, {"id": "pin", "choice": "pinned", "applied": True}, *log]
+    # What a restart adds, or another window answers or names, is not replaced by the save.
+    restarted = [{"id": "lock", "choice": "locked", "applied": True}, {"id": "touch:5", "choice": "none", "applied": False}, *log]
     for body, now in (({**sent, "seen": fingerprint(log)}, log), ({**sent, "seen": fingerprint(log)}, restarted), (sent, log)):
         with pytest.raises(Past):
             Review.post_answer(me, Edit("/answer", list(now), list(now)), body)

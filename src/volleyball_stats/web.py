@@ -824,6 +824,18 @@ def merge_rallies(windows: list[tuple[int, int]], rows: list[dict], scores: list
     return out
 
 
+def joined_to(rows: list[dict], merged: set[int]) -> dict[int, int]:
+    """Each of rallies.csv's `rows`, by its start, with the start of the rally it is one with once those of `merged` are
+    joined to the next one of their set (`merge_rallies`)."""
+    out: dict[int, int] = {}
+    before = None
+    for row in rows:
+        start = int(row["start_frame"])
+        out[start] = out[int(before["start_frame"])] if before and int(before["start_frame"]) in merged and before.get("set") == row.get("set") else start
+        before = row
+    return out
+
+
 def drop_rallies(windows: list[tuple[int, int]], rows: list[dict], scores: list[dict], actions: list[dict], gone: set[int], lead: int) -> tuple[list, list, list, list]:
     """The rally windows, rallies.csv's and points.csv's rows and actions.csv's but the rallies of
     `gone` (by their start in rallies.csv) and their contacts (from `lead` frames before them), each
@@ -880,7 +892,9 @@ def match_data(match: Path, video: Path, calibration: Calibration, share: jobs.S
     actions = [r for r in actions if r["type"] in NO_PLAYER or int(r["frame"]) in allowed or not any(a <= int(r["frame"]) <= b for a, b in shut)]
     scores = scores if with_teams else [{}] * len(windows)
     # Two windows it says are one rally become one.
-    windows, rally_rows, scores = merge_rallies(windows, rally_rows, scores, {a["start"] for a in answers(match, "join")})
+    joined = {a["start"] for a in answers(match, "join")}
+    whole = joined_to(rally_rows, joined)
+    windows, rally_rows, scores = merge_rallies(windows, rally_rows, scores, joined)
     said = touched(match, given)
     actions = [crossed(r, said.get(int(r["frame"]))) for r in actions if said.get(int(r["frame"]), ()) is not None and any(a - lead <= int(r["frame"]) <= b for a, b in windows)]
     # And the windows it says are no rally (warm-up, a ball thrown back).
@@ -931,8 +945,9 @@ def match_data(match: Path, video: Path, calibration: Calibration, share: jobs.S
         served_next(rallies, found)
     # After the sideout rule, which reads the ends found.
     closed(rallies, found, set(checked(answers(match, "log"))))
-    # A rally checked in the review keeps the winner it showed then; one the review gives wins.
-    pins = {a["start"]: a["winner"] for a in answers(match, "pinned") if a["start"] not in cut}
+    # A rally checked in the review keeps the winner it showed then (joined to others, that of the part checked last); one
+    # the review gives wins.
+    pins = {whole.get(a["start"], a["start"]): a["winner"] for a in answers(match, "pinned") if a["start"] not in cut}
     rewon(rallies, {**pins, **{a["start"]: a["winner"] for a in answers(match, "winner")}})
     wrong = said_on(match, "referee", "wrong")
     # The referee got it wrong: the last touch is what really happened, the other team won it.

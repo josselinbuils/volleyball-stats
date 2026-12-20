@@ -43,7 +43,7 @@ export function MyMatch() {
     if (picked && picked === linked()) {
       document.getElementById('mine')?.scrollIntoView();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page opens
+    // Once, as the page opens.
   }, []);
 
   if (!hasTeams || !roster().some((team) => team.players.length)) {

@@ -14,6 +14,10 @@ const KNOWN: Record<string, string> = {
   'newer code online: update the app': 'error.newerCode',
 };
 
+/** Whether a request was refused for a reason of its own (`refused`: the server busy, the page late, no answer at all), not
+ * stopped by a step that failed. */
+export const refusedFor = (refused: string | undefined) => !!refused && (refused === 'stale' || refused in KNOWN || diskError(refused) !== null);
+
 /** Too little room on the disk ("disk:120", or "disk:120:C:" when WSL's disk grows on a fuller Windows drive, app.py's
  * `room_for`): its text key and values, null for another error. */
 export function diskError(error: string | null | undefined): [string, Record<string, string>] | null {

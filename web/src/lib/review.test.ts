@@ -75,14 +75,15 @@ describe('post', () => {
   it('sends the corrections with the log last seen, and says when another window saved since', async () => {
     const sent: Record<string, unknown>[] = [];
     const answer = (status: number, body: object) => ({ ok: status < 400, status, json: async () => body, clone: () => answer(status, body) });
-    const replies = [answer(200, { seen: 'a' }), answer(200, {}), answer(409, { error: 'stale' })];
+    const replies = [answer(200, { seen: 'a' }), answer(200, { seen: 'b' }), answer(409, { error: 'stale' })];
     vi.stubGlobal('fetch', async (_: string, init: { body: string }) => {
       sent.push(JSON.parse(init.body) as Record<string, unknown>);
       return replies.shift();
     });
-    await post('undo', {});
     await post('answer', { id: 'edit:1', changes: {} });
+    // Another window's corrections, told by the answer to a question: not shown here, so not taken as seen.
+    await post('answer', { id: 'touch:1', choice: 'none' });
     await expect(post('answer', { id: 'edit:2', changes: {} })).rejects.toMatchObject({ refused: 'stale' });
-    expect(sent.map((body) => body.seen)).toEqual([undefined, 'a', 'a']);
+    expect(sent.map((body) => body.seen)).toEqual([undefined, undefined, 'a']);
   });
 });

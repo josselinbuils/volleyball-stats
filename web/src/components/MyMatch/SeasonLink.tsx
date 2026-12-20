@@ -39,7 +39,7 @@ export function SeasonLink({ player, team }: { player: string; team: string | nu
     return () => {
       current = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- checked once per team
+    // Checked once per team.
   }, [team]);
   if (list === null || !team) {
     return null;

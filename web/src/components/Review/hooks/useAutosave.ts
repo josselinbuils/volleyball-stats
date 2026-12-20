@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Edit, ReportChanges, Was } from '@/lib/review';
-import { NONE_HELD, type Held } from '@/components/Review/helpers/kept';
+import { mergeHeld, NONE_HELD, type Held } from '@/components/Review/helpers/kept';
 
 // The corrections save themselves this long after the last edit.
 const AUTOSAVE_MS = 1000;
@@ -58,25 +58,15 @@ export function useAutosave({
   /** Saves `body`, the rallies checked it changes unchecked with it (but those it checks or unchecks), and what they were
    * when checked: to put them back. */
   const send = (body: Edit & { changes: ReportChanges }): Promise<boolean> => {
+    const asked: Held = { checked: body.checked ?? [], unchecked: body.unchecked ?? [] };
     if (runningNow.current) {
-      const on = body.checked ?? [];
-      const off = body.unchecked ?? [];
-      setHeld((h) => ({
-        checked: [...new Set([...h.checked.filter((k) => !off.includes(k)), ...on])],
-        unchecked: [...new Set([...h.unchecked.filter((k) => !on.includes(k)), ...off])],
-      }));
+      setHeld((h) => mergeHeld(h, asked));
       return Promise.resolve(true);
     }
     // What waited on a run goes with the first save after it.
     const waited = heldNow.current;
     if (waited.checked.length || waited.unchecked.length) {
-      const on = body.checked ?? [];
-      const off = body.unchecked ?? [];
-      body = {
-        ...body,
-        checked: [...new Set([...waited.checked.filter((k) => !off.includes(k)), ...on])],
-        unchecked: [...new Set([...waited.unchecked.filter((k) => !on.includes(k)), ...off])],
-      };
+      body = { ...body, ...mergeHeld(waited, asked) };
       for (const key of ['checked', 'unchecked'] as const) {
         if (!body[key]?.length) {
           delete body[key];
@@ -114,10 +104,7 @@ export function useAutosave({
         if (!ok) {
           // The checks that waited wait again.
           if (waited.checked.length || waited.unchecked.length) {
-            setHeld((h) => ({
-              checked: [...new Set([...waited.checked.filter((k) => !h.unchecked.includes(k)), ...h.checked])],
-              unchecked: [...new Set([...waited.unchecked.filter((k) => !h.checked.includes(k)), ...h.unchecked])],
-            }));
+            setHeld((h) => mergeHeld(waited, h));
           }
           owed.current = { unchecked: [...new Set([...owed.current.unchecked, ...later])], was: { ...kept, ...owed.current.was } };
           // What the server has, not what failed to reach it: the retry sends the corrections again.

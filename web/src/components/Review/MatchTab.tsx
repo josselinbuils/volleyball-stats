@@ -24,9 +24,6 @@ import { Shortcuts } from '@/components/Review/Shortcuts';
 import { slowStarts } from '@/components/Review/helpers/scrub';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 
-/** The whole match to correct: its video, the bar of its rallies, touches and the viewers' reports
- * under it, the touches around where it stands beside it, each rally's reports left to handle under
- * its header. */
 // Where the Match tab's video stood when last left: the tab opens there again, not at the first rally to check.
 const placeKey = () => `review.at.${match.video}`;
 function placeKept(checked: number): number | null {
@@ -52,6 +49,9 @@ const openList = (select: HTMLSelectElement | null) => {
   }
 };
 
+/** The whole match to correct: its video, the bar of its rallies, touches and the viewers' reports
+ * under it, the touches around where it stands beside it, each rally's reports left to handle under
+ * its header. */
 export function MatchTab({
   width,
   height,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { explain, refusal } from './errors';
+import { explain, refusal, refusedFor } from './errors';
 
 const t = ((key: string, values?: Record<string, unknown>) => `${key}${values ? JSON.stringify(values) : ''}`) as never;
 
@@ -17,5 +17,12 @@ describe('explain', () => {
   it('reads why a request threw: the refusal the server gave, else the generic failure', () => {
     expect(refusal(t, Object.assign(new Error('answer: 503'), { refused: 'busy' })).text).toBe('error.busy');
     expect(refusal(t, new Error('x'))).toEqual({ text: 'error.failed', detail: null, log: true });
+  });
+});
+
+describe('refusedFor', () => {
+  it('tells a refusal of its own from a step that failed', () => {
+    expect(['busy', 'stale', 'disk:10'].every(refusedFor)).toBe(true);
+    expect([undefined, 'ValueError: boom'].some(refusedFor)).toBe(false);
   });
 });

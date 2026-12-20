@@ -4,8 +4,8 @@ import { allMarked, type Named, type Suggestion } from '@/lib/review';
 type Who = { team: Group; identity: number };
 export type NameOf = (team: Group, identity: number) => string | null;
 
-const fold = (name: string) => name.trim().toLocaleLowerCase();
-const keyOf = (p: Who) => `${p.team}:${p.identity}`;
+export const fold = (name: string) => name.trim().toLocaleLowerCase();
+export const keyOf = (p: Who) => `${p.team}:${p.identity}`;
 
 /** Whether two players of a team carry the same name: one player once applied. */
 export function sameName(a: Who, b: Who, nameOf: NameOf): boolean {

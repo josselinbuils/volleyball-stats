@@ -11,7 +11,7 @@ import pytest
 from volleyball_stats.court import Calibration
 from volleyball_stats import club_settings, likeness, web
 from volleyball_stats.teams import COLOURS
-from volleyball_stats.web import acted, blamed, credited, frames_index, labelled, followed, served_next, ball_near, ball_track, crossed, ended, club_page, brief, contacts, rewon, settled_scores, unlikely, unmeasured, wrong_measures, drop_rallies, merge_rallies, split_rallies, match_data, people, player_samples, playing_time, publish, receivers, result, settle, unjoined, spot, touched, track_feet, with_added, write_site, zone, zone_cells
+from volleyball_stats.web import acted, blamed, credited, frames_index, labelled, followed, served_next, ball_near, ball_track, crossed, ended, club_page, brief, contacts, rewon, settled_scores, unlikely, unmeasured, wrong_measures, drop_rallies, joined_to, merge_rallies, split_rallies, match_data, people, player_samples, playing_time, publish, receivers, result, settle, unjoined, spot, touched, track_feet, with_added, write_site, zone, zone_cells
 
 # Pixels are court metres.
 IDENTITY = Calibration(np.eye(3))
@@ -614,6 +614,14 @@ class TestMergeRallies:
         assert w == [(100, 400), (500, 600), (700, 800)]
         assert [x["set"] for x in r] == ["1", "1", "2"]
         assert [(p["winner"], p["score_1"], p["score_2"]) for p in s] == [("2", "0", "1"), ("1", "1", "1"), ("2", "0", "1")]
+
+
+    def test_each_window_is_known_by_the_rally_it_is_joined_to(self):
+        rows = [{"set": "1", "start_frame": "100"}, {"set": "1", "start_frame": "300"}, {"set": "1", "start_frame": "500"}, {"set": "2", "start_frame": "700"}]
+
+        # The last of a set joins nothing.
+        assert joined_to(rows, {100, 300, 500}) == {100: 100, 300: 100, 500: 100, 700: 700}
+        assert joined_to(rows, set()) == {100: 100, 300: 300, 500: 500, 700: 700}
 
 
 class TestBallNear:

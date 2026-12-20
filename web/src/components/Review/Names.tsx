@@ -18,7 +18,7 @@ import { explain } from '@/lib/errors';
 import { combined, covered, typing } from '@/lib/keys';
 import { actionOf } from '@/components/Review/helpers/shortcuts';
 import { NameField } from '@/components/Review/NameField';
-import { goneName, offeredNames, unnamedFirst } from '@/components/Review/helpers/players';
+import { fold, goneName, keyOf, offeredNames, unnamedFirst } from '@/components/Review/helpers/players';
 import { TeamEditor } from '@/components/Review/TeamEditor';
 import { TeamsPanel } from '@/components/Teams/TeamsPanel';
 import { Input } from '@/components/ui/input';
@@ -30,10 +30,8 @@ interface Given {
   jersey: string;
 }
 
-const keyOf = (p: Named) => `${p.team}:${p.identity}`;
 /** Whether a card shows the name proposed, not saved. */
 const proposed = (p: Named, saved: Given, value: Given) => !saved.name.trim() && p.proposed !== null && value.name === p.proposed.name;
-const fold = (name: string) => name.trim().toLocaleLowerCase();
 /** A card's number: its jersey's when it has one, else its own in the match. */
 const numberOf = (t: TFunction, identity: number, jersey: string) => (jersey ? `#${jersey}` : t('player', { n: identity }));
 
@@ -95,8 +93,9 @@ export function Names({
   // What is saved as the last save left it, before the page shows it: two saves close together keep each other's name.
   const savedNow = useRef(saved);
   savedNow.current = saved;
-  // The value each card's save under way sends: the same sent again (Enter, then the field left) waits for nothing.
-  const sending = useRef(new Map<string, string>());
+  // The last value each card is saving and when it is: the same sent again (Enter, then the field left) waits for nothing,
+  // another waits its turn, the last typed the one kept.
+  const sending = useRef(new Map<string, { value: Given; said: string; done: Promise<unknown> }>());
   // An unnamed player's field shows the name proposed; the number read fills an empty one, saved with the player's name.
   const [given, setGiven] = useState(
     () =>
@@ -150,15 +149,20 @@ export function Names({
   const offered = (g: Group) => offeredNames(roster, named, g);
   const save = async (p: Named, value: Given) => {
     const key = keyOf(p);
-    const before = savedNow.current.get(key);
+    const under = sending.current.get(key);
+    const before = under?.value ?? savedNow.current.get(key);
     // A proposal cleared: that player is not in the match, never proposed in it again.
     const refused = !value.name.trim() && !before?.name.trim() && p.proposed && !absent.has(`${p.team}:${fold(p.proposed.name)}`) ? p.proposed.name : null;
     const said = JSON.stringify(value);
-    if ((before && before.name.trim() === value.name.trim() && before.jersey === value.jersey && !refused) || sending.current.get(key) === said) {
+    if (before && before.name.trim() === value.name.trim() && before.jersey === value.jersey && !refused) {
       return;
     }
-    sending.current.set(key, said);
+    let settle!: () => void;
+    const done = new Promise<void>((resolve) => (settle = resolve));
+    const mine = { value, said, done };
+    sending.current.set(key, mine);
     onDecided(key);
+    await under?.done;
     try {
       const moved = offered(p.team).some((o) => o.other && fold(o.name) === fold(value.name));
       // Measured (`review_time.py`): the name proposed kept, a suggestion taken (its rank) or another typed.
@@ -191,7 +195,8 @@ export function Names({
     } catch (thrown) {
       onError(thrown);
     } finally {
-      if (sending.current.get(key) === said) {
+      settle();
+      if (sending.current.get(key) === mine) {
         sending.current.delete(key);
       }
     }

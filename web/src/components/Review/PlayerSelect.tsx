@@ -104,20 +104,24 @@ export function PlayerSelect({
   const found = matching(entries, text === current ? '' : text);
   // The picture stays while the field shows its player, not once typing starts.
   const picture = text === current ? chosen?.picture : undefined;
-  // The blur `onDone` causes runs this render's handler: it would put back the player shown before the pick.
+  // The blur `onDone` causes runs this render's handler: it would put back the player shown before the pick, or clear the
+  // player of a field emptied then left with Escape.
   const picking = useRef(false);
-  const pick = (key: string) => {
-    setOpen(false);
-    setText(entries.find((e) => e.key === key)?.label ?? '');
-    if (key !== shown) {
-      onChange(key);
-    }
+  const leave = () => {
     picking.current = true;
     try {
       onDone?.();
     } finally {
       picking.current = false;
     }
+  };
+  const pick = (key: string) => {
+    setOpen(false);
+    setText(entries.find((e) => e.key === key)?.label ?? '');
+    if (key !== shown) {
+      onChange(key);
+    }
+    leave();
   };
 
   return (
@@ -176,7 +180,7 @@ export function PlayerSelect({
             } else if (e.key === 'Escape') {
               setText(current);
               setOpen(false);
-              onDone?.();
+              leave();
             }
           }}
           onBlur={() => {
