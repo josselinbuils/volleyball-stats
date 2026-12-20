@@ -495,7 +495,7 @@ def club_page(name: str, site: Path) -> dict | None:
         if logo.shape[0] > LOGO_PX:
             logo = cv2.resize(logo, (round(logo.shape[1] * LOGO_PX / logo.shape[0]), LOGO_PX), interpolation=cv2.INTER_AREA)
         target = site / "club" / f"{Path(data['logo']).stem}.webp"
-        cv2.imwrite(str(target), logo, [cv2.IMWRITE_WEBP_QUALITY, LOGO_QUALITY])
+        files.write_image(target, logo, [cv2.IMWRITE_WEBP_QUALITY, LOGO_QUALITY])
         data["logo"] = f"club/{target.name}"
     sponsors = path.parent / "sponsors"
     data["sponsors"] = files.read_json(sponsors / "sponsors.json", [])
@@ -509,7 +509,7 @@ def club_page(name: str, site: Path) -> dict | None:
 
 def club_picture(path: Path) -> np.ndarray:
     """The club's or a sponsor's picture; RuntimeError naming it when it is missing or unreadable."""
-    picture = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
+    picture = files.read_image(path, cv2.IMREAD_UNCHANGED)
     if picture is None:
         raise RuntimeError(f"unreadable picture: {path.name}")
     return picture

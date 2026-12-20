@@ -727,7 +727,7 @@ def store(courts: Path, gym: str, video: str, calibration: Calibration, image: n
     path = courts / gym / f"{video}.json"
     calibration.save(path)
     if image is not None:
-        cv2.imwrite(str(path.with_suffix(".jpg")), check_image(image, calibration, width=PICTURE_WIDTH), [cv2.IMWRITE_JPEG_QUALITY, 80])
+        files.write_image(path.with_suffix(".jpg"), check_image(image, calibration, width=PICTURE_WIDTH), [cv2.IMWRITE_JPEG_QUALITY, 80])
     return path
 
 
@@ -1036,7 +1036,7 @@ def main() -> None:
     elif args.command == "fit":
         clicks = {n: tuple(p) for n, p in json.loads(args.clicks.read_text(encoding="utf-8")).items()}
         lens = json.loads(args.lens.read_text(encoding="utf-8")) if args.lens else None
-        image = cv2.imread(str(args.background)) if args.background and args.background.exists() else background(args.video)
+        image = files.read_image(args.background) if args.background and args.background.exists() else background(args.video)
         if lens and lens.get("size") and list(lens["size"]) != [image.shape[1], image.shape[0]]:
             print(f"The lens was calibrated on {lens['size'][0]}x{lens['size'][1]} frames, the video is {image.shape[1]}x{image.shape[0]}: fitted without it")
             lens = None
@@ -1055,12 +1055,12 @@ def main() -> None:
             calibration.save(args.out)
             print(args.out)
         if args.out:
-            cv2.imwrite(str(args.out.with_suffix(".jpg")), check_image(image, calibration, clicks=clicks))
+            files.write_image(args.out.with_suffix(".jpg"), check_image(image, calibration, clicks=clicks))
     elif args.command == "auto":
         image = background(args.video)
         if args.background:
             args.background.parent.mkdir(parents=True, exist_ok=True)
-            cv2.imwrite(str(args.background), image)
+            files.write_image(args.background, image)
         out = args.out or Path("outputs/court") / f"{args.video.stem}.json"
         missed: list = []
         found = find(image, args.courts, print, args.gym, missed)
@@ -1078,7 +1078,7 @@ def main() -> None:
         # Its gym, and whether the camera stood elsewhere: such a view joins the gym's once the owner runs the analysis on it.
         out.with_name(f"{out.stem}_gym.json").write_text(json.dumps({"gym": gym, "new": far}), encoding="utf-8")
         check = out.with_suffix(".jpg")
-        cv2.imwrite(str(check), check_image(image, best))
+        files.write_image(check, check_image(image, best))
         print(f"{out}\nCheck the lines on {check}")
     else:
         frame = read_frame(args.video, args.frame)
@@ -1089,7 +1089,7 @@ def main() -> None:
         args.out.mkdir(parents=True, exist_ok=True)
         suffix = f"_{args.crop.replace(',', '_')}" if args.crop else ""
         path = args.out / f"{args.video.stem}_{args.frame}{suffix}_grid.png"
-        cv2.imwrite(str(path), draw_grid(frame, origin, args.scale, step))
+        files.write_image(path, draw_grid(frame, origin, args.scale, step))
         print(path)
 
 

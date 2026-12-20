@@ -73,3 +73,16 @@ def test_a_cache_missing_or_cut_short_is_read_as_none(tmp_path):
     for left in (0, 4, len(whole) // 2, len(whole) - 5):
         path.write_bytes(whole[:left])
         assert files.read_npz(path) is None
+
+
+def test_a_picture_is_written_and_read_whatever_its_path(tmp_path):
+    path = tmp_path / "Hélène" / "carte.png"
+    path.parent.mkdir()
+    picture = np.arange(24, dtype=np.uint8).reshape(2, 4, 3)
+
+    files.write_image(path, picture)
+
+    assert np.array_equal(files.read_image(path), picture) and [p.name for p in path.parent.iterdir()] == ["carte.png"]
+    assert files.read_image(tmp_path / "none.png") is None
+    path.write_bytes(b"")
+    assert files.read_image(path) is None

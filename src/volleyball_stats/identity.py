@@ -1239,8 +1239,7 @@ def finder(table: list[tuple[int, int, int, int, int]]) -> Callable[[int | None,
 def read_names(match: Path) -> list[dict]:
     """player_names.json's entries: a player's `ref` (a piece of track, as answers refer to it), the
     `name` and `jersey` number the user gave them, either None."""
-    path = match / NAMES
-    return json.loads(path.read_text(encoding="utf-8"))["players"] if path.exists() else []
+    return files.read_json(match / NAMES, {}).get("players", [])
 
 
 def named(table: list[tuple[int, int, int, int, int]], names: list[dict]) -> dict[tuple[int, int], dict]:

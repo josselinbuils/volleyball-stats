@@ -204,7 +204,7 @@ def main() -> None:
 
     if args.command == "pattern":
         args.out.parent.mkdir(parents=True, exist_ok=True)
-        cv2.imwrite(str(args.out), pattern())
+        files.write_image(args.out, pattern())
         print(f"{args.out}: print it on A4 landscape, fit to page, and tape it flat on cardboard")
         return
     result = calibrate(args.video, args.step, jobs.tell)

@@ -451,7 +451,7 @@ def photos(match: Path, video: Path, people: dict[int, dict], folder: Path, team
         for _, box in missing[frame]:
             part = face(image, box, scores[name(frame, box)][4])
             if part.size:
-                cv2.imwrite(str(kept_at(frame, box)), upscaled(up, part) if up else touched_up(part), [cv2.IMWRITE_WEBP_QUALITY, 80])
+                files.write_image(kept_at(frame, box), upscaled(up, part) if up else touched_up(part), [cv2.IMWRITE_WEBP_QUALITY, 80])
     taken_at = {}
     for frame, pairs in chosen.items():
         for key, box in pairs:
@@ -495,7 +495,7 @@ def swap_photo(match: Path, video: Path, site: Path, team: int, number: int, fra
             return None
         up = upscaler()
         kept.mkdir(parents=True, exist_ok=True)
-        cv2.imwrite(str(picture), upscaled(up, part) if up else touched_up(part), [cv2.IMWRITE_WEBP_QUALITY, 80])
+        files.write_image(picture, upscaled(up, part) if up else touched_up(part), [cv2.IMWRITE_WEBP_QUALITY, 80])
     folder = site / "players"
     folder.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(picture, folder / f"{key}.webp")

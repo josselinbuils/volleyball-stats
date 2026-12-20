@@ -173,7 +173,7 @@ def _write(card: np.ndarray, text: str, middle: int, baseline: int, size: int, w
 
 def _logo(card: np.ndarray, logo: Path | None, middle: int, top: int, tall: int) -> None:
     """The club's logo over the card, its height `tall`."""
-    picture = cv2.imread(str(logo), cv2.IMREAD_UNCHANGED) if logo and logo.exists() else None
+    picture = files.read_image(logo, cv2.IMREAD_UNCHANGED) if logo and logo.exists() else None
     if picture is None:
         return
     picture = cv2.resize(picture, (round(picture.shape[1] * tall / picture.shape[0]), tall), interpolation=cv2.INTER_AREA)
@@ -955,19 +955,22 @@ def upload_command(config: dict, site: Path, rebuilt: list[str], dry: bool = Fal
     ]  # fmt: skip
 
 
+def deleted(itemized: str) -> list[str]:
+    """The files a dry run's output (--itemize-changes) deletes."""
+    return [line.split(" ", 1)[1].strip() for line in itemized.splitlines() if line.startswith("*deleting ")]
+
+
 def removed_code(itemized: str, retired: list[str]) -> list[str]:
     """The files of the site's ASSETS a dry run's output (--itemize-changes) deletes but this upload did not retire: put
     online by another machine since the mirror."""
-    gone = [line.split(" ", 1)[1].strip() for line in itemized.splitlines() if line.startswith("*deleting ")]
-    return sorted({path.split("/")[1].removesuffix(".gz") for path in gone if path.startswith(f"{ASSETS}/") and path.count("/") == 1} - set(retired) - {RETIRED})
+    return sorted({path.split("/")[1].removesuffix(".gz") for path in deleted(itemized) if path.startswith(f"{ASSETS}/") and path.count("/") == 1} - set(retired) - {RETIRED})
 
 
 def removed_pages(itemized: str, rebuilt: list[str], redirects: dict[str, str] | None = None) -> list[str]:
     """The match folders, other than the `rebuilt` ones, whose page a dry run's output (--itemize-changes) deletes. A rebuilt
     page's old address in `redirects` (a team renamed, the date fixed) keeps only its redirect: its page goes, rightly."""
-    gone = [line.split(" ", 1)[1].strip() for line in itemized.splitlines() if line.startswith("*deleting ")]
     moved = {old for old, new in (redirects or {}).items() if new in rebuilt}
-    return sorted({path.split("/")[0] for path in gone if path.endswith("/data.js") and path.count("/") == 1} - set(rebuilt) - moved)
+    return sorted({path.split("/")[0] for path in deleted(itemized) if path.endswith("/data.js") and path.count("/") == 1} - set(rebuilt) - moved)
 
 
 def made_from(match: Path, video: Path, court: Path, theme: str, config: dict) -> str:
@@ -1036,8 +1039,7 @@ def adopt_films(match: Path, page: Path) -> int:
 
 def removed_films(itemized: str, unmade: list[str]) -> list[str]:
     """The `unmade` match folders (no films on this machine) whose films a dry run's output (--itemize-changes) deletes."""
-    gone = [line.split(" ", 1)[1].strip() for line in itemized.splitlines() if line.startswith("*deleting ")]
-    return sorted({path.split("/")[0] for path in gone if path.endswith(".mp4") and "/films/" in path} & set(unmade))
+    return sorted({path.split("/")[0] for path in deleted(itemized) if path.endswith(".mp4") and "/films/" in path} & set(unmade))
 
 
 def hosted_folder(match: Path, site: Path) -> Path | None:

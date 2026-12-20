@@ -502,7 +502,7 @@ def hex_name(colour: str) -> str:
 def ask(teams: Teams, image: Path) -> list[tuple[str | None, str | None]]:
     """Asks the name and colour of each team on the terminal, after writing the crops of each team to
     `image` and opening it in the system viewer; Enter keeps the default name and detected colour."""
-    cv2.imwrite(str(image), sheet(teams))
+    files.write_image(image, sheet(teams))
     viewer = shutil.which("open") or shutil.which("xdg-open")
     if viewer:
         subprocess.Popen([viewer, str(image)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

@@ -538,9 +538,9 @@ def gym_picture(gym: str) -> Path | None:
     if found:
         return found
     for view in court.views(COURTS):
-        image = cv2.imread(str(MATCHES / view.stem / BACKGROUND)) if court.gym_of(COURTS, view) == gym else None
+        image = files.read_image(MATCHES / view.stem / BACKGROUND) if court.gym_of(COURTS, view) == gym else None
         if image is not None:
-            cv2.imwrite(str(view.with_suffix(".jpg")), court.check_image(image, court.Calibration.load(view), width=court.PICTURE_WIDTH), [cv2.IMWRITE_JPEG_QUALITY, 80])
+            files.write_image(view.with_suffix(".jpg"), court.check_image(image, court.Calibration.load(view), width=court.PICTURE_WIDTH), [cv2.IMWRITE_JPEG_QUALITY, 80])
             return view.with_suffix(".jpg")
     return None
 
@@ -564,11 +564,10 @@ def gym_shown(gym: str) -> str:
 
 def background(name: str) -> None:
     """The court's picture to click on, the players taken off (court.background), when the court's search made none."""
-    import cv2
 
     from volleyball_stats import court
 
-    cv2.imwrite(str(MATCHES / name / BACKGROUND), court.background(video_of(name)))
+    files.write_image(MATCHES / name / BACKGROUND, court.background(video_of(name)))
 
 
 def video_of(name: str) -> Path:
@@ -811,7 +810,6 @@ def run_pipeline(name: str, anyway: bool) -> dict | None:
 def keep_view(name: str) -> None:
     """A court found with the camera elsewhere in its gym, its lines approved (the analysis started on it), joins the
     gym's views: the next match filmed from there finds it at once."""
-    import cv2
 
     from volleyball_stats import court
 
@@ -819,7 +817,7 @@ def keep_view(name: str) -> None:
     told = files.read_json(folder / "court_gym.json", None)
     if not isinstance(told, dict) or not told.get("new") or not (folder / COURT).exists():
         return
-    image = cv2.imread(str(folder / BACKGROUND))
+    image = files.read_image(folder / BACKGROUND)
     court.store(COURTS, str(told["gym"]), name, court.Calibration.load(folder / COURT), image)
     files.write_text(folder / "court_gym.json", json.dumps({**told, "new": False}))
 

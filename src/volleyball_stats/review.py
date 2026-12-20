@@ -72,8 +72,7 @@ COMMENTS = "rally_comments.json"
 
 
 def read_comments(match: Path) -> dict[int, str]:
-    path = match / COMMENTS
-    return {int(k): v for k, v in json.loads(path.read_text(encoding="utf-8")).items()} if path.exists() else {}
+    return {int(k): v for k, v in files.read_json(match / COMMENTS, {}).items()}
 
 
 def write_comments(match: Path, comments: dict[int, str]) -> None:

@@ -56,19 +56,25 @@ def replace(source: Path | str, target: Path | str) -> None:
 
 
 @contextmanager
-def replacing(path: Path, mode: str = "w", **kwargs) -> Iterator[IO]:
-    """`path` opened for writing (`mode` and `kwargs` as `open`'s), in place once the block ends."""
+def swapped(path: Path) -> Iterator[Path]:
+    """The temporary file beside `path` to write, put in its place once the block ends, gone if it raises."""
     # One temporary file per process and thread: the review server writes from several threads.
     temporary = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
-    if "b" not in mode:
-        kwargs.setdefault("encoding", "utf-8")
     try:
-        with open(temporary, mode, **kwargs) as f:
-            yield f
+        yield temporary
         replace(temporary, path)
     except BaseException:
         temporary.unlink(missing_ok=True)
         raise
+
+
+@contextmanager
+def replacing(path: Path, mode: str = "w", **kwargs) -> Iterator[IO]:
+    """`path` opened for writing (`mode` and `kwargs` as `open`'s), in place once the block ends."""
+    if "b" not in mode:
+        kwargs.setdefault("encoding", "utf-8")
+    with swapped(path) as temporary, open(temporary, mode, **kwargs) as f:
+        yield f
 
 
 def read_json(path: Path, default=None):
@@ -88,6 +94,24 @@ def read_npz(path: Path) -> dict | None:
             return dict(kept)
     except (OSError, ValueError, EOFError, zipfile.BadZipFile):
         return None
+
+
+def read_image(path: Path, flags: int | None = None):
+    """The picture `path` as OpenCV's array (`flags` as `cv2.imread`'s), None when it is missing or unreadable. Never
+    `cv2.imread`: on Windows it opens no path with an accent (a user named Hélène)."""
+    import cv2
+    import numpy as np
+
+    data = path.read_bytes() if path.is_file() else b""
+    return cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR if flags is None else flags) if data else None
+
+
+def write_image(path: Path, image, options: Iterable[int] = ()) -> None:
+    """`image` (OpenCV's array) in `path`, in its suffix's format (`options` as `cv2.imwrite`'s, which `read_image` tells why
+    to avoid)."""
+    import cv2
+
+    write_bytes(path, cv2.imencode(path.suffix, image, list(options))[1].tobytes())
 
 
 def read_js(path: Path, default=None):
@@ -111,14 +135,8 @@ def write_changed(path: Path, text: str) -> None:
 
 def write_secret(path: Path, text: str) -> None:
     """`text` written whole in `path`, which only this user may read (POSIX rights; on Windows, those of the user's folder)."""
-    temporary = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
-    try:
-        with os.fdopen(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
-            f.write(text)
-        replace(temporary, path)
-    except BaseException:
-        temporary.unlink(missing_ok=True)
-        raise
+    with swapped(path) as temporary, os.fdopen(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        f.write(text)
 
 
 def read_secret(path: Path) -> str | None:
@@ -141,8 +159,7 @@ def fetched(path: Path, sha256: str, download: Callable[[Path], object]) -> None
     if path.exists():
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
-    try:
+    with swapped(path) as temporary:
         download(temporary)
         digest = hashlib.sha256()
         with open(temporary, "rb") as f:
@@ -150,9 +167,6 @@ def fetched(path: Path, sha256: str, download: Callable[[Path], object]) -> None
                 digest.update(chunk)
         if digest.hexdigest() != sha256:
             raise OSError(f"{path.name}: the download is not the expected file")
-        replace(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)
 
 
 def aliases(match: Path) -> list[str]:

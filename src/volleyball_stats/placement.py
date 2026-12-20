@@ -13,7 +13,6 @@ import json
 from datetime import date
 from pathlib import Path
 
-import cv2
 import numpy as np
 
 from volleyball_stats import ball3d, court, files, jobs
@@ -133,7 +132,7 @@ def test(video: Path, outputs: Path, tell: jobs.Share = jobs.quiet) -> dict:
         filmed = None
     files.write_text(folder / CAMERA, json.dumps(filmed))
     image = court.background(video, tell=tell)
-    cv2.imwrite(str(folder / BACKGROUND), image)
+    files.write_image(folder / BACKGROUND, image)
     found = court.find(image, outputs / "courts")
     if found is None:
         return {"found": False}
@@ -146,7 +145,7 @@ def fit(clicks: dict, name: str, outputs: Path) -> dict:
     from volleyball_stats import lens
 
     folder = outputs / FOLDER
-    image = cv2.imread(str(folder / BACKGROUND))
+    image = files.read_image(folder / BACKGROUND)
     if image is None:
         raise FileNotFoundError(folder / BACKGROUND)
     filmed = files.read_json(folder / CAMERA, None)
@@ -161,7 +160,7 @@ def fit(clicks: dict, name: str, outputs: Path) -> dict:
 
 def verdict(folder: Path, image: np.ndarray, calibration: Calibration) -> dict:
     calibration.save(folder / COURT)
-    cv2.imwrite(str(folder / PICTURE), court.check_image(image, calibration))
+    files.write_image(folder / PICTURE, court.check_image(image, calibration))
     result = {"found": True, **judge(calibration, (image.shape[1], image.shape[0]))}
     files.write_text(folder / VERDICT, json.dumps(result) + "\n")
     return result

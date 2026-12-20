@@ -173,7 +173,7 @@ def dress(match: Path, people: dict[int, dict], cards: dict[int, Path]) -> None:
     hashes = {key: hashlib.sha256(card.read_bytes()).hexdigest()[:16] for key, card in cards.items()}
     new = [key for key in cards if hashes[key] not in seen]
     if new:
-        found = parse([(picture, (0, 0, picture.shape[1], picture.shape[0])) for picture in (cv2.imread(str(cards[key])) for key in new)])
+        found = parse([(picture, (0, 0, picture.shape[1], picture.shape[0])) for picture in (files.read_image(cards[key]) for key in new)])
         if LOADED:
             seen.update({hashes[key]: f for key, f in zip(new, found)})
             files.write_text(path, json.dumps({h: seen[h] for h in set(hashes.values()) if h in seen}))

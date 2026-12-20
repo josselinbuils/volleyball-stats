@@ -245,6 +245,17 @@ def card_of(entry: dict) -> list[Ref] | None:
     return next(iter(entry.get("scattered") or []), None) or said or None
 
 
+def rest_of(entry: dict) -> list[Ref]:
+    """The other pictures of an "odd" answer; one saved before "rest" was kept holds them in its pairs."""
+    return entry.get("rest") or list({piece_key(r): r for _, r in entry["different"]}.values())
+
+
+def odd_without(entry: dict, gone) -> dict | None:
+    """The "odd" answer `entry` without the pictures `gone` tells of, None when none is left."""
+    kept = [(o, t) for o, t in zip(entry["odd"], entry.get("to") or [None] * len(entry["odd"])) if not gone(o)]
+    return odd_entry(entry["id"], [o for o, _ in kept], rest_of(entry), [t for _, t in kept], card_of(entry)) if kept else None
+
+
 def mark_odd(log: list[dict], odd: list[Ref], rest: list[Ref], to: list[Ref | str | None] | None = None, keep: frozenset[str] = frozenset(), card: list[Ref] | None = None) -> list[dict]:
     """`log` with one identity's pictures marked: the `odd` pieces show other people than the
     `rest`, each a different player from each of them, and the player of `to`'s piece when given
@@ -261,12 +272,9 @@ def mark_odd(log: list[dict], odd: list[Ref], rest: list[Ref], to: list[Ref | st
         if entry["id"] == entry_id:
             continue
         if entry.get("choice") == "odd" and any(piece_key(o) in replaced for o in entry["odd"]):
-            kept = [(o, t) for o, t in zip(entry["odd"], entry.get("to") or [None] * len(entry["odd"])) if piece_key(o) not in replaced]
-            if not kept:
+            entry = odd_without(entry, lambda o: piece_key(o) in replaced)
+            if entry is None:
                 continue
-            # Answers saved before "rest" was kept hold it in their pairs.
-            others = entry.get("rest") or list({piece_key(r): r for _, r in entry["different"]}.values())
-            entry = odd_entry(entry["id"], [o for o, _ in kept], others, [t for _, t in kept], card_of(entry))
         out.append(entry)
     if odd:
         out.append(odd_entry(entry_id, odd, rest, to or [None] * len(odd), card))
@@ -314,12 +322,10 @@ def let_go(log: list[dict], piece: Ref, segment_of) -> list[dict]:
     out = []
     for entry in log:
         if entry.get("choice") == "odd" and any(segment_of(o) == own for o in entry["odd"]):
-            kept = [(o, t) for o, t in zip(entry["odd"], entry.get("to") or [None] * len(entry["odd"])) if segment_of(o) != own]
-            if not kept:
+            left = odd_without(entry, lambda o: segment_of(o) == own)
+            if left is None:
                 continue
-            # Answers saved before "rest" was kept hold it in their pairs.
-            others = entry.get("rest") or list({piece_key(r): r for _, r in entry["different"]}.values())
-            entry = {**odd_entry(entry["id"], [o for o, _ in kept], others, [t for _, t in kept], card_of(entry)), **({"applied": entry["applied"]} if "applied" in entry else {})}
+            entry = {**left, **({"applied": entry["applied"]} if "applied" in entry else {})}
         out.append(entry)
     return supersede(out, [piece], "", lambda _: True, segment_of)
 
@@ -408,9 +414,7 @@ def reanchor(log: list[dict], names: list[dict], moved: dict, segment_of) -> tup
         if choice == "odd":
             to = [fix(t) for t in e.get("to") or [None] * len(e["odd"])]
             if to != e.get("to"):
-                # Answers saved before "rest" was kept hold it in their pairs.
-                rest = e.get("rest") or list({piece_key(r): r for _, r in e["different"]}.values())
-                e = odd_entry(e["id"], e["odd"], rest, to, card_of(e))
+                e = odd_entry(e["id"], e["odd"], rest_of(e), to, card_of(e))
         elif e["id"].startswith("merge:"):
             e = {**e, **{k: [[fix(r) for r in g] for g in e[k]] for k in ("same", "different") if k in e}}
         elif choice == "more":
@@ -634,8 +638,7 @@ def renamed_in(said: dict[str, list], sides: Iterable[int], old: str, new: str, 
 
 
 def read_absent(match: Path) -> list[tuple[int, str]]:
-    path = match / ABSENT
-    return [(int(t), n) for t, n in json.loads(path.read_text(encoding="utf-8"))["absent"]] if path.exists() else []
+    return [(int(t), n) for t, n in files.read_json(match / ABSENT, {}).get("absent", [])]
 
 
 def read_present(match: Path) -> dict[int, set[str]]:
@@ -774,8 +777,7 @@ def set_end(match: Path, time: str | None) -> None:
 
 def given_sets(match: Path) -> list[str]:
     """The set starts teams.json gives, as written."""
-    path = match / "teams.json"
-    return (json.loads(path.read_text(encoding="utf-8")).get("sets") or ["0:00"]) if path.exists() else ["0:00"]
+    return files.read_json(match / "teams.json", {}).get("sets") or ["0:00"]
 
 
 def set_start(match: Path, fps: float, add: float | None = None, remove: str | None = None) -> None:

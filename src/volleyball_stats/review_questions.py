@@ -158,7 +158,7 @@ class Questions:
         best = records(self.page) if self.page else []
         self.reports = sorted(reports(self.match) + (unusual(self.page, done) if self.page else []) + missed + board + still + over + best, key=lambda r: r.get("time") or 0)
         answers = self.match / files.ANSWERS
-        nothing = {str(a["frame"]) for a in (files.read_json(answers, {}).get("touch", [])) if a["identity"] is None}
+        nothing = {str(f) for f, a in {a["frame"]: a for a in files.read_json(answers, {}).get("touch", [])}.items() if a["identity"] is None}
         self.empty = [(w, r.get("set"), int(r["start_frame"])) for w, r in zip(windows, rallies) if all(row["frame"] in nothing for row in touches_in(actions, w))]
         self.aces = aces(self.page)
 
@@ -799,6 +799,11 @@ def rotation_slips(page: dict) -> set[int]:
     return slips
 
 
+def auto_report(said: str, time: float, kind: str, **more) -> dict:
+    """A report the code makes itself, `said` telling it from any other (its key follows), as the viewers' are kept."""
+    return {"id": said, "key": hashlib.sha256(said.encode()).hexdigest()[:12], "time": time, "kind": kind, "comment": None, **more}
+
+
 def unusual(page: dict, done: set[int] = frozenset()) -> list[dict]:
     """The rallies of the review's `page` (its data.js) that do not look like one, as reports at
     their start (no winner and a set's final score: their end), `kind` "auto.REASON": no touch, not starting with a serve, two serves, a reception
@@ -877,7 +882,7 @@ def unusual(page: dict, done: set[int] = frozenset()) -> list[dict]:
         for reason in why:
             said = f"auto:{reason}:{r.get('window', r['start'])}" + (f":{score}" if reason == "scoreOff" else "")
             about = {"shown": name(serves[0])} if reason == "serverOrder" and name(serves[0]) else {}
-            out.append({"id": said, "key": hashlib.sha256(said.encode()).hexdigest()[:12], "time": r["end"] if reason in ("noWinner", "scoreOff") else r["start"], "kind": f"auto.{reason}", "comment": None, **about})
+            out.append(auto_report(said, r["end"] if reason in ("noWinner", "scoreOff") else r["start"], f"auto.{reason}", **about))
     wearing: dict[tuple[int, int], set[int]] = defaultdict(set)
     for p, q in people.items():
         if q.get("jersey") is not None and q.get("name"):
@@ -887,7 +892,7 @@ def unusual(page: dict, done: set[int] = frozenset()) -> list[dict]:
         first = next((c["rally"] for c in page["contacts"] if c.get("person") in persons), None)
         if len(names) > 1 and first is not None:
             said = f"auto:sameJersey:{team}:{jersey}"
-            out.append({"id": said, "key": hashlib.sha256(said.encode()).hexdigest()[:12], "time": rallies[first]["start"], "kind": "auto.sameJersey", "comment": None, "shown": f"{jersey} · {', '.join(names)}"})
+            out.append(auto_report(said, rallies[first]["start"], "auto.sameJersey", shown=f"{jersey} · {', '.join(names)}"))
     return out
 
 
@@ -912,7 +917,7 @@ def records(page: dict) -> list[dict]:
             if round(c[key] * scale) == best:
                 frame = c.get("f", round(c["t"] * page["fps"]))
                 said = f"auto:record:{key}:{frame}:{best}"
-                out.append({"id": said, "key": hashlib.sha256(said.encode()).hexdigest()[:12], "time": c["t"], "kind": f"auto.record.{key}", "comment": None, "shown": f"{best} {unit}", "record": {"key": key, "frame": frame}})
+                out.append(auto_report(said, c["t"], f"auto.record.{key}", shown=f"{best} {unit}", record={"key": key, "frame": frame}))
     return out
 
 
@@ -937,7 +942,7 @@ def missed_points(page: dict, texts: dict[int, list[str]]) -> list[dict]:
             if max(lead[max(0, i - 2) : i]) < lead[i] <= lead[i + 1] and c + d - a - b > k - j:
                 said = f"auto:missedPoint:{number}:{a}-{b}:{c}-{d}"
                 span = f" ({j + 2}–{k + 1})" if k - j > 1 else ""
-                out.append({"id": said, "key": hashlib.sha256(said.encode()).hexdigest()[:12], "time": rallies[k]["end"], "kind": "auto.missedPoint", "comment": None, "shown": f"{a}-{b} → {c}-{d}{span}"})
+                out.append(auto_report(said, rallies[k]["end"], "auto.missedPoint", shown=f"{a}-{b} → {c}-{d}{span}"))
     return out
 
 
@@ -961,7 +966,7 @@ def board_off(page: dict, texts: dict[int, list[str]]) -> list[dict]:
         for i, ((k, _, score), board, off) in enumerate(zip(readings, boards, offs)):
             if off != last and i + 1 < len(offs) and offs[i + 1] == off:
                 said = f"auto:boardOff:{number}:{board[0]}-{board[1]}"
-                out.append({"id": said, "key": hashlib.sha256(said.encode()).hexdigest()[:12], "time": rallies[k]["end"], "kind": "auto.boardOff", "comment": None, "shown": f"{score[0]}-{score[1]} ≠ {board[0]}-{board[1]}"})
+                out.append(auto_report(said, rallies[k]["end"], "auto.boardOff", shown=f"{score[0]}-{score[1]} ≠ {board[0]}-{board[1]}"))
                 last = off
     return out
 
@@ -977,7 +982,7 @@ def board_still(page: dict, texts: dict[int, list[str]], done: set[int] = frozen
         r = rallies[k]
         if k == j + 1 and after == (left, a, b, right) and a + b == r["set"] - 1 and not r.get("redo") and r.get("key") not in done:
             said = f"auto:boardStill:{r['set']}:{left}-{right}:{r.get('window', r['start'])}"
-            out.append({"id": said, "key": hashlib.sha256(said.encode()).hexdigest()[:12], "time": r["end"], "kind": "auto.boardStill", "comment": None, "shown": f"{left}-{right}"})
+            out.append(auto_report(said, r["end"], "auto.boardStill", shown=f"{left}-{right}"))
     return out
 
 
@@ -1003,7 +1008,7 @@ def not_over(page: dict, crossed: list[int], done: set[int] = frozenset()) -> li
             continue
         if not np.any((at > frame + OVER_FROM) & (at < round((r["end"] + OVER_AFTER_S) * fps))):
             said = f"auto:notOver:{frame}"
-            out.append({"id": said, "key": hashlib.sha256(said.encode()).hexdigest()[:12], "time": c["t"], "kind": "auto.notOver", "comment": None})
+            out.append(auto_report(said, c["t"], "auto.notOver"))
     return out
 
 
