@@ -82,6 +82,23 @@ def test_a_derby_gives_both_teams_numbers_and_no_result():
     assert [t.get("facts") is None for t in social.post(page(), "p", "b/")["teams"]] == [False, True]
 
 
+@pytest.mark.parametrize(("scores", "result"), [(["25-20", "25-18"], "won"), (["20-25", "25-18", "10-25"], "lost"), (["25-20", "18-25"], "draw"), ([], None)])
+def test_the_result_is_our_team_s(scores, result):
+    data = {**page(teams=("ASPOM 1", "PLG 2")), "scores": scores}
+    other = {**page(teams=("PLG 2", "ASPOM 1")), "scores": ["-".join(reversed(s.split("-"))) for s in scores]}
+
+    assert social.post(data, "p", "b/")["result"] == social.post(other, "p", "b/")["result"] == result
+
+
+def test_a_run_of_points_ends_with_its_set_and_goes_on_past_a_replayed_rally():
+    replayed = {"set": 1, "winner": None, "redo": True}
+    rallies = [{"set": 1, "winner": 1}, {"set": 1, "winner": 1}, replayed, {"set": 1, "winner": 1}, {"set": 2, "winner": 1}, {"set": 2, "winner": 2}]
+
+    facts = {f["key"]: f["value"] for f in poster.team_facts({"rallies": rallies, "contacts": []}, 1)}
+
+    assert facts["run"] == 3
+
+
 def write_page(site, folder, data):
     (site / folder).mkdir(parents=True)
     (site / folder / "data.js").write_text(f"window.DATA = {json.dumps(data)};", encoding="utf-8")
@@ -125,6 +142,17 @@ def test_builds_a_post_per_applied_match_and_their_feed_newest_first(outputs):
     stamp = (out / "feed.json").stat().st_mtime_ns
     social.build(outputs, config)
     assert (out / "feed.json").stat().st_mtime_ns == stamp
+
+
+def test_a_match_of_the_other_machine_keeps_its_post(outputs):
+    config = {**CONFIG, "site": str(outputs / "hosted")}
+    elsewhere = "2026-12-10-aspom-2-vs-plg-2"
+
+    assert (social.build(outputs, config, [elsewhere, "feed.json"]) / elsewhere / "post.json").exists()
+
+    # Here too, its review not applied: no post, whatever is online.
+    (outputs / "matches" / elsewhere).mkdir()
+    assert not (social.build(outputs, config, [elsewhere]) / elsewhere).exists()
 
 
 def test_the_picture_is_drawn_for_the_feed():

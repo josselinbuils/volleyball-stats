@@ -20,8 +20,8 @@ import shlex
 import subprocess
 import threading
 import time
+from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
-
 
 from volleyball_stats import files, matches, poster, sync, transfer
 
@@ -115,11 +115,26 @@ def applied(outputs: Path, data: dict) -> bool:
     return any((outputs / "matches" / name / APPLIED).exists() for name in [data["name"], *(data.get("aliases") or [])])
 
 
+def here(outputs: Path, data: dict) -> bool:
+    """Whether the match of the page `data` is on this machine."""
+    return any((outputs / "matches" / name).is_dir() for name in [data["name"], *(data.get("aliases") or [])])
+
+
+def result_of(mine: set[int], won: tuple[int, int]) -> str | None:
+    """A match's result for our team (`mine`), the sets `won` by each: "won", "lost" or "draw", "derby" between two of ours,
+    None without a score or a team of ours."""
+    if len(mine) == 2:
+        return "derby"
+    if not mine or not any(won):
+        return None
+    ours, theirs = won if 1 in mine else won[::-1]
+    return "won" if ours > theirs else "lost" if ours < theirs else "draw"
+
+
 def post(data: dict, page: str, base: str) -> dict:
     """The facts of the page `data`, online at `page`, its files' links under `base`."""
     teams, mine = data.get("teams") or [{}, {}], poster.ours(data)
     won = poster.won_sets(data)
-    result = "derby" if len(mine) == 2 else next(("won" if won[k - 1] > won[2 - k] else "lost" for k in mine), None)
     return {
         "match": data["name"],
         "date": data.get("date"),
@@ -129,7 +144,7 @@ def post(data: dict, page: str, base: str) -> dict:
             for k, t in enumerate(teams[:2])
         ],
         "sets": [f"{a}-{b}" for a, b in matches.set_scores(data)],
-        "result": result,
+        "result": result_of(mine, won),
         "page": page,
         "picture": f"{base}post.jpg",
         "rules": RULES,
@@ -143,8 +158,9 @@ def _save(path: Path, content: bytes) -> None:
         files.write_bytes(path, content)
 
 
-def build(outputs: Path, config: dict) -> Path:
-    """outputs/social/: a post per match of the site whose review is applied, and their feed."""
+def build(outputs: Path, config: dict, online: Iterable[str] = ()) -> Path:
+    """outputs/social/: a post per match of the site whose review is applied, and their feed. A match this machine does not
+    have keeps its post when it has one `online` (its folder's name): the machine that has it applied its review."""
     site, url = Path(config["site"]).expanduser(), config["url"].rstrip("/")
     base = f"{url}/{FOLDER}/{PLACEHOLDER}/"
     out = outputs / FOLDER
@@ -152,7 +168,7 @@ def build(outputs: Path, config: dict) -> Path:
     for path in sorted(site.glob("*/data.js")):
         folder = path.parent
         data = matches.page_of(folder)
-        if not applied(outputs, data):
+        if not (applied(outputs, data) or (folder.name in online and not here(outputs, data))):
             continue
         club = club or (data.get("club") or {}).get("name")
         facts = post(data, f"{url}/{folder.name}/", f"{base}{folder.name}/")
@@ -172,7 +188,8 @@ def build(outputs: Path, config: dict) -> Path:
 
 def upload(outputs: Path, config: dict) -> None:
     """outputs/social/ built, then made the server's `social/`."""
-    local = build(outputs, config)
+    online = ssh(config, f"ls -1 {shlex.quote(str(service(config) / FOLDER))} 2>/dev/null; true").split()
+    local = build(outputs, config, online)
     host = config["upload"].split(":", 1)[0]
     argv = ["rsync", "-rt", "--delete", "-e", matches.ssh_shell(config["key"]), f"{local}/", f"{host}:{service(config) / FOLDER}/"]
     done = subprocess.run(transfer.local(argv), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)

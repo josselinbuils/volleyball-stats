@@ -15,12 +15,13 @@ and where it stands.
 - No player is named nor tagged, so no consent is asked (the owner, 17 Dec): the facts are the match's and our team's
   only, the caption's rules forbid naming a player.
 - The endpoint: on our own server only (Netlify and the export cannot check a token), behind time-limited tokens. Per match
-  `post.jpg` and `post.json` (the facts in words, the caption rules); `feed.json`, newest
-  first. Read through nginx's `secure_link` (signature and expiry checked by the server) and a list of the allowed tokens
+  `post.jpg` and `post.json` (the facts in words, the caption rules; `result` is "won", "lost", "draw" or "derby", null without a
+  score); `feed.json`, newest first. Read through nginx's `secure_link` (signature and expiry checked by the server) and a list of the allowed tokens
   the app writes (revoked at once), served `private, no-store`.
 - The captions and the posting are the owner's AI's, through the endpoint (the owner, 16 Dec): the app neither writes nor
   posts.
-- Only matches whose review is applied (the facts must be right).
+- Only matches whose review is applied (the facts must be right). Two machines uploading: a match the one uploading does not
+  have keeps its post.
 
 ## Steps
 

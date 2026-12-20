@@ -31,9 +31,14 @@ def team_facts(data: dict, team: int) -> list[dict]:
     rallies, contacts = data["rallies"], data["contacts"]
     mine = [c for c in contacts if c.get("team") == team]
     won = lambda kind: sum(c["type"] == kind and c.get("result") == "point" for c in mine)  # noqa: E731
+    # A run ends with its set; a rally to replay neither counts nor ends it (the page's `serveRun`).
     best = run = 0
-    for k, rally in enumerate(rallies):
-        run = run + 1 if k and rally["winner"] == rallies[k - 1]["winner"] else 1
+    last = None
+    for rally in rallies:
+        if rally.get("redo"):
+            continue
+        run = run + 1 if (rally["set"], rally["winner"]) == last else 1
+        last = (rally["set"], rally["winner"])
         if rally["winner"] == team:
             best = max(best, run)
     touches: dict[int, int] = {}
