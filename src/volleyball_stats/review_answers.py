@@ -857,6 +857,11 @@ def corrections(log: list[dict], shown: set[str] | frozenset[str]) -> dict:
     return next((e["changes"] for e in reversed(waiting_reports(log, shown))), {})
 
 
+def built(log: list[dict], shown: set[str] | frozenset[str]) -> dict:
+    """The last corrections the review's page was built with (`shown`), as the page sent them."""
+    return next((e["changes"] for e in reversed(log) if e.get("choice") == "report" and "changes" in e and e["id"] in shown), {})
+
+
 def checked(log: list[dict]) -> list[int]:
     """The rallies the user checked and did not uncheck since, by their key: they show green while
     no report is open on them."""

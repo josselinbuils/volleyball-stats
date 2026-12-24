@@ -184,6 +184,8 @@ interface ReviewData {
   toApply: ToApply;
   /** The corrections of the reports answered, not applied yet: where each report starts from. */
   corrections: Partial<ReportChanges>;
+  /** The last corrections the page was built with. */
+  built?: Partial<ReportChanges>;
   /** The rallies checked, by their key. */
   checked: number[];
   /** The rallies an edit unchecked, by their key: as they were when last checked. */
@@ -270,6 +272,8 @@ export const review = window.REVIEW ?? null;
 // The corrections saved as this page last sent them: the next ones go with it, refused ("stale") when another window saved
 // some since. What other requests answer never moves it: this page does not show the other window's.
 let seen = review?.seen;
+// `seen` before each answer carrying corrections, by its id: undoing it comes back to it.
+const before = new Map<string | undefined, string | undefined>();
 
 /** A timeout, in frames; its team once the owner picked it. */
 export interface Timeout {
@@ -454,7 +458,11 @@ export async function post(
   }
   const saved = (await response.json()) as Saved;
   if (corrects) {
+    before.set((body as { id?: string }).id, seen);
     seen = saved.seen ?? seen;
+  } else if (path === 'undo' && saved.undone && saved.seen && before.get(saved.undone) === saved.seen) {
+    // Not when another window saved some meanwhile: this page does not show them.
+    seen = saved.seen;
   }
   return saved;
 }

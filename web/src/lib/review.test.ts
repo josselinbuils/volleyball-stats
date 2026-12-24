@@ -86,4 +86,21 @@ describe('post', () => {
     await expect(post('answer', { id: 'edit:2', changes: {} })).rejects.toMatchObject({ refused: 'stale' });
     expect(sent.map((body) => body.seen)).toEqual([undefined, undefined, 'a']);
   });
+
+  it('comes back, on undoing corrections, to the log before them, unless another window saved some meanwhile', async () => {
+    const sent: Record<string, unknown>[] = [];
+    const replies = [{ seen: 'c' }, { seen: 'd' }, { seen: 'c', undone: 'report:1' }, { seen: 'e' }, { seen: 'z', undone: 'edit:3' }, {}];
+    vi.stubGlobal('fetch', async (_: string, init: { body: string }) => {
+      sent.push(JSON.parse(init.body) as Record<string, unknown>);
+      const body = replies.shift();
+      return { ok: true, status: 200, json: async () => body };
+    });
+    await post('answer', { id: 'edit:1', changes: {} });
+    await post('answer', { id: 'report:1', changes: {} });
+    await post('undo');
+    await post('answer', { id: 'edit:3', changes: {} });
+    await post('undo');
+    await post('answer', { id: 'edit:4', changes: {} });
+    expect([sent[3].seen, sent[5].seen]).toEqual(['c', 'e']);
+  });
 });

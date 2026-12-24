@@ -32,6 +32,7 @@ from volleyball_stats.review import APPLIED, STALE_PHOTOS, TIMINGS, TOOK, applie
 from volleyball_stats.review_answers import (
     ROSTER,
     SAID,
+    built,
     checked,
     compared,
     constraints,
@@ -945,6 +946,7 @@ class Review:
             "answered": len(log),
             "seen": fingerprint(log),
             **self.waiting(log),
+            "built": built(log, self.shown),
             "comments": commented(read_comments(match), questions.page, log),
             "picks": sorted(film.read_picks(match)),
             "timeouts": timeouts.shown(match, questions.fps),

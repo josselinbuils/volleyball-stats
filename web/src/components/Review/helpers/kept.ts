@@ -60,12 +60,12 @@ export function readKept(name: string): Kept | null {
 }
 
 /** What becomes of corrections kept, the server's saved ones now `saved`: taken back when those are still what they were
- * made over (`restore`), dropped once saved (`saved`), asked about when the saved ones changed otherwise since (`ask`: taken
- * back, they would replace that change). */
-export function fate(kept: Kept, saved: Partial<ReportChanges>): 'restore' | 'saved' | 'ask' {
+ * made over, or when an apply put just those in the page (`built`, the last ones it holds) (`restore`), dropped once saved
+ * (`saved`), asked about when the saved ones changed otherwise since (`ask`: taken back, they would replace that change). */
+export function fate(kept: Kept, saved: Partial<ReportChanges>, built: Partial<ReportChanges> = {}): 'restore' | 'saved' | 'ask' {
   const now = JSON.stringify(saved);
   if (now === JSON.stringify(kept.changes)) {
     return 'saved';
   }
-  return now === kept.from ? 'restore' : 'ask';
+  return now === kept.from || (!Object.keys(saved).length && JSON.stringify(built) === kept.from) ? 'restore' : 'ask';
 }

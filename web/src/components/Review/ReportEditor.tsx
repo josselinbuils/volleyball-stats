@@ -34,7 +34,7 @@ import { Swatch } from '@/components/Swatch';
 import { clock } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { contacts, GROUPS, groupName, hasTeams, match, rallies, teamColor, teamRing, type Contact, type Group } from '@/lib/match';
-import { nearestPlayers, type Edit, type Named, type Question, type ReportChanges, type Timeout, type TimeoutChange, type Was } from '@/lib/review';
+import { nearestPlayers, review, type Edit, type Named, type Question, type ReportChanges, type Timeout, type TimeoutChange, type Was } from '@/lib/review';
 import { CHECKED_BG, FoldedRally, rallyRing } from '@/components/Review/FoldedRally';
 import { PlayerSelect } from '@/components/Review/PlayerSelect';
 import { RallyComment } from '@/components/Review/RallyComment';
@@ -297,7 +297,8 @@ export function ReportEditor({
   const saved = useMemo(() => settled(given, pageTouches), [given]);
   // The corrections a reload, a closed window or the server stopping left unsaved: taken back, saved with the next save.
   const [left] = useState(() => readKept(match.name));
-  const [start] = useState(() => (left && fate(left, given) === 'restore' ? settled(left.changes, pageTouches) : saved));
+  const [leftFate] = useState(() => left && fate(left, given, review?.built));
+  const [start] = useState(() => (left && leftFate === 'restore' ? settled(left.changes, pageTouches) : saved));
   const [fixes, setFixes] = useState(() => fixesOf(start));
   const [added, setAdded] = useState(() => addedOf(start));
   // The rallies started by the review, by their start frame.
@@ -554,7 +555,7 @@ export function ReportEditor({
     changedIn,
     wasOf,
     running,
-    heldAtStart: left && fate(left, given) !== 'ask' ? (left.held ?? NONE_HELD) : NONE_HELD,
+    heldAtStart: left && leftFate !== 'ask' ? (left.held ?? NONE_HELD) : NONE_HELD,
   });
   const waiting = held.checked.length > 0 || held.unchecked.length > 0;
   useEffect(() => onHeld?.(held), [JSON.stringify(held)]);
@@ -574,11 +575,10 @@ export function ReportEditor({
     if (!left) {
       return;
     }
-    const was = fate(left, given);
     // Taken back with nothing to save (all of it in the page since): no longer kept.
-    if ((was === 'saved' || (was === 'restore' && !unsaved.size)) && !waiting) {
+    if ((leftFate === 'saved' || (leftFate === 'restore' && !unsaved.size)) && !waiting) {
       forget(match.name);
-    } else if (was === 'ask') {
+    } else if (leftFate === 'ask') {
       void choose({ title: t('review.keptTitle'), text: t('review.keptText'), confirm: t('review.keptRestore'), other: t('review.keptDrop') }).then((yes) => {
         if (yes) {
           load(settled(left.changes, pageTouches));

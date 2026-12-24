@@ -12,6 +12,7 @@ from volleyball_stats.review_answers import (
     checked,
     compared,
     constraints,
+    built,
     corrections,
     follow_teams,
     let_go,
@@ -312,6 +313,7 @@ class TestReportCorrections:
         assert corrections(log, {"report:a"}) == {"touches": [{"frame": 2, "player": "none"}]}
         assert corrections(log, {"report:a", "report:c"}) == {}
         assert corrections(out, {"report:a"}) == {}
+        assert built(log, {"report:a", "report:c"}) == corrections(log, {"report:a"}) and built(log, set()) == {}
 
 
 class TestChecked:

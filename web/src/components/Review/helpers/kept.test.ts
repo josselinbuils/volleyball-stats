@@ -46,6 +46,13 @@ describe('kept corrections', () => {
     expect(fate(kept, JSON.parse(JSON.stringify(changes)))).toBe('saved');
     expect(fate(kept, { touches: [] })).toBe('ask');
   });
+
+  it('takes them back once an apply put the saved ones in the page, asks when it put others', () => {
+    const kept = { changes, from: JSON.stringify(saved) };
+    expect(fate(kept, {}, JSON.parse(JSON.stringify(saved)))).toBe('restore');
+    expect(fate(kept, {}, { touches: [{ frame: 30, type: 'dig' }] })).toBe('ask');
+    expect(fate(kept, { touches: [{ frame: 30, type: 'dig' }] }, saved)).toBe('ask');
+  });
 });
 
 describe('mergeHeld', () => {
