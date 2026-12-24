@@ -12,13 +12,16 @@ left at the first rally. The cut starts on the keyframe before --from. SOURCE is
 import argparse
 import base64
 import gzip
+import io
 import json
 import struct
 import re
 import subprocess
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import BinaryIO
 
 from volleyball_stats import decode, doctor, files, jobs, lens, matches, teams
 
@@ -224,10 +227,31 @@ def join(chapters: list[Chapter], target: Path, start: float | None, end: float 
         # A chapter may not say its own (a fragmented MP4: a phone's or an editor's).
         if not (start or end) and all(c.frames for c in chapters) and made.frames != frames:
             raise RuntimeError(f"The video has {made.frames} frames instead of {frames}")
+        start_at_zero(part)
         part.replace(target)
     finally:
         part.unlink(missing_ok=True)
         listing.unlink(missing_ok=True)
+
+
+def children(file: BinaryIO, start: int, end: int) -> Iterator[tuple[bytes, int, int, int]]:
+    """The MP4 boxes of `file` from `start` to `end`: each one's kind, where it is, its header's length and its own."""
+    at = start
+    while at + 8 <= end:
+        file.seek(at)
+        head = file.read(16)
+        if len(head) < 8:
+            return
+        size, kind = struct.unpack(">I4s", head[:8])
+        header = 8
+        if size == 1 and len(head) == 16:
+            size, header = struct.unpack(">Q", head[8:16])[0], 16
+        elif size == 0:
+            size = end - at
+        if size < header:
+            return
+        yield kind, at, header, size
+        at += size
 
 
 def boxes(path: Path) -> list[dict]:
@@ -236,20 +260,7 @@ def boxes(path: Path) -> list[dict]:
     with path.open("rb") as file:
 
         def walk(start: int, end: int, where: str) -> None:
-            at = start
-            while at + 8 <= end:
-                file.seek(at)
-                head = file.read(16)
-                if len(head) < 8:
-                    return
-                size, kind = struct.unpack(">I4s", head[:8])
-                header = 8
-                if size == 1 and len(head) == 16:
-                    size, header = struct.unpack(">Q", head[8:16])[0], 16
-                elif size == 0:
-                    size = end - at
-                if size < header:
-                    return
+            for kind, at, header, size in children(file, start, end):
                 name = f"{where}/{kind.decode('latin-1')}"
                 if kind in TAGGED_BOXES:
                     if size > KEPT_MAX:
@@ -259,10 +270,60 @@ def boxes(path: Path) -> list[dict]:
                         found.append({"box": name, "size": size, "bytes": base64.b64encode(file.read(size)).decode()})
                 elif kind in (b"moov", b"trak"):
                     walk(at + header, at + size, name)
-                at += size
 
         walk(0, path.stat().st_size, "")
     return found
+
+
+def start_at_zero(path: Path) -> None:
+    """Moves the first frame of `path`, a video ffmpeg wrote, to 0, its sound with it: the encoder's delay, or a sound
+    starting first, leaves an empty lead in the tracks' edit lists (60 ms on NVIDIA's encoder), and the review, which counts
+    a time from a frame's number, showed every touch 3 frames early. Only those lists change, in place."""
+    with path.open("r+b") as file:
+        top = next(((at, size) for kind, at, _, size in children(file, 0, path.stat().st_size) if kind == b"moov"), None)
+        if not top:
+            return
+        file.seek(top[0])
+        moov = io.BytesIO(file.read(top[1]))
+
+        def inside(box: tuple[int, int, int] | None, kind: bytes) -> list[tuple[int, int, int]]:
+            return [(at, header, size) for k, at, header, size in children(moov, box[0] + box[1], box[0] + box[2]) if k == kind] if box else []
+
+        def content(box: tuple[int, int, int]) -> bytes:
+            return moov.getvalue()[box[0] + box[1] : box[0] + box[2]]
+
+        def rate(box: tuple[int, int, int]) -> int:
+            """The ticks a second of an mvhd or mdhd box, after its dates (of 8 bytes in version 1)."""
+            data = content(box)
+            return struct.unpack_from(">I", data, 20 if data[0] else 12)[0]
+
+        whole = (0, 8, top[1])
+        tracks = []
+        for track in inside(whole, b"trak"):
+            media, edits = next(iter(inside(track, b"mdia")), None), next(iter(inside(track, b"edts")), None)
+            what, clock, listed = (next(iter(inside(*of)), None) for of in ((media, b"hdlr"), (media, b"mdhd"), (edits, b"elst")))
+            if what and clock and listed and content(what)[8:12] in (b"vide", b"soun"):
+                data = content(listed)
+                entry = ">QqI" if data[0] else ">IiI"
+                rows = list(struct.iter_unpack(entry, data[8 : 8 + struct.unpack_from(">I", data, 4)[0] * struct.calcsize(entry)]))
+                # An edit from -1 plays nothing.
+                empty = next((k for k, row in enumerate(rows) if row[1] != -1), len(rows))
+                tracks.append((content(what)[8:12], rate(clock), listed, data[:4], entry, rows[empty:], sum(row[0] for row in rows[:empty])))
+        lead = next((track[-1] for track in tracks if track[0] == b"vide"), 0)
+        if not lead:
+            return
+        ticks = rate(inside(whole, b"mvhd")[0])
+        for _, clock, (at, _, size), version, entry, rows, own in tracks:
+            if own > lead:
+                rows = [(own - lead, -1, 1 << 16), *rows]
+            elif rows:
+                length, begins, speed = rows[0]
+                rows = [(length - (lead - own), begins + round((lead - own) * clock / ticks), speed), *rows[1:]]
+            made = version + struct.pack(">I", len(rows)) + b"".join(struct.pack(entry, *row) for row in rows)
+            left = size - 8 - len(made)
+            # The entry gone leaves its room to a box players skip.
+            file.seek(top[0] + at)
+            file.write(struct.pack(">I4s", 8 + len(made), b"elst") + made + (struct.pack(">I4s", left, b"free") + bytes(left - 8) if left else b""))
 
 
 def keep_recording(chapters: list[Chapter], folder: Path, start: float | None, end: float | None) -> None:

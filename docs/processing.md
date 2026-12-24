@@ -36,6 +36,11 @@ Dec, 4 matches against their review: 355 of 399 touches found against 357). It h
 Dec), so that the review steps back 4x quicker, for a file 22% bigger. Elsewhere it is copied as it is (a Mac: see
 [easier.md](easier.md#8-installers)).
 
+The joined video starts on its first frame, its sound moved with it (`import_match.start_at_zero`, 24 Dec): the app counts a
+time from a frame's number, and NVIDIA's encoder left 60 ms before that frame, so that the review showed each touch 3
+frames early. The matches of 3, 7 and 10 Dec keep that gap: the 361 touches added by hand there were placed with it, and
+the copies online were cut with it.
+
 In the app, the import plays the recording (`RecordingPlayer`: the camera's own files, chapter after chapter; a browser
 that cannot decode HEVC gets the pictures of a slider, `import_match.frame_at` through `/app/preview`) and sets the start and
 the end where it stands ("Début ici", "Fin ici"); a time typed moves it there.

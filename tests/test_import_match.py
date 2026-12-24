@@ -114,6 +114,35 @@ class TestImport:
         # From the second one's start, 4.5 s before.
         assert probe(tmp_path / "data" / "2026-11-02-a-vs-b" / "2026-11-02-a-vs-b.mp4").duration == pytest.approx(6, abs=0.2)
 
+    @pytest.mark.parametrize("encoded", [False, True])
+    @pytest.mark.parametrize("cut", [[], ["--from", "2.4"]])
+    def test_starts_on_its_first_frame(self, tmp_path, monkeypatch, encoded, cut):
+        # The encoder's delay left 60 ms before it: the review showed every touch 3 frames early.
+        monkeypatch.setattr(import_match.decode, "compact", lambda bitrate: ["-c:v", "libx264", "-g", "10", "-fps_mode", "passthrough"] if encoded else None)
+        self.run(monkeypatch, tmp_path, str(self.card(tmp_path)), "--teams", "A,B", *cut)
+
+        video = tmp_path / "data" / "2026-11-02-a-vs-b" / "2026-11-02-a-vs-b.mp4"
+        times = import_match.decode.listed_times(video)
+        assert times[0] == pytest.approx(0, abs=1e-6)
+        assert len(times) == probe(video).frames
+
+    def test_the_sound_moves_with_the_first_frame(self, tmp_path):
+        whole, late = self.chapter(tmp_path, "20261102210400", 0), tmp_path / "late.mp4"
+        # The picture 0.5 s after the start, the sound 0.2 s: 0.3 s apart.
+        delayed = ["-itsoffset", "0.5", "-i", str(whole), "-itsoffset", "0.2", "-i", str(whole), "-map", "0:v", "-map", "1:a"]
+        subprocess.run(["ffmpeg", "-v", "error", *delayed, "-c", "copy", "-copyts", str(late)], check=True)
+
+        def last(stream: str) -> float:
+            return max(float(t.strip(",")) for t in import_match.decode.probe(late, "-select_streams", stream, "-show_entries", "packet=pts_time", "-of", "csv=p=0").split())
+
+        size, picture, sound = late.stat().st_size, last("v:0"), last("a:0")
+        import_match.start_at_zero(late)
+
+        assert import_match.decode.listed_times(late)[0] == pytest.approx(0, abs=1e-6)
+        assert picture - last("v:0") == pytest.approx(0.5, abs=0.002)
+        assert sound - last("a:0") == pytest.approx(0.5, abs=0.002)
+        assert late.stat().st_size == size
+
     def test_a_cut_needs_its_share_of_the_room(self, tmp_path):
         chapters = [probe(self.chapter(tmp_path, "20261102210400", 0, 4))]
         whole = import_match.needed(chapters, as_is=True)
