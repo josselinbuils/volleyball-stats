@@ -2,8 +2,8 @@
 
 The pipeline's weak spots and what is left to do, most useful first.
 
-- Weak spots: touches and rally ends. On the seven matches (19 Dec): 1,764 corrections, of which touches to
-  add 627, players 455, to remove 335; winners right 938 of 973. Rallies on the first match's two labelled 10 minutes (`benchmarks/rallies`): pipeline F1 ±1 s 0.90 on the span the `served` fixes were
+- Weak spots: touches and rally ends. On the seven matches (24 Dec, every model but the play one held out): 1,889 corrections, of which touches to
+  add 628, players 442, types 433, to remove 335; winners right 938 of 973. Rallies on the first match's two labelled 10 minutes (`benchmarks/rallies`): pipeline F1 ±1 s 0.90 on the span the `served` fixes were
   tuned on, 0.58 on the other; the school match's held-out clip 0.86. How a rally ends (in, out, fault) is the least reliable measure.
   Attribution is right 76-87% of the time on the labelled clips; each match held out, 6,140 of 6,714 touches right, the rule 5,814: its
   doubts, a player twice in a row and spot checks are asked in the review as "Qui a touché le ballon"; `benchmarks/attribution/answers.py` scores the
@@ -37,9 +37,9 @@ The pipeline's weak spots and what is left to do, most useful first.
 
    From the next import on, the camera's own metadata is kept (`recording/`). On 2 Nov the camera stood behind the end line,
    not on the sideline as the guide says (the attacker about 115 px tall at the far net).
-2. Fewer corrections: 1,764 on the seven matches (19 Dec), 2,075 on 17 Dec: the toucher read from the whole pose, each team's
+2. Fewer corrections: 1,889 on the seven matches (24 Dec, the gesture's weights held out too; 1,764 on 19 Dec with ones that knew the matches, 2,075 on 17 Dec): the toucher read from the whole pose, each team's
    six, a toucher for the touches the gesture makes, the touches the ball's track misses or tells twice (`unseen.py`). Left: touches
-   to add 627, players 455, to remove 335, types (289 with weights that know these matches, 400 with held-out ones), winners 58 (six fewer since, the next server believed up to 40 s).
+   to add 628, players 442, types 433 (289 with weights that know these matches), to remove 335, winners 51.
    Tried on 18 Dec and dropped: a model watching the court for the touches, a network dropping the false ones, the types' heads fed more, the rotation, the toucher's video model (its
    training too dear, the owner). The log: [corrections_log.md](corrections_log.md), its last sections the newest. The
    ball unseen around touches and how rallies end are not pursued (22 Nov): only a new idea with a credible gain

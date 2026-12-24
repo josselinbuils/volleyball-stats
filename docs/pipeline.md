@@ -35,7 +35,7 @@ taken back needs no new pass over the video (9.5 s).
 ## Status
 
 Seven real matches filmed in 4K at 50 fps, processed and reviewed (October to December 2026), each scored by weights
-trained without it. On 19 Dec: 1,764 corrections left (201, 287, 332, 308, 343, 111 and 182 a match), the right player on
+trained without it. On 24 Dec: 1,889 corrections left (212, 309, 350, 323, 379, 116 and 200 a match; 1,764 on 19 Dec, with gesture weights that knew the matches), the right player on
 6,140 of 6,714 touches, the right winner on 938 of 973 rallies. In detail, on older code (7 Nov for the first two, 20 Nov for the
 fourth):
 

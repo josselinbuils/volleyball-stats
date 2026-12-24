@@ -932,6 +932,8 @@ Dropped on the way:
 - **Other gaps** (an attack after a set followed by anything else, a set after a rally's last first touch, missing digs and passes):
   few, mostly wrong; the sequence does not tell them.
 
+Trained again on 24 Dec, below: the training hid the wrong columns.
+
 ## The rally's winner from the next server up to 40 s after it (19 Dec), kept
 
 **Problem**: when a rally's end and the next server disagree on its winner, the next server is the surer, but was believed only
@@ -953,3 +955,25 @@ Measured the same day and dropped:
   4,233 -> 4,228 at its lightest weight, down to 4,155: the heads already read the types either side.
 - **A false rally told by the short gap before it**: of some 55 rallies opening within 10 s of the one before, 11 are false
   (a ball thrown back), and their gaps and contacts look like the real ones'.
+
+## The missed touches' network trained with the ball's own columns hidden (24 Dec), kept
+
+**Problem**: `unseen.py`'s network is trained with the ball hidden on most touches, as it is where the network is asked. On 19 Dec
+the columns hidden were one off (`unseen.BALL`): the player's distance to the ball stayed seen, the time left in the gap was hidden instead. **Fix**: the
+right four, the shipped weights trained again. **Result**, the seven matches run again without the step (`base`), with the weights as
+trained on 19 Dec (`old`) and as now (`new`): 7 corrections fewer, no match with more. A small gain; the step itself is worth 90.
+
+| | 29 Oct | 2 Nov | 12 Nov | 16 Nov | 3 Dec | 7 Dec | 10 Dec | All |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Without the step (`base`) | 215 | 327 | 362 | 342 | 404 | 126 | 203 | 1,979 |
+| Columns of 19 Dec (`old`) | 212 | 309 | 351 | 325 | 382 | 116 | 201 | 1,896 |
+| Right columns (`new`) | 212 | 309 | 350 | 323 | 379 | 116 | 200 | 1,889 |
+
+| | To add | To remove | Types | Players | Winners |
+| --- | --- | --- | --- | --- | --- |
+| `base` | 742 | 340 | 419 | 424 | 54 |
+| `old` | 630 | 339 | 432 | 444 | 51 |
+| `new` | 628 | 335 | 433 | 442 | 51 |
+
+Every model reading a match was trained without it, the gesture's too; only the play model's `play.npz` is the match's own.
+So the totals do not compare with 19 Dec's 1,764, whose gesture weights knew the matches (289 types to correct against 433).
