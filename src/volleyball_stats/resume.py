@@ -19,6 +19,8 @@ FOLDER, KEY = "tracking_parts", "key.json"
 # The ball's batch in frames (ball.BATCH * ball.STRIDE, not imported: it loads torch, and the app reads `done`), and the
 # frames of a part, a whole number of them: about 3 minutes at 50 fps.
 LEAD, CHUNK = 16, 9600
+# The modules holding the tracking's code (`stamp`).
+TRACKING = ("ball.py", "match.py", "players.py")
 
 
 def stamp(video: Path, court: Path | None, with_ball: bool, with_players: bool, fps: float, device: str) -> str:
@@ -64,11 +66,11 @@ def kept(folder: Path, key: str) -> tuple[int, list[list], list, object | None]:
 
 def light(sources: list[str]) -> str:
     """`stamp`'s inputs as the app can see them without loading the models: the `sources` (video, court, weights) by size
-    and date, this package's files by their bytes (an update rewriting a file the same changes nothing), the locked
-    dependencies. An update changing the tracking's code changes it."""
+    and date, the TRACKING files by their bytes (an update rewriting one the same, or changing another, changes nothing), the
+    locked dependencies. An update changing the tracking's code changes it."""
     package = Path(__file__).parent
     found = [f"{p}:{p.stat().st_size}:{p.stat().st_mtime_ns}" if p.exists() else str(p) for p in map(Path, sources)]
-    found += [f"{p.name}:{hashlib.sha256(p.read_bytes()).hexdigest()}" for p in sorted(package.glob("*.py"))]
+    found += [f"{p.name}:{hashlib.sha256(p.read_bytes()).hexdigest()}" for p in (package / n for n in TRACKING) if p.exists()]
     lock = package.parents[1] / "uv.lock"
     return files.cache_stamp(None, [lock], "\n".join(found))
 

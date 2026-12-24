@@ -1,3 +1,4 @@
+import inspect
 import os
 import subprocess
 import sys
@@ -126,15 +127,23 @@ class TestTrack:
         weights.write_bytes(b"new weights")
         assert resume.done(tmp_path) == 0.0
 
-    def test_an_update_rewriting_the_code_the_same_keeps_what_was_tracked(self, tmp_path, monkeypatch):
+    def test_the_app_looks_at_every_file_the_parts_stamp_reads_its_code_from(self, monkeypatch):
+        read, source = set(), inspect.getsource
+        monkeypatch.setattr(inspect, "getsource", lambda found: read.add(f"{found.__module__.split('.')[-1]}.py") or source(found))
+        resume.stamp(None, None, True, True, FPS, "cpu")
+        assert read == set(resume.TRACKING)
+
+    def test_an_update_rewriting_the_code_the_same_or_another_module_keeps_what_was_tracked(self, tmp_path, monkeypatch):
         package = tmp_path / "app" / "src" / "volleyball_stats"
         package.mkdir(parents=True)
         (package / "match.py").write_text("tracked = 1\n", encoding="utf-8")
+        (package / "web.py").write_text("page = 1\n", encoding="utf-8")
         monkeypatch.setattr(resume, "__file__", str(package / "resume.py"))
         folder = tmp_path / resume.FOLDER
         resume.start(folder, "k", 2 * resume.CHUNK)
         resume.save(folder, resume.CHUNK, [], [], Counting())
         os.utime(package / "match.py", (5000, 5000))
+        (package / "web.py").write_text("page = 2\n", encoding="utf-8")
         assert resume.done(tmp_path) == 0.5
         (package / "match.py").write_text("tracked = 2\n", encoding="utf-8")
         assert resume.done(tmp_path) == 0.0

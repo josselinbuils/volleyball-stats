@@ -1500,7 +1500,7 @@ def build(
         return []
     halted = lambda: stopped is not None and stopped.is_set()  # noqa: E731
     staged("filmsBall")
-    jobs.follow([*children(match, video, court, lang), "--search", ",".join(todo)], share, stopped)
+    jobs.follow([*children(match, video, court, lang), "--search", json.dumps(todo)], share, stopped)
     if halted():
         return []
     staged("filmsRender")
@@ -1560,7 +1560,7 @@ def main() -> None:
         ball_path.use_video(args.video)
         films = plan(page, args.match / "review", tracking_stamp(args.match))
         if args.search:
-            search_ball(args.match, args.video, args.court, shown([films[n] for n in args.search.split(",")], page), page, jobs.tell)
+            search_ball(args.match, args.video, args.court, shown([films[n] for n in json.loads(args.search)], page), page, jobs.tell)
         else:
             film = films[args.make]
             target = args.match / FILMS / film["file"]

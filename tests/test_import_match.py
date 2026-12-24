@@ -12,10 +12,10 @@ from volleyball_stats.import_match import Chapter, concat_list, probe, recording
 
 class TestImport:
     @staticmethod
-    def chapter(folder, stamp, number, seconds=2):
+    def chapter(folder, stamp, number, seconds=2, keyframe=25):
         path = folder / f"DJI_{stamp}_{number:04d}_D.MP4"
         lavfi = ["-f", "lavfi", "-i", f"testsrc2=size=64x36:rate=25:duration={seconds}", "-f", "lavfi", "-i", f"sine=duration={seconds}"]
-        subprocess.run(["ffmpeg", "-v", "error", *lavfi, "-c:v", "libx264", "-g", "25", "-c:a", "aac", "-y", str(path)], check=True)
+        subprocess.run(["ffmpeg", "-v", "error", *lavfi, "-c:v", "libx264", "-g", str(keyframe), "-c:a", "aac", "-y", str(path)], check=True)
         return path
 
     @classmethod
@@ -106,6 +106,20 @@ class TestImport:
 
         video = probe(tmp_path / "data" / "2026-11-03-a-vs-b" / "2026-11-03-a-vs-b.mp4")
         assert 2.5 <= video.duration <= 3.1
+
+    def test_cuts_a_video_whose_keyframes_are_far_apart(self, tmp_path, monkeypatch):
+        card = [str(self.chapter(tmp_path, f"2026110221040{k}", k, 6, 125)) for k in (0, 6)]
+        self.run(monkeypatch, tmp_path, *card, "--teams", "A,B", "--from", "10.5", "--to", "12")
+
+        # From the second one's start, 4.5 s before.
+        assert probe(tmp_path / "data" / "2026-11-02-a-vs-b" / "2026-11-02-a-vs-b.mp4").duration == pytest.approx(6, abs=0.2)
+
+    def test_a_cut_needs_its_share_of_the_room(self, tmp_path):
+        chapters = [probe(self.chapter(tmp_path, "20261102210400", 0, 4))]
+        whole = import_match.needed(chapters, as_is=True)
+        assert whole == 2 * chapters[0].path.stat().st_size
+        assert import_match.needed(chapters, 1.0, 3.0, as_is=True) == pytest.approx(whole / 2)
+        assert import_match.needed(chapters, 3.0, 99.0, as_is=True) == pytest.approx(whole / 4)
 
     def test_refuses_a_video_already_imported(self, tmp_path, monkeypatch):
         card = self.card(tmp_path)

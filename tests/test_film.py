@@ -412,7 +412,7 @@ class TestBuild:
         monkeypatch.setattr(film.jobs, "follow", run)
 
         assert film.build(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json", stopped=stopped) == ["A"]
-        assert asked == ["A,B,C,D", "A", "B"] and list(film.manifest(tmp_path)) == ["A"]
+        assert asked == [json.dumps(list("ABCD")), "A", "B"] and list(film.manifest(tmp_path)) == ["A"]
         assert sorted(p.name for p in (tmp_path / "films").iterdir()) == ["A.mp4", film.MANIFEST]
 
     def test_a_film_made_under_a_former_file_name_stays_until_made_again(self, tmp_path, monkeypatch):
@@ -439,6 +439,22 @@ class TestBuild:
 
         assert film.build(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json", stopped=stopped) == []
         assert asked == ["--search"]
+
+    def test_searches_the_ball_of_a_player_whose_name_holds_a_comma(self, tmp_path, monkeypatch):
+        planned = {name: {"hash": name, "file": "x.mp4"} for name in ("Ana, la libéro", "Other")}
+        monkeypatch.setattr(film, "read_page", lambda _: {"rallies": []})
+        monkeypatch.setattr(film, "plan", lambda *_: planned)
+        stopped, asked, searched = threading.Event(), [], []
+        monkeypatch.setattr(film.jobs, "follow", lambda command, share, stopped: (asked.extend(command[-2:]), stopped.set()))
+        film.build(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json", stopped=stopped)
+
+        monkeypatch.setattr(film.ball_path, "use_video", lambda _: None)
+        monkeypatch.setattr(film, "tracking_stamp", lambda _: "")
+        monkeypatch.setattr(film, "shown", lambda films, page: films)
+        monkeypatch.setattr(film, "search_ball", lambda match, video, court, films, page, share: searched.extend(films))
+        monkeypatch.setattr("sys.argv", ["film", str(tmp_path), "--video", "v.mp4", "--court", "c.json", *asked])
+        film.main()
+        assert searched == list(planned.values())
 
 
 class TestCamera:
