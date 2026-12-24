@@ -18,6 +18,7 @@ A source over MAX_FPS loses frames unevenly (one in six at 60); its own rate, or
 """
 
 import argparse
+import contextlib
 import json
 import subprocess
 import sys
@@ -235,7 +236,7 @@ def encode(video: Path, made_by: dict, made: dict[str, Path], heard: Path | None
         delivered = (k for a, b in spans for k in range(a, b + 1))
         # Read into `incoming`, kept in `frame` once whole: a short read never shows half a frame.
         frame, incoming = (np.empty(width * high * 3 // 2, np.uint8) for _ in range(2))
-        current, sent, ended = -1, 0, False
+        current, sent, ended, stopped = -1, 0, False, False
         try:
             for n in range(count):
                 while not ended and current < wanted[n]:
@@ -247,20 +248,26 @@ def encode(video: Path, made_by: dict, made: dict[str, Path], heard: Path | None
                 # The source's last frames may be missing (its index counts one more): held a moment, never longer.
                 if current < 0 or (ended and times[wanted[n]] - times[current] > ENDED_S):
                     break
-                writer.stdin.write(cut(frame, (width, high), size, views[n], float(shown[n])))
+                picture = cut(frame, (width, high), size, views[n], float(shown[n]))
+                try:
+                    writer.stdin.write(picture)
+                except OSError:
+                    # ffmpeg stopped, its own words said below: a broken pipe, on Windows an invalid argument.
+                    stopped = True
+                    break
                 told(n)
                 sent += 1
-            writer.stdin.close()
-        except BrokenPipeError:
-            pass
         finally:
+            with contextlib.suppress(OSError):
+                writer.stdin.close()
             decode.ended(reader)
             writer.wait()
-        if sent < count and ended:
+        if sent < count and ended and not stopped:
             read_errors.seek(0)
             said = read_errors.read().decode(errors="replace").strip().splitlines()
             raise RuntimeError(said[-1] if said else f"the video ends at {times[max(current, 0)]:.1f} s")
-        for process, errors in ((reader, read_errors), (writer, write_errors)):
+        # Once the encoder stopped, the decoder only says that nobody reads it.
+        for process, errors in ((writer, write_errors),) if stopped else ((reader, read_errors), (writer, write_errors)):
             if process.returncode and (process is writer or not sent) and process.returncode != -9:
                 errors.seek(0)
                 said = errors.read().decode(errors="replace").strip().splitlines()

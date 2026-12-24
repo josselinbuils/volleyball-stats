@@ -1,5 +1,6 @@
 import json
 import subprocess
+import sys
 
 import numpy as np
 import pytest
@@ -73,6 +74,19 @@ def test_a_decoder_stopping_early_fails_the_copy_instead_of_freezing_its_end(tmp
     monkeypatch.setattr(video_copies, "reading", lambda *args: [*reading(*args)[:-1], "-frames:v", "25", "-"])
 
     with pytest.raises(RuntimeError, match="ends at 0.5"):
+        video_copies.make(video, {"map": [], "camera": []})
+
+    assert not any((tmp_path / "reencoded").iterdir())
+
+
+def test_an_encoder_stopping_midway_says_why(tmp_path, monkeypatch):
+    video = tmp_path / "m.mp4"
+    clip(video)
+    # The encoder takes a frame, then finds no room.
+    stops = "import sys; sys.stdin.buffer.read(5_000_000); sys.exit('No space left on device')"
+    monkeypatch.setattr(video_copies, "writing", lambda *args: [sys.executable, "-c", stops])
+
+    with pytest.raises(RuntimeError, match="No space left on device"):
         video_copies.make(video, {"map": [], "camera": []})
 
     assert not any((tmp_path / "reencoded").iterdir())
