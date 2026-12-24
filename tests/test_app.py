@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import threading
 import time
@@ -81,6 +82,8 @@ class TestApp:
         assert [app.drive_of(Path(p)) for p in ("/mnt/e/DCIM/a.MP4", "/mnt/d/m.mp4", "/mnt/c/Users/x/Downloads/m.mp4", "/home/x/m.mp4")] == ["OSMO ACTION (E:)", "D:", None, None]
         monkeypatch.setattr(app.doctor, "system", lambda: "windows")
         assert [app.drive_of(Path(p)) for p in ("E:\\DCIM\\a.MP4", "C:\\Users\\x\\m.mp4")] == ["OSMO ACTION (E:)", None]
+        if os.name == "nt":
+            return  # A Mac's paths would get a drive's letter.
         monkeypatch.setattr(app.doctor, "system", lambda: "mac")
         assert [app.drive_of(Path(p)) for p in ("/Volumes/SD_Card/DCIM/a.MP4", "/Volumes/Macintosh HD/Users/x/m.mp4", "/Users/x/m.mp4")] == ["SD_Card", None, None]
 
@@ -443,6 +446,7 @@ class TestApp:
             monkeypatch.setattr(app.procs, "WINDOWS", windows)
             assert ("--no-sync" not in app.restart_command(["--port", "1"])) == synced
 
+    @pytest.mark.skipif(not shutil.which("git"), reason="no git")
     def test_an_update_over_a_change_of_this_machine_takes_the_new_code_and_keeps_the_change_in_the_stash(self, monkeypatch, tmp_path, capsys):
         def git(where, *args):
             subprocess.run(["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", *args], check=True, capture_output=True)

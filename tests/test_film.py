@@ -416,11 +416,13 @@ class TestBuild:
         assert sorted(p.name for p in (tmp_path / "films").iterdir()) == ["A.mp4", film.MANIFEST]
 
     def test_a_film_made_under_a_former_file_name_stays_until_made_again(self, tmp_path, monkeypatch):
-        planned = {name: {"hash": name, "file": f"{name}.mp4"} for name in ("Ana", film.HIGHLIGHTS)}
+        # Windows refuses a file named after HIGHLIGHTS ("*").
+        file = lambda name: f"{name.replace(film.HIGHLIGHTS, 'best')}.mp4"  # noqa: E731
+        planned = {name: {"hash": name, "file": file(name)} for name in ("Ana", film.HIGHLIGHTS)}
         monkeypatch.setattr(film, "read_page", lambda _: {"rallies": []})
         monkeypatch.setattr(film, "plan", lambda *_: planned)
         folder = tmp_path / "films"
-        monkeypatch.setattr(film.jobs, "follow", lambda command, share, stopped: command[-2] == "--make" and (folder / f"{command[-1]}.mp4").write_bytes(b"new"))
+        monkeypatch.setattr(film.jobs, "follow", lambda command, share, stopped: command[-2] == "--make" and (folder / file(command[-1])).write_bytes(b"new"))
         folder.mkdir()
         for name in ("resume.mp4", "gone.mp4"):
             (folder / name).write_bytes(b"film")
@@ -429,7 +431,7 @@ class TestBuild:
         assert film.build(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json", kind="players") == ["Ana"]
         assert sorted(p.name for p in folder.iterdir()) == ["Ana.mp4", film.MANIFEST, "resume.mp4"]
         assert film.build(tmp_path, tmp_path / "v.mp4", tmp_path / "c.json") == [film.HIGHLIGHTS]
-        assert sorted(p.name for p in folder.iterdir()) == ["*.mp4", "Ana.mp4", film.MANIFEST]
+        assert sorted(p.name for p in folder.iterdir()) == ["Ana.mp4", "best.mp4", film.MANIFEST]
 
     def test_stopped_while_the_ball_is_searched_it_makes_no_film(self, tmp_path, monkeypatch):
         monkeypatch.setattr(film, "read_page", lambda _: {"rallies": []})

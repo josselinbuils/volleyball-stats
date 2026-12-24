@@ -73,7 +73,7 @@ class TestFetch:
         def run(cmd, **_):
             calls.append(cmd)
             if cmd[0] == "scp":
-                Path(cmd[-1]).write_text('{"report": "{}"}\n', encoding="utf-8")
+                Path(cmd[-1]).write_bytes(b'{"report": "{}"}\n')
 
         monkeypatch.setattr(feedback.subprocess, "run", run)
         got = feedback.fetch(tmp_path, "root@host:/srv/vbs/site/", "~/key")

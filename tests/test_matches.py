@@ -658,9 +658,11 @@ class TestSharedCode:
         assert matches.removed_pages(itemized, ["new-name"]) == ["old-name", "theirs"]
 
     def test_tells_code_online_from_an_app_this_one_does_not_come_after(self, tmp_path, monkeypatch):
-        from volleyball_stats import git_check
+        from volleyball_stats import git_check, updates
 
         monkeypatch.setattr(matches, "head_commit", lambda: "here")
+        # As a clone, on a machine without git too.
+        monkeypatch.setattr(updates, "git", lambda root: True)
         ancestors = {("beef", "here"): 0, ("cafe", "here"): 1}
         monkeypatch.setattr(git_check, "_git", lambda root, *args: subprocess.CompletedProcess(args, ancestors[args[-2:]]))
         assert not matches.newer_code(tmp_path)
