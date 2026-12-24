@@ -207,7 +207,8 @@ def keep(outputs: Path, count: int, apply: bool, root: str | None = None) -> lis
 def restore(outputs: Path, copy: str, what: str, open_match: str | None = None, root: str | None = None) -> None:
     """A match (`what` its name) or what sits beside the matches (`what` "shared") brought back from the server's `copy`,
     this machine's set aside first (a match's in its backup-sync-<time>, the rest in outputs/backup-restore-<time>), then
-    left to send: it becomes the newest. PermissionError for the match whose review is open."""
+    left to send: it becomes the newest. The videos' password stays the one in use. PermissionError for the match whose
+    review is open."""
     root = root or backup.ROOT
     if not backup.COPY.fullmatch(copy):
         raise ValueError(copy)
@@ -224,6 +225,8 @@ def restore(outputs: Path, copy: str, what: str, open_match: str | None = None, 
         return
     aside = outputs / f"backup-restore-{time.strftime('%Y%m%d-%H%M%S')}"
     for name in backup.SHARED:
+        if name == matches.PASSWORD:
+            continue
         target = outputs / name
         source = f"{root}/{copy}/{name}" + ("" if name.endswith(".json") else "/")
         try:

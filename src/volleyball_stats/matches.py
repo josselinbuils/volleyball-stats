@@ -681,12 +681,7 @@ def set_password(outputs: Path, new: object) -> None:
     key = fingerprint(new)
     shown = [config for _, _, _, config in online(outputs / "matches") if config["video"]]
     for config in {c["upload"]: c for c in shown}.values():
-        try:
-            install_key(config, key)
-        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
-            # Never the command's words: they hold the fingerprint.
-            reason = (getattr(error, "stderr", None) or b"").decode(errors="replace").strip()
-            raise RuntimeError(reason.splitlines()[-1] if reason else "ssh") from None
+        install_key(config, key)
     # Kept as the server now has it, in the server's copies at once (the other machine's next upload brings it), then checked.
     files.write_secret(outputs / PASSWORD, json.dumps({"password": new}) + "\n")
     forget_former(outputs / "matches")
@@ -867,10 +862,15 @@ def ssh_shell(key: str) -> str:
 
 
 def install_key(config: dict, key: str) -> None:
-    """`key` made the one opening the videos on `config`'s server (`key_command`)."""
+    """`key` made the one opening the videos on `config`'s server (`key_command`); RuntimeError with the server's words."""
     host_name, path = config["upload"].split(":", 1)
     ssh = ["ssh", *ssh_options(config["key"]), host_name]
-    subprocess.run([*ssh, key_command(PurePosixPath(path).parent, key)], check=True, capture_output=True, timeout=60)
+    try:
+        subprocess.run([*ssh, key_command(PurePosixPath(path).parent, key)], check=True, capture_output=True, timeout=60)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+        # Never the command's words: they hold the key.
+        reason = (error.stderr or b"").decode(errors="replace").strip()
+        raise RuntimeError(reason.splitlines()[-1] if reason else "ssh") from None
 
 
 def opens(url: str, key: str) -> bool:

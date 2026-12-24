@@ -789,13 +789,16 @@ class TestSetPassword:
     def test_nothing_changes_when_the_server_refuses_it_nor_says_the_fingerprint(self, tmp_path, monkeypatch):
         outputs = self.outputs(tmp_path, monkeypatch)
 
-        def refuse(config, key):
-            raise subprocess.CalledProcessError(1, ["ssh", key], stderr=b"Permission denied")
+        def refuse(command, **_):
+            raise subprocess.CalledProcessError(1, command, stderr=b"Permission denied")
 
-        monkeypatch.setattr(matches, "install_key", refuse)
+        monkeypatch.setattr(matches.subprocess, "run", refuse)
 
         with pytest.raises(RuntimeError, match="^Permission denied$"):
             matches.set_password(outputs, "new-password")
+        # Nor an upload, which installs it too.
+        with pytest.raises(RuntimeError, match="^Permission denied$"):
+            matches.install_key({"upload": "host:/srv/site/", "key": "k"}, KEY)
 
         assert matches.password(outputs) is None
         assert json.loads((outputs / "matches" / "m" / matches.PUBLISH).read_text(encoding="utf-8"))["videoKey"] == "b" * 64
