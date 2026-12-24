@@ -46,11 +46,14 @@ def kept(folder: Path, key: str) -> tuple[int, list[list], list, object | None]:
     positions: list[list] = []
     rows: list[players.Row] = []
     tracker, end = None, 0
+    # A tracker is unpickled with the module that solves its matches.
+    players.with_lap()
     # Parts in a row from the start: one missing ends them (written in order, it is the last, cut short).
     while (path := part(folder, end + CHUNK)).exists():
         try:
             found = pickle.loads(path.read_bytes())
-        except (OSError, EOFError, pickle.UnpicklingError, AttributeError, ImportError):
+        except (OSError, EOFError, pickle.UnpicklingError, AttributeError, ImportError) as error:
+            print(f"Kept tracking left out from frame {end}: {error!r}", flush=True)
             break
         positions += found["positions"]
         rows += found["rows"]

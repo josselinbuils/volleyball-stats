@@ -1,4 +1,6 @@
 import os
+import subprocess
+import sys
 
 import numpy as np
 import pytest
@@ -144,6 +146,14 @@ class TestTrack:
         resume.part(folder, 2 * resume.CHUNK).write_bytes(b"\x80\x05cut")
         first, positions, _, tracker = resume.kept(folder, "k")
         assert (first, positions, type(tracker)) == (resume.CHUNK, [[0, 0, "", ""]], Counting)
+
+    def test_the_players_tracker_is_read_again_in_a_new_process(self, tmp_path):
+        folder = tmp_path / resume.FOLDER
+        resume.start(folder, "k", 100)
+        resume.save(folder, resume.CHUNK, [], [], players.make_tracker(fps=FPS))
+        read = "import sys; from pathlib import Path; from volleyball_stats import resume; first, _, _, tracker = resume.kept(Path(sys.argv[1]), 'k'); print(first, type(tracker).__name__)"
+        run = subprocess.run([sys.executable, "-c", read, str(folder)], capture_output=True, text=True, encoding="utf-8")
+        assert run.stdout.split() == [str(resume.CHUNK), type(players.make_tracker(fps=FPS)).__name__]
 
 
 def test_the_backups_and_the_hosted_pages_leave_the_parts_out():
