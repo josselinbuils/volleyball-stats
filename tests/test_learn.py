@@ -213,6 +213,23 @@ class TestRerunFailed:
             with pytest.raises(subprocess.CalledProcessError):
                 learn.rerun(match, tmp_path / "v.mp4", tmp_path / "c.json")
         assert (match / "before-rerun" / "rallies.csv").read_text(encoding="utf-8") == "original"
+        # Put back: with the touches and points of before, it is them the review and the pages read.
+        assert (match / "rallies.csv").read_text(encoding="utf-8") == "original" and not (match / "before-rerun" / "pending").exists()
+
+    def test_one_killed_part_way_is_put_back_as_the_match_opens(self, tmp_path):
+        (tmp_path / "before-rerun").mkdir()
+        for name in ("rallies.csv", "points.csv"):
+            (tmp_path / name).write_text("before", encoding="utf-8")
+        learn.keep(tmp_path)
+        (tmp_path / "before-rerun" / "pending").touch()
+        (tmp_path / "rallies.csv").write_text("after", encoding="utf-8")
+
+        learn.put_back(tmp_path)
+        assert (tmp_path / "rallies.csv").read_text(encoding="utf-8") == "before"
+        # Once: what changed since stays.
+        (tmp_path / "points.csv").write_text("applied", encoding="utf-8")
+        learn.put_back(tmp_path)
+        assert (tmp_path / "points.csv").read_text(encoding="utf-8") == "applied"
 
     def test_stopped_once_the_answers_moved_the_next_one_moves_them_from_there(self, tmp_path, monkeypatch):
         # The rally starts at 2000, then 2060 on a run whose page fails, then 2130: the answers and the comments end there.

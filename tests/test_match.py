@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from volleyball_stats import decode, jerseys, web
+from volleyball_stats import decode, jerseys, match as pipeline, web
 from volleyball_stats.match import busiest, in_rallies, read_jerseys, report, review_page, settled_teams, side_by_side, slow_run_reasons, unseen_serves
 from volleyball_stats.players import Row
 
@@ -42,6 +42,30 @@ class TestUnseenServes:
         rows = [Row(100, 1, (10, 50, 30, 120), 0.9, (0.0, 0.0), (-5.0, 0.0), "left")]
 
         assert unseen_serves([(90, 400)], [], [], [(100, 400, -1)], rows, 50.0) == ([(90, 400)], [])
+
+
+class TestTrack:
+    def test_stopped_as_it_ends_it_leaves_neither_track_alone(self, tmp_path, monkeypatch):
+        (tmp_path / "v.mp4").touch()
+        rows = [Row(0, 1, (10, 50, 30, 120), 0.9, (20.0, 120.0), (-5.0, 0.0), "left")]
+        monkeypatch.setattr(pipeline, "tracked", lambda *_, **__: iter([((1.0, 2.0), rows)]))
+        monkeypatch.setattr(pipeline.players, "make_tracker", lambda fps: None)
+        monkeypatch.setattr(pipeline.resume, "stamp", lambda *_: "k")
+        monkeypatch.setattr(pipeline.resume, "start", lambda *_: None)
+        kept, players = pipeline.write_csv, tmp_path / "players.csv"
+        track = lambda: pipeline.track(tmp_path / "v.mp4", None, 50.0, tmp_path / "ball.csv", players)  # noqa: E731
+
+        def stopped(*_):
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr(pipeline, "write_csv", stopped)
+        with pytest.raises(KeyboardInterrupt):
+            track()
+        assert [p.name for p in tmp_path.iterdir()] == ["v.mp4"]
+
+        monkeypatch.setattr(pipeline, "write_csv", kept)
+        track()
+        assert players.exists() and (tmp_path / "ball.csv").exists()
 
 
 class TestInRallies:

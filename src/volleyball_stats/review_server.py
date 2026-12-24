@@ -27,7 +27,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 import cv2
 
-from volleyball_stats import app, applog, awake, decode, feedback, film, files, first_steps, git_check, hosted, identity, jobs, matches, netlify, network, pictures, poster, presence, preview, rename, review_time, roster as rosters, sync, timeouts, web
+from volleyball_stats import app, applog, awake, decode, feedback, film, files, first_steps, git_check, hosted, identity, jobs, learn, matches, netlify, network, pictures, poster, presence, preview, rename, review_time, roster as rosters, sync, timeouts, web
 from volleyball_stats.review import APPLIED, STALE_PHOTOS, TIMINGS, TOOK, applied_too, commented, due, eta, locked, pinned, read_comments, undo, undo_lost, unlocked, waiting, write_comments
 from volleyball_stats.review_answers import (
     ROSTER,
@@ -1432,7 +1432,6 @@ class Review:
         return self.answered(e.log)
 
     def post_sets(self, e: Edit, body: dict) -> Reply:
-        from volleyball_stats import learn
 
         match = self.match
         set_start(match, self.questions.fps, body.get("add"), body.get("remove"))
@@ -1566,6 +1565,8 @@ class Server(ThreadingHTTPServer):
     def switch(self, match: Path) -> None:
         try:
             self.let_go()
+            if not jobs.is_running(app.OUTPUTS, app.LEARN):
+                learn.put_back(match)
             review = read_review(match, self.theme, self.port, self.roster, self.open)
             review.start()
             self.review = review

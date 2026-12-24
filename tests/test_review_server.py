@@ -180,6 +180,14 @@ class TestSwitch:
         opened(two, "exits")
         assert json.loads(ask(two, "GET", "/current")[2]) == {"name": None, "failed": "exits"}
 
+    def test_a_rerun_stopped_part_way_is_put_back_first_but_while_the_update_runs(self, two, monkeypatch):
+        found, running = [], [False, True]
+        monkeypatch.setattr(review_server.learn, "put_back", lambda match: found.append(match.name))
+        monkeypatch.setattr(review_server.jobs, "is_running", lambda outputs, job: running.pop(0))
+        two.switch(two.out / "a")
+        two.switch(two.out / "b")
+        assert found == ["a"] and two.review.match.name == "b"
+
     def test_a_match_let_go_leaves_the_list_and_opens_again(self, two):
         opened(two, "a")
         first = two.review

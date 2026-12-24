@@ -20,6 +20,7 @@ import threading
 import time
 from collections import Counter
 from collections.abc import Callable, Iterator
+from contextlib import nullcontext
 from datetime import datetime
 from itertools import chain, islice, repeat, tee
 from pathlib import Path
@@ -179,10 +180,12 @@ def track(
                 stages.share_of_stage(index / frame_count)
             else:
                 jobs.tell(min(1.0, index / frame_count))
-    if ball_path:
-        write_csv(ball_path, ["frame", "visible", "x", "y"], positions)
-    if players_path:
-        players.write_csv(players.finish(rows, fps), players_path)
+    # Both in place at once: with one alone, the next run would track the other again from the start.
+    with files.swapped(players_path) if players_path else nullcontext() as finished:
+        if players_path:
+            players.write_csv(players.finish(rows, fps), finished)
+        if ball_path:
+            write_csv(ball_path, ["frame", "visible", "x", "y"], positions)
     resume.clear(folder.parent)
 
 

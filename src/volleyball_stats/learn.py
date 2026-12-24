@@ -29,7 +29,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from volleyball_stats import actions, decode, files, identity, jobs, ranker, review, review_answers, review_questions, web
+from volleyball_stats import actions, analysis, decode, files, identity, jobs, ranker, review, review_answers, review_questions, timeouts, web
 from volleyball_stats.court import Calibration
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -254,6 +254,31 @@ def measured(match: Path, video: Path, court: Path, update: str | None = None, s
     return record(match, video, court, {k: v for k, v in scores(match, video, court, share=part("before")).items() if k not in from_training(match)}, update, part("now"))
 
 
+# What a rerun writes that the review and the pages read together, kept in KEPT until the answers name the new rallies
+# (PENDING): stopped part-way, it would leave its rallies with the points and touches of before.
+KEPT, PENDING = "before-rerun", "pending"
+TABLES = ("rallies.csv", "points.csv", "actions.csv", "net.csv", "tracks.csv", timeouts.DETECTED, "identities.csv", "identity_candidates.json", "report.md", analysis.FILE)
+
+
+def keep(match: Path) -> None:
+    for name in TABLES:
+        (match / KEPT / name).unlink(missing_ok=True)
+        if (match / name).exists():
+            shutil.copy2(match / name, match / KEPT / name)
+
+
+def put_back(match: Path) -> None:
+    """The tables a rerun stopped part-way replaced, as the answers still name them; nothing without one."""
+    before = match / KEPT
+    if not (before / PENDING).exists():
+        return
+    for name in TABLES:
+        if (before / name).exists():
+            with files.swapped(match / name) as new:
+                shutil.copy2(before / name, new)
+    (before / PENDING).unlink()
+
+
 def rerun(
     match: Path, video: Path, court: Path, on_stage: Callable[[str], None] = lambda _: None, on_share: jobs.Share = jobs.quiet, update: str | None = None, on_part: jobs.Share = jobs.quiet
 ) -> dict[str, Score]:
@@ -262,19 +287,40 @@ def rerun(
     what the replaced results scored on the same answers (the held-out scores are the training's).
     `on_stage` is told each step as it starts (match.STAGE lines), "answers" for the last one, `on_share` the share
     of the pipeline done and `on_part` that of its step running; `update` names the app's update it is part of."""
-    from volleyball_stats import match as pipeline, rekey
+    from volleyball_stats import rekey
 
+    put_back(match)
     replaced = {k: v for k, v in scores(match, video, court).items() if k not in from_training(match)}
-    before = match / "before-rerun"
+    before = match / KEPT
     before.mkdir(exist_ok=True)
-    # A rerun failed or stopped after writing its rallies: the windows the answers name are still the ones kept then.
-    pending = before / "pending"
-    if not pending.exists():
-        shutil.copy2(match / "rallies.csv", before / "rallies.csv")
-        (before / "review-data.js").unlink(missing_ok=True)
-        if (match / "review" / "data.js").exists():
-            shutil.copy2(match / "review" / "data.js", before / "review-data.js")
-        pending.touch()
+    keep(match)
+    (before / "review-data.js").unlink(missing_ok=True)
+    if (match / "review" / "data.js").exists():
+        shutil.copy2(match / "review" / "data.js", before / "review-data.js")
+    (before / PENDING).touch()
+    try:
+        analysed(match, video, court, on_stage, on_share, on_part)
+        on_stage("answers")
+        for name in (files.ANSWERS, review.COMMENTS):
+            if (match / name).exists():
+                shutil.copy2(match / name, before / name)
+        page_before = files.read_js(before / "review-data.js")
+        rekey.carry(match, files.read_windows(before / "rallies.csv"), page_before, round(actions.LEAD_S * decode.fps(video)))
+        # The answers name the new windows from here: stopped before its end, the next rerun moves them from those.
+        keep(match)
+        if page_before:
+            rekey.carry_reports(match, video, court, page_before)
+    except BaseException:
+        put_back(match)
+        raise
+    (before / PENDING).unlink()
+    return record(match, video, court, replaced, update)
+
+
+def analysed(match: Path, video: Path, court: Path, on_stage: Callable[[str], None], on_share: jobs.Share, on_part: jobs.Share) -> None:
+    """The pipeline run on `match`, in its own process, its stages and shares told as `rerun`'s."""
+    from volleyball_stats import match as pipeline
+
     with subprocess.Popen(
         [sys.executable, "-m", "volleyball_stats.match", str(video), "--court", str(court), "--players", "--no-page", "--out", str(match.parent)],
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True, bufsize=1, encoding="utf-8", errors="replace",
@@ -292,18 +338,6 @@ def rerun(
                 sys.stdout.write(line)
     if run.returncode:
         raise subprocess.CalledProcessError(run.returncode, run.args)
-    on_stage("answers")
-    for name in (files.ANSWERS, review.COMMENTS):
-        if (match / name).exists():
-            shutil.copy2(match / name, before / name)
-    page_before = files.read_js(before / "review-data.js")
-    rekey.carry(match, files.read_windows(before / "rallies.csv"), page_before, round(actions.LEAD_S * decode.fps(video)))
-    # The answers name the new windows from here: stopped before its end, the next rerun moves them from those.
-    shutil.copy2(match / "rallies.csv", before / "rallies.csv")
-    if page_before:
-        rekey.carry_reports(match, video, court, page_before)
-    pending.unlink()
-    return record(match, video, court, replaced, update)
 
 
 def record(match: Path, video: Path, court: Path, replaced: dict[str, Score] | None = None, update: str | None = None, share: jobs.Share = jobs.quiet) -> dict[str, Score]:
