@@ -41,7 +41,7 @@ from volleyball_stats.actions import LEAD_S, UNDER_PX, player_under
 from volleyball_stats.attribution import GAP_S, NO_PLAYER, box_at
 from volleyball_stats.court import LENGTH, WIDTH, Calibration, zone
 from volleyball_stats.identity import finder, leftovers, named, on_court, read_identities, read_names
-from volleyball_stats.points import NEXT_S, landing
+from volleyball_stats.points import NEXT_S, ends_set, landing
 from volleyball_stats.teams import match_end, parse_colour, parse_date, recording_date
 
 TEMPLATE = Path(__file__).with_name("site")
@@ -537,8 +537,9 @@ def touched(match: Path, given: dict[tuple[int, int], dict], kind: str = "touch"
     With `kind` "receiver", the aces' receivers by the serve's frame, None for no one; "partner", the second player a fault
     is shared with, by the fault's frame."""
     said = answers(match, kind)
-    by_name = {(team, g["name"]): (team, number) for (team, number), g in given.items() if g.get("name")}
-    return {t["frame"]: None if t["identity"] is None else by_name.get((t["team"], t.get("name")), (t["team"], t["identity"])) for t in said}
+    plain = lambda name: (name or "").strip().casefold()  # noqa: E731
+    by_name = {(team, plain(g["name"])): (team, number) for (team, number), g in given.items() if g.get("name")}
+    return {t["frame"]: None if t["identity"] is None else by_name.get((t["team"], plain(t.get("name"))), (t["team"], t["identity"])) for t in said}
 
 
 # The answers a build of each match leaves out, by id (`review_page`'s `leave_out`).
@@ -698,13 +699,14 @@ def unlikely(found: list[dict]) -> None:
 
 def settled_scores(given: list[str | None], rallies: list[dict], checked: set[int]) -> list[str | None]:
     """Each set's final score ("25-21", team 1 first): as given, else its running score once every rally of it is
-    checked in the review; None for the rest."""
+    checked in the review; None for the rest, a set the recording cuts short among them."""
     sets = sorted({rally["set"] for rally in rallies})
     out = list(given) + [None] * (max(sets, default=0) - len(given))
     for number in sets:
-        played = [rally for rally in rallies if rally["set"] == number]
-        if not out[number - 1] and played[-1].get("score") and all(rally["key"] in checked for rally in played):
-            out[number - 1] = "-".join(map(str, played[-1]["score"]))
+        played = [k for k, rally in enumerate(rallies) if rally["set"] == number]
+        last = rallies[played[-1]].get("score")
+        if not out[number - 1] and last and all(rallies[k]["key"] in checked for k in played) and ends_set({"rallies": rallies}, played[-1]):
+            out[number - 1] = "-".join(map(str, last))
     return out
 
 
@@ -792,7 +794,7 @@ def no_rallies(match: Path, fps: float) -> set[int]:
     those after the end of the match."""
     said = {r["start"] for r in answers(match, "rally") if not r["play"]}
     end = match_end(match)
-    return said if end is None else said | {int(r["start_frame"]) for r in files.read_csv(match / "rallies.csv") if int(r["start_frame"]) >= end * fps}
+    return said if end is None else said | {int(r["start_frame"]) for r in rally_table(match)[0] if int(r["start_frame"]) >= end * fps}
 
 
 def merge_rallies(windows: list[tuple[int, int]], rows: list[dict], scores: list[dict], merged: set[int]) -> tuple[list, list, list]:

@@ -138,12 +138,15 @@ class Questions:
                 self.card_rows.setdefault((team, number), []).append(at[track, start, end])
         self.read = card_numbers(self.table, jerseys.load(self.match, rare=True), self.picture_counts())
         actions = files.read_csv(self.match / "actions.csv") if (self.match / "actions.csv").exists() else []
-        rallies, _ = web.rally_table(self.match) if (self.match / "rallies.csv").exists() else ([], [])
+        rallies, scores = web.rally_table(self.match) if (self.match / "rallies.csv").exists() else ([], [])
         lead = round(web.LEAD_S * self.fps)
         windows, actions = web.with_added(
             web.ended([(int(r["start_frame"]), int(r["end_frame"])) for r in rallies], web.answers(self.match, "end")), rallies, actions, web.answers(self.match, "added"), self.match / "ball.csv",
             round(web.ADDED_NEAR_S * self.fps), round(web.ADDED_SAME_S * self.fps), round(web.ADDED_FLOOR_S * self.fps), lead, web.said_teams(self.match), web.said_types(self.match), web.said_players(self.match),
         )
+        # The rallies as the page shows them: those joined one, none that is no play or past the match's end.
+        windows, rallies, scores = web.merge_rallies(windows, rallies, scores, {a["start"] for a in web.answers(self.match, "join")})
+        windows, rallies, _, actions = web.drop_rallies(windows, rallies, scores, actions, web.no_rallies(self.match, self.fps) if rallies else set(), lead)
         self.touches = doubtful(actions, [(a - lead, b) for a, b in windows], unnamed(self.match / "review", self.fps))
         # Each rally's window by its key: a rally checked answers the questions about it.
         self.window_of = {int(r["start_frame"]): (a - lead, b) for (a, b), r in zip(windows, rallies)}

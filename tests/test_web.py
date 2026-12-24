@@ -184,6 +184,9 @@ class TestContacts:
         rallies = [{"key": 100, "set": 1, "score": [1, 0]}, {"key": 300, "set": 1, "score": [1, 1]}, {"key": 500, "set": 2, "score": [0, 1]}, {"key": 700, "set": 3, "score": [1, 0]}]
 
         assert settled_scores([None, None, "25-20"], rallies, {100, 300, 700}) == ["1-1", None, "25-20"]
+        # The last one only when it is a set won: the recording may cut it short.
+        assert settled_scores([], rallies, {700}) == [None, None, None]
+        assert settled_scores([], [{"key": 700, "set": 1, "score": [25, 23]}], {700}) == ["25-23"]
 
     def test_an_attack_or_a_block_the_other_team_loses_is_a_point_an_attack_blocked_for_one_a_fault(self):
         def c(kind, team, rally, result="play"):
@@ -351,6 +354,8 @@ class TestPeople:
         (tmp_path / "identity_answers.json").write_text(json.dumps({"touch": touches}), encoding="utf-8")
 
         assert touched(tmp_path, {(2, 7): {"name": "Julie", "jersey": None}}) == {5: (2, 7), 9: (1, 4), 12: None}
+        # Typed otherwise, the same player (joined to that card since).
+        assert touched(tmp_path, {(2, 7): {"name": "julie ", "jersey": None}})[5] == (2, 7)
 
 
 class TestPlayingTime:

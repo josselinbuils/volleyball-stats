@@ -127,6 +127,24 @@ class TestMatchEnd:
         files.write_text(tmp_path / "rallies.csv", "start_frame,end_frame\n100,200\n3000,3100\n")
 
         assert web.no_rallies(tmp_path, 50.0) == {3000}
+        # Nor one the review splits off after it.
+        files.write_text(tmp_path / files.ANSWERS, json.dumps({"split": [{"frame": 3050}]}))
+        assert web.no_rallies(tmp_path, 50.0) == {3000, 3050}
+
+    def test_no_question_is_asked_of_them_nor_of_one_that_is_no_play(self, tmp_path):
+        files.write_text(tmp_path / "teams.json", json.dumps({"teams": [], "end": "1:00"}))
+        files.write_text(tmp_path / "rallies.csv", "start_frame,end_frame,set\n1000,1200,1\n1500,1700,1\n2000,2200,1\n4000,4200,1\n")
+        touches = "".join(f"{f},10,10,attack,left,1,,,1,\n" for f in (1100, 1600, 2100, 4100))
+        files.write_text(tmp_path / "actions.csv", "frame,x,y,type,side,track,gap,sure,team,identity\n" + touches)
+        files.write_text(tmp_path / "ball.csv", "frame,visible,x,y\n")
+        files.write_text(tmp_path / "players.csv", "frame,track,team,x1,y1,x2,y2,conf,feet_x,feet_y,court_x,court_y\n1100,1,left,0,0,10,20,1,5,20,-3,0\n")
+        files.write_text(tmp_path / "identities.csv", "track,start_frame,end_frame,team,identity\n")
+        files.write_text(tmp_path / "identity_candidates.json", json.dumps({"segments": [], "identities": []}))
+        # The second rally joined to the first, the third no play.
+        files.write_text(tmp_path / files.ANSWERS, json.dumps({"log": [], "join": [{"start": 1000}], "rally": [{"start": 2000, "play": False}]}))
+
+        questions = Questions(tmp_path, 50.0)
+        assert sorted(int(r["frame"]) for r, _ in questions.touches) == [1100, 1600] and list(questions.window_of) == [1000]
 
 
 class TestToOtherTeam:
