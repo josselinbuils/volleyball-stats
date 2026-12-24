@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from volleyball_stats import app, club_settings, identity, roster
+from volleyball_stats import app, club_settings, identity, review, review_answers, roster
 
 
 @pytest.fixture
@@ -94,6 +94,19 @@ def test_the_answers_naming_a_player_renamed_follow(outputs):
 
     said = json.loads(roster_answers.read_text(encoding="utf-8"))
     assert said["touch"] == [{**touch, "name": "Anna"}] == said["log"][0]["touch"]
+
+
+@pytest.mark.parametrize("seen", [True, False])
+def test_a_player_renamed_leaves_nothing_new_to_learn(outputs, seen):
+    folder = outputs / "matches" / "2026-11-01-a"
+    side = next(c["side"] for c in roster.named_in(folder) if c["name"] == "Ana")
+    log = [{"id": "touch:10", "choice": "player:1:1", "touch": [{"frame": 10, "team": side, "identity": 1, "name": "Ana"}], "applied": True}]
+    (folder / "identity_answers.json").write_text(json.dumps({"log": log}), encoding="utf-8")
+    (folder / "learn.json").write_text(json.dumps([{"answers": review.answers_stamp(log if seen else [])}]), encoding="utf-8")
+
+    roster.save_player(outputs, "ASPOM 3", "Ana", to("Anna", 7))
+
+    assert review.learned(folder, review_answers.log_of(folder)) is seen
 
 
 def test_a_player_renamed_is_in_every_match_and_team_of_the_club(outputs):

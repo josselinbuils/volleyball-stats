@@ -302,6 +302,14 @@ def rebuilt(match: Path, video: Path, court: Path, theme: str = web.CLUB) -> Non
     files.write_text(match / APPLIED, json.dumps(state(match, log)))
 
 
+def stamp_learned(match: Path, log: list[dict]) -> None:
+    """The match's last learning run said to have seen the answers `log`: they say what they said, a player renamed."""
+    path = match / "learn.json"
+    runs = files.read_json(path, [])
+    runs[-1]["answers"] = answers_stamp(log)
+    files.write_text(path, json.dumps(runs, indent=1) + "\n")
+
+
 def undo_lost(log: list[dict], history: list[dict]) -> bool:
     """Whether undoing now would lose corrections: without `history` (the server restarted), the last answer is the Match
     tab's save not applied, which carries every correction waiting (`superseded` emptied the earlier ones)."""

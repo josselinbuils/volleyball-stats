@@ -63,6 +63,16 @@ def due(now: dict[str, str], before: dict[str, str], folder: Path) -> bool:
     return bool(now) and now != before and set(before) <= set(now) and now != files.read_json(folder / REFUSED, {}).get("matches")
 
 
+def rename(outputs: Path, old: str, new: str) -> None:
+    """The match `old` known as `new` by the weights in place, by those kept aside and by the trainings refused: a
+    match missing under its name stops every training (`due`)."""
+    for path in (p for root in ("learned", PREVIOUS) for name in (TRAINED, REFUSED) for p in (outputs / root).glob(f"*/{name}")):
+        about = files.read_json(path, {})
+        if old in about.get("matches", {}):
+            about["matches"][new] = about["matches"].pop(old)
+            files.write_text(path, json.dumps(about, indent=1) + "\n")
+
+
 def refuse(folder: Path, now: dict[str, str], about: dict) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     files.write_text(folder / REFUSED, json.dumps({"matches": now, **about}, indent=1) + "\n")

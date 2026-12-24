@@ -1,3 +1,4 @@
+import json
 import os
 
 from volleyball_stats import trainings
@@ -6,6 +7,22 @@ from volleyball_stats import trainings
 def right(wrong: int, of: int = 100) -> list[bool]:
     """A hundred answers, the first `wrong` ones wrong."""
     return [k >= wrong for k in range(of)]
+
+
+class TestRename:
+    def test_a_match_renamed_stays_one_the_weights_know(self, tmp_path):
+        folder = tmp_path / "learned" / "play"
+        kept = trainings.previous(tmp_path, "play")
+        for path in (folder / trainings.TRAINED, kept / trainings.TRAINED, folder / trainings.REFUSED):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps({"matches": {"old": "1", "other": "2"}, "held": 3}), encoding="utf-8")
+
+        trainings.rename(tmp_path, "old", "new")
+
+        for path in (folder / trainings.TRAINED, kept / trainings.TRAINED, folder / trainings.REFUSED):
+            assert json.loads(path.read_text(encoding="utf-8")) == {"matches": {"new": "1", "other": "2"}, "held": 3}
+        (folder / trainings.REFUSED).unlink()
+        assert trainings.due({"new": "1", "other": "3"}, trainings.trained(folder, 1)["matches"], folder)
 
 
 class TestWorse:

@@ -359,7 +359,11 @@ def rename_in(outputs: Path, teams: list[str], old: str, new: str) -> list[str]:
 
         review_answers.write_names(match, renamed(identity.read_names(match)))
         if log := review_answers.log_of(match):
-            review_answers.save(match / files.ANSWERS, [review_answers.renamed_in(e, sides, old, new) for e in log])
+            learned = review.learned(match, log)
+            log = [review_answers.renamed_in(e, sides, old, new) for e in log]
+            review_answers.save(match / files.ANSWERS, log)
+            if learned:
+                review.stamp_learned(match, log)
         if applied := files.read_json(match / review.APPLIED):
             both_ways = {"names": renamed(applied.get("names") or []), "answers": review_answers.renamed_in(applied.get("answers") or {}, sides, old, new)}
             files.write_text(match / review.APPLIED, json.dumps({**applied, **{k: v for k, v in both_ways.items() if k in applied}}))
