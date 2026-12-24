@@ -26,6 +26,7 @@ Read `state.md` first (what to do next), and `history.md` for what was tried bef
 
     uv run python benchmarks/corrections/bench.py freeze            # once: the checked rallies' truth, frozen
     uv run python benchmarks/corrections/bench.py run NAME          # scratch copy + `learn.rerun` with today's code (3 min a match)
+    uv run python benchmarks/corrections/bench.py run NAME --caches RUN  # 3x faster: starts from what RUN read from the video, for a change to anything else
     uv run python benchmarks/corrections/bench.py score NAME --compare baseline
     uv run python benchmarks/corrections/breakdown.py NAME          # the errors by cause, `outputs/benchmarks/corrections/breakdown.md`
 

@@ -9,6 +9,7 @@ on the reviewed matches. The real folders in `outputs/matches/` are only read; e
     uv run python benchmarks/corrections/bench.py run NAME MATCH --ball PATH  # same, with the ball track PATH (a ball.csv) in the copy
     uv run python benchmarks/corrections/bench.py run NAME MATCH --play PATH  # same, with the play model's P(play) (a play.npz) in the copy
     uv run python benchmarks/corrections/bench.py run NAME --no-unseen  # without the touches the ball's track misses or tells twice (`unseen.py`)
+    uv run python benchmarks/corrections/bench.py run NAME --caches RUN  # starts from the ball widths and poses RUN read: 466 -> 150 s on the first match, the same output; not after a change to how they are read
     uv run python benchmarks/corrections/bench.py score NAME [--compare OTHER]
     uv run python benchmarks/corrections/bench.py score real        # the real folder, read-only
     uv run python benchmarks/corrections/breakdown.py NAME          # outputs/benchmarks/corrections/breakdown.md

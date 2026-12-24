@@ -64,3 +64,30 @@ class TestRun:
     def test_refused_without_the_match_s_order(self, tmp_path, monkeypatch):
         with pytest.raises(SystemExit, match="no order for m"):
             self.asked(tmp_path, monkeypatch, "--order", str(tmp_path))
+
+    @staticmethod
+    def earlier(tmp_path, tracks: str) -> None:
+        """A match on the tracks "a", and an earlier run of it on `tracks`, the wrists it read kept."""
+        for folder, players in ((tmp_path / "matches/m", "a"), (tmp_path / "runs/m/runs/before/m", tracks)):
+            folder.mkdir(parents=True)
+            (folder / "players.csv").write_text(players, encoding="utf-8")
+        (folder / "wrists.json").write_text("read", encoding="utf-8")
+
+    def test_starts_from_what_an_earlier_run_read(self, tmp_path, monkeypatch):
+        self.earlier(tmp_path, "a")
+
+        self.asked(tmp_path, monkeypatch, "--caches", "before")
+
+        assert (tmp_path / "runs/m/runs/r/m/wrists.json").read_text(encoding="utf-8") == "read"
+
+    def test_refused_on_other_player_tracks(self, tmp_path, monkeypatch):
+        self.earlier(tmp_path, "b")
+
+        with pytest.raises(SystemExit, match="other player tracks"):
+            self.asked(tmp_path, monkeypatch, "--caches", "before")
+
+        assert not (tmp_path / "runs/m/runs/r").exists()
+
+    def test_refused_without_the_run(self, tmp_path, monkeypatch):
+        with pytest.raises(SystemExit, match="No run 'before' of m"):
+            self.asked(tmp_path, monkeypatch, "--caches", "before")

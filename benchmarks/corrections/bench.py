@@ -1,7 +1,7 @@
 """The corrections the owner makes in the review, counted for the pipeline's current code on the reviewed matches.
 
     uv run python benchmarks/corrections/bench.py freeze [MATCH]
-    uv run python benchmarks/corrections/bench.py run RUN [MATCH] [--ball PATH] [--play PATH] [--order DIR] [--gesture DIR] [--unseen DIR | --no-unseen]
+    uv run python benchmarks/corrections/bench.py run RUN [MATCH] [--ball PATH] [--play PATH] [--order DIR] [--gesture DIR] [--unseen DIR | --no-unseen] [--caches RUN]
     uv run python benchmarks/corrections/bench.py score RUN [MATCH] [--compare OTHER] [--folder PATH]
 
 MATCH is a prefix of a match folder's name (default: every reviewed match). Everything is written under
@@ -10,6 +10,7 @@ outputs/benchmarks/corrections/MATCH/; the real match folders are only read.
 
 import argparse
 import contextlib
+import filecmp
 import json
 import os
 import shutil
@@ -27,6 +28,8 @@ BASE = ROOT / "outputs/benchmarks/corrections"
 # What a rerun does not read (pictures, films, backups, the page's assets); review/data.js is kept for `rekey`.
 SKIP = ("films", "voice", "backup-*", "before-rerun", "photo_*", "site", "experiments", "crops", "review", "hosted*.json", "publish.json", "feedback.log", "undone-report*", "first_match*", "jersey_pictures.json")
 KINDS = ("add", "remove", "type", "player", "winner")
+# What a rerun read from the video, by frame and ball place, but the jumps' poses: by frame and track.
+CACHES = ("ball_widths.json", "wrists.json", "relances.json", "jumps.json")
 
 
 def matches(prefix: str | None) -> list[str]:
@@ -64,14 +67,15 @@ def freeze(name: str) -> None:
     print(f"{name}: {len(out)} rallies, {sum(len(r['touches']) for r in out)} touches -> {path}")
 
 
-def run(name: str, run_name: str, ball_path: Path | None = None, play: Path | None = None, typed_by: Path | None = None, unseen_by: Path | str | None = None, ordered_by: Path | None = None) -> None:
+def run(name: str, run_name: str, ball_path: Path | None = None, play: Path | None = None, typed_by: Path | None = None, unseen_by: Path | str | None = None, ordered_by: Path | None = None, caches: str | None = None) -> None:
     """The match folder copied to a scratch folder and the pipeline run again on it, as the review's rerun does (no training).
     With `ball_path`, its ball track replaces the copy's ball.csv; the caches keyed by frame and ball place (wrists.json,
     relances.json, jumps.json) stay, the other contacts' entries unused, and net.csv is rewritten by the run. With
     `typed_by`, the gesture model's weights there (`gesture_training --held`: DIR/MATCH, trained without the match) type
     the touches, the clips read from the real matches' cache; with `unseen_by`, the unseen touches' weights there
     (`benchmarks/actions/unseen.py --held`) find them, none with `unseen.OFF`; with `ordered_by`, the order there
-    (`benchmarks/attribution/ranker.py --held`: DIR/MATCH.json) picks who touched the ball."""
+    (`benchmarks/attribution/ranker.py --held`: DIR/MATCH.json) picks who touched the ball. With `caches`, the copy starts
+    from what that run read from the video (`CACHES`), and reads only the rest: the same output, in a third of the time."""
     video, court = source(name)
     scratch = BASE / name / "runs" / run_name / name
     if scratch.exists():
@@ -80,8 +84,16 @@ def run(name: str, run_name: str, ball_path: Path | None = None, play: Path | No
         if not (ordered_by / f"{name}.json").exists():
             sys.exit(f"{ordered_by} holds no order for {name}")
         os.environ[ranker.OVERRIDE] = str(ordered_by.resolve())
+    read = BASE / name / "runs" / caches / name if caches else None
+    if read and not read.is_dir():
+        sys.exit(f"No run {caches!r} of {name}")
+    if read and not filecmp.cmp(read / "players.csv", MATCHES / name / "players.csv"):
+        sys.exit(f"{caches!r} ran on other player tracks of {name}: its caches are not this match's any more")
     shutil.copytree(MATCHES / name, scratch, ignore=shutil.ignore_patterns(*SKIP))
     (scratch / "review").mkdir()
+    for kept in CACHES if read else ():
+        if (read / kept).exists():
+            shutil.copy2(read / kept, scratch / kept)
     if ball_path:
         shutil.copy2(ball_path, scratch / "ball.csv")
         (scratch / "net.csv").unlink(missing_ok=True)
@@ -275,6 +287,7 @@ def main() -> None:
     missed = sub.choices["run"].add_mutually_exclusive_group()
     missed.add_argument("--unseen", type=Path, help="The unseen touches' held-out weights (benchmarks/actions/unseen.py --held DIR)")
     missed.add_argument("--no-unseen", dest="unseen", action="store_const", const=unseen.OFF, help="Without the step finding them, as benchmarks/actions/unseen.py trains on")
+    sub.choices["run"].add_argument("--caches", metavar="RUN", help="Start from what this run read from the video (ball widths, poses): 3x faster; not after a change to how they are read")
     sub.choices["score"].add_argument("--compare", metavar="OTHER_RUN")
     sub.choices["score"].add_argument("--folder", type=Path, help="Score this folder instead of the run's")
     args = parser.parse_args()
@@ -286,7 +299,7 @@ def main() -> None:
             else:
                 freeze(name)
         elif args.command == "run":
-            run(name, args.run, args.ball, args.play, args.gesture, args.unseen, args.order)
+            run(name, args.run, args.ball, args.play, args.gesture, args.unseen, args.order, args.caches)
         else:
             score(name, args.run, args.folder, args.compare)
 
