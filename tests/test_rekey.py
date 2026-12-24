@@ -41,6 +41,12 @@ class TestMoved:
         assert out[0]["rally"][0]["start"] == 300
         assert out[0]["added"][0]["start"] == 100
 
+    def test_no_play_goes_when_the_rally_it_was_joined_to_starts_there(self):
+        # A false window 100-120 now the head of the rally 130-330.
+        log = [{"id": "x", "rally": [{"start": 100, "play": False}], "winner": [{"start": 100, "winner": 1}, {"start": 130, "winner": 2}], "checked": [130]}]
+        out = moved(log, [(100, 120), (130, 330)], [(100, 330)], 10)[0]
+        assert (out["rally"], out["winner"], out["checked"]) == ([], [{"start": 100, "winner": 2}], [100])
+
     def test_unmatched_kept(self):
         assert moved([{"id": "x", "rally": [{"start": 100, "play": True}]}], [(100, 200)], [(500, 600)], 10)[0]["rally"][0]["start"] == 100
 
@@ -48,6 +54,24 @@ class TestMoved:
         log = [{"id": "x", "join": [{"start": 100}]}]
         assert moved(log, [(100, 200), (220, 300)], [(100, 300)], 10)[0]["join"] == []
         assert moved(log, [(100, 200), (220, 300)], [(100, 200), (220, 300)], 10)[0]["join"] == [{"start": 100}]
+
+
+class TestSplit:
+    LOG = [{"id": "x", "split": [{"frame": 2000}], "checked": [1000, 2000], "winner": [{"start": 1000, "winner": 1}, {"start": 2000, "winner": 2}], "added": [{"start": 1000, "frame": 1500}]}]
+
+    def move(self, after):
+        out = moved(self.LOG, [(1000, 3000)], after, 20)[0]
+        return out["split"], out["checked"], [w["start"] for w in out["winner"]], out["added"][0]["start"]
+
+    def test_a_rally_the_pipeline_now_parts_itself_keeps_each_part_s_answers_and_its_split_goes(self):
+        assert self.move([(1000, 1950), (1990, 3000)]) == ([], [1000, 1990], [1000, 1990], 1000)
+        assert self.move([(990, 1950), (2005, 3000)]) == ([], [990, 2005], [990, 2005], 990)
+
+    def test_one_still_whole_stays_split(self):
+        assert self.move([(1005, 3002)]) == ([{"frame": 2000}], [1005, 2000], [1005, 2000], 1005)
+
+    def test_a_part_no_longer_found_stays(self):
+        assert self.move([(1000, 1950)]) == ([{"frame": 2000}], [1000, 2000], [1000, 2000], 1000)
 
 
 class TestFound:

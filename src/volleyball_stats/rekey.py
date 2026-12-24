@@ -48,13 +48,26 @@ def found(added: dict[int, Window], before: list[Window], after: list[Window], l
     return out
 
 
+def halves(log: list[dict], before: list[Window], after: list[Window], lead: int, adopted: dict[int, int] | None = None) -> tuple[list[Window], list[Window], set[int]]:
+    """`before` and `after` cut where the answers' `log` split a rally, each part a rally of its own, and the splits that go: the
+    pipeline now parts the rally there itself, the two parts most on two windows of `after`."""
+    frames = sorted({a["frame"] for e in log for a in e.get("split", [])} - set(adopted or {}))
+    parts = [(a, b) for a, b, k in web.split_at(before, frames) if k is not None]
+    to, index = overlaps(parts, after, lead), {a: n for n, (a, _) in enumerate(parts)}
+    # A split between two windows is a rally the review added: no part of `before` starts there.
+    gone = {f for f in frames if (n := index.get(f)) and n in to and n - 1 in to and to[n] != to[n - 1]}
+    return parts, [(a, b) for a, b, k in web.split_at(after, [f for f in frames if f in index and f not in gone]) if k is not None], gone
+
+
 def moved(log: list[dict], before: list[Window], after: list[Window], lead: int, adopted: dict[int, int] | None = None) -> list[dict]:
     """The answers' `log` with their rally starts moved from `before`'s windows to `after`'s; a join
     between two old windows now in one goes. What the answers say of a whole rally (no play, its
     winner, its end) moves only onto a window that is mostly that rally: a false window joined to
-    the rally before it is no reason to drop that rally. A rally the review added that the pipeline
-    now finds (`adopted`, from `found`) moves whole onto its window, and the split that made it goes."""
+    the rally before it is no reason to drop that rally; it goes when another rally now starts where that one did. A rally
+    the review added that the pipeline now finds (`adopted`, from `found`) moves whole onto its window, and the split that
+    made it goes. A rally the review split moves part by part (`halves`)."""
     adopted = adopted or {}
+    before, after, gone = halves(log, before, after, lead, adopted)
     to = overlaps(before, after, lead)
     starts = {s: after[to[k]][0] for k, (s, _) in enumerate(before) if k in to} | adopted
 
@@ -64,12 +77,17 @@ def moved(log: list[dict], before: list[Window], after: list[Window], lead: int,
 
     whole = {s: after[to[k]][0] for k, (s, _) in enumerate(before) if k in to and mostly(k)} | adopted
     index = {s: k for k, (s, _) in enumerate(before)}
+    now = {s for s, _ in after}
+
+    def old(start: int) -> int:
+        # The review saved its rally questions' answers `lead` frames after the window's start until 1 Nov.
+        return start - lead if start not in index and start not in adopted and start - lead in index else start
 
     def key(start: int, moves: dict[int, int] = starts) -> int:
-        # The review saved its rally questions' answers `lead` frames after the window's start until 1 Nov.
-        if start not in index and start not in adopted and start - lead in index:
-            start -= lead
-        return moves.get(start, start)
+        return moves.get(old(start), old(start))
+
+    def another(start: int) -> bool:
+        return old(start) in index and old(start) not in whole and old(start) in now
 
     def joined(start: int) -> bool:
         k = index.get(start)
@@ -81,7 +99,7 @@ def moved(log: list[dict], before: list[Window], after: list[Window], lead: int,
             e["added"] = [{**a, "start": key(a["start"])} for a in e["added"]]
         for kind in ("rally", "winner", "pinned", "end", "redo", "referee"):
             if kind in e:
-                e[kind] = [{**a, "start": key(a["start"], whole)} for a in e[kind]]
+                e[kind] = [{**a, "start": key(a["start"], whole)} for a in e[kind] if not another(a["start"])]
         if "locked" in e:
             e["locked"] = [{**a, "start": key(a["start"])} for a in e["locked"]]
         if "join" in e:
@@ -92,7 +110,7 @@ def moved(log: list[dict], before: list[Window], after: list[Window], lead: int,
         # What a rally was when last checked, by its frames: a rerun moves them.
         e.pop("was", None)
         if "split" in e:
-            e["split"] = [a for a in e["split"] if a["frame"] not in adopted]
+            e["split"] = [a for a in e["split"] if a["frame"] not in adopted and a["frame"] not in gone]
         return e
 
     return [entry(e) for e in log]
@@ -153,10 +171,12 @@ def carry(match: Path, old: list[Window], page_before: dict | None, lead: int) -
     its rallies.csv."""
     new, path = files.read_windows(match / "rallies.csv"), match / files.ANSWERS
     adopted = found(added_rallies(page_before, old), old, new, lead) if page_before else {}
+    log = review_answers.load_log(path)
     if path.exists():
-        review_answers.save(path, moved(review_answers.load_log(path), old, new, lead, adopted))
+        review_answers.save(path, moved(log, old, new, lead, adopted))
     if (match / review.COMMENTS).exists():
-        review.write_comments(match, moved_comments(review.read_comments(match), old, new, lead, adopted))
+        parts, cut, _ = halves(log, old, new, lead, adopted)
+        review.write_comments(match, moved_comments(review.read_comments(match), parts, cut, lead, adopted))
 
 
 def carry_reports(match: Path, video: Path, court: Path, page_before: dict) -> int:
