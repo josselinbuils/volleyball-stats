@@ -1115,7 +1115,7 @@
     "none": "Aucun match pour l'instant.",
     "pick": "Choisissez le match à traiter.",
     "opening": "Ouverture…",
-    "openFailed": "Ouverture impossible : réessayez.",
+    "openFailed": "Ouverture impossible.",
     "processing": "En cours de traitement",
     "toPull": "À télécharger",
     "checkedN_one": "{{count, number}} vérifié",

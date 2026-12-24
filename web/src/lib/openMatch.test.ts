@@ -27,10 +27,10 @@ describe('reachedMatch', () => {
     expect(location.href).toBe('/review#season');
   });
 
-  it('gives up once the server says the match failed to open', async () => {
+  it('gives up once the server says the match failed to open, with why', async () => {
     const location = at('/matches/', '');
-    vi.stubGlobal('fetch', async () => ({ json: async () => ({ name: null, failed: 'next' }) }));
-    await expect(reachedMatch('next')).rejects.toThrow();
+    vi.stubGlobal('fetch', async () => ({ json: async () => ({ name: null, failed: 'next', error: 'no video' }) }));
+    await expect(reachedMatch('next')).rejects.toThrow('no video');
     expect(location.href).toBe('/matches/');
   });
 });

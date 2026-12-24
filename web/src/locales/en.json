@@ -1115,7 +1115,7 @@
     "none": "No matches yet.",
     "pick": "Choose the match to work on.",
     "opening": "Opening…",
-    "openFailed": "Could not open it: try again.",
+    "openFailed": "Could not open it.",
     "processing": "Being processed",
     "toPull": "To download",
     "checkedN_one": "{{count, number}} checked",

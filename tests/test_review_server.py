@@ -199,9 +199,9 @@ class TestSwitch:
         opened(two, "broken")
 
         assert two.review is None
-        assert json.loads(ask(two, "GET", "/current")[2]) == {"name": None, "failed": "broken"}
+        assert json.loads(ask(two, "GET", "/current")[2]) == {"name": None, "failed": "broken", "error": "no video"}
         opened(two, "exits")
-        assert json.loads(ask(two, "GET", "/current")[2]) == {"name": None, "failed": "exits"}
+        assert json.loads(ask(two, "GET", "/current")[2]) == {"name": None, "failed": "exits", "error": "unknown theme"}
 
     def test_a_rerun_stopped_part_way_is_put_back_first_but_while_the_update_runs(self, two, monkeypatch):
         found, running = [], [False, True]

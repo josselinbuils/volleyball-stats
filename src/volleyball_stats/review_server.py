@@ -1551,9 +1551,9 @@ class Server(ThreadingHTTPServer):
     def __init__(self, out: Path, theme: str, port: int, roster: Path) -> None:
         self.out, self.theme, self.port, self.roster = out, theme, port, roster
         self.review: Review | None = None
-        # The match being opened (`open`), and the last one that failed to.
+        # The match being opened (`open`), and the last one that failed to, with why.
         self.opening: str | None = None
-        self.failed: str | None = None
+        self.failed: dict[str, str] | None = None
         self.switching = threading.Lock()
         # On the local network too when the app says so (`network`): the process starts again to change it.
         self.lan = network.shared(app.OUTPUTS)
@@ -1599,9 +1599,9 @@ class Server(ThreadingHTTPServer):
             review.start()
             self.review = review
         # SystemExit too: some steps end so on the command line (an unknown theme).
-        except (Exception, SystemExit):  # noqa: BLE001
+        except (Exception, SystemExit) as error:  # noqa: BLE001
             traceback.print_exc()
-            self.failed = match.name
+            self.failed = {"failed": match.name, "error": str(error) or type(error).__name__}
         finally:
             self.opening = None
 
@@ -1722,7 +1722,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/current":
             if s.opening:
                 return reply({"opening": s.opening}, 503)
-            return reply({"name": review.match.name if review else None, **({"failed": s.failed} if s.failed else {})})
+            return reply({"name": review.match.name if review else None, **(s.failed or {})})
         if url.path == "/" or (url.path == "/review" and not review):
             return moved("/matches/")
         found = network_route("GET", url.path, {}, s.port, s.lan, self.app_context()["busy"]) or app.handle("GET", url.path, url.query, {}, lambda: match_list(s.out), **self.app_context())

@@ -41,13 +41,15 @@ export async function restarted(): Promise<void> {
   throw new Error('restart: timed out');
 }
 
-/** Goes to the review of the match `name`, keeping the tab, once the server has opened it; throws if it could not. */
+/** Goes to the review of the match `name`, keeping the tab, once the server has opened it; throws why if it could not. */
 export async function reachedMatch(name: string): Promise<void> {
   const giveUp = Date.now() + 5 * 60_000;
+  let why: string | undefined;
   while (Date.now() < giveUp) {
     try {
-      const current = (await (await fetch('/current')).json()) as { name?: string | null; failed?: string };
+      const current = (await (await fetch('/current')).json()) as { name?: string | null; failed?: string; error?: string };
       if (current.failed === name) {
+        why = current.error;
         break;
       }
       if (current.name === name) {
@@ -64,5 +66,5 @@ export async function reachedMatch(name: string): Promise<void> {
     }
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
-  throw new Error('open: failed');
+  throw new Error(why ?? 'open: failed');
 }
