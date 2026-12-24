@@ -43,7 +43,7 @@ export function Story() {
         <CardDescription>{t('story.caption')}</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
-        {set === null && <p className="font-medium">{won === lost ? t('story.matchDraw', { count: won }) : t('story.match', { team: groupName(t, leader), count: won, lost })}</p>}
+        {set === null && won > 0 && <p className="font-medium">{won === lost ? t('story.matchDraw', { count: won }) : t('story.match', { team: groupName(t, leader), count: won, lost })}</p>}
         {match.films?.['*'] && (
           <div className="flex flex-wrap gap-2">
             <Film name="*" label={t('story.film')} wide />

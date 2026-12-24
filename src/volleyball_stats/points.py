@@ -199,16 +199,23 @@ def running_score(found: list[tuple[int | None, int | None]], sets: list[int]) -
     return out
 
 
-def set_scores(page: dict) -> list[tuple[int, int]]:
-    """Each set's final points, team 1's first: as given (teams.json's "scores", None for a set not
+def _finals(page: dict) -> dict[int, tuple[int, int]]:
+    """Each set's final points by its number, team 1's first: as given (teams.json's "scores", None for a set not
     given), else from its last rally."""
     last = {r["set"]: tuple(r["score"]) for r in page.get("rallies") or [] if r.get("score")}
     given = {k: parse_score(s or "") for k, s in enumerate(page.get("scores") or [], 1)}
-    out = []
-    for number in sorted(set(last) | {k for k, s in given.items() if s}):
-        score = given.get(number)
-        out.append(tuple(map(int, score.split("-"))) if score else last[number])
-    return out
+    return {n: tuple(map(int, given[n].split("-"))) if given.get(n) else last[n] for n in sorted(set(last) | {n for n, s in given.items() if s})}
+
+
+def set_scores(page: dict) -> list[tuple[int, int]]:
+    return list(_finals(page).values())
+
+
+def won_sets(page: dict) -> tuple[int, int]:
+    """The sets team 1 then team 2 won (the page's `setsWon`): neither a level one nor one the recording cuts short."""
+    last = page["rallies"][-1]["set"] if page.get("rallies") else None
+    over = [score for n, score in _finals(page).items() if n != last or _given(page, n) or ends_set({"rallies": [{"set": n, "score": score}]}, 0)]
+    return sum(a > b for a, b in over), sum(b > a for a, b in over)
 
 
 def set_drift(totals: dict[int, tuple[int, int]], given: list[str | None]) -> dict[int, tuple[int, int] | None]:

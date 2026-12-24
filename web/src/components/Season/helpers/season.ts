@@ -4,7 +4,7 @@ import { lines, meanAttackRating, meanDigRating, meanRating, meanServeRating, ty
 import { strengths, toWorkOn } from '@/components/Stats/helpers/strengths';
 import { timeOnCourt } from '@/helpers/players';
 import type { Contact, Data, Group } from '@/lib/match';
-import { setScores } from '@/components/Header/helpers/score';
+import { setScores, setsWon } from '@/components/Header/helpers/score';
 import { targets } from '@/helpers/plays';
 import { measures } from '@/components/MyMatch/helpers/myMatch';
 import { skillOf } from '@/components/Drills/helpers/drills';
@@ -178,15 +178,20 @@ export function buildSeason(team: string, played: { match: ListedMatch; data: Da
         players.set(key, player);
       }
     }
-    const scores = setScores(data.rallies.map((r) => ({ set: r.set, score: r.score ?? null })), data.scores ?? []).map(({ score: [one, two] }): [number, number] => (g === 1 ? [one, two] : [two, one]));
+    const ours = ([one, two]: [number, number]): [number, number] => (g === 1 ? [one, two] : [two, one]);
+    const sets = setScores(
+      data.rallies.map((r) => ({ set: r.set, score: r.score ?? null })),
+      data.scores ?? [],
+    );
+    const [won, lost] = ours(setsWon(sets));
     return {
       path: match.path,
       date: match.date,
       opponent: data.teams?.[2 - g]?.name ?? null,
       colours: [data.teams?.[at]?.colour ?? null, data.teams?.[2 - g]?.colour ?? null],
-      scores,
-      won: scores.filter(([us, them]) => us > them).length,
-      lost: scores.filter(([us, them]) => us < them).length,
+      scores: sets.map((s) => ours(s.score)),
+      won,
+      lost,
     };
   });
   return {

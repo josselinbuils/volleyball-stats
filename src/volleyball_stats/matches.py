@@ -195,8 +195,7 @@ def match_card(data: dict, logo: Path | None) -> np.ndarray:
         ink = (20, 20, 20) if 0.114 * colour[0] + 0.587 * colour[1] + 0.299 * colour[2] > 170 else (255, 255, 255)
         _write(card, team.get("name") or f"Équipe {k + 1}", middle // 2 + k * middle, 120, 64, 700, ink, 500)
         if scores:
-            won = sum((a > b) == (k == 0) for a, b in scores)
-            _write(card, str(won), middle // 2 + k * middle, 345, 190, 800, ink, 300)
+            _write(card, str(points.won_sets(data)[k]), middle // 2 + k * middle, 345, 190, 800, ink, 300)
     # The band of the sets' points.
     card[440:] = (card[440:] * 0.25).astype(np.uint8)
     _write(card, "   ".join(f"{a}-{b}" for a, b in scores), middle, 520, 52, 700, (255, 255, 255), 1100)
@@ -283,7 +282,7 @@ def share_match(folder: Path, url: str) -> None:
     data = page_of(folder)
     names = [t["name"] for t in data.get("teams") or [] if t.get("name")]
     scores = set_scores(data)
-    won = sum(a > b for a, b in scores), sum(b > a for a, b in scores)
+    won = points.won_sets(data)
     title = " - ".join(names) or data.get("title") or data["name"]
     title += f" · {won[0]}-{won[1]}" if scores else ""
     description = " · ".join(filter(None, [", ".join(f"{a}-{b}" for a, b in scores), french_date(data.get("date")), "Statistiques et replay du match"]))

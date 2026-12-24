@@ -8,17 +8,22 @@ describe('setScores', () => {
 
   it('takes the given final scores, else the last rally of the set', () => {
     expect(setScores(rallies, ['25-21', null, null])).toEqual([
-      { set: 1, score: [25, 21], final: true },
-      { set: 2, score: [2, 1], final: false },
+      { set: 1, score: [25, 21], final: true, over: true },
+      { set: 2, score: [2, 1], final: false, over: true },
     ]);
   });
 
   it('keeps a given score for a set without a scored rally', () => {
-    expect(setScores(rallies, [null, null, '19-25'])).toContainEqual({ set: 3, score: [19, 25], final: true });
+    expect(setScores(rallies, [null, null, '19-25'])).toContainEqual({ set: 3, score: [19, 25], final: true, over: true });
   });
 
   it('counts the sets each team won', () => {
     expect(setsWon(setScores(rallies, ['25-21', '23-25', '20-20']))).toEqual([1, 1]);
+  });
+
+  it('counts for no one a set the recording cuts short', () => {
+    expect(setsWon(setScores([rally(1, [24, 22]), rally(2, [18, 15])], []))).toEqual([1, 0]);
+    expect(setsWon(setScores([rally(1, [24, 22]), rally(2, [25, 15])], []))).toEqual([2, 0]);
   });
 });
 

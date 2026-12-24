@@ -32,7 +32,7 @@ from volleyball_stats import ball_path, decode, files, fonts, jobs
 from volleyball_stats.court import distort, undistort
 from volleyball_stats.web import BALL_R, HALF_X, HALF_Y, TOUCHES, film_keys
 from volleyball_stats.ball_path import BALL_CACHE, SOURCE_H, at_rate, film_path, frame_times, per_frame, pictures, search_ball
-from volleyball_stats.points import ends_set, is_late, set_scores
+from volleyball_stats.points import ends_set, is_late, set_scores, won_sets
 
 FILMS = "films"
 MANIFEST = "manifest.json"
@@ -490,9 +490,7 @@ def highlight_film(page: dict, site: Path, stamp: str) -> dict | None:
     used = sorted({s["rally"] for s in shots})
     fast = fastest(contacts, people, "serve")
     hard = fastest(contacts, people, "attack")
-    finals = set_scores(page)
-    sets = [f"{a}-{b}" for a, b in finals]
-    won = [a > b for a, b in finals]
+    sets = [f"{a}-{b}" for a, b in set_scores(page)]
     film = {
         "version": VERSION,
         "stamp": stamp,
@@ -515,7 +513,7 @@ def highlight_film(page: dict, site: Path, stamp: str) -> dict | None:
         "fastestAttack": hard["attackSpeed"] if hard else 0,
         "fastestAttackName": people[str(hard["person"])]["name"] if hard else None,
         "sets": sets,
-        "won": [sum(won), len(won) - sum(won)],
+        "won": list(won_sets(page)),
         "longest": max((sum(is_touch(c) for c in r["contacts"]) for r in rallies), default=0),
         "rallies": rallies_of(rallies, used),
     }

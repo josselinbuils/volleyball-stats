@@ -9,6 +9,7 @@ import cv2
 import numpy as np
 
 from volleyball_stats import film, fonts, matches
+from volleyball_stats.points import won_sets
 
 W, H = 1080, 1350
 ITALIC, DIN, COND = (fonts.face(f) for f in ("Arial Bold Italic.ttf", "DIN Alternate Bold.ttf", "DIN Condensed Bold.ttf"))
@@ -18,11 +19,6 @@ def ours(data: dict) -> set[int]:
     """Our teams in the page `data` (1, 2): those of the club's teams."""
     club = {name.casefold() for name in (data.get("club") or {}).get("teams") or []}
     return {k + 1 for k, team in enumerate(data.get("teams") or []) if (team.get("name") or "").casefold() in club}
-
-
-def won_sets(data: dict) -> tuple[int, int]:
-    scores = matches.set_scores(data)
-    return sum(a > b for a, b in scores), sum(b > a for a, b in scores)
 
 
 def team_facts(data: dict, team: int) -> list[dict]:

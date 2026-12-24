@@ -22,7 +22,8 @@ moments.
   meanwhile); started from the player's own controls, a card under it or "Regarder le match", it plays at once.
 - Above the video: the set and its score (estimated, or the final score you gave once the set is
   over; nothing said in a set whose rallies add up to its final score, `exactSet`). A set's final score is the one given,
-  else its counted one once every rally of it is checked in the review (`web.settled_scores`): no "Score estimé" then. Where the video
+  else its counted one once every rally of it is checked in the review (`web.settled_scores`): no "Score estimé" then. A last set
+  the recording cuts short stays estimated and counts for no team (`setsWon`, `points.won_sets`). Where the video
   shows the score itself with the teams' names ("Vidéo augmentée" on, the video 448 px wide or more), that bar is only read aloud. During a timeout, "Temps mort" and its team over the video and beside the court; in TV mode its card, the
   rally before it held 3 s for it.
 - The video's bar: the timeline on its own row, as wide as the video; under it play, the time, 10 s back and forward, then

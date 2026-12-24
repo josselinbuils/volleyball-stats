@@ -44,6 +44,12 @@ describe('myMatch', () => {
       expect(highlights(rallies, ALEX, people, 4, ['18-15']).map((h) => h.kind)).toEqual(['setWon']);
     });
 
+    it('of one set alone, still knows which point won it', () => {
+      const rallies = [rally(0, [touch(0, 'attack', 1, 'point')], [24, 22]), rally(1, [touch(1, 'serve', 1, 'point')], [1, 0], 1, 2)];
+      expect(highlights(rallies, ALEX, people, 4, [], 1).map((h) => h.kind)).toEqual(['setWon']);
+      expect(highlights(rallies, ALEX, people, 4, [], 2).map((h) => h.kind)).toEqual(['ace']);
+    });
+
     it("tells nothing of a point lost or another player's", () => {
       const rallies = [rally(0, [touch(0, 'serve', 2, 'point')], [1, 0]), rally(1, [touch(1, 'serve', 1, 'error')], [1, 1], 2)];
       expect(highlights(rallies, ALEX, people)).toEqual([]);

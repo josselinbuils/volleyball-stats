@@ -48,15 +48,16 @@ export interface Highlight {
 
 const KINDS: Highlight['kind'][] = ['setWon', 'longRally', 'lateTie', 'ace', 'block'];
 
-/** `key`'s best points, at most `most`: winning a set, ending a long rally, breaking or making a late
- * tie, then aces and blocks, in that order, each of the same kind by time; `given` the final scores by set. */
-export function highlights(rallies: Rally[], key: string, people: Record<string, Person>, most = 4, given: (string | null)[] = []): Highlight[] {
+/** `key`'s best points in `rallies`, the whole match's, or in its set `set` alone, at most `most`: winning a set, ending a
+ * long rally, breaking or making a late tie, then aces and blocks, in that order, each of the same kind by time; `given`
+ * the final scores by set. */
+export function highlights(rallies: Rally[], key: string, people: Record<string, Person>, most = 4, given: (string | null)[] = [], set: number | null = null): Highlight[] {
   const target = targets(given);
   const before = scoresBefore(rallies);
   const out: Highlight[] = [];
   for (const [k, r] of rallies.entries()) {
     const c = scoringTouch(r);
-    if (!c || r.winner !== c.g || !r.score || playerKey(c.person, people) !== key) {
+    if (!c || (set !== null && r.set !== set) || r.winner !== c.g || !r.score || playerKey(c.person, people) !== key) {
       continue;
     }
     const was = before.get(r.i) as [number, number];
