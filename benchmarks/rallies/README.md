@@ -342,7 +342,8 @@ match's 150 checked rallies:
 | before | 878 / 1073 | 63 / 89 | 2 / 3 | 2 / 9 | 0.77 |
 | after | 880 / **1103** | 66 / 94 | 3 / 3 | **0 / 2** | **0.86** |
 
-Of 945 and 1199 touches, 129 and 150 rallies. 26:00-36:00 0.90, 50:00-60:00 0.58, `side_club` 0.93 and `side_long` 0.89
+Of 945 and 1199 touches, 129 and 150 rallies (24 Dec, the code since: 880 of 947 and 1099 of 1201, 66 and 89 contacts no
+touch, 4 and 3 false windows, 0 and 2 rallies missed). 26:00-36:00 0.90, 50:00-60:00 0.58, `side_club` 0.93 and `side_long` 0.89
 (`match.py`'s windows) do not move. The 2 rallies left on the second match: a serve fault whose ball is lost at once
 (39:10), and a serve inside a window opened 6 s early by a ball thrown over, typed "net" (69:22).
 
@@ -391,8 +392,11 @@ RTX 5080, the frames 8-9 min a match (NVDEC).
 
 | Trained on → tested on | AUC | Accuracy (sure labels) |
 | --- | --- | --- |
-| second → first | 0.991 | 96.1% of 14372 |
-| first → second | 0.994 | 97.6% of 18262 |
+| second → first | 0.991 | 96.9% of 14500 |
+| first → second | 0.997 | 97.7% of 18470 |
+
+Measured again on 24 Dec, the same weights: a rally's play now starts at its serve, no longer 0.33 s before (`web.started`);
+with the label of before, 0.991 and 96.4%, 0.996 and 97.8%.
 
 Ends moved by the held-out P(play) (over 0.3, dips under 1 s bridged): a window's end carried on through play the model
 sees, when that is 1.5 s or more past it, up to 15 s (30 s since 20 Nov) and never into the next window. Cutting ends back to where P(play)
@@ -400,9 +404,9 @@ falls too loses touches: the model's P falls before the ball lands, and the floo
 
 | | 26:00-36:00 F1 ±1 s / ±2 s | 50:00-60:00 | Touches in windows M1 / M2 | Contacts no touch |
 | --- | --- | --- | --- | --- |
-| pipeline | 0.90 / 1.00 | 0.57 / 0.74 | 880 / 1103 | 66 / 94 |
-| ends carried on | 0.90 / 0.95 | **0.65 / 0.83** | **886 / 1114** | 68 / 99 |
-| ends carried on and cut back | 0.90 / 0.95 | 0.70 / 0.83 | 852 / – | 49 / – |
+| pipeline | 0.90 / 1.00 | 0.57 / 0.74 | 880 / 1099 | 66 / 89 |
+| ends carried on | 0.90 / 0.95 | **0.65 / 0.83** | **886 / 1110** | 68 / 94 |
+| ends carried on and cut back | 0.90 / 0.95 | 0.70 / 0.83 | 852 / 1081 | 49 / 82 |
 
 The settings were picked on both labelled spans (none is held out for them); the touches are held out. On the 43 labelled
 rallies, 9 ends move with cuts, 7 closer (the +10 s tail to +1.0 s, a ball out of sight -3.0 to -0.6 s), 2 farther; the
@@ -413,16 +417,16 @@ on both machines, and it would need the frames, the model (330 MB) on each and a
 
 Kept (`playing.py`, the stage "play" of `match.py`): the model's P(play) every 0.25 s is written to the match folder
 (`play.npz`) and the rally step uses it four ways, each measured alone on the held-out P(play) (`play_uses.py`, touches of
-the checked rallies inside a window, of 945 and 1199):
+the checked rallies inside a window, of 947 and 1201; measured again on 24 Dec):
 
 | Use | First match | Second match |
 | --- | --- | --- |
-| none (the pipeline before) | 880 | 1103 |
-| `ends`: an end carried on through play (8 Nov, above) | 886 | 1114 |
-| `starts`: a start pulled back to where play began, 2 s or more before it, up to 30 s and never into the previous window | 880 | 1105 (a rally missed: 2 -> 3) |
-| `keep`: a window with play on 85% of its length or more is no dead ball for `actions.no_play` | 880 | 1103 |
-| `ends`, `starts`, `keep` | 886 | 1139 (rallies missed 2) |
-| with `alive` too | 883 | 1137 |
+| none (the pipeline before) | 880 | 1099 |
+| `ends`: an end carried on through play (8 Nov, above) | 886 | 1110 |
+| `starts`: a start pulled back to where play began, 2 s or more before it, up to 30 s and never into the previous window | 880 | 1101 (a rally missed: 2 -> 3) |
+| `keep`: a window with play on 85% of its length or more is no dead ball for `actions.no_play` | 880 | 1099 |
+| `ends`, `starts`, `keep` | 886 | 1135 (rallies missed 2) |
+| with `add` (9 Dec) and `alive` too | 883 | 1134 |
 
 `starts` and `keep` gain together: a rally whose server stays behind the end line gets its start back, and `no_play` no
 longer drops it for its floors. `alive` (`playing.goes_on`: play live all through 1 to 3 s after a frame) is for the types,
@@ -432,7 +436,7 @@ reviewed touches), so a floor contact that is not the window's last, with play g
 its 4 runs on the two matches, the 2 in checked rallies retyped 17 real touches "floor", play fully on after both; fully off
 after the 2 others). The few touches `alive` loses were kept as floors and are now dropped for having no player at the ball.
 On the first match's labelled spans, all four uses: 26:00-36:00 F1 ±1 s 0.90 -> 0.90 (±2 s 1.00 -> 0.95), 50:00-60:00
-0.58 -> 0.67 (±2 s 0.76 -> 0.84).
+0.57 -> 0.65 (±2 s 0.74 -> 0.83); with `add`, 0.64 (0.81), for one more window on no rally.
 
 End to end, the corrections left to the owner (`benchmarks/corrections`, the model held out):
 
