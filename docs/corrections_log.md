@@ -977,3 +977,20 @@ trained on 19 Dec (`old`) and as now (`new`): 7 corrections fewer, no match with
 
 Every model reading a match was trained without it, the gesture's too; only the play model's `play.npz` is the match's own.
 So the totals do not compare with 19 Dec's 1,764, whose gesture weights knew the matches (289 types to correct against 433).
+
+## The order of who touched the ball fit on the types it is asked with (24 Dec), dropped
+
+**Problem**: the order learns with the touches' final types (actions.csv, after the gesture model), while the pipeline ranks the
+candidates before it, on the rules' types (gesture.json): they differ on 6 to 8% of the answered touches of the three matches that have the file.
+**Tried**: the types of gesture.json by frame, the matches without it left out; then all seven, the four older ones' types from the
+run `base`. **Result**, each match held out whole, right of 6,714, three trainings each:
+
+| Fit on | Right |
+| --- | --- |
+| Final types, seven matches (today) | 6,140-6,141 |
+| Final types, the three with the file | 6,128-6,133 |
+| The types it is asked with, those three | 6,127-6,134 |
+| The types it is asked with, seven matches | 6,140 |
+
+Tested on the types it is asked with, seven matches give 6,140-6,143 either way. In corrections, the three matches' order on those types
+against `new`: 1,889 -> 1,894 (players 442 -> 444, to remove 335 -> 337, types 433 -> 434). The types make no difference, four matches fewer lose about ten touches.
