@@ -169,7 +169,7 @@ l'image" for the whole frame), and pictures of the players they could be, with t
 - **"Tapez son nom"** answers a question with any player of either team: type part of a
   name, Enter picks the one left. **"La personne change ici"**, the clip paused when the outlined
   person changes, cuts the piece of track there into two players.
-- Only doubts with 10 s or more at stake are asked (a touch counting as 10 s): the questions end.
+- Only doubts with 20 s or more at stake are asked (a touch counting as 10 s): the questions end.
 - **A warning** shows the players holding two names after an apply, with the answers joining them:
   a filmstrip of each piece (two people: cut between them; one: forget the answer whose name does not
   match), and every answer pinned on those names, each correctable. An answer that would join two

@@ -480,8 +480,9 @@ since its last training (`trained.json` beside the weights) and never on fewer m
 above (2000 steps of 8 clips), each match's frames kept in `outputs/cache/play/` (10-12 GB a match, safe to delete). The
 weights in use were trained so on both matches (AUC 0.9995 on the second, which they have seen). 2000 steps take 13 min on
 the 5080; on its processor alone a step takes 38 s (2 clips at a time, their gradients added up), 21 hours in all; on the Mac's GPU 8.6 s,
-about 5 hours. Nothing checks that a retrained model is better (the learned order is kept only if it gains held out):
-with three matches or more, train on all but one and compare the windows on the last.
+about 5 hours. The new weights replace the ones in place only when the same training without the newest match places its
+rallies better than no model does, and not clearly worse than the weights in place when they never saw it (`play_training.check`,
+`trainings.settle`).
 
 On someone else's footage (12 Nov; the three labelled clips above: one school match, another gym and camera, 720p at
 30 fps, none seen in training; clips within 1 s of a labelled start or end left out): the model's P(play) against the labelled rallies has an

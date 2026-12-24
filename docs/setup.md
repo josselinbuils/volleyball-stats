@@ -46,9 +46,9 @@ password); on Linux and WSL2 curl through apt, and ffmpeg on ARM. The code in `~
 `~/.local/bin/volleyball-stats` (`uv run stats`, carrying the PATH the tools were found on: a Mac's shortcut opens
 without Homebrew's). The app's start and the club's changes make the shortcut on that launcher again when
 `shortcut.VERSION` or the icon's colours change (`shortcut.py`), replacing the older `.bat` or `.command`: under WSL2 a
-Windows `.lnk` on the desktop and in the Start menu (`conhost.exe --headless wsl.exe …`, natively `cmd.exe` on
-`volleyball-stats.cmd`: no window, the icon in
-`%LOCALAPPDATA%`), on a Mac `Volleyball Stats.app`, the .dmg's in Applications or else one in `~/Applications`,
+Windows `.lnk` on the desktop and in the Start menu (`conhost.exe --headless wsl.exe …`, natively
+`conhost.exe --headless powershell.exe …` on `packaging/windows/start.ps1`, which runs `volleyball-stats.cmd` and shows why a start
+failed: no window, the icon in `%LOCALAPPDATA%`), on a Mac `Volleyball Stats.app`, the .dmg's in Applications or else one in `~/Applications`,
 on Linux an applications menu entry. The icon (`icon.py`) is a volleyball in the club logo's two main colours (else its
 main colour, else blue and yellow), drawn with Pillow for the shortcut and as SVG for the pages' favicon (`icon.favicon`,
 named after its colours: Windows caches icons by path). On a Mac that app is a native one (`packaging/macos/app.swift`, built by
@@ -58,22 +58,10 @@ quits (⌘Q, the Dock), no timer. Closing its window only hides it, the Dock ico
 when it is there (`shortcut.mac_app`). Elsewhere the page opens in a window of its own (`--app`) of Chrome or Edge
 (Brave or Chromium too on Linux), else in the browser (`app.app_window`), its title ending in "– Volleyball Stats" there. Closing
 it stops the server (`presence.py`), once no job runs (Windows may stop WSL with it). The app's "Diagnostics" (`doctor.py`) checks the tools, the graphics card
-and its driver, the memory, the disk, the models (downloaded there) and the code's version. By hand:
+and its driver, the memory, the disk, the models (downloaded there) and the code's version.
 
-On a Windows PC with an NVIDIA GPU:
-
-```bash
-wsl --install -d Ubuntu-24.04                     # in PowerShell, then reboot
-# in Ubuntu:
-sudo apt update && sudo apt install -y git         # ffmpeg: Diagnostics' download
-curl -LsSf https://astral.sh/uv/install.sh | sh
-git clone https://github.com/josselinbuils/volleyball-stats.git && cd volleyball-stats
-uv sync
-uv run python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name())"
-uv run python benchmarks/speed.py VIDEO          # projected processing time of a match
-```
-
-Or natively on Windows, no WSL: the installer or `install.ps1` above (in PowerShell, not as administrator).
+On a Windows PC, natively: the installer or `install.ps1` above (in PowerShell, not as administrator). Under WSL2:
+`wsl --install -d Ubuntu-24.04` in PowerShell, a reboot, then `install.sh`'s line in Ubuntu.
 
 `install.ps1` installs uv, the code in `~\volleyball-stats` or `VOLLEYBALL_STATS_DIR` (GitHub's archive: no git), the libraries, ffmpeg 9.1 and
 the models, the launcher `~\.local\bin\volleyball-stats.cmd`, then opens the app, which makes its shortcuts. No admin

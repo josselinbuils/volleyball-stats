@@ -31,7 +31,7 @@ Action 3, 4K 50 fps; their processing PC: RTX 5080 under WSL2.
 - A fix or feature done: commit it, push it to `main` and restart the review without asking: `uv run stats stop` (it refuses while an apply runs: wait and retry), then start it again on what was open (`curl -s 127.0.0.1:8765/current` names the match, null for the list). A restart is `uv run stats server [NAME]` (the name `/current` gives), with `--with-window` when the running one has it (`ps -o args= -p "$(lsof -ti tcp:8765 -sTCP:LISTEN)"`: started by `stats`, it stops once its window closes): the page is already open. One with `--with-app` (the Mac app's): stop it only, the app starts it again. Only a first start opens it. Start it with the Bash tool's `run_in_background`, in any shell: `[ -n "$ZSH_VERSION" ] && setopt no_bg_nice; uv run stats server` (zsh lowers background jobs' priority, which the jobs it starts would inherit; it refuses to start so). Then check it runs at nice 0: `ps -o ni= -p "$(lsof -ti tcp:8765 -sTCP:LISTEN)"`.
 - The owner may be using the app on 8765 while you work: it keeps the pages and the code of its start (`web.built`, 12 Dec: a
   build reached it before its server's code, "Chargement impossible"), but the jobs it starts run what is on disk. Code a job
-  would run is left working at each step, or edited in a git worktree; after a restart, load the list and the review once.
+  would run is left working at each step, or edited in a git worktree (ask first); after a restart, load the list and the review once.
 - A test or check done, clean what it made (the owner's rule, 4 Dec: 34 GB of test folders were left on D:): its files
   and folders anywhere (scratchpad, `/tmp`, Windows' `%TEMP%`, D:, test copies of the code or of matches), its test
   servers, background shells and browser tabs; only the review server on 8765 stays. Keep only what the owner asked for.
@@ -113,7 +113,7 @@ These are not loaded at the start of a session: read the one a task touches.
 | The review: running it, its questions, Match tab, stats rule, the match list, renames | [docs/review.md](docs/review.md) |
 | The app (one command, everything else in the browser), importing and running a match, a busy machine, checking the page on the short clips | [docs/running.md](docs/running.md) |
 | The server, your own server (nginx), the export, uploads, password, viewers' reports, crawlers, backups, two machines (sync), films, voice | [docs/hosting.md](docs/hosting.md) |
-| Sharing on social networks: a picture per match, the endpoint for an AI; the plan and its log | [docs/social.md](docs/social.md) |
+| Sharing on social networks: a picture per match, the endpoint for an AI; what was decided and dropped | [docs/social.md](docs/social.md) |
 | Fewer corrections in the review: the harness, what was kept and dropped, the hand-over and what waits on the owner | [docs/corrections_log.md](docs/corrections_log.md) |
 | Pipeline changes and their numbers, 1-11 Nov; the page's measures; what was done until 22 Nov (state.md's old numbered items) | [docs/history.md](docs/history.md) |
 | Setup, recording, every command and option, the page's sections and stats, each pipeline step | [docs/setup.md](docs/setup.md), [docs/recording.md](docs/recording.md), [docs/processing.md](docs/processing.md), [docs/match-page.md](docs/match-page.md), [docs/pipeline.md](docs/pipeline.md) |

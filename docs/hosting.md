@@ -69,7 +69,7 @@ refused without its key then opened with it (`matches.protected`, `key_command`,
 1. On the server, for a site at `https://stats.example.org/` in `/srv/volleyball/site/`:
 
    ```bash
-   sudo apt install nginx rsync
+   sudo apt install nginx rsync certbot python3-certbot-nginx
    sudo mkdir -p /srv/volleyball/site /srv/volleyball/feedback /srv/volleyball/social
    sudo touch /srv/volleyball/video_key.conf          # the videos' password's key, written by the app
    sudo touch /srv/volleyball/social_tokens.conf      # the social networks' tokens, written by the app
@@ -79,8 +79,13 @@ refused without its key then opened with it (`matches.protected`, `key_command`,
    sudo certbot --nginx -d stats.example.org          # HTTPS
    ```
 
-2. On the machine running the app: `ssh-keygen -t ed25519 -f ~/.ssh/volleyball`, then
-   `ssh-copy-id -i ~/.ssh/volleyball root@SERVER`.
+2. On the machine running the app, in a terminal (PowerShell on Windows, which has no `ssh-copy-id`):
+
+   ```bash
+   ssh-keygen -t ed25519 -f "$HOME/.ssh/volleyball"
+   cat "$HOME/.ssh/volleyball.pub" | ssh root@SERVER "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"
+   ```
+
 3. In the Site tab's "Serveur" card: `root@SERVER`, `/srv/volleyball/site/`, `~/.ssh/volleyball`, `https://stats.example.org/`, then
    "Tester".
 
@@ -220,32 +225,14 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
   --pictures`); the public build links to it with `--video-page video/`, whose dialog asks the password.
 - `--light-video`: a lighter H.264 copy on the same timeline (`ffmpeg -i VIDEO -vf scale=-2:1440:flags=lanczos,fps=50
   -c:v libx264 -preset slow -crf 26 -maxrate 8M -bufsize 16M -g 100 -c:a aac -b:a 96k -movflags +faststart`).
-- No AV1 copy since 11 Dec (the owner's call; `--av1-video` until then, `-c:v libsvtav1 -preset 6 -crf 40`, played first
-  where the browser could). SVT-AV1 halves the H.264 copy (the tables below), but the PC makes the copies on its graphics
-  card, whose AV1 was 13% smaller than its H.264 for 1 VMAF point more (6.98 GB against 8.07 on the six matches online):
-  40% of what was hosted for that. SVT-AV1 on the PC's processor: not measured, 1 to 2 hours a match at 50 frames a
-  second by the three copies it made at 12.5 frames a second (14 Nov). A match made before lists its AV1 copy until its
-  next upload (`video_copies.FORMER`, `matches.drop_former`): it then goes from `reencoded/` and from the server.
-- The H.264 and AV1 copies at 1440p (14 Nov), for the automatic zoom, which then enlarged the picture 1.4x (median, up to 1.9x on the two
-  matches). VMAF on 18 s of a rally of the Avia match against the 4K source, shown at 1920x1080, the copy enlarged to 4K
-  then cropped as the browser does:
-
-  | Copy | kb/s | Whole | Zoom 1.37x | Zoom 1.8x |
-  |---|---|---|---|---|
-  | AV1 1080p CRF 40 (before) | 999 | 89.9 | 85.8 | 78.6 |
-  | AV1 1440p CRF 40 | 1554 | 92.0 | 89.6 | 84.9 |
-  | AV1 1440p CRF 38 | 1831 | 92.4 | 90.2 | 85.7 |
-  | AV1 1080p CRF 34 | 1593 | 91.3 | 87.5 | 81.1 |
-  | AV1 2160p CRF 40 | 3137 | 93.5 | 92.3 | 90.0 |
-  | H.264 1080p CRF 28 (before) | 1800 | 87.4 | 82.1 | 73.5 |
-  | H.264 1080p CRF 24 | 4409 | 91.3 | 86.8 | 79.7 |
-  | H.264 1440p CRF 28 | 3313 | 90.3 | 86.8 | 80.9 |
-  | HEVC 1440p CRF 28 | 2102 | 90.1 | 86.7 | 80.8 |
-  | H.264 720p CRF 28 (small) | 743 | 79.7 | 71.0 | 57.4 |
-
-  Pixels beat bits: at the same size, 1440p CRF 40 beats 1080p CRF 34. About 3.7 GB a match instead of 2.3, the AV1
-  copy about +45% to encode. ponytail: an HEVC copy would give the devices that play it the H.264 one's quality at -37%.
-  A copy made at another height is made again on the match's next upload with its video (`video_copies.current`),
+- No AV1 copy since 11 Dec (the owner's call): on the PC's graphics card it was 13% smaller than the H.264 one for 1 VMAF
+  point more, 40% of what was hosted for that. SVT-AV1 on a processor halves the H.264 copy, for 1 to 2 hours a match (estimated, not measured). A match
+  made before lists its AV1 copy until its next upload (`video_copies.FORMER`, `matches.drop_former`): it then goes from
+  `reencoded/` and from the server.
+- 1440p, not 1080p (14 Nov): pixels beat bits. VMAF on 18 s of a rally of the Avia match against the 4K source, shown at
+  1920x1080, zoomed 1.8x in brackets: H.264 1440p CRF 28 90.3 (80.9) at 3.3 Mb/s, 1080p CRF 24 91.3 (79.7) at 4.4, 720p
+  CRF 28 (small) 79.7 (57.4) at 0.7. An HEVC copy would give the devices that play it the H.264 one's quality at
+  -37%. A copy made at another height is made again on the match's next upload with its video (`video_copies.current`),
   the former one removed from `reencoded/`; updating every match makes them first, as each match's upload does.
 - `--small-video`: a 720p H.264 one (same with `scale=1280:720`, -56% against 1080p, -78% against 1440p) the page plays while its player is
   small; the 1440p copy in full screen or over 1600 screen pixels wide (always for copies the page zooms, made before 16
@@ -284,8 +271,7 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
 
   Bicubic kept: bilinear 2.6 points lower (90-110 s), the pixel area's average 2.4 lower on the whole picture, Lanczos as
   good and twice slower. A zoomed moment costs more bits (+32% at the same CQ, the picture more detailed): the CQ kept, the
-  quality taken. The three copies from 20 s of 4K on the RTX 5080: 12.4 s, against 5.0 for the former ones all on the GPU
-  (about 37 minutes a match of an hour): the 4K frames go through the CPU. Rejected: ffmpeg's `crop` changed every frame
+  quality taken. The 4K frames go through the CPU: about 37 minutes for a match of an hour on the RTX 5080. Rejected: ffmpeg's `crop` changed every frame
   (`sendcmd`): stuck on the size change, and whole pixels only. ponytail: a thread reading the next frame while one is cut
   and encoded.
 - The camera's frames a second, 50 at most (`video_copies.fps`; 11 Dec, the owner's calls; 25 before, every other frame
@@ -297,11 +283,9 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
   | Copy on the RTX 5080 | 25: Mb/s | 50: Mb/s | Size | VMAF, mean |
   |---|---|---|---|---|
   | H.264 1440p | 3.39 | 5.29 | +56% | -0.6 to -0.8 |
-  | AV1 1440p (made until 11 Dec) | 2.94 | 4.64 | +58% | -0.6 to -0.8 |
   | H.264 720p | 1.07 | 1.56 | +46% | 0.0 |
 
-  Without their AV1 copy, the six matches online go from 17.4 to 10.4 GB at 25; a match of 47.5 minutes at 50 from 2.90
-  to about 2.7 (by the measure's ratios); the three copies at 50 took 47-58 s a minute of copy against 32-43 at 25. The 1440p copy
+  A match of 47.5 minutes at 50 weighs about 2.7 GB (by the measure's ratios). The 1440p copy
   goes to level 5.1 (5.0 before), the 720p one to 3.2: a device refusing the first plays the second. Rejected: 50 at the
   former size (CQ 36.4 / 44.9 / 37.5), VMAF 2.8 to 6 lower. On the M4 Pro's x264 (11 Dec; 60 s of the Avia match, copy
   530-590 s, same harness), CRF 28 kept at 50 loses 2.5 to 3.5 points (x264 lowers each picture's quality as the rate
@@ -312,34 +296,14 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
   | 1440p at 25, CRF 28 (before) | 30.6 | 89.4 | 83.8 |
   | 1440p at 50, CRF 28 | 33.1 | 86.9 | 81.7 |
   | 1440p at 50, CRF 26 | 46.5 | 89.2 | 85.6 |
-  | 1440p at 50, CRF 25 | 55.4 | 90.2 | 86.2 |
   | 720p at 25, CRF 28 (before) | 9.3 | 76.6 | 68.0 |
   | 720p at 50, CRF 28 | 9.8 | 73.1 | 68.3 |
   | 720p at 50, CRF 26 | 12.9 | 76.5 | 72.3 |
-  | 720p at 50, CRF 25 | 15.1 | 78.1 | 74.0 |
 
-  There the two copies at 50 take 194 s a minute of copy against 233 for the three at 25, for 59.4 MB against 55.8
-  (SVT-AV1's copy 15.8 of them); the 1440p one 6.1 Mb/s on that stretch, 8.9 at most over a second. Not tried: phones and
-  TVs playing them, the two copies alone made on the PC.
-- Before 16 Nov, on an NVIDIA GPU the frames stayed there (`video_copies.ON_GPU`, `decode.scale_cuda`, `decode.nvenc`; 14 Nov): decoded,
-  resized by `scale_cuda` (lanczos) and encoded by NVENC (`-preset p4 -tune hq -rc vbr -b:v 0`, H.264 at `-cq 33` for 1440p
-  and `-cq 34` for 720p, AV1 at `-cq 40`), else as above, each copy on NVENC when it can there. Same harness:
-
-  | Copy on the RTX 5080 | kb/s | Whole | Zoom 1.37x | Zoom 1.8x |
-  |---|---|---|---|---|
-  | AV1 1440p CQ 40, resized on the CPU | 2778 | 92.1 | 89.6 | 85.1 |
-  | AV1 1440p CQ 40, all on the GPU | 2837 | 91.6 | 87.8 | 84.9 |
-  | AV1 1440p CQ 38, all on the GPU | 3534 | 92.4 | 88.8 | 86.2 |
-  | H.264 1440p CQ 33, resized on the CPU | 3041 | 90.9 | 88.2 | 83.3 |
-  | H.264 1440p CQ 33, all on the GPU | 3013 | 90.3 | 86.2 | 82.8 |
-  | H.264 720p CQ 34, all on the GPU | 729 | 79.2 | 70.0 | 58.3 |
-
-  The three copies from 20 s of 4K: 5.0 s all on the GPU, 11-12 s resized on the CPU (one ffmpeg thread fetches the 4K
-  frames, resizes and feeds both encoders in turn: ffmpeg 8.1's threads 8% faster, three ffmpeg runs 15%), about 40 s on
-  the CPU alone (x264, SVT-AV1). All on the GPU, ffmpeg 6.1 and 8.1 alike (5.7 s at p5), three runs no faster. NVENC's
-  presets: p7 with two passes 9.5 s, p7 6.8, p6 6.2, p5 5.6, p4 4.8, the same scores at p4, p5 and p7 (AV1 91.6-91.7 /
-  87.8 / 84.9). `scale_cuda`'s lanczos is a little softer on the way down (no shift; its bicubic worse: 88.8 / 84.8 / 78.5).
-  Rejected: NVENC's spatial and temporal AQ with a lookahead (VMAF 0.4-1.3 lower at the same CQ, larger).
+  There the two copies at 50 take 194 s a minute of copy. Not tried: phones and TVs playing them.
+- On an NVIDIA GPU, NVENC (`video_copies.ON_GPU`, `decode.nvenc`; 14 Nov, same harness as the 1440p's): H.264 at `-cq 33`
+  for 1440p (90.9 at 3.0 Mb/s, x264's 90.3 at 3.3) and `-cq 34` for 720p (79.2 at 0.7), preset p4, as good as p5 and p7 and
+  quicker. Rejected: its spatial and temporal AQ with a lookahead (VMAF 0.4-1.3 lower at the same CQ, larger).
 - The films and highlights too (`film.encoding`): `h264_nvenc` at `-cq 38`, VMAF 83.9 at 0.90 Mb/s against x264 medium CRF
   29's 83.3 at 0.99 (720x1280), 85.3 at 1.49 against 84.5 at 1.64 (1920x1080), on 10 s of the Avia match; x264 took two
   cores from the drawing. Their source decoded on the GPU (`ball_path.decoder`, through yuv420p: the CPU's pixels): read 1.6x

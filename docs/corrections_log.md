@@ -1,8 +1,8 @@
 # Fewer corrections in the review: work log
 
 Started 11 Nov 2026. Goal (the owner's): less work correcting the automatic labels of a match.
-This file is the hand-over: what was measured, tried, kept and dropped, and what to do next.
-Read `state.md` first, and `history.md` for what was tried before 11 Nov and done until 22 Nov.
+This file is the hand-over: what was measured, tried, kept and dropped.
+Read `state.md` first (what to do next), and `history.md` for what was tried before 11 Nov and done until 22 Nov.
 
 ## How the work is run
 
@@ -10,6 +10,7 @@ Read `state.md` first, and `history.md` for what was tried before 11 Nov and don
   session did the rest itself, no agents; the reruns one at a time (`flock /tmp/vb-rerun.lock`), two heavy jobs at most (WSL has 15 GB).
 - The reviewed matches in `outputs/matches/` are never written to: every rerun happens on a scratch copy.
 - A change is kept only if the corrections it saves show on both matches (see "Harness").
+- Each new reviewed match: `bench.py freeze`, then `bench.py score` held out before any retraining.
 
 ## Where the corrections are (7 Nov, `learn.json`, before this work)
 
@@ -618,29 +619,6 @@ right (rule 3,440), 101 of the 120 clips' (scripts in the session's scratch, not
 A pipeline touch used to stand for every truth touch within `SAME_S` (found above kept on every match). Now one to one,
 nearest first: `score real`, total before / after: 291 / 285, 428 / 420, 480 / 465, 498 / 487 (adds +8 to +32, types and
 players lower as many). Older runs' numbers are on the old count.
-
-## Next (29 Nov)
-
-Superseded: where it stands is [state.md](state.md), item 2. Kept for its reasons.
-
-Run `nohold-28nov`, the four matches: 1,350 corrections, players 378, types 329, the rest (touches to add or remove,
-winners) 643.
-
-1. The players, the largest share ("The players"): most are the learned order's 334 wrong picks (held out by group); a
-   video model of the toucher takes 12 corrections a match off, 2 to 4 min of the owner's time, dropped for its training's cost ("The toucher's
-   video model on seven matches"). Re-identification models were dropped end to end ("Re-identification").
-2. Each new reviewed match: `bench.py freeze`, then `bench.py score` held out before any retraining; the play model and the
-   learned order then retrain on it, each checked before it replaces its weights (`play_training.check`, 20 Nov: held out, the third match's sure clips placed
-   right 91.8% -> 93.9%, the fourth's 95.5% -> 96.7%), and from 12 Dec told from the weights in place on that match
-   (`trainings.py`, "Done on the PC (13 Dec)").
-3. Not pursued (22 Nov): the ball unseen around touches and how rallies end; only a new idea with a credible gain brings
-   them back. The fine-tuned ball model is ruled out for good.
-4. The play model on someone else's footage: `state.md`, item 4.
-5. The owner's time, not the corrections' count, is the goal from 29 Nov: half of it (about 2 hours a match, not
-   measured until then). Measured from the next review on (`review_time.jsonl`, docs/review.md "Running it"); then the
-   time by tab and by rally, against the rallies' corrections, says where it goes: watching rallies with nothing to fix,
-   fixing, or waiting on applies. A confidence score per rally (the owner's idea, to stop watching the sure ones) was
-   tried the same day ("A confidence score per rally"): not shown in the review, as it would skip almost no time.
 
 ## A confidence score per rally (29 Nov): not kept, the sure rallies are the short ones
 

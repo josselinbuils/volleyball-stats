@@ -10,56 +10,28 @@ What was measured, kept and dropped from the first review's answers to the work 
 
 ## Left, by value
 
-What was left to do on the pipeline, most useful first, kept up to 13 Nov. Settled items keep their number, which other notes cite.
+What was left to do on the pipeline on 13 Nov and is neither done nor dropped since (what stands today: [state.md](state.md)):
 
-1. Settled (2 Nov): touch answers as identity pins, worse (608 -> 507 of 673 held out, "The touches (2 Nov)").
-2. Settled: the 3D ball path is in the learned attribution (2 Nov), the ball's width tells two players in line apart (13 Nov,
-   `benchmarks/attribution/README.md`).
-3. **Contacts the ball track misses.** Of the 71 added touches (41 outside the old windows), 18 have the ball
-   visible under half of ±0.4 s, and 20 have a velocity change under `contacts.THRESHOLD` (15.5 px
-   a frame at 4K): the ball tracker's recall, not the contact rule. A lower threshold only where
-   a player is at the ball: tried and dropped ("Tried and dropped (7 Nov)").
-4. Settled (11 Nov): a set crossing the net within 1.3 s is an attack or a relance (`actions.SET_OVER_S`), the slower
-   ones stay sets, as the owner calls them.
-5. **Empty windows.** 120243 (no contact, "no play") and 158580 (no contact, 0.4 s, "rally"): no
-   rule separates them; 36995 (a serve then 4 net contacts) and 180776 (a dig then 5 floors) are
-   the other "no play" windows a rule could take: 4+ net or floor contacts in a row after at most
-   one touch, untested on other matches.
-6. **Same player twice in a row** at identity level (the next candidate when within 0.05-0.2): +1-2
-   of 136, and identities do not exist when `match.py` attributes; only worth it inside the identity
-   step. Tried as a fix of the review's flag ("Tried and dropped (4 Nov)"): dropped.
-7. **Ties within 0.02 box heights** to the bigger box: 97 instead of 93 alone on the answers, one
-   fewer detected contact on the tuning clips. Not retried since the second match was answered.
-8. **Pose cost.** `by_wrists` runs YOLO11m-pose 3 times per touch below the head with 2+
-   candidates: 409 of the first match's 718 contacts, about 1 s each on the M4 Pro (3 crops); measure
-   on the RTX 5080 with `speed.py`.
-9. **Automatic results.** Of the 81 result answers, 73 come with touches the owner added (the
-   editor's default); 8 correct an automatic result, all to "play" (a viewer: "La deuxième n'est
-   pas faute"). Rebuild the page's contacts (`web.contacts`, `web.result`) for those 8 frames to see
-   which landing the rule misread.
-10. **Fewer close-call questions.** Pose-confident picks (the pick's wrists within 0.1-0.15 box
-    heights, the next candidate's 0.2 farther or vetoed) are still wrong 3 times in 16-27 on the
-    answers: the review keeps asking every close call.
-
-11. **Winners on the first match.** The rally labels' notes (`benchmarks/rallies/ground_truth/
-    first_match_*.csv`, "left serves", "right serves") give each rally's server, so the winner of
-    the one before: a points benchmark on the 4K match (`benchmarks/points` has only the school
-    clips), now that 131 of 137 windows open on a serve. Done another way: `learn` scores the winners on
-    the checked rallies (117 of 128).
-12. Settled (2 Nov): hidden contacts place the added serves (`contacts.hidden_contacts`, "The touches (2 Nov)").
-13. **The review's answers as benchmarks.** `answers.py --rerank` scores attribution on them; the
-    same for `action` types (`actions.classify_rally` on `actions.csv`'s contacts against the
-    owner's types) and `rally` verdicts would score those steps without labels.
-14. Done (12 Nov): **the learned play / no-play clip model** is in the pipeline where its weights are (`playing.py`, the
-    stage "play"; `benchmarks/rallies/README.md` "12 Nov"): ends carried on and starts pulled back through its play, the
-    windows it sees play in kept, a rally going on after a bounce played on. Corrections 283 -> 281 and 389 -> 351, the
-    model held out. VideoMAE-base fine-tuned on the reviewed matches (base weights CC BY-NC 4.0: fine for a
-    non-commercial project, the owner, 12 Nov), 345 MB in `outputs/learned/play/`, shared between the machines by the
-    backup; "Apprendre de mes réponses" on a fully checked match trains it again (`play_training.py`). About 10 min a
-    match on the 5080, 1 h 30 on the Mac's GPU (the same P(play)), 7 hours on a processor alone. A retrained model replaces the weights only when better
-    (`play_training.check`, 20 Nov). Left: someone else's footage (worse windows on the one other match: the stage stays on
-    the camera's 4K footage, the weights are not published), and the ends themselves (it only carries them on: cutting them back where
-    P(play) falls loses the last floor contact).
+- **Empty windows.** 120243 (no contact, "no play") and 158580 (no contact, 0.4 s, "rally"): no
+  rule separates them; 36995 (a serve then 4 net contacts) and 180776 (a dig then 5 floors) are
+  the other "no play" windows a rule could take: 4+ net or floor contacts in a row after at most
+  one touch, untested on other matches.
+- **Pose cost.** `by_wrists` runs YOLO11m-pose 3 times per touch below the head with 2+
+  candidates: 409 of the first match's 718 contacts, about 1 s each on the M4 Pro (3 crops); to measure
+  on the RTX 5080 with `speed.py`.
+- **Automatic results.** Of the 81 result answers, 73 come with touches the owner added (the
+  editor's default); 8 correct an automatic result, all to "play" (a viewer: "La deuxième n'est
+  pas faute"). Rebuild the page's contacts (`web.contacts`, `web.result`) for those 8 frames to see
+  which landing the rule misread.
+- **Fewer close-call questions.** Pose-confident picks (the pick's wrists within 0.1-0.15 box
+  heights, the next candidate's 0.2 farther or vetoed) are still wrong 3 times in 16-27 on the
+  answers: the review keeps asking every close call.
+- **The learned play / no-play clip model** (done, 12 Nov) is in the pipeline where its weights are (`playing.py`, the
+  stage "play"; `benchmarks/rallies/README.md` "12 Nov"): corrections 283 -> 281 and 389 -> 351, the model held out.
+  VideoMAE-base fine-tuned on the reviewed matches (base weights CC BY-NC 4.0: fine for a non-commercial project, the
+  owner, 12 Nov), 345 MB. About 10 min a match on the 5080, 1 h 30 on the Mac's GPU (the same P(play)), 7 hours on a
+  processor alone. Left: someone else's footage (state.md, item 4), and the ends themselves (it only carries them on: cutting
+  them back where P(play) falls loses the last floor contact).
 
 ## The pipeline
 
@@ -286,7 +258,7 @@ On the two reviewed matches' checked rallies and answers (M1 first, M2 second):
 | A set sent over typed attack when the toucher jumped | M1 5 fixed, 3 broken; M2 8 fixed, 9 broken |
 | A learned retyping of the rules' types (multinomial logit on the rule's type, neighbours', sides, touch count, timing, place), one match trained, the other tested | 940 → 942 of 1057 (M2), 749 → 751 of 839 (M1) at best; overfits |
 | A rally's last contact typed floor turned into a touch when a player's wrists are at the ball | wrists within 0.15 box heights: M1 6 fixed, 6 broken; M2 10 fixed, 3 broken |
-| A lower contact threshold where a player is at the ball ("Left" item 3) | missed touches under the threshold with a player there: 1 (M1), 7 (M2), against 78 and 82 false candidates |
+| A lower contact threshold where a player is at the ball | missed touches under the threshold with a player there: 1 (M1), 7 (M2), against 78 and 82 false candidates |
 | Made-up contacts (answered "no touch") dropped when the ball is little seen or turns weakly | every threshold loses more real touches: seen ≤ 40% and turn < 1.5×: 6 false for 18 real (M2), 2 for 14 (M1) |
 | False touches told by the distance to the nearest player (`gap`) | same spread as real ones (median 0.33 vs 0.37 box heights) |
 | The hitting height from the pose (wrist over the floor at the hit) to fill attacks the 3D fit leaves | +38 and +30 attacks, but within-player spread 0.096-0.109 m against 0.07-0.085 m for the ball's |
@@ -338,7 +310,7 @@ The ball in 3D (`benchmarks/ball3d/bench.py`, first match, no 3D truth): the cam
 on the net's line, about 6 m from the sideline, 3.6 m high: 7.3 m from it); path to the ball in the picture, median and 90%,
 typical heights 93 and 205 px, fitted 8 and 77; median heights attack 2.66, block 2.60, serve 2.39, set 1.85, pass 1.29, dig 1.46.
 Floor position found with the feet hidden, median: set 0.70 m, pass 0.94, dig 0.96, relance 1.66, attack 2.11, block 3.72, serve 2.90
-(a serve's frame can be late, "Left" item 12). No drag or spin; a flight over 2.2 s (a missed touch) is left out. Without a lens the
+(a serve's frame can be late, "The touches (2 Nov)"). No drag or spin; a flight over 2.2 s (a missed touch) is left out. Without a lens the
 focal length may not come out (`side_holdout`): typical heights stay.
 
 Players' animation (`Watch/helpers/pose.ts`): by code on the jointed figures. The ball from the feet of who touches it, median,
@@ -413,15 +385,15 @@ The items `state.md` listed until 25 Nov, with their numbers, which other notes 
    2 -> 3 and 3 -> 3, `side_holdout` F1 ±1 s 0.77 -> 0.86; in the matches' outputs at the next "Réanalyser".
    12 of the second match's 18 wrong winners are rallies with no window. Ends with the ball out of sight or another court's
    whistle (50:00-60:00 F1 ±1 s 0.58; four end rules tried, none gains; 7 Nov, the players' speed and the cheer after a
-   point dropped too) and how rallies end (in, out, fault): not pursued (22 Nov, no lead left; wrong winners about 10 a match). A learned play / no-play clip model (`playing.py`, `history.md` "Left"
-   item 14) is in the pipeline since 12 Nov where its weights are (`outputs/learned/play/`, shared by the backup): 50:00-60:00 F1 ±1 s 0.58 -> 0.67,
+   point dropped too) and how rallies end (in, out, fault): not pursued (22 Nov, no lead left; wrong winners about 10 a match). A learned play / no-play clip model (`playing.py`, `history.md` "Left")
+   is in the pipeline since 12 Nov where its weights are (`outputs/learned/play/`, shared by the backup): 50:00-60:00 F1 ±1 s 0.58 -> 0.67,
    the touches outside every window 26 -> 8 and 53 -> 2; trained again by "Réanalyser" when it takes a fully checked match; runs on the Mac too (1 h 30 a match on its GPU), kept to the camera's own 4K footage (worse windows on the one other match there is).
 5. Done (5 Nov): the checked rallies as labels (`benchmarks/rallies/checked.py` scores `match.py`'s windows). The 6 false windows left have
    no feature apart from real rallies: review questions.
 6. Done (5 Nov, `docs/history.md`): the pose on every touch type and the serve rotation, both dropped.
 7. Done (8 Nov, `benchmarks/speed.py`): tracking on the RTX 5080 runs at 26 fps, 3.9 h for a 2-hour 4K match (7.8 h on the M4 Pro);
    one Python thread runs the ball's and players' models in turn (a core at 100%, the card 51% busy). Two threads (`match.side_by_side`, 8 Nov):
-   29 -> 37 fps, tracks identical; CUDA only (Metal aborts on two threads); the players' YOLO in batches of 8 or half precision faster still, outputs changed (`speed.py`). Left: the pose's cost per touch there (`history.md` "Left", item 8).
+   29 -> 37 fps, tracks identical; CUDA only (Metal aborts on two threads); the players' YOLO in batches of 8 or half precision faster still, outputs changed (`speed.py`). Left: the pose's cost per touch there (`history.md` "Left", the pose cost).
    The steps after tracking (8 Nov, first match): 2 h 56 -> 1 h 44, outputs identical (`speed.py`): the relance
    check and the wrists decode in one pass, and ffmpeg drops the frames nobody wants (`decode.frames_at`). RapidOCR
    on the GPU (`onnxruntime-gpu` on Linux, the Mac keeps `onnxruntime`): jerseys 45 -> 23.5 min (301 of 303 pieces
