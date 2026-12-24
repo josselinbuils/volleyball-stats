@@ -199,11 +199,20 @@ def settled(folders: list[Path], data: list[dict], write: Path, passed: bool) ->
     return trainings.settle(outputs, NAME, write.parent, held.name, none, right, passed)
 
 
+def held_orders(folders: list[Path], data: list[dict], to: Path) -> None:
+    """Each match's order fit without any of its touches, in TO/MATCH.json."""
+    to.mkdir(parents=True, exist_ok=True)
+    for folder in folders:
+        if rest := trainable([d for d in data if not own(d, folder)]):
+            (to / f"{folder.name}.json").write_text(json.dumps(ranker.fit(rest)) + "\n", encoding="utf-8")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("matches", nargs="*", help="MATCH_DIR:VIDEO[:COURT_JSON], answered in the review (`;` between them on Windows, whose paths hold a `:`)")
     parser.add_argument("--clips", nargs="*", default=["side_club", "side_long", "side_holdout"])
     parser.add_argument("--write", nargs="?", const=ranker.WEIGHTS, type=Path, metavar="PATH", help=f"Write the weights fit on everything to PATH, else {ranker.WEIGHTS}")
+    parser.add_argument("--held", type=Path, metavar="DIR", help="Write each match's order fit without it to DIR/MATCH.json (the corrections benchmark's --order)")
     parser.add_argument("--if-better", action="store_true", help="With --write, only when the matches' held-out touches gain on the rule")
     parser.add_argument("--summaries", action="store_true", help="Write each match's held-out scores in its folder's ranker.json (JSON: touches, rule, learned, kept, fit: its touches the weights were fit on)")
     args = parser.parse_args()
@@ -218,6 +227,8 @@ def main() -> None:
         {**{m[0].name: sum(work(m[0], *m[2:]).values()) for m in given}, **{c: CLIP_S for c in clips}, "fits": FITS_S * len(given)},
     )
     data = [d for m in given for d in from_match(*m, share=part(m[0].name))] + [d for c in clips for d in from_clip(c, part(c))]
+    if args.held:
+        held_orders(folders, data, args.held)
     total, matches = [0, 0, 0], [0, 0, 0]
     each = {f.name: [0, 0, 0] for f in folders}
     held = folds(data, [f.name for f in folders])
@@ -244,7 +255,8 @@ def main() -> None:
     if args.write and args.if_better and folders and args.write.resolve() == (files.root(folders[0]) / ranker.LEARNED).resolve():
         told = settled(folders, data, args.write, kept)
         kept = kept if told is None else told
-        if kept and told and args.write.exists():
+        # The one in use: an older linear one gives way to the code's (`ranker.weights`), nothing to come back to.
+        if kept and told and ranker.weights(folders[0]).resolve() == args.write.resolve():
             trainings.keep([args.write], trainings.previous(files.root(folders[0]), NAME))
     if kept:
         args.write.parent.mkdir(parents=True, exist_ok=True)

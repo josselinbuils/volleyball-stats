@@ -140,7 +140,7 @@ def checked_scores(name: str, tag: str, **kw) -> None:
     within = round(learn.SAME_S * fps)
     touches = [c["f"] for c in page["contacts"] if c["rally"] in ch]
     for label, wins in (("as is", base), ("moved", moved(base, fps, times, p, **kw))):
-        wins, typed = match.typed_windows(wins, found, crossings, fps, net_x, cal, rows, track, whistle_times)
+        wins, typed = match.typed_windows(rallies.joined(wins, fps), found, crossings, fps, net_x, cal, rows, track, whistle_times)
         rally = [rallies.rally_of(t[0], wins, lead) for t in typed]
         typed, _ = actions.mark_dead(typed, [c[0][2] if c else None for c in attribution.ranked(typed, rows, fps)], rally)
         idle = actions.no_play(typed, rally, wins, crossings, fps)

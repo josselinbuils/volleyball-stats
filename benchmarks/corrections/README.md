@@ -5,13 +5,22 @@ on the reviewed matches. The real folders in `outputs/matches/` are only read; e
 `outputs/benchmarks/corrections/MATCH/` (gitignored, it holds names).
 
     uv run python benchmarks/corrections/bench.py freeze            # once: truth.json from review/data.js (checked rallies)
-    uv run python benchmarks/corrections/bench.py run NAME          # copy + learn.rerun on the copy, no training (3 min per match)
+    uv run python benchmarks/corrections/bench.py run NAME --order DIR --gesture DIR --unseen DIR  # copy + learn.rerun on the copy, no training (3 min per match)
     uv run python benchmarks/corrections/bench.py run NAME MATCH --ball PATH  # same, with the ball track PATH (a ball.csv) in the copy
     uv run python benchmarks/corrections/bench.py run NAME MATCH --play PATH  # same, with the play model's P(play) (a play.npz) in the copy
+    uv run python benchmarks/corrections/bench.py run NAME --no-unseen  # without the touches the ball's track misses or tells twice (`unseen.py`)
     uv run python benchmarks/corrections/bench.py score NAME [--compare OTHER]
     uv run python benchmarks/corrections/bench.py score real        # the real folder, read-only
     uv run python benchmarks/corrections/breakdown.py NAME          # outputs/benchmarks/corrections/breakdown.md
     uv run python benchmarks/corrections/doubts.py MATCH NAME       # the review's doubts on a scored run: their share on a correction
+
+The models a run reads must not have seen its match. Given nothing, it types by the rules (the copy finds no gesture weights), and its
+order of who touched the ball and its unseen touches are the code's, fit on every reviewed match: right to compare two runs of the
+rules only. Held out, each a folder of weights by match:
+
+    uv run --group bench python benchmarks/attribution/ranker.py MATCH_DIR:VIDEO:COURT_JSON ... --held DIR   # --order DIR
+    uv run python -m volleyball_stats.gesture_training outputs/matches/MATCH --force --held DIR              # --gesture DIR (2 h on the 5080 for four matches; may replace the app's weights, as "Apprendre" does)
+    uv run python benchmarks/actions/unseen.py RUN --held DIR                                                # --unseen DIR (5 min; RUN made with --no-unseen)
 
 A player renamed in the review after the freeze: `"renames": {"old": "new"}` in `truth.json` (`score` warns of a truth
 name no player of the run bears; a run still knowing the old name keeps it).

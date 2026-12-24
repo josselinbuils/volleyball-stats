@@ -13,6 +13,7 @@ for its first open to be quick (--no-page to leave them to the review).
 
 import argparse
 import csv
+import json
 import os
 import queue
 import sys
@@ -237,6 +238,16 @@ def typed_windows(
     if added:
         typed = actions.classify(sorted(found + added), crossings, windows, fps, net_x, calibration, alive)
     return windows, actions.off_net_blocks(typed, calibration)
+
+
+def by_rules(
+    video: Path, out: Path, typed: list[actions.Typed], touchers: list[int | None], windows: list[rallies.Rally], rows: list[players.Row], calibration: court.Calibration, fps: float
+) -> None:
+    """Where the gesture model does not run, the contacts as it reads them kept with the rules' types: its first training
+    learns from them (`gesture_training.contacts`), actions.csv holding what the later steps made of these types."""
+    places = ball3d.flight_places(typed, windows, round(actions.LEAD_S * fps), out / "ball.csv", calibration, fps) if calibration.lens else {}
+    found = gesture.table(typed, touchers, windows, fps, calibration, places, gesture.boxes_near(rows, {t[0] for t in typed}), decode.size(video))
+    files.write_text(out / gesture.FILE, json.dumps({"weights": None, "contacts": [{**t, "type": t["rules"]} for t in found]}))
 
 
 def unseen_serves(
@@ -623,13 +634,16 @@ def main() -> None:
                 if c:
                     touchers[k], gaps[k] = c[0][2], attribution.gap_to_next(boxes)
         timings["gesture"] = time.perf_counter() - start
+    elif args.players:
+        by_rules(args.video, out, typed, touchers, windows, rows, calibration, fps)
     else:
         (out / gesture.FILE).unlink(missing_ok=True)
     inside = in_rallies(crossings, windows, lead)
     typed = actions.sent_over(typed, sorted(inside), fps)
-    if learned and calibration is not None:
+    models = unseen.load(out) if learned and calibration is not None else None
+    if models:
         moments = unseen.Moments(rows, ball, inside, calibration, fps)
-        typed, touchers, gaps, windows = unseen.completed(typed, touchers, gaps, sure, windows, moments, lead, unseen.load(out))
+        typed, touchers, gaps, windows = unseen.completed(typed, touchers, gaps, sure, windows, moments, lead, models)
         # The rallies reaching a touch the ball's track missed may hold one more crossing.
         inside = in_rallies(crossings, windows, lead)
     crossings = inside

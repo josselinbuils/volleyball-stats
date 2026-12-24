@@ -3,7 +3,7 @@ import json
 import numpy as np
 import pytest
 
-from volleyball_stats import decode, gesture, gesture_training, trainings
+from volleyball_stats import decode, gesture, gesture_training, match, trainings
 from volleyball_stats.court import Calibration
 from volleyball_stats.players import Row
 
@@ -53,6 +53,20 @@ class TestTypedBy:
         p[1, gesture.LABELS.index("set")] = 1
 
         assert gesture.typed_by(p, ["pass", "attack"]) == ["dig", "set"]
+
+
+class TestByRules:
+    def test_without_the_model_its_training_still_reads_the_rules_types(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(decode, "size", lambda _: (3840, 2160))
+        rows = [box(110, 7, 450, 200, 550, 500)]
+
+        match.by_rules(tmp_path / "v.mp4", tmp_path, TYPED, [7, None, 8, None], WINDOWS, rows, Calibration(np.eye(3)), FPS)
+        # What the later steps make of the types changes nothing of it.
+        (tmp_path / "actions.csv").write_text("frame,x,y,type,side,track\n110,500,400,relance,left,7\n", encoding="utf-8")
+
+        found = gesture_training.contacts(tmp_path, tmp_path / "v.mp4")
+        assert [(t["frame"], t["rules"], t["type"]) for t in found] == [(t[0], t[3], t[3]) for t in TYPED]
+        assert found[0]["has_box"] and found[0]["track"] == 7
 
 
 class TestClips:
@@ -196,6 +210,14 @@ class TestWeights:
         kept = gesture.retype(tmp_path / "v.mp4", match, typed, [None], [(0, 100)], [], None, {}, 50.0, told=said.append)
 
         assert kept == typed and not (match / gesture.FILE).exists() and "rules' types kept" in said[0]
+
+
+class TestFolds:
+    def test_the_match_the_weights_are_told_on_is_held_out_alone(self):
+        assert gesture_training.folds(2, 1) == [[1], [0]]
+        assert gesture_training.folds(4, 3) == [[3], [0], [1], [2]]
+        # The others share the folds left.
+        assert gesture_training.folds(7, 4) == [[4], [0, 3], [1, 5], [2, 6]]
 
 
 class TestLearnFrom:

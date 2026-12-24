@@ -1,5 +1,6 @@
 """The sets sent over the net retyped attacks or relances (`actions.sent_over`), replayed on every reviewed match: each touch of
-the pipeline's actions.csv with its type before and after, against the type the review kept (its touch within 3 frames).
+the pipeline as typed before the rule (gesture.json: actions.csv holds the rule's result) with its type before and after,
+against the type the review kept (its touch within 3 frames). A match without gesture.json is left out.
 
     uv run python benchmarks/actions/over.py [--outputs outputs/matches]
 """
@@ -8,7 +9,7 @@ import argparse
 from collections import Counter
 from pathlib import Path
 
-from volleyball_stats import actions, files, web
+from volleyball_stats import actions, files, gesture, web
 
 
 def kept(match: Path) -> tuple[float, dict[int, str]]:
@@ -22,10 +23,9 @@ def main() -> None:
     parser.add_argument("--outputs", type=Path, default=Path("outputs/matches"))
     args = parser.parse_args()
     total = Counter()
-    for match in sorted(m for m in args.outputs.iterdir() if (m / "actions.csv").exists() and (m / "net.csv").exists() and (m / "review" / "data.js").exists()):
+    for match in sorted(m for m in args.outputs.iterdir() if (m / gesture.FILE).exists() and (m / "net.csv").exists() and (m / "review" / "data.js").exists()):
         fps, truth = kept(match)
-        rows = files.read_csv(match / "actions.csv")
-        typed = [(int(r["frame"]), int(r["x"]), int(r["y"]), r["type"], r["side"]) for r in rows]
+        typed = [(c["frame"], c["x"], c["y"], c["type"], c["side"]) for c in files.read_json(match / gesture.FILE)["contacts"]]
         crossings = sorted(int(r["frame"]) for r in files.read_csv(match / "net.csv"))
         counts = Counter()
         for before, after in zip(typed, actions.sent_over(typed, crossings, fps)):

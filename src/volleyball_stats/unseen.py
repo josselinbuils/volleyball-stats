@@ -26,6 +26,8 @@ from volleyball_stats.court import Calibration
 WEIGHTS = Path(__file__).with_name("unseen_touch.json")
 # A folder of weights by match name to use instead (MATCH.json), fit without it, for a benchmark's copy of a match.
 OVERRIDE = "UNSEEN_WEIGHTS"
+# OVERRIDE's value for a benchmark's run without this step.
+OFF = "off"
 # The seconds from the touch that tells each kind is missing (after it for an attack, before it for the others) read,
 # every STEP_S, and the seconds past a rally's end still read.
 SPANS, STEP_S, PAST_S = {"attack": (0.5, 2.6), "serve": (0.6, 2.4), "set": (0.5, 2.6)}, 0.04, 1.0
@@ -33,7 +35,7 @@ SPANS, STEP_S, PAST_S = {"attack": (0.5, 2.6), "serve": (0.6, 2.4), "set": (0.5,
 # compared at, how far back its walk is read, and those its box is smoothed on.
 AROUND_S, SEEN, MOVES_S, WALK_S, SMOOTH_S = 0.7, 0.05, (-0.5, -0.3, -0.16, 0.16, 0.3, 0.5), 0.4, 0.1
 # The columns, and those of the ball (training hides them on most touches: one is missed where the ball is not seen).
-COLUMNS, BALL = 35, slice(27, 31)
+COLUMNS, BALL = 35, slice(28, 32)
 # A touch's moment is the one with the most of the softmax within NEAR_S; its player the one with the most within SAME_S.
 NEAR_S, SAME_S = 0.1, 0.2
 # How sure the moment has to be, by what tells of the missing touch: the other team's low touch after a set, the floor on its
@@ -61,9 +63,11 @@ class Gap(NamedTuple):
     over: bool
 
 
-def load(match: Path) -> dict:
-    """The weights for the match folder `match`."""
+def load(match: Path) -> dict | None:
+    """The weights for the match folder `match`, None for a run without this step."""
     given = os.environ.get(OVERRIDE)
+    if given == OFF:
+        return None
     return json.loads((Path(given) / f"{match.name}.json" if given else WEIGHTS).read_text(encoding="utf-8"))
 
 

@@ -98,6 +98,20 @@ class TestTouches:
         for model in models.values():
             assert unseen.ranker.scores(model, np.zeros((3, unseen.COLUMNS), np.float32)).shape == (3,)
 
+    def test_the_columns_the_training_hides_are_the_ball_s(self):
+        # Seen flying everywhere, or nowhere: only its columns, and all of them, tell the two apart.
+        gap = unseen.after_set("low", told((100, "set", "left")), [1], 0, 200, FPS)
+        rows = [*walk(1, "left", -2), *walk(2, "left", -3, jump=160)]
+        flying = np.column_stack([np.linspace(0, 4000, 400), np.linspace(-900, 100, 400)])
+        seen, hidden = (unseen.Moments(rows, ball, [180], Flat(), FPS).columns(gap)[0] for ball in (flying, np.full((400, 2), np.nan)))
+
+        assert np.flatnonzero((seen != hidden).any(0)).tolist() == list(range(unseen.COLUMNS))[unseen.BALL]
+        assert not hidden[:, unseen.BALL].any()
+
+    def test_a_benchmark_s_run_does_without_the_step(self, tmp_path, monkeypatch):
+        monkeypatch.setenv(unseen.OVERRIDE, unseen.OFF)
+        assert unseen.load(tmp_path) is None
+
     def test_nothing_at_a_frame_a_contact_holds(self, monkeypatch):
         monkeypatch.setattr(unseen.ranker, "scores", lambda model, x: 100 * x[:, 0])
         typed = told((100, "set", "left"), (160, "dig", "right"))

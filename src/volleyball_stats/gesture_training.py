@@ -6,7 +6,7 @@ labelled by its checked rally's touch, and the heads reading its scores with the
 
 "Apprendre de mes réponses" runs it after the play model's training (`learn.train_gesture`), when the checked rallies of
 the matches fully checked changed since the last training (`due`). The heads learn from scores the model gives on matches
-it was not trained on: the matches are cut in folds (one a fold up to FOLDS), a model trained without each fold scoring
+it was not trained on: the matches are cut in folds (one a fold up to FOLDS, then the one the weights are told on alone in its), a model trained without each fold scoring
 it; a last model is trained on all. The check comes with it: each fold typed by its fold's model and heads trained on the
 other folds, against the rules. The new weights replace the old ones only when they type more touches right
 (`refused.json` else, as the play model's), and not clearly fewer than the weights in place on the newest match these
@@ -101,8 +101,8 @@ def due(match: Path) -> list[tuple[Path, Path]]:
 
 
 def contacts(match: Path, video: Path) -> list[dict]:
-    """The match's contacts as the stage reads them (`gesture.table`): its gesture.json when the stage ran, else made from
-    the pipeline's tables (the types there the rules')."""
+    """The match's contacts as the stage reads them (`gesture.table`), with the rules' types: its gesture.json, else, for an
+    older analysis, made from the pipeline's tables (its final types, near the rules')."""
     path = match / gesture.FILE
     if path.exists():
         return json.loads(path.read_text(encoding="utf-8"))["contacts"]
@@ -239,6 +239,13 @@ def save(net, heads: list, folder: Path, about: dict) -> None:
     files.write_text(folder / trainings.TRAINED, json.dumps(about, indent=1) + "\n")
 
 
+def folds(count: int, held: int) -> list[list[int]]:
+    """The matches (of `count`) held out together, FOLDS times at most: `held` alone, for the weights in place to be told
+    from a training on all the others."""
+    rest, shares = [i for i in range(count) if i != held], min(FOLDS, count) - 1
+    return [[held], *(rest[k::shares] for k in range(shares))]
+
+
 def learn_from(found: list[tuple[Path, Path]], outputs: Path, weights: Path, epochs: int = EPOCHS, held: Path | None = None, told=print, share: jobs.Share = jobs.tell) -> bool:
     """The weights in `weights` trained on the matches of `found` when the check passes (more touches typed right than the
     rules, over all the folds) and they do not clearly lose to the ones in place on the newest match these never saw
@@ -251,7 +258,10 @@ def learn_from(found: list[tuple[Path, Path]], outputs: Path, weights: Path, epo
     on = gesture.device()
     tables = [contacts(m, v) for m, v in found]
     ys = [labels(truth(m, decode.fps(v)), t, decode.fps(v)) for (m, v), t in zip(found, tables)]
-    folds = [list(range(k, len(found), min(FOLDS, len(found)))) for k in range(min(FOLDS, len(found)))]
+    # The match the weights are told on.
+    name = trainings.held_out(signature(found), trained(weights).get("matches", {}))
+    last = next(i for i, (m, _) in enumerate(found) if m.name == name)
+    parted = folds(len(found), last)
     cache = outputs / gesture.CACHE
     missing = []
     for (m, v), t in zip(found, tables):
@@ -259,12 +269,9 @@ def learn_from(found: list[tuple[Path, Path]], outputs: Path, weights: Path, epo
         missing.append(sum(gesture.key(c) not in cut_before for c in t))
     labelled = [int((y >= 0).sum()) for y in ys]
     total = sum(labelled)
-    # The match the weights are told on.
-    name = trainings.held_out(signature(found), trained(weights).get("matches", {}))
-    last = next(i for i, (m, _) in enumerate(found) if m.name == name)
     known = trainings.known(outputs, NAME, weights, trained, name)
     work = {"clips": CUT_S * sum(missing) + 1}
-    for k, fold in enumerate(folds):
+    for k, fold in enumerate(parted):
         work[f"fold{k}"] = EPOCH_S * epochs * (total - sum(labelled[i] for i in fold)) + SCORE_S * sum(len(tables[i]) for i in fold)
     work["known"] = SCORE_S * len(tables[last]) * len(known)
     work["final"] = EPOCH_S * epochs * total
@@ -279,7 +286,7 @@ def learn_from(found: list[tuple[Path, Path]], outputs: Path, weights: Path, epo
     tabs = [gesture.tabular(t) for t in tables]
     scores: list[np.ndarray | None] = [None] * len(found)
     nets = []
-    for k, fold in enumerate(folds):
+    for k, fold in enumerate(parted):
         rest = [i for i in range(len(found)) if i not in fold]
         told(f"model without {', '.join(found[i][0].name for i in fold)}")
         fold_part = jobs.parts(part(f"fold{k}"), {"fit": work[f"fold{k}"] - SCORE_S * sum(len(tables[i]) for i in fold), "score": SCORE_S * sum(len(tables[i]) for i in fold)})
@@ -296,7 +303,7 @@ def learn_from(found: list[tuple[Path, Path]], outputs: Path, weights: Path, epo
     checked = {}
     # Touch by touch on the match the weights are told on.
     hits = {}
-    for k, fold in enumerate(folds):
+    for k, fold in enumerate(parted):
         rest = [i for i in range(len(found)) if i not in fold]
         heads = fit_heads(np.concatenate([x[i] for i in rest]), np.concatenate([ys[i] for i in rest]), on)
         for i in fold:

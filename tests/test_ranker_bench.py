@@ -1,8 +1,10 @@
 import importlib.util
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from volleyball_stats import ranker, trainings
 
@@ -74,6 +76,33 @@ class TestSettled:
         assert bench.settled(found[:1], touches("a"), outputs / ranker.LEARNED, True) is None
         assert bench.settled(found[1:], touches("b"), outputs / ranker.LEARNED, True) is None
         assert trainings.history(outputs) == []
+
+
+class TestKeptAside:
+    @pytest.mark.parametrize(("in_place", "aside"), [(GOOD, True), ({"w": [1.0, 0.0], "mean": [0.0, 0.0], "std": [1.0, 1.0]}, False)])
+    def test_the_order_replaced_but_not_an_older_one_that_was_not_in_use(self, tmp_path, monkeypatch, in_place, aside):
+        found, outputs = folders(tmp_path, in_place)
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(ranker, "WEIGHTS", tmp_path / "shipped.json")
+        ranker.WEIGHTS.write_text(json.dumps(GOOD), encoding="utf-8")
+        monkeypatch.setattr(bench, "work", lambda *_: {"read": 1.0})
+        monkeypatch.setattr(bench, "from_match", lambda match, *_, **__: touches(match.name))
+        write = outputs / ranker.LEARNED
+        monkeypatch.setattr(sys, "argv", ["ranker.py", *(bench.os.pathsep.join((str(f), "v.mp4")) for f in found), "--write", str(write), "--if-better"])
+
+        bench.main()
+
+        assert "touches" in json.loads(write.read_text(encoding="utf-8"))
+        assert (trainings.previous(outputs, bench.NAME) / write.name).exists() is aside
+
+
+def test_each_match_s_order_is_fit_without_it(tmp_path, monkeypatch):
+    fitted = []
+    monkeypatch.setattr(ranker, "fit", lambda rest: fitted.append(len(rest)) or {"net": len(fitted)})
+
+    bench.held_orders([Path("a"), Path("b")], touches("a", count=3) + touches("b", count=5), tmp_path / "held")
+
+    assert fitted == [5, 3] and sorted(p.name for p in (tmp_path / "held").iterdir()) == ["a.json", "b.json"]
 
 
 class TestFolds:

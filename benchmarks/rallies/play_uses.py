@@ -47,7 +47,7 @@ def run(name: str, npz: Path, combos: list[tuple[str, ...]]) -> None:
         if "add" in uses:
             wins = playing.added(wins, fps, times, p)
         alive = playing.goes_on(times, p, fps) if "alive" in uses else None
-        wins, typed = match.typed_windows(wins, found, crossings, fps, net_x, cal, rows, track, whistle_times, alive)
+        wins, typed = match.typed_windows(rallies.joined(wins, fps), found, crossings, fps, net_x, cal, rows, track, whistle_times, alive)
         rally = [rallies.rally_of(t[0], wins, lead) for t in typed]
         typed, _ = actions.mark_dead(typed, [c[0][2] if c else None for c in attribution.ranked(typed, rows, fps)], rally, alive)
         idle = actions.no_play(typed, rally, wins, crossings, fps, playing.confirmed(wins, fps, times, p) if "keep" in uses else None)

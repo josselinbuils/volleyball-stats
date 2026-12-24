@@ -10,6 +10,7 @@ more only.
 """
 
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -20,6 +21,8 @@ WEIGHTS = Path(__file__).with_name("attribution_ranker.json")
 # Trained again on this machine's reviewed matches (`learn.train`): with the other learned models in the outputs folder,
 # shared between machines, never written into the code (an update then met it as a change of this machine's).
 LEARNED = Path("learned") / "ranker.json"
+# A folder of orders by match name to use instead (MATCH.json), fit without it, for a benchmark's copy of a match.
+OVERRIDE = "ORDER_WEIGHTS"
 MIN_HEIGHT = 1440
 BELOW_HEAD = {"pass", "set", "dig", "relance"}
 # The width's misfit says no more past WIDTH_FAR, and is read again up to WIDTH_NEAR (log of a ratio).
@@ -177,6 +180,9 @@ def reads_width(model: dict) -> bool:
 def weights(match: Path) -> Path:
     """The learned order `match`'s folder reads: the one trained again here, else the code's; a linear one ("w", trained
     here before 18 Dec) gives way to the code's, better on matches neither saw."""
+    given = os.environ.get(OVERRIDE)
+    if given:
+        return Path(given) / f"{match.name}.json"
     own = files.root(match) / LEARNED
     return own if "net" in files.read_json(own, {}) else WEIGHTS
 

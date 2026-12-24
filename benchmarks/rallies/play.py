@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from volleyball_stats import actions, review_answers, web
+from volleyball_stats import review_answers, web
 
 OUT = Path("outputs/benchmarks/bench/play")
 FPS, T = 8, 16
@@ -57,7 +57,7 @@ def frames(name: str) -> None:
 
 
 def spans(name: str) -> list[tuple[float, float, float]]:
-    """Each checked rally's serve (LEAD_S before its window), its last player touch and its window's end, in seconds: the
+    """Each checked rally's serve (its start, `web.started`), its last player touch and its window's end, in seconds: the
     review checks the touches, not the ends, which are mostly the pipeline's."""
     d = match_dir(name)
     page = web.page_data(d / "review")
@@ -66,7 +66,7 @@ def spans(name: str) -> list[tuple[float, float, float]]:
     for c in page["contacts"]:
         if c["type"] not in ("floor", "net", "fault"):
             last[c["rally"]] = max(last.get(c["rally"], 0.0), c["t"])
-    return sorted((r["start"] - actions.LEAD_S, last.get(k, r["start"]), r["end"]) for k, r in enumerate(page["rallies"]) if r["key"] in keys)
+    return sorted((r["start"], last.get(k, r["start"]), r["end"]) for k, r in enumerate(page["rallies"]) if r["key"] in keys)
 
 
 # Play runs to the last touch and PLAY_AFTER_S on (the ball's flight to the floor: 0.3-2.5 s on the labelled ends); no play

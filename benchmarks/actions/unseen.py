@@ -2,7 +2,7 @@
 
     uv run python benchmarks/actions/unseen.py RUN [--held DIR] [--write]
 
-RUN is a run of the corrections harness (`benchmarks/corrections/bench.py run RUN`), made without this step: its contacts,
+RUN is a run of the corrections harness made without this step (`benchmarks/corrections/bench.py run RUN --no-unseen`): its contacts,
 players and crossings are read against the frozen review. Every checked touch of its kinds the review has beside a contact of
 the run trains it, seen by the run or not, the ball hidden on most. `--held DIR` writes each match's weights fit without it,
 for the harness (its `--unseen DIR`); `--write` the ones fit on all, shipped.

@@ -59,6 +59,13 @@ class TestRanker:
         assert np.allclose(scores(old, np.array([near, far])), [sum(near[:34])] * 2)
 
 
+def test_a_benchmark_s_copy_reads_the_order_fit_without_its_match(tmp_path, monkeypatch):
+    from volleyball_stats import ranker
+
+    monkeypatch.setenv(ranker.OVERRIDE, str(tmp_path))
+    assert ranker.weights(tmp_path / "outputs" / "matches" / "m") == tmp_path / "m.json"
+
+
 def test_reads_the_order_trained_again_in_the_outputs_folder_before_the_code_s(tmp_path, monkeypatch):
     from volleyball_stats import analysis, ranker
 
