@@ -19,7 +19,8 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   network until it closes (the server's own restarts keep it, `network.SESSION`), at every start only when "À chaque
   démarrage" is ticked (`outputs/network.json`), no code (the owner's calls, 16 Nov): the server starts again listening on
   every address and takes requests named by an IP address, a `.local` name or the machine's name (any other name stays
-  out: a site rebinding its domain to this machine), other sites' requests still refused. The dialog gives the address
+  out: a site rebinding its domain to this machine), other sites' requests still refused, and no answer readable by their
+  pages (`Cross-Origin-Resource-Policy`). It is switched only while no run goes on, and shows how the server listens. The dialog gives the address
   to type there, first by the machine's name (`network.local_name`, `http://pc-de-josselin.local:8765/`: it stays when the
   router changes the address, so a bookmark keeps working). Under WSL, "Configurer Windows" first adds WSL's firewall rule for the port (`New-NetFirewallHyperVRule`,
   an administrator's approval asked), then once it is in sets `networkingMode=mirrored` in `.wslconfig` (its old copy
@@ -450,9 +451,10 @@ the card before, with the other matches' reports, 140 px in all).
   action already, `web.started`). On the four matches (18 Nov) that landing came 1.1 s after the action at the median, 90%
   within 2.85 s; the ends found ran up to 17 s past it.
 - A rally checked is locked as it showed: its winner (`pinned`), touches (`locked`: a rerun loses or adds none), their
-  players and actions (`touch`, `action`); no question its check answers is asked. Unchecking unlocks it.
+  players and actions (`touch`, `action`); no question its check answers is asked. Unchecking unlocks it. Split, the whole's
+  lock and winner go (`web.on_parts`); its parts checked are locked by the apply that shows them (`review.lock_parts`).
 - Joined (`liveReports`), rallies are checked as one, at once: their automatic reports wait for the next apply, a player's
-  jersey apart.
+  jersey apart. An end said once they are joined is the whole's (`web.ends_said`).
 - Any rally not joined can be deleted (the bin in its header; on one with no touch and no end said, "Supprimer" takes the
   place of "Valider"): saved at once, no play (`play`), or its split undone if the review started it. "Rétablir" takes it
   back until the apply.

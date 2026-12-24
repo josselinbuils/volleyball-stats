@@ -55,6 +55,11 @@ class TestMoved:
         assert moved(log, [(100, 200), (220, 300)], [(100, 300)], 10)[0]["join"] == []
         assert moved(log, [(100, 200), (220, 300)], [(100, 200), (220, 300)], 10)[0]["join"] == [{"start": 100}]
 
+    def test_a_join_said_before_a_split_the_pipeline_now_makes_stays_on_the_last_part(self):
+        log = [{"id": "x", "join": [{"start": 100}], "locked": [{"start": 100, "touches": []}]}, {"id": "y", "split": [{"frame": 205}]}]
+        joined, split = moved(log, [(100, 300), (400, 500)], [(100, 200), (206, 300), (400, 500)], 10)
+        assert (joined["join"], joined["locked"], split["split"]) == ([{"start": 206}], [], [])
+
 
 class TestSplit:
     LOG = [{"id": "x", "split": [{"frame": 2000}], "checked": [1000, 2000], "winner": [{"start": 1000, "winner": 1}, {"start": 2000, "winner": 2}], "added": [{"start": 1000, "frame": 1500}]}]

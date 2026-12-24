@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from volleyball_stats import app, files, matches, presence, review_server
+from volleyball_stats import app, files, matches, network, presence, review_server
 from volleyball_stats.review_server import list_page, match_list, openable, range_of, with_review
 
 
@@ -86,6 +86,29 @@ class TestServer:
         assert (status, json.loads(body)) == (400, {"error": "no such match"})
         assert ask(server, "POST", "/open", "{")[0] == 400
 
+    def test_no_other_site_s_page_reads_an_answer(self, server):
+        for path in ("/current", "/matches/", "/", "/nothing"):
+            assert ask(server, "GET", path)[1]["Cross-Origin-Resource-Policy"] == "same-origin"
+
+    def test_the_local_network_switched_only_when_free_and_told_as_the_server_listens(self, server, monkeypatch):
+        restarted = []
+        monkeypatch.setenv(network.SESSION, "0")
+        monkeypatch.setattr(network, "address", lambda: None)
+        server.lan = False
+        monkeypatch.setattr(app, "restart_after", lambda args, lock=None: restarted.append(args))
+        server.opening = "m"
+        status, _, body = ask(server, "POST", "/app/network", json.dumps({"on": True}))
+        assert (status, json.loads(body)) == (409, {"error": "busy"}) and not restarted and not network.shared(app.OUTPUTS)
+        server.opening = None
+        assert ask(server, "POST", "/app/network", json.dumps({"on": True}))[0] == 200
+        # The one asked still listens on this machine alone.
+        assert network.shared(app.OUTPUTS) and json.loads(ask(server, "GET", "/app/network")[2])["lan"] is False
+        # Started again once its answer has left.
+        deadline = time.monotonic() + 5
+        while not restarted and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert len(restarted) == 1
+
     def test_refuses_another_site_and_what_needs_a_match(self, server):
         assert ask(server, "GET", "/current", headers={"Host": "evil.example:80"})[0] == 403
         assert ask(server, "POST", "/open", "{}", {"Origin": "http://evil.example"})[0] == 403
@@ -110,7 +133,7 @@ class FakeReview:
         return review_server.reply({"match": self.match.name})
 
     def app_context(self):
-        return {"open_match": self.match.name}
+        return {"open_match": self.match.name, "busy": lambda: False}
 
 
 @pytest.fixture
@@ -432,6 +455,27 @@ def test_an_unknown_change_or_putting_online_a_match_never_hosted_fails_and_save
         assert refused.status == 409 and json.loads(refused.body) == {"error": "this match has no hosting"}
 
 
+def test_the_review_puts_nothing_online_beside_the_site_tab_s_upload_nor_changes_under_the_app_s_update(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from volleyball_stats.review_server import Edit, Review
+
+    (tmp_path / matches.PUBLISH).write_text("{}", encoding="utf-8")
+    me = SimpleNamespace(posts={}, edits={"/host": None}, match=tmp_path, video=None)
+    for running in (app.HOSTING, app.PULL):
+        monkeypatch.setattr(review_server.jobs, "is_running", lambda outputs, job, running=running: job == running)
+        for change in (Review.post_host, Review.post_host_all):
+            refused = change(me, Edit("/host", [], []), {"video": False})
+            assert refused.status == 409 and json.loads(refused.body) == {"error": "running"}
+    app.UPDATING.set()
+    try:
+        for path in ("/apply", "/host"):
+            refused = Review.post(me, path, {})
+            assert refused.status == 409 and json.loads(refused.body) == {"error": "busy"}
+    finally:
+        app.UPDATING.clear()
+
+
 def test_the_code_s_remote_is_fetched_once_a_minute_whatever_the_pages_asking(monkeypatch):
     from volleyball_stats import git_check
 
@@ -593,6 +637,27 @@ def test_the_answers_naming_a_card_follow_its_new_name(tmp_path):
     Review.follow_name(me, e, 1, 4, "Léa")
     assert names_in(e.log) == ["Léa", "Julia"]
     assert identity.named(table, identity.read_names(tmp_path))[1, 4]["name"] == "Julia"
+
+
+def test_an_undo_after_a_player_is_renamed_in_the_teams_keeps_the_new_name(tmp_path):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    from volleyball_stats import identity
+    from volleyball_stats.review_answers import write_names
+    from volleyball_stats.review_server import Review
+
+    name = lambda said: write_names(tmp_path, [{"ref": {"track": 1, "frame": 5}, "name": said, "jersey": None}])  # noqa: E731
+    before = {"id": "touch:3", "touch": [{"frame": 30, "team": team, "identity": 3, "name": "Julie"} for team in (1, 2)]}
+    me = SimpleNamespace(match=tmp_path, questions=SimpleNamespace(table=[(1, 0, 100, 1, 3)]), history=[{"log": [before], "names": [1]}], updating=lambda: False, free=nullcontext, page_changed=lambda: None)
+    me.page_mark = lambda: identity.read_names(tmp_path)
+    name("Julie")
+
+    with Review.naming(me):
+        name("Julia")
+
+    # The other team's namesake keeps theirs.
+    assert me.history[0]["names"] is None and [t["name"] for t in me.history[0]["log"][0]["touch"]] == ["Julia", "Julie"]
 
 
 def test_a_name_of_the_other_team_moves_the_card_there(tmp_path):

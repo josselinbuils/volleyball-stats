@@ -67,6 +67,8 @@ def moved(log: list[dict], before: list[Window], after: list[Window], lead: int,
     the review added that the pipeline now finds (`adopted`, from `found`) moves whole onto its window, and the split that
     made it goes. A rally the review split moves part by part (`halves`)."""
     adopted = adopted or {}
+    # The splits that go take with them which answers came before them.
+    log = web.on_parts(log, before)
     before, after, gone = halves(log, before, after, lead, adopted)
     to = overlaps(before, after, lead)
     starts = {s: after[to[k]][0] for k, (s, _) in enumerate(before) if k in to} | adopted

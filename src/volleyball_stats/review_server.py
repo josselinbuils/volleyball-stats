@@ -28,7 +28,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 import cv2
 
 from volleyball_stats import app, applog, awake, decode, feedback, film, files, first_steps, git_check, hosted, identity, jobs, learn, matches, netlify, network, pictures, poster, presence, preview, rename, review_time, roster as rosters, sync, timeouts, web
-from volleyball_stats.review import APPLIED, STALE_PHOTOS, TIMINGS, TOOK, applied_too, commented, due, eta, locked, pinned, read_comments, undo, undo_lost, unlocked, waiting, write_comments
+from volleyball_stats.review import APPLIED, STALE_PHOTOS, TIMINGS, TOOK, applied_too, commented, due, eta, lock_parts, locked, pinned, read_comments, undo, undo_lost, unlocked, waiting, write_comments
 from volleyball_stats.review_answers import (
     ROSTER,
     SAID,
@@ -928,12 +928,16 @@ class Review:
             raise RuntimeError("busy")
         try:
             with self.free():
-                before = self.page_mark()
+                before, cards = self.page_mark(), card_names(self.questions.table, self.match)
                 yield
                 if self.page_mark() != before:
-                    # Undo leaves the names as they now are.
+                    # Undo leaves the names as they now are, in the answers it brings back too.
+                    now = card_names(self.questions.table, self.match)
+                    renames = {(c[0], old, now[c]) for c, old in cards.items() if now.get(c, old) != old}
                     for change in self.history:
                         change["names"] = None
+                        for team, old, new in renames:
+                            change["log"] = [renamed_in(x, {team}, old, new) for x in change["log"]]
                     self.page_changed()
                     self.page_seen = self.page_mark()
         except Busy:
@@ -1224,7 +1228,7 @@ class Review:
         """The answers naming the card (team, number), `old` until now, under the name it has: those to apply, those applied
         and those an undo brings back."""
         match = self.match
-        cards = {c: n["name"] for c, n in identity.named(self.questions.table, identity.read_names(match)).items() if n.get("name")}
+        cards = card_names(self.questions.table, match)
         new = cards.get((team, number))
         if not old or not new or old == new:
             return
@@ -1301,7 +1305,7 @@ class Review:
             ok = [int(k) for k in body.get("checked") or []] if edit else []
             off = [int(k) for k in body.get("unchecked") or []] if edit else []
             # A rally once several joined (the page shows its first key) is unchecked whole: their locks go with it.
-            joined = {j["start"] for e in log for j in e.get("join", [])} if off else set()
+            joined = {j["start"] for e in web.on_parts(log, files.read_windows(match / "rallies.csv")) for j in e.get("join", [])} if off else set()
             if joined:
                 off += [k for k, first in web.joined_to(web.rally_table(match)[0], joined).items() if first in off and k not in off]
             # What each rally unchecked by an edit was when last checked: to put it back.
@@ -1517,6 +1521,8 @@ class Review:
             scattered = sum(len(g) for x in e.log for g in x.get("scattered", []))
             review_time.note(match, {"applied": path.strip("/"), "answers": answers, "s": round(seconds, 1), "cards": len(cards), "unnamed": len(cards - {k for k, v in names.items() if v.get("name")}), "scattered": scattered})
             self.later.set()
+            if path == "/apply":
+                e.log = e.log + lock_parts(match, e.log, questions.page, names)
             for entry in e.log:
                 entry["applied"] = True
             for change in self.history:

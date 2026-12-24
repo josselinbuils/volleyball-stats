@@ -20,7 +20,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from volleyball_stats import analysis, film, files, web
-from volleyball_stats.review_answers import KINDS, checked, corrections, load_log, log_of, restorable, reviewed, save, state, touch_answer
+from volleyball_stats.review_answers import KINDS, OWN, checked, corrections, load_log, log_of, restorable, reviewed, save, state, touch_answer
 
 # ponytail: pictures.framed imports CROP_MARGIN from here, and the pictures' scores stamp (pictures.scores_stamp) reads its source:
 # importing it from review_questions there would score every match's pictures again. Move it with the next change to scoring.
@@ -302,6 +302,14 @@ def rebuilt(match: Path, video: Path, court: Path, theme: str = web.CLUB) -> Non
     files.write_text(match / APPLIED, json.dumps(state(match, log)))
 
 
+def lock_parts(match: Path, log: list[dict], page: dict | None, given: dict[tuple[int, int], dict]) -> list[dict]:
+    """The answers pinning and locking the rallies checked with no lock that holds, as `page` shows them: checked as they were
+    split, their parts were not on the page yet (`web.on_parts`)."""
+    held = {a["start"] for a in web.answers(match, "locked")}
+    loose = [k for k in checked(log) if k not in held]
+    return pinned(page, loose) + locked(page, loose, given)
+
+
 def stamp_learned(match: Path, log: list[dict]) -> None:
     """The match's last learning run said to have seen the answers `log`: they say what they said, a player renamed."""
     path = match / "learn.json"
@@ -310,23 +318,37 @@ def stamp_learned(match: Path, log: list[dict]) -> None:
     files.write_text(path, json.dumps(runs, indent=1) + "\n")
 
 
+def last_answer(log: list[dict]) -> tuple[int, int]:
+    """Where the last answer of `log` is, after where what was saved for it starts: the locks of the rallies it checks or
+    unchecks. The reports a check handles, and the locks an apply adds, come after it."""
+    at = len(log) - 1
+    while at > 0 and (log[at]["id"] in OWN or log[at].get("choice") == "checked"):
+        at -= 1
+    said = {k for kind in ("checked", "unchecked") for k in log[at].get(kind, [])}
+    first = at
+    while first > 0 and log[first - 1]["id"] in OWN and {a["start"] for kind in ("pinned", "locked") for a in log[first - 1].get(kind, [])} <= said:
+        first -= 1
+    return first, at
+
+
 def undo_lost(log: list[dict], history: list[dict]) -> bool:
     """Whether undoing now would lose corrections: without `history` (the server restarted), the last answer is the Match
     tab's save not applied, which carries every correction waiting (`superseded` emptied the earlier ones)."""
-    last = log[-1] if log else {}
+    last = log[last_answer(log)[1]] if log else {}
     return not history and last.get("choice") == "report" and any((last.get("changes") or {}).values()) and not last.get("applied", True)
 
 
 def undo(log: list[dict], history: list[dict]) -> tuple[list[dict], list[dict] | None, str | None, bool]:
     """The answers as they were before the last change of `history` ({"log", "names": None unless
     it moved names, "applied": whether an apply followed it}, popped), else (`history` empty: the
-    server restarted) without the last answer. With the names to write back (None to keep them),
+    server restarted) without the last answer (`last_answer`). With the names to write back (None to keep them),
     the id of the answer taken away, and whether the identities followed what is undone."""
     if history:
         last = history.pop()
         kept = {e["id"] for e in last["log"]}
         return last["log"], last["names"], next((e["id"] for e in reversed(log) if e["id"] not in kept), None), last["applied"]
-    return log[:-1], None, log[-1]["id"], log[-1].get("applied", True)
+    first, at = last_answer(log)
+    return log[:first], None, log[at]["id"], log[at].get("applied", True)
 
 
 if __name__ == "__main__":

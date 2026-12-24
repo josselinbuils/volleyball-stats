@@ -10,6 +10,7 @@ import pytest
 
 from volleyball_stats.court import Calibration
 from volleyball_stats import club_settings, likeness, web
+from volleyball_stats.review_answers import save
 from volleyball_stats.teams import COLOURS
 from volleyball_stats.web import acted, blamed, credited, frames_index, labelled, followed, served_next, ball_near, ball_track, crossed, ended, club_page, brief, contacts, rewon, settled_scores, unlikely, unmeasured, wrong_measures, drop_rallies, joined_to, merge_rallies, split_rallies, match_data, people, player_samples, playing_time, publish, receivers, result, settle, unjoined, spot, touched, track_feet, with_added, write_site, zone, zone_cells
 
@@ -729,6 +730,41 @@ class TestBrand:
         assert club_page("none", tmp_path / "site") is None
         with pytest.raises(SystemExit, match="club, none"):
             club_page("other", tmp_path / "site")
+
+
+class TestAnswers:
+    SPLIT = {"id": "edit:1", "split": [{"frame": 205}]}
+    JOIN = {"id": "edit:0", "join": [{"start": 100}]}
+
+    @staticmethod
+    def said(match, kind, *log):
+        (match / "rallies.csv").write_text("start_frame,end_frame,set\n100,300,1\n400,600,1\n700,800,1\n", encoding="utf-8")
+        save(match / "identity_answers.json", list(log))
+        return web.answers(match, kind)
+
+    def test_a_split_rally_s_first_part_keeps_the_lock_and_winner_given_since_not_the_whole_s(self, tmp_path):
+        lock = lambda frame, winner: {"id": "lock", "locked": [{"start": 100, "touches": [{"frame": frame}]}], "pinned": [{"start": 100, "winner": winner}]}  # noqa: E731
+
+        assert self.said(tmp_path, "locked", lock(250, 2), self.SPLIT) == [] == web.answers(tmp_path, "pinned")
+        assert self.said(tmp_path, "locked", lock(250, 2), self.SPLIT, lock(110, 1)) == [{"start": 100, "touches": [{"frame": 110}]}]
+        assert web.answers(tmp_path, "pinned") == [{"start": 100, "winner": 1}]
+
+    def test_a_rally_split_joins_the_next_one_and_ends_by_its_last_part(self, tmp_path):
+        assert self.said(tmp_path, "join", self.JOIN, self.SPLIT) == [{"start": 205}]
+        assert self.said(tmp_path, "join", self.SPLIT, self.JOIN) == [{"start": 100}]
+        assert self.said(tmp_path, "end", {"id": "edit:0", "end": [{"start": 100, "end": 280}]}, self.SPLIT) == [{"start": 205, "end": 280}]
+        assert self.said(tmp_path, "end", {"id": "edit:0", "end": [{"start": 100, "end": 180}]}, self.SPLIT) == [{"start": 100, "end": 180}]
+
+    def test_rallies_joined_end_where_it_was_said_since(self, tmp_path):
+        rows = [{"start_frame": str(a), "end_frame": str(b), "set": "1"} for a, b in ((100, 300), (400, 600), (700, 800))]
+
+        def windows(*log):
+            ends = self.said(tmp_path, "end", *log)
+            return merge_rallies(ended([(100, 300), (400, 600), (700, 800)], ends), rows, [{}] * 3, {100})[0]
+
+        assert windows(self.JOIN, {"id": "edit:1", "end": [{"start": 100, "end": 470}]}) == [(100, 470), (700, 800)]
+        # Said of the first alone, in the save joining it.
+        assert windows({"id": "edit:1", "end": [{"start": 100, "end": 180}], **{"join": self.JOIN["join"]}}) == [(100, 600), (700, 800)]
 
 
 class TestMatchData:

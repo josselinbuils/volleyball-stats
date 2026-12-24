@@ -454,7 +454,7 @@ def club_file(name: str) -> Path | None:
     """The file of the club of the theme `name`: the app's (CLUB) or branding/NAME/brand.json; None for `none` and for the
     app's until it has one."""
     own = club_settings.FOLDER / club_settings.FILE
-    if name == "none" or (name == CLUB and not own.exists()):
+    if name == "none" or (name == CLUB and not club_settings.read(club_settings.FOLDER)):
         return None
     path = own if name == CLUB else club_settings.THEMES / name / club_settings.THEME_FILE
     if not path.exists():
@@ -547,12 +547,20 @@ _LEFT_OUT: dict[Path, frozenset[str]] = {}
 
 
 def answers(match: Path, kind: str) -> list[dict]:
-    """The review's answers of `kind` in identity_answers.json, but those a build leaves out (`review_page`)."""
+    """The review's answers of `kind` in identity_answers.json, but those a build leaves out (`review_page`); said of a rally
+    since split or already joined, on the rallies as they now are (`on_parts`, `ends_said`)."""
     data = files.read_json(match / files.ANSWERS, {})
-    out = _LEFT_OUT.get(match.resolve())
-    if not out or kind == "log":
+    out = _LEFT_OUT.get(match.resolve()) or ()
+    log = [e for e in data.get("log", []) if e.get("id") not in out]
+    moves = kind in ("pinned", "locked", "join", "end") and any(e.get("split") or e.get("join") for e in log)
+    if kind == "log" or not (out or moves):
         return data.get(kind, [])
-    return [x for e in data.get("log", []) if e.get("id") not in out for x in e.get(kind, [])]
+    if moves and (match / "rallies.csv").exists():
+        rows = files.read_csv(match / "rallies.csv")
+        log = on_parts(log, files.read_windows(match / "rallies.csv"))
+        if kind == "end":
+            return ends_said(log, rows)
+    return [x for e in log for x in e.get(kind, [])]
 
 
 def started(rallies: list[dict], found: list[dict]) -> None:
@@ -767,6 +775,43 @@ def split_at(windows: list[tuple[int, int]], frames: list[int]) -> list[tuple[in
     return out
 
 
+def on_parts(log: list[dict], windows: list[tuple[int, int]]) -> list[dict]:
+    """The answers' `log` with what was said of a rally of `windows` before the review split it: it joins the next one, or
+    ends, by its last part; the touches locked and the winner pinned were its parts' together, they go."""
+    out: list[dict] = []
+    frames: list[int] = []
+    for entry in log:
+        if new := [a["frame"] for a in entry.get("split", [])]:
+            cuts = {a: [f for f in new if a < f <= b] for a, b, _ in split_at(windows, frames)}
+            part = lambda a, until=float("inf"): {**a, "start": max((f for f in cuts.get(a["start"], []) if f <= until), default=a["start"])}  # noqa: B023, E731
+            for k, e in enumerate(out):
+                moved = {kind: [a for a in e[kind] if not cuts.get(a["start"])] for kind in ("pinned", "locked") if kind in e}
+                if "join" in e:
+                    moved["join"] = [part(a) for a in e["join"]]
+                if "end" in e:
+                    moved["end"] = [part(a, a["end"]) for a in e["end"]]
+                out[k] = {**e, **moved}
+            frames += new
+        out.append(entry)
+    return out
+
+
+def ends_said(log: list[dict], rows: list[dict]) -> list[dict]:
+    """The `end` answers of `log` (`on_parts`), one given on rallies (rallies.csv's `rows`) already joined on each of them:
+    `merge_rallies` takes the latest of their ends."""
+    out: list[dict] = []
+    joined: set[int] = set()
+    frames: list[int] = []
+    for entry in log:
+        frames += [a["frame"] for a in entry.get("split", [])]
+        if entry.get("end"):
+            first = joined_to(split_rallies(rows, [{}] * len(rows), frames)[0], joined)
+            for a in entry["end"]:
+                out += [{**a, "start": k} for k, one in first.items() if one == a["start"]] or [a]
+        joined |= {a["start"] for a in entry.get("join", [])}
+    return out
+
+
 def split_rallies(rows: list[dict], scores: list[dict], frames: list[int]) -> tuple[list[dict], list[dict]]:
     """rallies.csv's and points.csv's rows split by the review's `split` answers (`split_at`): a
     rally cut in two keeps its point on its second part; a missed rally takes the set and sides of
@@ -860,9 +905,6 @@ def match_data(match: Path, video: Path, calibration: Calibration, share: jobs.S
     cap.release()
     rally_rows, scores = rally_table(match)
     windows = [(int(r["start_frame"]), int(r["end_frame"])) for r in rally_rows]
-    # A rally the review split in two: its first part, whose winner was the whole's.
-    ends = {r["start_frame"]: r["end_frame"] for r in files.read_csv(match / "rallies.csv")}
-    cut = {int(r["start_frame"]) for r in rally_rows if ends.get(r["start_frame"], r["end_frame"]) != r["end_frame"]}
     actions = files.read_csv(match / "actions.csv")
     gap = round(GAP_S * fps)
     teams = read_teams(match)
@@ -874,8 +916,8 @@ def match_data(match: Path, video: Path, calibration: Calibration, share: jobs.S
     # The rallies end where the review says; touches past an end go.
     lead = round(LEAD_S * fps)
     # A rally checked in the review is locked: its touches come back (a rerun may lose one) and no
-    # other comes in but those the review adds. One the review split in two is not.
-    locks = {a["start"]: a["touches"] for a in answers(match, "locked") if a["start"] not in cut}
+    # other comes in but those the review adds.
+    locks = {a["start"]: a["touches"] for a in answers(match, "locked")}
     added = answers(match, "added")
     kept = [{"start": start, **t} for start, touches in locks.items() if touches for t in touches]
     windows, actions = with_added(
@@ -942,7 +984,7 @@ def match_data(match: Path, video: Path, calibration: Calibration, share: jobs.S
     closed(rallies, found, set(checked(answers(match, "log"))))
     # A rally checked in the review keeps the winner it showed then (joined to others, that of the part checked last); one
     # the review gives wins.
-    pins = {whole.get(a["start"], a["start"]): a["winner"] for a in answers(match, "pinned") if a["start"] not in cut}
+    pins = {whole.get(a["start"], a["start"]): a["winner"] for a in answers(match, "pinned")}
     rewon(rallies, {**pins, **{a["start"]: a["winner"] for a in answers(match, "winner")}})
     wrong = said_on(match, "referee", "wrong")
     # The referee got it wrong: the last touch is what really happened, the other team won it.

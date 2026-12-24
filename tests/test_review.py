@@ -14,6 +14,7 @@ from volleyball_stats.review import (
     due,
     eta,
     learned,
+    lock_parts,
     locked,
     pinned,
     pooled_runs,
@@ -343,6 +344,19 @@ class TestReports:
         assert locked(page, [], {}) == []
         assert unlocked([2000])[0]["locked"] == [{"start": 2000, "touches": None}]
 
+    def test_a_rally_checked_as_it_was_split_has_its_parts_locked_once_the_page_shows_them(self, tmp_path):
+        (tmp_path / "rallies.csv").write_text("start_frame,end_frame,set\n100,300,1\n", encoding="utf-8")
+        whole = {"id": "lock", "choice": "locked", "locked": [{"start": 100, "touches": []}]}
+        log = [whole, {"id": "edit:1", "choice": "report", "split": [{"frame": 205}], "checked": [100]}]
+        page = {"fps": 50, "rallies": [{"key": 100, "winner": 1}, {"key": 205, "winner": 2}], "contacts": [{"rally": 0, "f": 110, "t": 2.2, "type": "serve", "team": 1, "result": "play"}]}
+        save(tmp_path / "identity_answers.json", log)
+
+        pin, lock = found = lock_parts(tmp_path, log, page, {})
+
+        assert pin["pinned"] == [{"start": 100, "winner": 1}] and lock["locked"] == [{"start": 100, "touches": [{"frame": 110, "team": 1, "type": "serve"}]}]
+        save(tmp_path / "identity_answers.json", log + found)
+        assert lock_parts(tmp_path, log + found, page, {}) == []
+
     def test_the_time_left_counts_the_stages_and_steps_still_to_run(self):
         took = {"training": 100.0, "pipeline": 900.0, "pipeline:actions": 300.0, "pipeline:wrists": 400.0, "pipeline:teams": 500.0, "review": 10.0}
         run = {"steps": ["training", "pipeline", "review"], "done": 1, "started": 0.0, "since": 100.0, "stage": "wrists", "stage_since": 500.0}
@@ -539,6 +553,13 @@ class TestUndo:
         # After a restart; answers saved before the flag count as applied.
         assert undo([self.a, self.b], []) == ([self.a], None, "odd:1:0", False)
         assert undo([{"id": "piece:2:0"}], []) == ([], None, "piece:2:0", True)
+
+    def test_a_check_goes_with_its_locks_and_the_reports_it_handled(self):
+        lock = lambda start: {"id": "lock", "choice": "locked", "locked": [{"start": start, "touches": []}], "applied": True}  # noqa: E731
+        edit = {"id": "edit:1", "choice": "report", "checked": [10], "applied": False}
+        reports = [{"id": f"report:{k}", "choice": "checked", "applied": False} for k in "xy"]
+        assert undo([self.a, lock(20), lock(10), edit, *reports], []) == ([self.a, lock(20)], None, "edit:1", False)
+        assert undo_lost([self.a, {**edit, "changes": {"touches": [{"rally": 1}]}}, *reports], [])
 
     def test_refuses_after_a_restart_to_take_away_the_save_carrying_every_correction(self):
         """Each Match tab save empties the earlier ones: dropping the last after a restart lost them all."""
