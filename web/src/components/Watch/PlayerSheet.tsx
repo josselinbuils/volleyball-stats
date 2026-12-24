@@ -37,7 +37,8 @@ export function PlayerSheet({ title, className, children }: { title: string; cla
     const before = document.activeElement as HTMLElement | null;
     closeButton.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      // Prevented: it closed a menu or a tip open over the sheet.
+      if (e.key === 'Escape' && !e.defaultPrevented) {
         closeSheet();
       }
     };

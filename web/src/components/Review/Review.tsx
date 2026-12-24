@@ -254,7 +254,7 @@ export function Review({
   // Rallies whose corrections are not saved yet: leaving saves them first.
   const [unsaved, setUnsaved] = useState(0);
   const flush = useRef<(() => Promise<boolean>) | null>(null);
-  const { mayLeave, leaving } = useLeave(
+  const { mayLeave, leaving, leave } = useLeave(
     () => flush.current?.() ?? Promise.resolve(true),
     unsaved > 0,
     () => forget(match.name),
@@ -426,7 +426,7 @@ export function Review({
     setProgress,
     watch: watchRun,
     follow: followRun,
-  } = useRunProgress(running, (failed) => {
+  } = useRunProgress(running, leave, (failed) => {
     setBusy(null);
     setFailure(failed);
   });
@@ -447,9 +447,7 @@ export function Review({
         leaving.current = false;
         return;
       }
-      // What the Match tab did meanwhile is kept in the browser and saved after the reload (`kept`): not asked about.
-      leaving.current = true;
-      location.reload();
+      leave();
     } catch (thrown) {
       poll();
       // The request lost (the network, the browser) while the server runs it: its end is waited for, not called a failure.
@@ -479,7 +477,7 @@ export function Review({
     }
   };
 
-  const { update, updateError, setUpdateError, follow: followUpdate } = useAppUpdate(updating, setBusy);
+  const { update, updateError, setUpdateError, follow: followUpdate } = useAppUpdate(updating, setBusy, leave);
   const startOne = async () => {
     if (!(await mayLeave())) {
       return;
@@ -577,9 +575,10 @@ export function Review({
 
   // The question fills the screen, no card: the video as high as the screen, the question and its answers right beside it.
   const [full, toggleFull] = useFullscreen(block);
+  const appAnswered = () => setError((e) => (e !== true && e && e.network ? false : e));
   // The app restarting: said by the badge, its saves sent again once it is back; gone for good, said here.
   const down = useAppDown(() => {
-    setError((e) => (e !== true && e && e.network ? false : e));
+    appAnswered();
     void flush.current?.();
     setNotice(t('review.appBack'));
   });
@@ -590,15 +589,7 @@ export function Review({
       action={
         shownError !== true &&
         shownError.stale && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              // The note said these corrections were not saved: the reload is not asked about again.
-              leaving.current = true;
-              location.reload();
-            }}
-          >
+          <Button size="sm" variant="outline" onClick={leave}>
             {t('review.reload')}
           </Button>
         )
@@ -907,8 +898,11 @@ export function Review({
             decided={decided}
             onDecided={(key) => setDecided((d) => (d.has(key) ? d : new Set(d).add(key)))}
             onFilm={(name) => void reload('film', { name })}
-            onNamed={setGiven}
-            onSaved={onSaved}
+            onNamed={(key, value) => setGiven((g) => new Map(g).set(key, value))}
+            onSaved={(saved) => {
+              appAnswered();
+              onSaved(saved);
+            }}
             onError={(thrown) => setError(why(thrown))}
           />
         ) : tab === 'match' ? (

@@ -18,9 +18,9 @@ export async function runGoing(): Promise<boolean> {
 const POLL_MS = 400;
 
 /** The server's run as `progress`, followed by `watch` (it returns what stops it, `ended` once none goes). `follow` waits
- * for the run to end: the page reloaded then, else `onFailed` given why; a run going as the page opened (`running`) is
- * followed at once. */
-export function useRunProgress(running: string | undefined, onFailed: (failure: Failure) => void) {
+ * for the run to end: `onDone` then, else `onFailed` given why; a run going as the page opened (`running`) is followed at
+ * once. */
+export function useRunProgress(running: string | undefined, onDone: () => void, onFailed: (failure: Failure) => void) {
   const [progress, setProgress] = useState<RunProgress | null>(null);
   const watch = (ended?: () => void) => {
     let stopped = false;
@@ -75,7 +75,7 @@ export function useRunProgress(running: string | undefined, onFailed: (failure: 
       stop();
       const failed = await readFailure();
       if (!failed) {
-        location.reload();
+        onDone();
         return;
       }
       setProgress(null);

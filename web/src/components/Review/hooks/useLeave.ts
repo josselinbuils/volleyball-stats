@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ask } from '@/components/ask';
 
 /** Leaving (another tab, a reload, the window closed) saves what waits first (`flush`: whether all went): `mayLeave` asks
  * only when that failed, `leaving` holds that losing it was agreed to, until the page stays after all, and `onLose` drops
- * it. `waiting`: corrections not saved yet, a reload or a closed window asked about. */
+ * it. `waiting`: corrections not saved yet, a reload or a closed window asked about; not the page's own reload (`leave`): the
+ * browser keeps them, saved after it (`kept`). */
 export function useLeave(flush: () => Promise<boolean>, waiting: boolean, onLose: () => void = () => {}) {
   const { t } = useTranslation();
   const leaving = useRef(false);
@@ -35,5 +36,9 @@ export function useLeave(flush: () => Promise<boolean>, waiting: boolean, onLose
     window.addEventListener('beforeunload', onLeave);
     return () => window.removeEventListener('beforeunload', onLeave);
   }, [waiting]);
-  return { mayLeave, leaving };
+  const leave = useCallback(() => {
+    leaving.current = true;
+    location.reload();
+  }, []);
+  return { mayLeave, leaving, leave };
 }

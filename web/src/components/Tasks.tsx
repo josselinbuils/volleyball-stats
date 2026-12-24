@@ -3,9 +3,9 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Check, CircleAlert } from 'lucide-react';
 import { ErrorNote } from '@/components/ErrorNote';
+import { netlifyFailure } from '@/components/helpers/netlify';
 import { JobProgress, useDuration, usePercent } from '@/components/JobProgress';
 import { Spinner } from '@/components/ui/spinner';
-import { explain } from '@/lib/errors';
 import { isHere, taskHref, useShownTasks, useTasks, type Task } from '@/lib/tasks';
 import { cn } from '@/lib/utils';
 
@@ -211,7 +211,7 @@ export function Tasks() {
           {failures.map(({ task }) => (
             <div key={task.id} className="grid gap-1">
               {head(task)}
-              <ErrorNote {...explain(t, task.error)} />
+              <ErrorNote {...netlifyFailure(t, task.error)} />
             </div>
           ))}
           {running.map((task) => (

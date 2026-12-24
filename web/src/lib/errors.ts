@@ -20,7 +20,7 @@ export const refusedFor = (refused: string | undefined) => !!refused && (refused
 
 /** Too little room on the disk ("disk:120", or "disk:120:C:" when WSL's disk grows on a fuller Windows drive, app.py's
  * `room_for`): its text key and values, null for another error. */
-export function diskError(error: string | null | undefined): [string, Record<string, string>] | null {
+function diskError(error: string | null | undefined): [string, Record<string, string>] | null {
   const code = error?.replace(/^\w+Error: /, '');
   if (!code?.startsWith('disk:')) {
     return null;

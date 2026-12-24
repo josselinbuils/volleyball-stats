@@ -51,7 +51,7 @@ function Tile({ measure, values, played, best }: { measure: Shown; values: (numb
         )}
       </span>
       {/* The line stretches with the tile; the dots, HTML on top, stay round. */}
-      <div className="relative h-10" role="img" aria-label={t('mySeason.curve', { measure: t(`mySeason.measures.${measure}`) })} onMouseLeave={() => setHover(null)}>
+      <div className="relative h-10" role="group" aria-label={t('mySeason.curve', { measure: t(`mySeason.measures.${measure}`) })} onMouseLeave={() => setHover(null)}>
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden>
           {known.length > 1 && (
             <polyline

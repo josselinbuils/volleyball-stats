@@ -16,7 +16,7 @@ const EXTENSIONS = ['', '.ts', '.tsx', '/index.ts', '/index.tsx'];
 export const LOCAL = [
   /^components\/(Review|Setup|Progress|Teams)\//,
   /^components\/(AppList|AppMatches|SiteTab|Tasks|Behind|ReportsNotice|Update|ExportSite|VideoPassword|NetlifyCard|SocialCard|ColourInput|Masonry|MatchPicker|JobLine|JobProgress|LateCauses|PasswordField|ClubDialog|Zoomable|ask)\.tsx$/,
-  /^components\/helpers\/club\.ts$/,
+  /^components\/helpers\/(club|netlify)\.ts$/,
   /^hooks\/(usePhotos|useReported|useFullscreen|useKeydown)\.ts$/,
   /^(reviewApp|appPanel)\.tsx$/,
   /^lib\/(review|reports|matchName|tasks|openMatch|remoteMatches|sheet|pageErrors|keys|sticky|masonry|hostedChanges|reload)\.ts$/,

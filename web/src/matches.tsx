@@ -42,7 +42,7 @@ if (window.MATCHES.review) {
   script.onerror = () =>
     root.render(
       <StrictMode>
-        <ListLoading failed />
+        <ListLoading onRetry={() => location.reload()} />
       </StrictMode>,
     );
   document.head.append(script);

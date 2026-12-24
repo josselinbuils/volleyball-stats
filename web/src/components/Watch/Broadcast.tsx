@@ -55,7 +55,7 @@ export function BroadcastControls() {
   const { play } = usePlayer();
   const { rallies } = useSet();
   const chosen = useMemo(() => replays(allRallies), []);
-  const clips = useMemo(() => broadcastClips(rallies, chosen, match.duration, timeouts), [rallies, chosen]);
+  const clips = useMemo(() => broadcastClips(rallies, chosen, match.duration, timeouts, allRallies), [rallies, chosen]);
   return (
     <div className="mt-3 grid gap-2 [[data-player]:fullscreen_&]:hidden">
       <Button size="sm" className="justify-self-start" disabled={!clips.length} onClick={() => play((tr) => tr('broadcast.watching'), clips, 0, true)}>

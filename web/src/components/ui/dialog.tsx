@@ -88,6 +88,12 @@ function DialogContent({
   )
 }
 
+/** `onOpenAutoFocus` of a dialog taking the focus itself, not its first button. */
+function focusSelf(event: Event) {
+  event.preventDefault()
+  ;(event.currentTarget as HTMLElement).focus()
+}
+
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -169,4 +175,5 @@ export {
   DialogPortal,
   DialogTitle,
   DialogTrigger,
+  focusSelf,
 }

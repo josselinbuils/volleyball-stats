@@ -260,7 +260,7 @@ function TeamMatches({ matches, club }: { matches: ListedMatch[]; club?: string[
 }
 
 /** Whether this browser holds the videos' password, which the season and the teams need (the owner's rule): at once from
- * its key, then as the server tells (`keyOpens`). */
+ * its key, then as the server tells (`keyOpens`), when it answers. */
 function useVideoKey(matches: ListedMatch[]): [boolean, (open: boolean) => void] {
   const [open, setOpen] = useState(hasVideoKey);
   useEffect(() => {
@@ -268,7 +268,7 @@ function useVideoKey(matches: ListedMatch[]): [boolean, (open: boolean) => void]
       return;
     }
     let current = true;
-    void keyOpens(matches.map((m) => m.path)).then((opens) => current && setOpen(!!opens));
+    void keyOpens(matches.map((m) => m.path)).then((opens) => current && opens !== null && setOpen(opens));
     return () => {
       current = false;
     };

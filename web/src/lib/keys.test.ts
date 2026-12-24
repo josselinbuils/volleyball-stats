@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { combined, followFocus, keyName, pressable } from './keys';
+import { combined, covered, followFocus, keyName, pressable } from './keys';
 
 describe('keyName', () => {
   it('reads a digit by the key pressed, an AZERTY one without Shift too', () => {
@@ -21,6 +21,22 @@ describe('combined', () => {
   it("leaves the browser and the system their keys, AltGr's too, and Shift to the page", () => {
     expect([held('Control'), held('Meta'), held('Alt'), held('AltGraph')]).toEqual([true, true, true, true]);
     expect([held(), held('Shift')]).toEqual([false, false]);
+  });
+});
+
+describe('covered', () => {
+  const over = (holds: unknown[], hidden = false) => ({ contains: (one: unknown) => holds.includes(one), closest: () => (hidden ? {} : null) });
+  const open = (...dialogs: ReturnType<typeof over>[]) => vi.stubGlobal('document', { querySelectorAll: () => dialogs });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('leaves the keys to what the dialog on top holds, not to one under it', () => {
+    const [video, behind] = [{}, {}] as Element[];
+    open(over([behind], true), over([video]));
+    expect([covered(), covered(video), covered(behind)]).toEqual([true, false, true]);
+    open();
+    expect([covered(), covered(video)]).toEqual([false, false]);
   });
 });
 

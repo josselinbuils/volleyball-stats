@@ -36,6 +36,8 @@ function PictureField({ value, label, size, onChange }: { value: string | null; 
             className="sr-only"
             onChange={(e) => {
               const file = e.target.files?.[0];
+              // The same one picked again counts too.
+              e.target.value = '';
               if (file) {
                 setUnreadable(false);
                 shrink(file, size).then(onChange, () => setUnreadable(true));

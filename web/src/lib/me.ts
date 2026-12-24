@@ -21,9 +21,11 @@ export function linked(search: string = location.search): string | null {
   return new URLSearchParams(search).get(LINK);
 }
 
-/** The page's address opening on `key`'s "Mon match": theirs to keep, or to be sent to them. */
+/** The page's address opening on `key`'s "Mon match": theirs to keep, or to be sent to them. That of the page without the
+ * video, which goes on to its copy with it: that copy sends away whoever has no password, without their name. */
 export function myLink(key: string, href: string = location.href): string {
   const url = new URL(href);
+  url.pathname = url.pathname.replace(/\/video\/(index\.html)?$/, '/');
   url.searchParams.set(LINK, key);
   url.hash = 'mine';
   return url.href;

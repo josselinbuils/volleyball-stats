@@ -16,6 +16,8 @@ const ASK = 'video-choice';
 
 const folder = () => location.pathname.replace(/index\.html$/, '');
 const site = () => folder().replace(/[^/]+\/$/, '');
+// The copy opens where this address does: a player's own link (`myLink`), a section.
+const here = (page: string) => page + location.search + location.hash;
 const setKey = (key: string | null) => {
   // Each match had its own password, on its own folder, until 19 Nov.
   setVideoKey(null, folder());
@@ -47,7 +49,7 @@ export function leaveForVideo(): boolean {
   if (!hasVideoKey()) {
     return false;
   }
-  location.replace(page);
+  location.replace(here(page));
   return true;
 }
 
@@ -79,7 +81,9 @@ export function VideoChoice({ onOpenChange }: { onOpenChange: (open: boolean) =>
     if (denied) {
       // A key the server refused: the password changed.
       setKey(null);
-      history.replaceState(null, '', folder());
+      const address = new URL(location.href);
+      address.searchParams.delete('video');
+      history.replaceState(null, '', address);
     }
     const ask = () => setOpen(true);
     window.addEventListener(ASK, ask);
@@ -104,7 +108,7 @@ export function VideoChoice({ onOpenChange }: { onOpenChange: (open: boolean) =>
     }
     const found = await fetch(page, { method: 'HEAD', cache: 'no-store', redirect: 'manual' }).catch(() => null);
     if (found?.ok) {
-      location.href = page;
+      location.href = here(page);
       return;
     }
     setKey(null);

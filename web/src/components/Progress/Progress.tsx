@@ -305,7 +305,7 @@ function Tile({ label, points, before, when, f }: { label: string; points: Point
         )}
       </div>
       {/* The lines stretch with the tile; the dots, HTML on top, stay round. */}
-      <div className="relative h-14" role="img" aria-label={t('progress.curve', { label })} onMouseLeave={() => setHover(null)}>
+      <div className="relative h-14" role="group" aria-label={t('progress.curve', { label })} onMouseLeave={() => setHover(null)}>
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden>
           {[0, 0.5, 1].map((v) => (
             <line key={v} x1={0} x2={W} y1={y(v)} y2={y(v)} className="stroke-border" strokeWidth={1} vectorEffect="non-scaling-stroke" />

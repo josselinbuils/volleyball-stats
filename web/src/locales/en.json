@@ -344,7 +344,7 @@
     "cut": "The person changes here",
     "cutWhere": "That moment is outside the outlined piece: click while the yellow frame shows.",
     "cutDone": "Cut at {{at}}: the two pieces become two players once applied.",
-    "cutNote": "Does the outlined person change? Click “The person changes here” (or C) at that moment: the two parts will be two players.",
+    "cutNote": "Does the outlined person change? Click “The person changes here” at that moment: the two parts will be two players.",
     "conflict": "{{names}} are joined into one player",
     "conflictNote": "Your answers link them: a piece most likely shows both. Cut where the person changes, or forget the wrong answer, then apply.",
     "split": "Split",
@@ -1323,7 +1323,8 @@
     "disconnectText": "The site stays online. A new sign-in makes another one.",
     "deploys_one": "{{count}} publication in 30 days: the free plan allows about {{free}} a month, then pauses the site.",
     "deploys_other": "{{count}} publications in 30 days: the free plan allows about {{free}} a month, then pauses the site.",
-    "signedOut": "Netlify refused access: sign out, then sign in again."
+    "signedOut": "Netlify refused access: sign out, then sign in again.",
+    "unreachable": "No answer from Netlify: check your internet connection."
   },
   "social": {
     "title": "Data for AIs and apps",

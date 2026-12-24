@@ -8,6 +8,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { call } from '@/lib/app';
 import { explain, type Explained } from '@/lib/errors';
 import { restarted } from '@/lib/openMatch';
+import { reloadWhenFree } from '@/lib/reload';
 import { readBehind, type Late } from '@/lib/review';
 import { useShownHere, useTasks } from '@/lib/tasks';
 
@@ -28,7 +29,7 @@ export function Behind() {
   const wasAuto = useRef(false);
   useEffect(() => {
     if (wasAuto.current && !auto) {
-      location.reload();
+      reloadWhenFree();
     }
     wasAuto.current = auto;
   }, [auto]);

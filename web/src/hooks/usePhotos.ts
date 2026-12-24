@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { GONE_MS } from '@/components/Review/hooks/useAppDown';
 import { match } from '@/lib/match';
 import { readPhotos, review } from '@/lib/review';
 
@@ -6,16 +7,18 @@ import { readPhotos, review } from '@/lib/review';
 const EVERY_MS = 3000;
 
 /** The cards' pictures: `pending` while they are out of date (an apply came since), the new ones put in `match.people`
- * and `review.photos` once made, `error` why they failed (`network` when the server did not answer). */
+ * and `review.photos` once made, `error` why they failed (`network` when the server no longer answers, for `GONE_MS`). */
 export function usePhotos(): { pending: boolean; error: string | null } {
   const [state, setState] = useState({ pending: review?.photosPending ?? false, error: review?.photosError ?? null });
   useEffect(() => {
     if (!state.pending) {
       return;
     }
+    let missed = 0;
     const timer = window.setInterval(async () => {
       try {
         const found = await readPhotos();
+        missed = 0;
         if (found.photosPending) {
           return;
         }
@@ -31,6 +34,10 @@ export function usePhotos(): { pending: boolean; error: string | null } {
         }
         setState({ pending: false, error: found.photosError ?? null });
       } catch {
+        missed += 1;
+        if (missed * EVERY_MS < GONE_MS) {
+          return;
+        }
         window.clearInterval(timer);
         setState({ pending: false, error: 'network' });
       }

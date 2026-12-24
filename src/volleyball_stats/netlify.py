@@ -66,7 +66,7 @@ def write_account(outputs: Path, found: dict) -> None:
 
 def request(method: str, path: str, token: str | None = None, body: dict | None = None, data: bytes | None = None, timeout: float = TIMEOUT_S):
     """Netlify's API answer to `method` on `path` (JSON `body`, or raw `data`), None when empty; PermissionError("netlify")
-    when the token is refused, RuntimeError with its reason else ("network" when it cannot be reached). Retried TRIES
+    when the token is refused, RuntimeError with its reason else ("netlify unreachable" without an answer). Retried TRIES
     times on a timeout, a server's error or the rate limit."""
     headers = {"User-Agent": AGENT}
     if token:
@@ -95,7 +95,7 @@ def request(method: str, path: str, token: str | None = None, body: dict | None 
             raise RuntimeError(f"netlify {error.code}: {said.get('message') or error.reason}") from error
         except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
             if last:
-                raise RuntimeError("network") from error
+                raise RuntimeError("netlify unreachable") from error
             time.sleep(2.0**attempt)
     raise AssertionError
 

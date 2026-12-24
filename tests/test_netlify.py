@@ -178,7 +178,7 @@ def test_network_down(monkeypatch):
 
     monkeypatch.setattr(netlify.urllib.request, "urlopen", unreachable)
     monkeypatch.setattr(netlify.time, "sleep", lambda s: None)
-    with pytest.raises(RuntimeError, match="^network$"):
+    with pytest.raises(RuntimeError, match="^netlify unreachable$"):
         netlify.request("GET", "/sites")
 
 

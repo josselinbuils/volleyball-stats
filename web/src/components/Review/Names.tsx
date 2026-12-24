@@ -19,6 +19,7 @@ import { combined, covered, typing } from '@/lib/keys';
 import { actionOf } from '@/components/Review/helpers/shortcuts';
 import { NameField } from '@/components/Review/NameField';
 import { fold, goneName, keyOf, offeredNames, unnamedFirst } from '@/components/Review/helpers/players';
+import { untilTaken } from '@/components/Review/helpers/untilTaken';
 import { TeamEditor } from '@/components/Review/TeamEditor';
 import { TeamsPanel } from '@/components/Teams/TeamsPanel';
 import { Input } from '@/components/ui/input';
@@ -57,10 +58,14 @@ function focusUnsaid(g: Group) {
   picture?.scrollIntoView({ block: 'center', inline: 'nearest' });
 }
 
+/** The last value each card is saving and when it is, the tab left or not: the same sent again (Enter, then the field left) waits
+ * for nothing, another waits its turn, the last typed the one kept. */
+const sending = new Map<string, { value: Given; said: string; done: Promise<unknown> }>();
+
 /** The players of both teams to name, those without a name when the tab opened first, then longest
  * on court first (a card keeps its place once named), each unnamed one showing the name proposed, given by the next apply unless changed (`decided`: the
  * cards whose name was edited or saved since the page came, `onDecided` told of each); each name is saved as it is typed,
- * `onNamed` given the names and numbers saved by `team:identity`, `onRoster` the names its cards list once the teams' players changed, `onSaved` what the server tells
+ * `onNamed` given the name and number saved of a card (`team:identity`), `onRoster` the names its cards list once the teams' players changed, `onSaved` what the server tells
  * after each name or picture saved. A player whose film is out of date (`staleFilms`, by key: `filmKey`) can
  * have it made alone (`onFilm`). */
 export function Names({
@@ -83,7 +88,7 @@ export function Names({
   decided: Set<string>;
   onDecided: (key: string) => void;
   onFilm: (name: string) => void;
-  onNamed: (saved: Map<string, Given>) => void;
+  onNamed: (key: string, saved: Given) => void;
   onSaved: (saved: Saved) => void;
   onError: (thrown: unknown) => void;
   onRoster: (roster: [Suggestion[], Suggestion[]]) => void;
@@ -93,9 +98,6 @@ export function Names({
   // What is saved as the last save left it, before the page shows it: two saves close together keep each other's name.
   const savedNow = useRef(saved);
   savedNow.current = saved;
-  // The last value each card is saving and when it is: the same sent again (Enter, then the field left) waits for nothing,
-  // another waits its turn, the last typed the one kept.
-  const sending = useRef(new Map<string, { value: Given; said: string; done: Promise<unknown> }>());
   // An unnamed player's field shows the name proposed; the number read fills an empty one, saved with the player's name.
   const [given, setGiven] = useState(
     () =>
@@ -149,7 +151,7 @@ export function Names({
   const offered = (g: Group) => offeredNames(roster, named, g);
   const save = async (p: Named, value: Given) => {
     const key = keyOf(p);
-    const under = sending.current.get(key);
+    const under = sending.get(key);
     const before = under?.value ?? savedNow.current.get(key);
     // A proposal cleared: that player is not in the match, never proposed in it again.
     const refused = !value.name.trim() && !before?.name.trim() && p.proposed && !absent.has(`${p.team}:${fold(p.proposed.name)}`) ? p.proposed.name : null;
@@ -160,7 +162,7 @@ export function Names({
     let settle!: () => void;
     const done = new Promise<void>((resolve) => (settle = resolve));
     const mine = { value, said, done };
-    sending.current.set(key, mine);
+    sending.set(key, mine);
     onDecided(key);
     await under?.done;
     try {
@@ -168,16 +170,15 @@ export function Names({
       // Measured (`review_time.py`): the name proposed kept, a suggestion taken (its rank) or another typed.
       const rank = p.suggestions.findIndex((s) => fold(s.name) === fold(value.name));
       const how = !value.name.trim() ? 'cleared' : p.proposed && fold(p.proposed.name) === fold(value.name) ? 'proposed' : rank >= 0 ? 'suggested' : 'typed';
-      const result = await post('name', {
-        team: p.team,
-        identity: p.identity,
-        name: value.name.trim() || null,
-        jersey: value.jersey || null,
-        moved,
-        refused,
-        how,
-        ...(how === 'suggested' ? { rank } : {}),
-      });
+      const body = { team: p.team, identity: p.identity, name: value.name.trim() || null, jersey: value.jersey || null, moved, refused, how, ...(how === 'suggested' ? { rank } : {}) };
+      const result = await untilTaken(
+        () => post('name', body),
+        (thrown) => {
+          // The tab left then come back to shows it.
+          onNamed(key, value);
+          onError(thrown);
+        },
+      );
       const next = new Map(savedNow.current).set(key, value);
       savedNow.current = next;
       // A name removed or refused is offered no more on the other cards; one given is again.
@@ -190,14 +191,15 @@ export function Names({
         return out;
       });
       setSaved(next);
-      onNamed(next);
+      onNamed(key, value);
       onSaved(result);
     } catch (thrown) {
+      onNamed(key, savedNow.current.get(key)!);
       onError(thrown);
     } finally {
       settle();
-      if (sending.current.get(key) === mine) {
-        sending.current.delete(key);
+      if (sending.get(key) === mine) {
+        sending.delete(key);
       }
     }
   };

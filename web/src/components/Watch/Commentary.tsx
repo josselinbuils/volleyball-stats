@@ -155,7 +155,7 @@ export function Commentary({ time, rally, replay }: { time: number; rally: numbe
     }
   }, [time, on, live, recorded, replay, video, sound]);
 
-  // Pausing the match pauses the voice mid-line; playing again carries on. Muting the match mutes it too.
+  // Pausing the match pauses the voice mid-line; playing again carries on, unless the match moved. Muting it mutes the voice too.
   useEffect(() => {
     if (!video || !on) {
       return;
@@ -167,7 +167,7 @@ export function Commentary({ time, rally, replay }: { time: number; rally: numbe
       }
     };
     const play = () => {
-      if (audio.current?.src && !audio.current.ended && audio.current.currentTime > 0) {
+      if (playing.current && audio.current && !audio.current.ended && audio.current.currentTime > 0) {
         audio.current.play().catch(() => {});
       }
     };

@@ -16,6 +16,10 @@ describe('myLink', () => {
     expect(linked(new URL(myLink('1:jersey 7', 'https://club.example/m/?me=2%3Aname+L%C3%A9a')).search)).toBe('1:jersey 7');
   });
 
+  it('is the page without the video, from its copy with it too', () => {
+    expect(myLink('1:jersey 7', 'https://club.example/m/video/?v=3#stats')).toBe('https://club.example/m/?v=3&me=1%3Ajersey+7#mine');
+  });
+
   it('names no one in a plain address', () => {
     expect(linked('?v=3')).toBeNull();
   });

@@ -34,12 +34,14 @@ export function NetworkDialog({ onClose }: { onClose: () => void }) {
   const [running, setRunning] = useState<'switch' | 'windows' | 'always' | null>(null);
   const [windowsDone, setWindowsDone] = useState(false);
 
-  const read = useCallback(async () => {
+  // `wanted`: read once the server listens so.
+  const read = useCallback(async (wanted?: boolean) => {
     const found = await call<Network>('network');
-    if (found.ok) {
-      setNetwork(found);
+    if (!found.ok || (wanted !== undefined && found.lan !== wanted)) {
+      return false;
     }
-    return found.ok;
+    setNetwork(found);
+    return true;
   }, []);
   useEffect(() => {
     void read().then((ok) => !ok && setError(explain(t, 'network')));
@@ -48,7 +50,8 @@ export function NetworkDialog({ onClose }: { onClose: () => void }) {
   const toggle = async () => {
     setRunning('switch');
     setError(null);
-    const answer = await call<Network>('network', { on: !network?.lan });
+    const on = !network?.lan;
+    const answer = await call<Network>('network', { on });
     if (!answer.ok) {
       setError(explain(t, answer.error));
       setRunning(null);
@@ -57,7 +60,7 @@ export function NetworkDialog({ onClose }: { onClose: () => void }) {
     // The server listens anew: its answer once it is back.
     for (let k = 0; k < TRIES; k += 1) {
       await new Promise((resolve) => window.setTimeout(resolve, BACK_MS));
-      if (await read()) {
+      if (await read(on)) {
         setRunning(null);
         return;
       }

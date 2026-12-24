@@ -431,8 +431,8 @@ export async function post(
 ): Promise<Saved> {
   const corrects = path === 'answer' && 'changes' in body;
   const text = JSON.stringify(corrects && seen ? { ...body, seen } : FILMING.includes(path) ? { ...body, lang: i18n.language } : body);
-  // An answer sent as the page goes (a reload, the window closed) still lands: `keepalive` takes up to 64 kB.
-  const keepalive = (path === 'answer' || path === 'comment') && text.length < 60_000;
+  // An answer or a name sent as the page goes (a reload, the window closed) still lands: `keepalive` takes up to 64 kB.
+  const keepalive = ['answer', 'comment', 'name'].includes(path) && text.length < 60_000;
   // No answer at all (the server stopped): said so.
   const response = await tracked('saving', fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text, keepalive })).catch((error: unknown) => {
     throw Object.assign(error instanceof Error ? error : new Error(String(error)), { refused: 'network' });

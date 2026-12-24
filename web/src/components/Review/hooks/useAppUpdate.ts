@@ -9,8 +9,8 @@ import { explain, type Explained } from '@/lib/errors';
 const UPDATE_POLL_MS = 3000;
 
 /** The app's update (learn.update): it may make this match again, so the page waits for it (`follow`, at once when
- * `updating`), then reloads on what it made; `busy` says it runs. */
-export function useAppUpdate(updating: boolean, busy: (on: 'update' | null) => void) {
+ * `updating`), then goes on what it made (`onDone`, a reload); `busy` says it runs. */
+export function useAppUpdate(updating: boolean, busy: (on: 'update' | null) => void, onDone: () => void) {
   const { t } = useTranslation();
   const [update, setUpdate] = useState<Told | null>(null);
   const [updateError, setUpdateError] = useState<Explained | null>(null);
@@ -37,11 +37,11 @@ export function useAppUpdate(updating: boolean, busy: (on: 'update' | null) => v
         setUpdateError(explain(t, job.error));
         return;
       }
-      location.reload();
+      onDone();
     };
     const timer = window.setInterval(() => void check(), UPDATE_POLL_MS);
     void check();
-  }, [t, busy]);
+  }, [t, busy, onDone]);
   useEffect(() => {
     if (updating) {
       follow();

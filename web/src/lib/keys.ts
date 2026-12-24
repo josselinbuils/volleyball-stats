@@ -48,9 +48,11 @@ export function pressable({ key, target }: Pick<KeyboardEvent, 'key' | 'target'>
   return !!button && !clicked.has(button) && !button.matches('[role="tab"][aria-selected="true"]');
 }
 
-/** A dialog or a menu over the page: it takes the keys, none acts behind it but in what it holds (`inside`). */
+/** A dialog or a menu over the page: it takes the keys, none acts behind it but in what the one on
+ * top holds (`inside`): it hides those under it (`aria-hidden`). */
 export function covered(inside?: Element | null): boolean {
-  return [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog[open], [role="menu"]')].some((over) => !inside || !over.contains(inside));
+  const over = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [role="menu"]')];
+  return over.length > 0 && !(inside && over.some((one) => one.contains(inside) && !one.closest('[aria-hidden="true"]')));
 }
 
 /** A key held with Ctrl, Alt, AltGr, Cmd or Windows: the browser's or the system's, never the page's. Linux tells AltGr apart from

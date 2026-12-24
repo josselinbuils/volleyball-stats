@@ -344,7 +344,7 @@
     "cut": "La personne change ici",
     "cutWhere": "Ce moment est en dehors du morceau entouré : cliquez pendant que le cadre jaune est affiché.",
     "cutDone": "Coupé à {{at}} : les deux morceaux seront deux joueurs après « Appliquer ».",
-    "cutNote": "La personne entourée change ? Cliquez « La personne change ici » (ou C) au bon moment : les deux morceaux seront deux joueurs.",
+    "cutNote": "La personne entourée change ? Cliquez « La personne change ici » au bon moment : les deux morceaux seront deux joueurs.",
     "conflict": "{{names}} sont réunis en un seul joueur",
     "conflictNote": "Vos réponses les relient : un morceau montre sans doute les deux. Coupez au changement de personne, ou oubliez la réponse fausse, puis appliquez.",
     "split": "Séparer",
@@ -1323,7 +1323,8 @@
     "disconnectText": "Le site reste en ligne. Une nouvelle connexion en crée un autre.",
     "deploys_one": "{{count}} publication en 30 jours : la formule gratuite en permet environ {{free}} par mois, puis met le site en pause.",
     "deploys_other": "{{count}} publications en 30 jours : la formule gratuite en permet environ {{free}} par mois, puis met le site en pause.",
-    "signedOut": "Netlify a refusé l'accès : déconnectez-vous puis reconnectez-vous."
+    "signedOut": "Netlify a refusé l'accès : déconnectez-vous puis reconnectez-vous.",
+    "unreachable": "Netlify ne répond pas : vérifiez votre connexion internet."
   },
   "social": {
     "title": "Données pour IA et applis",
@@ -1868,7 +1869,7 @@
       "tie": "Égalité, {{n}} partout.",
       "setPoint": "Balle de set pour {{team}} !",
       "redo": "Le point est à rejouer.",
-      "servePoint": "Ace {{ofName}} ! {{team}} mène, {{score}}.",
+      "servePoint": "Ace {{ofName}} ! {{team}}, {{score}}.",
       "servePointTeam": "Ace pour {{team}} ! {{score}}.",
       "attackPoint": "Attaque gagnante {{ofName}} ! {{team}}, {{score}}.",
       "attackPointTeam": "Attaque gagnante {{ofTeam}} ! {{score}}.",

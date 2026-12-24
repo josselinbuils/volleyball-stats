@@ -1,7 +1,7 @@
 import type { LearnState } from '@/components/Update';
 import type { Team } from '@/lib/match';
 import type { TFunction } from 'i18next';
-import { diskError, type Explained } from '@/lib/errors';
+import { explain, type Explained } from '@/lib/errors';
 
 /** A check of the machine (doctor.py): its status and the values its text shows. */
 export interface Check {
@@ -191,32 +191,23 @@ export function validName(name: string): boolean {
 /** A net's height the import takes, in metres (import_match.NET_RANGE). */
 export const NET_RANGE = [1.6, 2.6] as const;
 
-/** The text key and values saying why an import or a scan was refused (app.py's errors), and the server's own words
- * when it is none of them. */
-export function importError(error: string | undefined): [string, Record<string, string>, string?] {
-  if (error?.startsWith('unreadable:')) {
-    return ['app.import.unreadable', { name: error.slice('unreadable:'.length) }];
-  }
-  const disk = diskError(error);
-  if (disk) {
-    return disk;
-  }
-  const known: Record<string, string> = {
-    missing: 'app.import.noFolder',
-    empty: 'app.import.noVideo',
-    exists: 'app.import.exists',
-    times: 'app.import.badTimes',
-    running: 'app.import.running',
-    mount: 'app.import.mountFailed',
-    network: 'error.noAnswer',
-  };
-  return error && known[error] ? [known[error], {}] : ['app.import.failed', {}, error];
-}
+// The errors of an import or a scan (app.py's), said their own way.
+const IMPORT_ERRORS: Record<string, string> = {
+  missing: 'app.import.noFolder',
+  empty: 'app.import.noVideo',
+  exists: 'app.import.exists',
+  times: 'app.import.badTimes',
+  running: 'app.import.running',
+  mount: 'app.import.mountFailed',
+};
 
-/** Why an import or a scan was refused, in words; only a failure the app does not name may tell more in its log. */
+/** Why an import or a scan was refused, in words. */
 export function importRefused(t: TFunction, error: string | undefined): Explained {
-  const [key, values, detail] = importError(error);
-  return { text: t(key, values), detail: detail ?? null, log: key === 'app.import.failed' };
+  if (error?.startsWith('unreadable:')) {
+    return { text: t('app.import.unreadable', { name: error.slice('unreadable:'.length) }), detail: null, log: false };
+  }
+  const own = error && IMPORT_ERRORS[error];
+  return own ? { text: t(own), detail: null, log: false } : explain(t, error, 'app.import.failed');
 }
 
 /** The chapter holding `seconds` of a recording whose chapters last `chapters`, and where in it; the last one's end past it. */

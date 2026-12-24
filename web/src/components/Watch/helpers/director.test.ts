@@ -89,6 +89,16 @@ describe('director', () => {
       ]);
     });
 
+    it('ends with its set, whatever follows it', () => {
+      const every = [rally(0, 0, kill(0)), rally(1, 40, kill(40), 1, 2), rally(2, 80, kill(80), 1, 2)];
+      const clips = broadcastClips([every[0]], new Map(), 1000, [{ start: 50, end: 80, team: 1 }], every);
+      expect(clips).toHaveLength(1);
+      expect(clips[0]).toMatchObject({ start: 0, end: 10.5 });
+      // The breaks cut out of the video: the next set's serve comes at once.
+      const cut = [every[0], rally(1, 8, kill(8), 1, 2)];
+      expect(broadcastClips([cut[0]], new Map(), 1000, [], cut)[0].end).toBe(7);
+    });
+
     it('stays within the video', () => {
       const rallies = apart(1);
       expect(broadcastClips(rallies, new Map(), 6)[0].end).toBe(6);

@@ -3,6 +3,7 @@ import { CircleCheck, Copy, ExternalLink, LogIn, LogOut, QrCode, TriangleAlert, 
 import { useTranslation } from 'react-i18next';
 import { ask } from '@/components/ask';
 import { ErrorNote } from '@/components/ErrorNote';
+import { netlifyFailure } from '@/components/helpers/netlify';
 import { JobLine, type Told } from '@/components/JobLine';
 import { MatchPicker, PickAll, usePicks, type Hosted } from '@/components/MatchPicker';
 import { Tip } from '@/components/Tip';
@@ -13,7 +14,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useRunning } from '@/hooks/useRunning';
 import { call } from '@/lib/app';
 import { copyText } from '@/lib/clipboard';
-import { explain, type Explained } from '@/lib/errors';
+import type { Explained } from '@/lib/errors';
 
 interface NetlifyState extends Hosted {
   /** Whether the app can sign in (its Netlify application set). */
@@ -29,9 +30,6 @@ interface NetlifyState extends Hosted {
 }
 
 const POLL_MS = 2000;
-
-/** Netlify refused the app's token (`netlify.request`'s PermissionError). Here, not in `lib/errors.ts`: the public page shares that one. */
-const refused = (error: string | null | undefined) => error?.replace(/^\w+Error: /, '') === 'netlify';
 
 /** The Site tab's "Sans serveur" card: the matches' public pages on a free Netlify site, signed in from the app. Nothing while
  * the app cannot sign in. */
@@ -50,7 +48,7 @@ export function NetlifyCard() {
       setState(r);
       setUnread(null);
     } else {
-      setUnread(explain(t, r.error, 'error.loadFailed'));
+      setUnread(netlifyFailure(t, r.error, 'error.loadFailed'));
     }
     return r;
   }, [t]);
@@ -115,7 +113,7 @@ export function NetlifyCard() {
         await refresh();
       } else {
         tab?.close();
-        setError(explain(t, r.error));
+        setError(netlifyFailure(t, r.error));
       }
     });
   };
@@ -130,10 +128,9 @@ export function NetlifyCard() {
         setState(r);
         picks.reset();
       } else {
-        setError(explain(t, r.error));
+        setError(netlifyFailure(t, r.error));
       }
     });
-  const signedOut: Explained = { text: t('netlify.signedOut'), detail: null, log: false };
   const publishing = doing === 'publish' || running;
   const publish = () =>
     run('publish', async () => {
@@ -142,7 +139,7 @@ export function NetlifyCard() {
       if (r.ok) {
         setState(r);
       } else {
-        setError(refused(r.error) ? signedOut : explain(t, r.error));
+        setError(netlifyFailure(t, r.error));
       }
     });
   const copy = async (url: string) => {
@@ -216,7 +213,7 @@ export function NetlifyCard() {
         </p>
       )}
       {error && <ErrorNote {...error} />}
-      {state.job?.failed && refused(state.job.error) ? <ErrorNote {...signedOut} /> : <JobLine job={state.job} running={t('netlify.publishing')} />}
+      {state.job?.failed ? <ErrorNote {...netlifyFailure(t, state.job.error)} /> : <JobLine job={state.job} running={t('netlify.publishing')} />}
       {showQr && (
         <Dialog open onOpenChange={setShowQr}>
           <DialogContent className="sm:max-w-sm">

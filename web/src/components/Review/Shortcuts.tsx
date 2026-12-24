@@ -5,7 +5,7 @@ import { Tip } from '@/components/Tip';
 import { VideoButton } from '@/components/VideoButton';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, focusSelf } from '@/components/ui/dialog';
 import { assign, assignable, DEFAULT_KEYS, saveShortcuts, useShortcuts, type Action } from '@/components/Review/helpers/shortcuts';
 import { TYPES } from '@/components/Review/ReportEditor';
 import { combined, keyName } from '@/lib/keys';
@@ -171,10 +171,7 @@ export function Shortcuts({ tab }: { tab: 'match' | 'questions' | 'names' }) {
           className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
           onPointerDown={() => setWaiting(null)}
           // On the dialog, not its close button: nothing there to press.
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            (event.currentTarget as HTMLElement).focus();
-          }}
+          onOpenAutoFocus={focusSelf}
         >
           <DialogHeader>
             <DialogTitle>{t('review.shortcuts')}</DialogTitle>

@@ -63,5 +63,15 @@ export function AppList(list: MatchList) {
     }
     before.current = tasks;
   }, [tasks, read]);
-  return listed && listed !== 'failed' ? <AppMatches {...list} {...listed} /> : <ListLoading failed={listed === 'failed'} />;
+  if (listed === 'failed') {
+    return (
+      <ListLoading
+        onRetry={() => {
+          setListed(null);
+          void read();
+        }}
+      />
+    );
+  }
+  return listed ? <AppMatches {...list} {...listed} /> : <ListLoading />;
 }

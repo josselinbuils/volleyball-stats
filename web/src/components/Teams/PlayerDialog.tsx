@@ -8,7 +8,7 @@ import { Hint } from '@/components/Tip';
 import { pictureUrl, type Edited, type SquadPicture, type SquadPlayer } from '@/components/Teams/helpers/squads';
 import { shrink } from '@/components/helpers/club';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, focusSelf } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -98,12 +98,7 @@ export function PlayerDialog({ team, others, player, onClose, onEdited }: { team
         // A click beside it keeps what was typed: it closes by its cross or Escape.
         onInteractOutside={(event) => event.preventDefault()}
         // A player opened is first looked at: no keyboard over them on a phone.
-        onOpenAutoFocus={(event) => {
-          if (player) {
-            event.preventDefault();
-            (event.currentTarget as HTMLElement).focus();
-          }
-        }}
+        onOpenAutoFocus={player ? focusSelf : undefined}
       >
         <DialogHeader>
           <DialogTitle>{player ? `${player.name} · ${team}` : t('squads.addTo', { team })}</DialogTitle>
