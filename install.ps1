@@ -1,11 +1,12 @@
 # Installs volleyball-stats on Windows, then starts it; run again, it brings the code up to date (a broken install
-# repaired), then starts it.
+# repaired), then starts it, unless an analysis or an import runs.
 #
 #   irm https://raw.githubusercontent.com/josselinbuils/volleyball-stats/main/install.ps1 | iex
 #
 # No admin rights, no git: uv (its own installer), the code from GitHub's archive (updates.py), the libraries, ffmpeg
 # and the models (Diagnostics' download), the launcher, then the app, which puts its shortcut on the desktop and in the
-# Start menu. setup.exe (packaging/windows) runs it. VOLLEYBALL_STATS_DIR: the folder (else ~\volleyball-stats);
+# Start menu. setup.exe (packaging/windows) runs it. VOLLEYBALL_STATS_DIR: the folder (else the one of the install its
+# launcher names, else ~\volleyball-stats);
 # VOLLEYBALL_STATS_FROM: the one of an install it takes the place of, removed once this one is whole;
 # VOLLEYBALL_STATS_MATCHES: the matches' own folder, `outputs` and `data` there its junctions (an install's matches are
 # moved to it: relocate.py); VOLLEYBALL_STATS_UNINSTALL=1 removes the app and uv's cache (uv too, when it brought it),
@@ -24,6 +25,7 @@ $global:VolleyballStatsFailed = $false
   $raw = 'https://raw.githubusercontent.com/josselinbuils/volleyball-stats/main'
   $fr = (Get-UICulture).TwoLetterISOLanguageName -eq 'fr'
   $name = 'Volleyball Stats'
+  $working = if ($fr) { "$name travaille encore (analyse ou import) : attendez sa fin, ou arrêtez-le dans l'application" } else { "$name is still working (an analysis or an import): wait for its end, or stop it in the app" }
 
   function Say($inFrench, $inEnglish) {
     Write-Host ''
@@ -54,6 +56,31 @@ $global:VolleyballStatsFailed = $false
     return $path
   }
 
+  # The folder of the install the launcher names, none without one or once its disk is gone.
+  function Named {
+    if (-not (Test-Path -LiteralPath $launcher)) { return $null }
+    $line = Get-Content -Encoding UTF8 -LiteralPath $launcher | Where-Object { $_ -like 'cd /d "?*"' } | Select-Object -First 1
+    if (-not $line) { return $null }
+    $folder = $line.Substring(7, $line.Length - 8)
+    if ($folder.StartsWith('%USERPROFILE%', [StringComparison]::OrdinalIgnoreCase)) { $folder = $HOME + $folder.Substring(13) }
+    # Not Split-Path, which throws on a drive that is gone.
+    $parent = [IO.Path]::GetDirectoryName($folder)
+    if (Test-Path -LiteralPath $(if ($parent) { $parent } else { $folder })) { return $folder }
+    return $null
+  }
+
+  # Whether an analysis or an import runs (`jobs`), as the install itself tells: one too broken to tell is repaired.
+  function Working($dir) {
+    $python = "$dir\.venv\Scripts\python.exe"
+    if (-not (Test-Path -LiteralPath $python)) { return $false }
+    # Under 'Stop', 5.1 throws on a native command's stderr redirected.
+    $ErrorActionPreference = 'Continue'
+    Push-Location -LiteralPath $dir
+    try { $said = & $python -c "from pathlib import Path; from volleyball_stats import jobs; print(any(j['running'] for j in jobs.state(Path('outputs'))))" 2>$null } catch { $said = $null }
+    Pop-Location
+    return "$said".Trim() -eq 'True'
+  }
+
   function StopApp($dir) {
     if ((Test-Path -LiteralPath $uv) -and (Test-Path -LiteralPath "$dir\pyproject.toml")) {
       Push-Location -LiteralPath $dir
@@ -71,7 +98,7 @@ $global:VolleyballStatsFailed = $false
       if (-not $running) { return }
       Start-Sleep -Milliseconds 500
     }
-    throw $(if ($fr) { "$name travaille encore (analyse ou import) : attendez sa fin, ou arrêtez-le dans l'application" } else { "$name is still working (an analysis or an import): wait for its end, or stop it in the app" })
+    throw $working
   }
 
   # What the installs put in their folder; the matches' folders stay.
@@ -93,9 +120,10 @@ $global:VolleyballStatsFailed = $false
     if ((Test-Path -LiteralPath $dir) -and -not (Get-ChildItem -LiteralPath $dir -Force)) { Remove $dir }
   }
 
-  $dir = if ($env:VOLLEYBALL_STATS_DIR) { $env:VOLLEYBALL_STATS_DIR } else { Join-Path $HOME 'volleyball-stats' }
   $bin = Join-Path $HOME '.local\bin'
   $launcher = Join-Path $bin 'volleyball-stats.cmd'
+  $dir = if ($env:VOLLEYBALL_STATS_DIR) { $env:VOLLEYBALL_STATS_DIR } else { Named }
+  if (-not $dir) { $dir = Join-Path $HOME 'volleyball-stats' }
   # Written when this script brought uv: its uninstall removes it too, with its cache and Pythons (app.UV_OURS).
   $ours = Join-Path $HOME '.local\share\volleyball-stats\uv-installed'
   $found = Get-Command uv -ErrorAction SilentlyContinue
@@ -143,6 +171,11 @@ $global:VolleyballStatsFailed = $false
       return
     }
 
+    $old = $env:VOLLEYBALL_STATS_FROM
+    if ($old -and (($old.TrimEnd('\') -eq $dir.TrimEnd('\')) -or -not (Test-Path -LiteralPath $old))) { $old = $null }
+    # Its code and libraries are not replaced under an analysis or an import.
+    foreach ($app in $dir, $old) { if ($app -and (Working $app)) { throw $working } }
+
     if (-not (Test-Path -LiteralPath $uv)) {
       Say 'Installation de uv…' 'Installing uv…'
       powershell.exe -NoProfile -ExecutionPolicy Bypass -Command 'irm https://astral.sh/uv/install.ps1 | iex'
@@ -153,9 +186,6 @@ $global:VolleyballStatsFailed = $false
 
     $work = Join-Path ([IO.Path]::GetTempPath()) ('volleyball-stats-' + [guid]::NewGuid())
     New-Item -ItemType Directory $work | Out-Null
-
-    $old = $env:VOLLEYBALL_STATS_FROM
-    if ($old -and (($old.TrimEnd('\') -eq $dir.TrimEnd('\')) -or -not (Test-Path -LiteralPath $old))) { $old = $null }
 
     if ($env:VOLLEYBALL_STATS_MATCHES) {
       $matchesDir = [IO.Path]::GetFullPath($env:VOLLEYBALL_STATS_MATCHES)
@@ -206,7 +236,8 @@ $global:VolleyballStatsFailed = $false
     Check 'models'
 
     New-Item -ItemType Directory -Force $bin | Out-Null
-    $text = "@echo off`r`ncd /d `"$(InCmd $dir)`"`r`n`"$(InCmd $uv)`" run stats %*`r`n"
+    # Written in UTF-8, read so from its second line on: a folder with an accent is found.
+    $text = "@echo off`r`nchcp 65001 >nul`r`ncd /d `"$(InCmd $dir)`"`r`n`"$(InCmd $uv)`" run stats %*`r`n"
     [IO.File]::WriteAllText($launcher, $text, (New-Object Text.UTF8Encoding $false))
 
     # The launcher starts this one from now on.

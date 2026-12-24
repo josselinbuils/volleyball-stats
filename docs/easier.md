@@ -382,3 +382,10 @@ One line per session: date, what was done, what is next.
   off then run again; refused on a folder with other matches or files, and while a job runs; uninstalled from the button
   with and without the matches; installed again over kept ones. The libraries and models were stood in for (those steps
   did not change). `tests/test_relocate.py` cuts the move at each of its steps, here and on Windows' Python. Released as `v1.5`.
+- 24 Dec, tried on the PC in sandboxed profiles (real installs, the app's opening stood in for): `install.ps1` run again
+  repairs the install its launcher names (it made a second, empty app beside one in another folder), stops while an
+  analysis or an import runs, and its launcher reads its folder in UTF-8 (`chcp 65001`: `D:\Été\…` was not found, from
+  the shortcut nor typed). `setup.exe` over an install made by `install.ps1` alone opens on its folder, without
+  "Désinstaller…" (Windows does not know that one): built and tried, in the next release. Moving the matches to another
+  disk went through a junction found among them and emptied the files it leads to: never through one now
+  (`relocate.walk`). `tests/test_install.py` runs `install.ps1` on Windows.

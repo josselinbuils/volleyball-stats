@@ -1,6 +1,7 @@
 ; setup.exe: install.ps1 run with no admin rights, in its own window (its steps and uv's bars), the app opening at the end.
 ; Two pages: the app's folder, then the matches' (their videos: Documents, else the user's folder when OneDrive keeps
-; Documents). Run again, they hold the install's own, moved when changed, and the first has a button to uninstall.
+; Documents). Run again, or over an install made by install.ps1 alone, they hold the install's own, moved when changed;
+; the first has a button to uninstall what Setup installed.
 ; Silent: /DIR= and /MATCHES= instead.
 ; Its uninstaller runs the installed install.ps1 to remove the app, asking whether the matches go too.
 ;
@@ -103,7 +104,8 @@ var
   UninstallButton: TNewButton;
   { The folder of the install there is, none else; what the matches' page was filled with. }
   Previous, Filled: String;
-  Leaving: Boolean;
+  { Whether that install is Setup's own, which Windows can uninstall. }
+  Registered, Leaving: Boolean;
 
 function CreateFile(Name: String; Access, Share, Security, Creation, Flags, Template: LongWord): THandle;
   external 'CreateFileW@kernel32.dll stdcall';
@@ -202,10 +204,32 @@ begin
   Confirm := not Leaving;
 end;
 
+{ The folder of the install the launcher names (install.ps1 run without Setup), '' without any. }
+function Named(): String;
+var
+  Lines: TArrayOfString;
+  I: Integer;
+begin
+  Result := '';
+  if LoadStringsFromFile(GetEnv('USERPROFILE') + '\.local\bin\volleyball-stats.cmd', Lines) then
+    for I := 0 to GetArrayLength(Lines) - 1 do
+      if (Result = '') and (Pos('cd /d "', Lines[I]) = 1) then
+        Result := Copy(Lines[I], 8, Length(Lines[I]) - 8);
+  if Pos('%USERPROFILE%', Result) = 1 then
+    Result := GetEnv('USERPROFILE') + Copy(Result, 14, Length(Result));
+end;
+
 procedure InitializeWizard();
 begin
-  if not RegQueryStringValue(HKCU, UninstallKey, 'Inno Setup: App Path', Previous) or not DirExists(Previous) then
-    Previous := '';
+  Registered := RegQueryStringValue(HKCU, UninstallKey, 'Inno Setup: App Path', Previous) and DirExists(Previous);
+  if not Registered then
+  begin
+    Previous := Named();
+    if (Previous <> '') and not DirExists(Previous) then
+      Previous := '';
+    if (Previous <> '') and (ExpandConstant('{param:DIR}') = '') then
+      WizardForm.DirEdit.Text := Previous;
+  end;
   MatchesPage := CreateInputDirPage(wpSelectDir, CustomMessage('MatchesFolder'), CustomMessage('MatchesWhy'), '', False, '');
   MatchesPage.Add('');
   Filled := MatchesNow();
@@ -228,7 +252,7 @@ end;
 
 procedure CurPageChanged(CurPageID: Integer);
 begin
-  UninstallButton.Visible := (CurPageID = wpSelectDir) and (Previous <> '');
+  UninstallButton.Visible := (CurPageID = wpSelectDir) and Registered;
   { The last page: what follows is the installation. }
   if CurPageID = MatchesPage.ID then
     WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
