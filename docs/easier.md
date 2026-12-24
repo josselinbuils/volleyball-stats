@@ -45,38 +45,19 @@ short clip, without helping, and notes where they stop** (waits on the owner; it
 
 ## 1. Keep the computer awake
 
-- [x] Done (26 Nov), but its sleep test: the owner's PC already holds itself awake
+- [x] Done (26 Nov, `awake.py`), but its sleep test: the owner's PC already holds itself awake
   (`CallNtPowerInformation` shows a request with no job, `powercfg /requests` needs admin), the Mac not tried.
 
-A job (`jobs.start`) holds the machine awake while it runs, the screen free to sleep; nothing to set.
-
-- macOS: `caffeinate -i -w PID` beside the job. Linux: `systemd-inhibit --what=idle:sleep` when present, else nothing.
-  Windows (native, step 7): `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` through `ctypes` in the job's
-  process. Under WSL2 the sleep to stop is Windows': a hidden `powershell.exe` calling `SetThreadExecutionState` in a
-  loop for as long as the job's process lives (check it does not need admin; `powercfg /requestsoverride` does).
-- A laptop on battery: say it in the job's screen ("Branchez l'ordinateur"), the lid closing still sleeps it on most
-  laptops (say so where the time is shown, step 2).
-- Touches: `jobs.py` (`start`, `run`), a small `awake.py`, `doctor.py` if a check fits; tests in `tests/`.
-- Done when: a job on the Mac and on the PC (WSL2) runs past the system's sleep delay set to 1 min, the machine awake;
-  ended, the machine sleeps again (`pmset -g assertions`, `powercfg /requests`).
+To check: a job runs past the system's sleep delay set to 1 min, the machine awake; ended, the machine sleeps again
+(`pmset -g assertions`, `powercfg /requests`).
 
 ## 2. Say the time before starting
 
 - [x] Done (26 Nov) on the PC, the Mac's check waiting (`estimate.py`; the measure is the tracking pass alone,
   every stage scaled as it: a Mac's CPU-bound stages may differ, until its first run keeps its own).
 
-Before the analysis starts, the import says how long it will take on this machine, in plain words ("environ 7 h :
-laissez l'ordinateur allumé et branché"), and the projected end time.
-
-- A machine with `outputs/pipeline_timings.json` uses it (×video length, as `match.plan` does). A new machine has
-  none: measure, as `benchmarks/speed.py` does, a few seconds of the video on this machine's models at import (counted
-  work, its own bar), then scale by the 5080's stage shares.
-- `doctor.py` (Diagnostics) shows the same figure for an hour of match.
-- A machine too slow (no GPU, CPU only: tens of hours) is told so before it starts, and what would make it faster.
-- Touches: `benchmarks/speed.py` (move what is shared into the package), `match.py` (`plan`, `TIMINGS`), `app.py`
-  import routes, the import screen in `web/src/` (the app's screens, `LOCAL` in `web/online.ts`), locales.
-- Done when: on the PC and the Mac, a first import with `pipeline_timings.json` removed (kept aside) announces a time
-  within 20% of the real run's.
+To check on the Mac: a first import with `outputs/pipeline_timings.json` removed (kept aside) announces a time within
+20% of the real run's.
 
 ## 3. Resume a stopped analysis
 
@@ -85,49 +66,15 @@ laissez l'ordinateur allumé et branché"), and the projected end time.
   for byte; again through the app (stopped, killed, "Reprendre"). A whole match's run killed at random, not done
   (4 h a run): the later stages read only these tracks.
 
-A stopped analysis (sleep, restart, crash, update, the window closed) starts again where it was, not from zero.
-
-- Tracking is the long stage (~1.26 of the 2.5 s per second of video) and writes nothing until it ends: write it in
-  chunks (every few minutes of video, the chunk's file in place at once) and on a new run start after the last whole
-  chunk. The other stages already keep their results between runs (a run on the same tracks takes seconds).
-- The list offers "Reprendre" on a match whose analysis stopped (it already offers to run again: same place).
-- Must be bit-identical: tracks carry state across frames (ids, the tracker's memory). A chunk restarts the tracker
-  from a saved state, or re-reads an overlap before the chunk and keeps only what follows; pick what gives the same
-  outputs as an uninterrupted run.
-- Touches: the tracking stage (`players.py`, `ball.py`, `match.py`), `jobs.py`, the list's card; tests.
-- Done when: on one match, a run killed twice at random points then resumed gives the same `outputs/matches/MATCH/`
-  files as an uninterrupted run (byte for byte, or the differences explained and accepted by the owner); the pipeline's
-  benchmarks unchanged.
-
 ## 4. The lens without a command
 
-- [x] Done on the PC (26 Nov); the Mac's calibration from the app waits
-
-- Lens calibration in the app (the rule: every action in the app): the club's or Diagnostics' "Calibrer la caméra",
-  the board to print or show full screen, the filmed clip picked like an import, `lens calibrate` as a job with its
-  bar, the result checked (coverage, error) in plain words.
-- Profiles by camera: the camera's own files carry its model (DJI's tags, Apple's, GoPro's: read before the import
-  remuxes them, the imported `MATCH.mp4` says only `Lavf`). A known model and mode picks its profile
-  (`lenses/dji_osmoaction3_3840x2160_50.json` today) with no calibration; an unknown one runs without, and the app says the
-  court's positions are less precise and offers the calibration.
-- Touches: `lens.py`, `import_match.py`, `app.py` (`LENS`, the court's `--lens`), the club or Diagnostics screen.
-- Done when: the court benchmark (`benchmarks/court/`) unchanged with the profile picked automatically; a calibration
-  done from the app alone on the Mac and the PC.
+- [x] Done on the PC (26 Nov): `lens.py`, "Calibrer la caméra" (`CalibrateDialog`), the profile picked by the camera's own
+  tags. Waits: the Mac's calibration from the app; whether the Osmo's Wide mode differs in its tags.
 
 ## 5. A framing check
 
 - [x] Done (26 Nov): `placement.py`, "Tester le cadrage" on the list (`FramingDialog`), the card's line at import; a
-  video only (a photo's 4:3 frame is not the video's); the check at the gym (below) still open
-
-A bad framing costs a match: check it before.
-
-- `court auto` only finds a court already stored (a gym calibrated once from clicks); a new gym, every away match's
-  among them, needs the clicks. So: "Tester le cadrage" takes a photo or a few seconds filmed from the planned spot,
-  imported like a match. A stored court answers on its own; a new gym asks the rough clicks (the existing flow),
-  and a corner or end line out of the picture is what it reports. The answer is a picture: the court's outline drawn,
-  OK or what to change ("reculez", "montez la caméra", "alignez-la sur le filet"). The court is stored, so the match
-  itself is found automatically.
-- The same check runs at each import on the first minutes, said at once, before the long analysis.
+  video only (a photo's 4:3 frame is not the video's); the check at the gym still open:
 - At the gym (open, the owner's call): the computer only sees the camera's picture once the card is imported, usually
   after the match. A check there could be (a) the recording guide (step 6) readable on a phone with "what the
   camera's screen must show", judged by eye: hours on top of step 6, but a page online (ask the owner); (b) the
@@ -135,129 +82,25 @@ A bad framing costs a match: check it before.
   line snapping ported to JS (opencv.js, ~10 MB), the picture never leaving the phone: several days; (c) the app on a
   laptop at the gym through "Réseau local" (`network.py`): nothing to build, a laptop and one network needed. Sending
   the picture to a server is out (footage of people). Decide after step 11 shows whether framing goes wrong.
-- Touches: `court.py`, `app.py`, the import screen.
-- Done when: on the four matches' first frames the check says OK; on frames cropped to hide an end line, it says
-  which one and what to do.
 
 ## 6. The recording guide in the app
 
 - [x] Done (26 Nov, made generic 27 Nov): "Filmer un match" (`GuideDialog`), on the list and in the framing check
 
-`recording.md` for anyone: one screen (the list's menu, and linked from the framing check and the first run) with the
-placement as a drawing (SVG, no real footage), the settings any camera needs, what to bring (the checklist). No
-distance nor gear of the owner's: those stay in `recording.md`. The fewest words: the drawing says most.
-
-- Touches: a new screen in the app's code (`LOCAL`), locales fr then en; `recording.md` stays the long version.
-- Done when: the screen reads at phone width without horizontal scroll, light and dark.
+No distance nor gear of the owner's there: those stay in `recording.md`, the long version.
 
 ## 7. Native Windows
 
-- [x] Done (26 Nov), but a real upload and backup from Windows itself: checked up to the server, read-only (below);
-  one waits for the owner's go-ahead. The shortcut natively comes with step 8's installer (its launcher, a `.cmd`)
+- [x] Done (26 Nov), but a real upload and backup from Windows itself: checked up to the server, read-only; one
+  waits for the owner's go-ahead
 
-The app and the pipeline on Windows itself, no WSL. CUDA PyTorch runs there; the rest assumes a POSIX system.
-Keep WSL2 working until native has passed everything below (it stays: the owner's PC runs both).
+Windows itself and WSL2 both stay (the owner's PC runs both), the same speed (525 s against 517 on a 3-minute clip).
+What POSIX has and Windows lacks: [setup.md](setup.md#install). Of the audit's points (25 Nov), the one still felt:
 
-- Audit, then fix each: the 7 modules naming WSL (`app.py`, `doctor.py`, `jobs.py`, `network.py`, `shortcut.py`,
-  `jerseys.py`, `likeness.py`); `jobs.py`'s process handling (`start_new_session`, `ps lstart`, `process_key`'s boot
-  ticks, signals); `sync.py`'s locks (`flock`) and `ssh`/`rsync` for the server and backups (rsync is not on Windows:
-  find what replaces it, no new Python dependency without asking); the file picker (`app.pick`: the Windows dialog
-  directly); paths and drives (the SD card is a plain drive letter); the shortcut (`shortcut.py`: a native `.lnk`);
-  ffmpeg's encoders (NVENC on Windows); `uv run stats` and its launcher.
-- Test on the owner's PC itself (Windows side), CPU and GPU.
-- Touches: the modules above; `install.sh` stays for macOS/Linux.
-- Done when: on native Windows, `uv run pytest -q` passes, a match imports, runs (same outputs as under WSL2, or the
-  differences explained), reviews, exports, uploads and backs up; the pipeline's speed within 10% of WSL2's.
-
-### The audit (25 Nov)
-
-A copy in `D:\vbs-native` (no `server.json`, no `publish.json`: it cannot sync or upload), uv and ffmpeg installed per
-user (`irm https://astral.sh/uv/install.ps1 | iex`, `winget install Gyan.FFmpeg --scope user`: no admin; its ffmpeg has
-`av1_nvenc`, `h264_nvenc`, `libsvtav1`), uv's cache on D: (C: has 25 GB free). Git is not on Windows: the copy was
-cloned from WSL. The trial's files: `D:\vbs-trial\` (a 3-minute cut of the 16 Nov match, its court, the logs).
-
-Fixed at once (committed):
-- No Python pinned: a fresh machine got CPython 3.15, which torch has no wheel for (a fresh Mac too, through
-  `install.sh`). `.python-version` pins 3.12, the version WSL runs.
-- PyPI's torch is CPU-only on Windows: `torch` and `torchvision` come from PyTorch's CUDA 13 index there
-  (`[tool.uv.sources]`, marker `win32`); Linux's and macOS's packages unchanged (`uv sync --dry-run`). The 5080 is seen.
-
-Left to fix, by how much they block:
-1. **The app does not start**: `os.nice` does not exist on Windows (`app.lowered`, `match.py`'s busy check, with
-   `os.getloadavg`). Busy and priority checks need a Windows way (the process's priority class; the CPU's load).
-2. **Ctrl+C to itself**: `os.kill(pid, 0)` (`jobs.alive`, 2 calls) tests a process on POSIX, but on Windows signal 0 is
-   `CTRL_C_EVENT`, sent to the whole console: it stopped pytest itself, it would stop the app. A Windows test of a
-   process (`OpenProcess` through `ctypes`, or `tasklist`).
-3. **Text encoding**: 148 `read_text()`/`write_text()`/`open()` without `encoding=`: Windows' default is cp1252, the
-   pages come out garbled ("·" as "Â·", test_matches). `encoding="utf-8"` everywhere, or `PYTHONUTF8=1` set by the
-   launcher (the quick way; Python 3.15 makes UTF-8 the default).
-4. **Replacing a file still open** (`files.py`'s atomic write, a numpy temp file): `PermissionError` (WinError 5) where
-   POSIX replaces it. Close before replacing, retry a moment.
-5. **Symlinks** (2 places: a match's video link): need admin or Developer Mode on Windows (WinError 1314). A copy,
-   a hard link or the path itself.
-6. **Remote paths built as local ones**: the server's paths and the ssh key come out with backslashes
-   (`root@host:\…\feedback.log`, `ssh -i '\Users\A B\key'`): `PurePosixPath` for what goes to the server.
-7. **Jobs outliving the server**: `start_new_session` means nothing on Windows: `CREATE_NEW_PROCESS_GROUP` and
-   `DETACHED_PROCESS`; `ps` (3 calls: `started_at`, the busiest processes) and `/proc` (`process_key`) absent.
-8. **Tools**: `rsync` (5 calls: uploads, backups) is not on Windows; ssh is (Windows' OpenSSH). `fcntl.flock`
-   (`sync.py`) absent. Git absent: the installer brings it, or updates come from GitHub's archive (step 8).
-9. **The platform's own screens**: the file picker (`app.pick`: Windows' dialog directly, not through `wsl.exe`), the
-   shortcut (`shortcut.py`: a `.lnk` starting `uv run stats`, not `wsl.exe`), drives (a plain `E:\`, no mount).
-10. A script started as a program (WinError 193, the backup flow's tests: their fake `ssh` is a shell script) and
-    `time.tzset` (test_sync): the tests' own POSIX habits, to make portable with the code.
-
-Tests natively: 1,065 pass, 43 fail in 18 of the 60 files run, and `test_jobs.py` (17 tests) stops the run (point 2);
-the reasons above; the full list in `D:\pytest-files.txt` and `D:\pytest-files2.txt`. Diagnostics runs, its busy check fails
-(point 1); 5 of the 7 models missing on a new machine, as expected (downloaded by Diagnostics).
-
-The pipeline natively (`D:\vbs-trial\run_native.py`: `os.nice` and `os.getloadavg` stood in for, the code unchanged), on
-the 3-minute clip, against WSL2 on the same file:
-- It runs to the end: 826 s against 495 s (+67%). Tracking takes the same time (3.9 min against 4.0); what decodes
-  4K frames and the OCR are slower: identity 5.0 min against 1.5, jerseys 2.3 against 1.1, wrists, teams, jumps.
-11. **Windows' pipe is the bottleneck**: ffmpeg alone decodes 263 4K frames a second there (200 under WSL2), but read
-    through `Popen`'s pipe Python gets 22 (108 under WSL2), whatever Popen's buffer. A pipe made with a 1 MB buffer
-    (`_winapi.CreatePipe`, given to ffmpeg as its stdout) gives 146, more than WSL2: `decode.piped`'s pipe on Windows.
-12. **The OCR on the CPU**: `onnxruntime-gpu` is installed on Linux only (pyproject's marker), Windows gets the CPU
-    one. `onnxruntime-gpu` has Windows wheels: extend the marker to `win32`, check it shares torch's CUDA there.
-13. **ffmpeg's version changes the pixels**: Windows' (winget, 9.1) and WSL2's (Ubuntu, 6.1) give the same frame with
+13. **ffmpeg's version changes the pixels**: Windows' (winget, 9.1) and WSL2's (Ubuntu, 6.1) gave the same frame with
     12% of its pixels off by up to 9 levels (their scaler changed), CPU and GPU decoding identical on each. The boxes
-    move by about 0.2 px, which was enough to split one rally in two (6 rallies against 5, the set 3-3 against 2-3).
-    Not Windows' doing: a Mac on Homebrew's ffmpeg differs from the PC already. The installers bring one ffmpeg
-    version everywhere (step 8), the same under WSL2 since 5 Dec (BtbN's 9.1: WSL2 had kept Ubuntu's 6.1), and
+    moved by about 0.2 px, enough to split one rally in two. So the app brings one version everywhere (step 8), and
     Diagnostics warns of a different one, its download replacing it.
-
-### Done (26 Nov)
-
-Every point of the audit fixed but 13 and git (step 8's: the installers bring them), in code every system runs:
-- `procs.py`: processes the same everywhere (`OpenProcess`, its creation time as the job's key, `GetPriorityClass` as a
-  nice value, the CPU's busy share over a moment as the load, the memory, PowerShell for command lines), jobs started
-  apart (their own process group, out of the app's job), a stop through `taskkill /T`.
-- `transfer.py`: rsync's options the app uses (`-rtcn`, `--delete` (`--delete-after`), `--update`, `--delay-updates`, `--backup-dir`,
-  filters, `--itemize-changes`, its exit codes) in the standard library, its other side the server's python3 through
-  ssh, chosen only where rsync is missing; `test_transfer.py` runs rsync and it on the same 12 cases (24 with dry runs).
-- `decode.popen`: the frames' pipes of 1 MB on Windows (decode, films, the ball's path, the play's pass, the video
-  copies); Linux's and macOS's unchanged.
-- `onnxruntime-gpu` on Windows too (torch's CUDA, `preload_dlls`); UTF-8 everywhere; `files.replace` retries a file
-  another process holds; the server's paths with `/` (`feedback`, the ssh key); `source.json` and ffmpeg's concat list
-  with `/`; a log's lines read across `\r\n` (`jobs.tail`); a page leaving
-  mid-video no traceback (WinError 10053); `learn` without git.
-- The tests: their POSIX habits skipped where they need `sh`, `cp`, rsync, symlinks or git, else made portable.
-
-Checked natively in `D:\vbs-native`:
-- `uv run pytest -q`: 1,157 pass, 52 skipped (WSL2: 1,209 pass).
-- Speed on the 3-minute clip, the same code: 525 s against WSL2's 517 s (+1.7%; the clip in Ubuntu's file system there).
-  Tracking 4.0 min against 3.7, jerseys 1.5 against 1.1 (an OCR call 27 ms against 15.5, both on CUDA, the same
-  onnxruntime and cuDNN: Windows' cost per call), the rest within seconds.
-- Outputs: the same files; the same rally split in two as at the audit (6 rallies against 5, 3-3 against 2-3), the
-  same 9,000 ball rows and 54 contacts: ffmpeg's pixels (point 13), not Windows'.
-- The app on its own port: Diagnostics (the GPU, 34 GB, the load, git missing with its winget line), a minute of the
-  clip imported, a stop killing ffmpeg and the pipeline, the analysis run again to its end, the review opened in a
-  browser, an answer applied, the export zipped (19 files, `/` paths, the voice).
-- The server: Windows' OpenSSH with the key under `%USERPROFILE%\.ssh` (a key others can read is refused, as on
-  `\\wsl.localhost`), `transfer.py` pulling a file (the same bytes and time) and a dry run of a push (25 lines,
-  nothing written). Not done: a real upload or backup, which writes to the owner's server.
-- Not opened: the app's own window (`uv run stats`): it opens in the owner's Edge or Chrome, the same command as
-  under WSL2 without `cmd.exe start`.
 
 ## 8. Installers
 
@@ -302,8 +145,8 @@ Built (26 Nov), everything but what waits on the owner:
   included; Linux on ARM keeps apt's.
 - `install.ps1`: uv (its own installer), the code (`updates.py`), `uv sync`, ffmpeg and the models, the launcher
   `~\.local\bin\volleyball-stats.cmd`, then the app (which makes its shortcuts). No admin rights, no git, Windows
-  PowerShell 5.1. A 32-bit PowerShell is refused (uv would take a 32-bit Python: no torch). Run again it only starts the
-  app; `VOLLEYBALL_STATS_UNINSTALL` removes it (the matches kept unless asked).
+  PowerShell 5.1. A 32-bit PowerShell is refused (uv would take a 32-bit Python: no torch). Run again, it brings the code
+  up to date, then opens the app; `VOLLEYBALL_STATS_UNINSTALL` removes it (the matches kept unless asked).
 - `packaging/windows/setup.iss` (Inno Setup 7): `volleyball-stats-setup.exe`, 2.2 MB, French or English by Windows'
   language, two pages (the app's folder, the matches'; run again they hold the install's own, moved when changed, with a
   button to uninstall): it runs `install.ps1` in a window showing its steps and uv's bars, then the app opens. Its
@@ -369,7 +212,8 @@ Left from the 28 Nov review, the owner's calls:
 - Installs made before 28 Nov have no `uv-installed`: their uninstall empties uv's cache but keeps uv and its Pythons
   (small; whether the installers brought them cannot be told, and other projects' environments may use them).
 - A Mac cannot run the installer again (the `.dmg`'s app opens the app once installed): its repair is the menu's
-  uninstall then the `.dmg`, or `install.sh`'s line in Terminal.
+  uninstall then the `.dmg`, or `install.sh`'s line in Terminal, which repairs the install its launcher names and stops
+  while an analysis or an import runs. The code's folder gone, the app offers to reinstall.
 - The WSL2 shortcut fails without a word (`start.ps1` is for native Windows).
 - The import's compression (`decode.compact`, 4 Dec) runs on NVIDIA's encoder only: a Mac copies the camera's video as
   it is. To try `hevc_videotoolbox` there: import one reviewed match with its flags in `COMPACT` (`-c:v hevc_videotoolbox
@@ -433,7 +277,7 @@ found) against ours and say what differs.
 One line per session: date, what was done, what is next.
 
 - 25 Nov: plan written with the owner (costs of a cloud GPU rejected: ~€8 a match). No code signing (owner). Next: step 1.
-- 25 Nov: step 7's audit on the owner's PC natively (its findings under step 7): Python pinned to 3.12 and CUDA torch
+- 25 Nov: step 7's audit on the owner's PC natively (its findings fixed, but point 13 under step 7): Python pinned to 3.12 and CUDA torch
   on Windows committed; the pipeline runs natively but 67% slower (the pipe, the OCR on the CPU), its outputs differ
   by ffmpeg's version. Next: step 1, step 7's fixes when it comes.
 - 26 Nov: step 1 done (`awake.py`): jobs and the review's apply hold the machine awake, the job's screen says when

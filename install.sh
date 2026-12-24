@@ -23,14 +23,28 @@ failed() {
 }
 trap failed EXIT
 
-# Run from a copy of the code, that copy; else ~/volleyball-stats.
+launcher=$HOME/.local/bin/volleyball-stats
+# Run from a copy of the code, that copy; else the install its launcher names, unless its disk is gone; else
+# ~/volleyball-stats.
 here=$(cd "$(dirname "$0")" 2>/dev/null && pwd || true)
 if [ -n "$here" ] && [ -f "$here/pyproject.toml" ] && grep -q 'name = "volleyball-stats"' "$here/pyproject.toml"; then
   DIR=$here
 else
-  DIR=${VOLLEYBALL_STATS_DIR:-$HOME/volleyball-stats}
+  named=$(sed -n 's/^cd "\(.*\)" && exec .*/\1/p' "$launcher" 2>/dev/null || true)
+  [ -n "$named" ] && [ -d "$(dirname "$named")" ] || named=$HOME/volleyball-stats
+  DIR=${VOLLEYBALL_STATS_DIR:-$named}
 fi
 export PATH="$HOME/.local/bin:$PATH"
+
+# Its code and libraries are not replaced under an analysis or an import (`jobs`); an install too broken to tell is repaired.
+if [ -x "$DIR/.venv/bin/python" ]; then
+  running=$(cd "$DIR" && .venv/bin/python -c 'from pathlib import Path; from volleyball_stats import jobs; print(any(j["running"] for j in jobs.state(Path("outputs"))))' 2>/dev/null || true)
+  if [ "$running" = True ]; then
+    say "Volleyball Stats travaille encore (analyse ou import) : attendez sa fin, ou arrêtez-le dans l'application." \
+      "Volleyball Stats is still working (an analysis or an import): wait for its end, or stop it in the app."
+    exit 1
+  fi
+fi
 
 # Linux and WSL2: curl through apt, and ffmpeg on ARM (the app brings its own elsewhere: tools.py).
 if [ "$(uname -s)" != Darwin ]; then
@@ -51,9 +65,10 @@ fi
 if ! command -v uv >/dev/null 2>&1; then
   say "Installation de uv…" "Installing uv…"
   # Downloaded first: a cut download stops here (piped, `sh` would run what came and hide it).
-  curl -LsSf https://astral.sh/uv/install.sh -o "${TMPDIR:-/tmp}/uv-install.sh"
-  sh "${TMPDIR:-/tmp}/uv-install.sh"
-  rm -f "${TMPDIR:-/tmp}/uv-install.sh"
+  work=$(mktemp -d)
+  curl -LsSf https://astral.sh/uv/install.sh -o "$work/uv-install.sh"
+  sh "$work/uv-install.sh"
+  rm -rf "$work"
   command -v uv >/dev/null 2>&1 || { say "uv n'a pas pu être installé." "uv could not be installed."; exit 1; }
   # Brought here: `stats uninstall` removes it too, with its cache and Pythons (app.UV_OURS).
   mkdir -p "$HOME/.local/share/volleyball-stats" && : >"$HOME/.local/share/volleyball-stats/uv-installed"
@@ -76,7 +91,6 @@ UV=$(command -v uv)
 # The launcher, with the PATH this script found the tools on (a shortcut opens with the system's default one, which
 # lacks ~/.local/bin, and Homebrew's /opt/homebrew/bin on Apple chips). The app makes its shortcut on it at start (shortcut.py).
 mkdir -p "$HOME/.local/bin"
-launcher=$HOME/.local/bin/volleyball-stats
 printf '#!/bin/sh\nexport PATH="%s:$PATH"\ncd "%s" && exec "%s" run stats "$@"\n' "$PATH" "$DIR" "$UV" >"$launcher"
 chmod +x "$launcher"
 if [ -n "$VOLLEYBALL_STATS_APP" ]; then

@@ -1,7 +1,8 @@
 // The Mac app: the app's page in a window of its own, its Dock icon, the server's life its own. It starts the server
 // (`stats server --with-app`) with a pipe on its stdin: the server stops once that pipe ends, when this app quits.
 // Closing the window hides it, the Dock icon shows it again. Not installed yet (the .dmg's first open), it runs
-// install.sh in a Terminal window, which opens it again once done; its menu's "Désinstaller" runs `stats uninstall` so.
+// install.sh in a Terminal window, which opens it again once done, as when the code's folder is gone, asked first; its
+// menu's "Désinstaller" runs `stats uninstall` so.
 // Built by app.sh.
 
 import AppKit
@@ -15,6 +16,17 @@ let home = FileManager.default.homeDirectoryForCurrentUser
 let launcher = (Bundle.main.object(forInfoDictionaryKey: "VSLauncher") as? String) ?? home.appendingPathComponent(".local/bin/volleyball-stats").path
 let base = URL(string: "http://127.0.0.1:8765/")!
 let log = home.appendingPathComponent("Library/Logs/Volleyball Stats.log")
+
+/// The code's folder, as install.sh's launcher names it.
+func codeFolder() -> String? {
+    guard let text = try? String(contentsOfFile: launcher, encoding: .utf8),
+        let from = text.range(of: "\ncd \""),
+        let to = text.range(of: "\" && exec ", range: from.upperBound..<text.endIndex)
+    else {
+        return nil
+    }
+    return String(text[from.upperBound..<to.lowerBound])
+}
 
 func quoted(_ text: String) -> String { "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'" }
 
@@ -38,6 +50,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard FileManager.default.isExecutableFile(atPath: launcher) else {
             return install()
+        }
+        if let folder = codeFolder(), !FileManager.default.fileExists(atPath: folder + "/pyproject.toml") {
+            return install(missing: folder)
         }
         menu()
         open()
@@ -313,15 +328,25 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
         alert.beginSheetModal(for: window) { completionHandler($0 == .alertFirstButtonReturn) }
     }
 
-    /// The .dmg's first open: install.sh in a Terminal window, its steps shown; it opens this app again at the end.
-    func install() {
-        guard let installer = Bundle.main.url(forResource: "install", withExtension: "sh") else {
+    /// install.sh in a Terminal window, its steps shown; it opens this app again at the end. At once on the .dmg's first
+    /// open; asked first on an app already installed, whose code (in the folder `missing`) is gone: its disk may only be
+    /// unplugged. The shortcut has no installer of its own (shortcut.py): GitHub's.
+    func install(missing: String? = nil) {
+        let installer = Bundle.main.url(forResource: "install", withExtension: "sh")
+        if installer == nil || missing != nil {
             let alert = NSAlert()
-            alert.messageText = tr("Volleyball Stats n'est plus installé : téléchargez-le à nouveau.", "Volleyball Stats is no longer installed: download it again.")
-            alert.runModal()
-            return NSApp.terminate(nil)
+            alert.messageText = tr("Volleyball Stats n'est plus installé.", "Volleyball Stats is no longer installed.")
+            if let missing {
+                alert.informativeText = tr("Son dossier est introuvable : \(missing)", "Its folder was not found: \(missing)")
+            }
+            alert.addButton(withTitle: tr("Réinstaller", "Reinstall"))
+            alert.addButton(withTitle: tr("Quitter", "Quit"))
+            guard alert.runModal() == .alertFirstButtonReturn else {
+                return NSApp.terminate(nil)
+            }
         }
-        inTerminal("VOLLEYBALL_STATS_APP=\(quoted(Bundle.main.bundlePath)) exec /bin/sh \(quoted(installer.path))")
+        let run = installer.map { "exec /bin/sh \(quoted($0.path))" } ?? "curl -LsSf https://raw.githubusercontent.com/josselinbuils/volleyball-stats/main/install.sh | /bin/sh"
+        inTerminal("export VOLLEYBALL_STATS_APP=\(quoted(Bundle.main.bundlePath))\n\(run)")
     }
 
     /// Asked first, the matches kept unless ticked: `stats uninstall` in a Terminal window, this app quitting meanwhile
