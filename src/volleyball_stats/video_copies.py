@@ -13,8 +13,8 @@ a 2560x1440 one; on 20 s of the whole picture 86.8 against 86.2. The copies come
 decodes it (on the GPU when it can), OpenCV cuts each frame at sub-pixel precision (bicubic: 2.6 points over bilinear,
 the area's 2.4 under on the whole picture), ffmpeg encodes them (NVENC when it can, else x264). A copy only appears
 once whole.
-ponytail: a frame read while the last one is encoded (a thread) would save the pipe's share of the time.
-ponytail: a source over MAX_FPS loses frames unevenly (one in six at 60); its own rate, or half of it, would play evenly.
+A frame read while the last one is encoded (a thread) would save the pipe's share of the time.
+A source over MAX_FPS loses frames unevenly (one in six at 60); its own rate, or half of it, would play evenly.
 """
 
 import argparse
@@ -31,7 +31,7 @@ from volleyball_stats import decode, files, framing, jobs, timeline
 
 # CRF 26 at 50 frames a second gives the pictures of 28 at 25, where the rest was measured: x264 lowers each picture's
 # quality as the rate rises (docs/hosting.md).
-# ponytail: 26 at any rate, more than a slower source's pictures need; 28 - 2 * log2(rate / 25) once measured at 30.
+# 26 at any rate, more than a slower source's pictures need; 28 - 2 * log2(rate / 25) once measured at 30.
 H264 = ["-c:v", "libx264", "-preset", "slow", "-crf", "26", "-maxrate", "8M", "-bufsize", "16M"]
 NVENC = ["-preset", "p4", "-tune", "hq", "-rc", "vbr", "-b:v", "0"]
 # The most frames a second a copy plays, the owner's camera's: every frame of its video shows.

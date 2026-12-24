@@ -45,7 +45,7 @@ SET_OVER_S = 1.3
 UNDER_PX = 15
 LIFT_S = 1.0
 
-# ponytail: rallies.py starts a window 1-7 frames after the serve contact, so windows start this
+# rallies.py starts a window 1-7 frames after the serve contact, so windows start this
 # many seconds earlier; drop it once rallies.py starts at the contact.
 LEAD_S = 0.33
 # A window may open up to SERVE_BEFORE_S after its serve contact (first ASPOM match, 4K 50 fps: 21 of
@@ -82,7 +82,7 @@ SERVE_X = 8.0
 # foot of the net.
 NET_M = 1.0
 # Touches in a row by one player from which the ball is dead, held or bounced (before a serve, say):
-# nobody plays it twice running. ponytail: from 2 examples; runs of 2 are mostly attribution errors
+# nobody plays it twice running. From 2 examples; runs of 2 are mostly attribution errors
 # (71-83% right), set it on labelled matches.
 DEAD_RUN = 3
 # A window with this many floor contacts and no player touch is no rally (`no_play`).
@@ -99,7 +99,7 @@ Typed = tuple[int, int, int, str, str]
 def net_u(calibration: Calibration | None, net_x: float, v: float) -> float:
     """Image x of the net at image row v: the line through the net's feet on both sidelines.
 
-    ponytail: a straight line only from a camera in the net plane; the labelled clips' camera is
+    A straight line only from a camera in the net plane; the labelled clips' camera is
     within about 1 m of it (the net spans x 598-632 px), so a ball at the net can fall on either side.
     """
     if calibration is None:
@@ -111,7 +111,7 @@ def net_u(calibration: Calibration | None, net_x: float, v: float) -> float:
 def on_floor(calibration: Calibration | None, x: float, y: float, last: bool) -> bool:
     """Whether the contact at image (x, y) is on the floor, `last` when it is the rally's last.
 
-    ponytail: one image point cannot tell a low dig far from the camera from a floor bounce, so
+    One image point cannot tell a low dig far from the camera from a floor bounce, so
     away from the camera only the last contact can be the floor; it assumes the window ends at the
     dead ball. The ball's height from its parabola (3D by physics) is the upgrade. Without a
     calibration there is no floor.
@@ -125,7 +125,7 @@ def on_floor(calibration: Calibration | None, x: float, y: float, last: bool) ->
 def in_court(calibration: Calibration | None, x: float, y: float) -> bool:
     """Whether the contact at image (x, y) is surely over the court, short of its end lines.
 
-    ponytail: a ball above the horizon maps behind the camera and is never inside; the toucher's
+    A ball above the horizon maps behind the camera and is never inside; the toucher's
     feet would tell, once attribution runs before typing.
     """
     if calibration is None:
@@ -176,12 +176,12 @@ def classify_rally(
         elif attack and frame - attack[0] <= BLOCK_S * fps:
             kind, side, touches, blocked = "block", "left" if attack[1] == "right" else "right", 0, True
         elif not crossed:
-            # ponytail: only a serve into the net; a ball into the net after a crossing is typed by
+            # Only a serve into the net; a ball into the net after a crossing is typed by
             # its touch number. Add a rule at the net line once a few are labelled (1 today).
             kind = "net"
         else:
             touches += 1
-            # A crossing before the first contact is an unseen serve's. ponytail: every touch from the
+            # A crossing before the first contact is an unseen serve's. Every touch from the
             # 3rd is the attack, a bump that saves a bad set included.
             kind = {1: "pass" if crossed == 1 and not blocked and not thrown else "dig", 2: "set"}.get(touches, "attack")
         # A second blocker's touch is a block too.
@@ -354,7 +354,7 @@ def mark_relances(video: Path, typed: list[Typed], fps: float, cache: Path | Non
     looked at kept in `cache` (JSON, by frame) for the next runs. The share of the attacks looked at is told to `share`
     as it goes.
 
-    ponytail: runs after the rules, so a touch right after a relance stays typed as its block.
+    Runs after the rules, so a touch right after a relance stays typed as its block.
     """
     attacks = [t for t in typed if t[3] == "attack"]
     if not attacks:

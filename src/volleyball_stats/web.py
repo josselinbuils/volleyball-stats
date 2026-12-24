@@ -345,7 +345,7 @@ def partnered(found: list[dict], typed: list[dict], said: dict[int, tuple[int, i
 def receiver(landing: dict, here: list[dict], who: Callable[[int], int | None]) -> int | None:
     """The player who missed an ace: on the side it lands on, the nearest to where it lands.
 
-    ponytail: the nearest player, not the one whose zone it was; None without a landing position.
+    The nearest player, not the one whose zone it was; None without a landing position.
     """
     if landing["x"] is None:
         return None
@@ -1032,7 +1032,7 @@ def match_data(match: Path, video: Path, calibration: Calibration, share: jobs.S
     fitted = fit_touches(found, match / "ball.csv", calibration, fps)
     net = (teams or {}).get("net") or LOWEST_NET_M
     if court_off(fitted, fps, net):
-        # ponytail: left out without a word; the app telling the court is to place again, and placing it on a match already
+        # Left out without a word; the app telling the court is to place again, and placing it on a match already
         # run, is the upgrade.
         fitted = fitted._replace(rallies=[])
         for c in found:

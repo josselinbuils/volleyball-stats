@@ -492,7 +492,7 @@ def main() -> None:
             calibration.check(decode.size(args.video))
     except ValueError as error:
         parser.error(str(error))
-    # ponytail: net crossings use a vertical line through the court center; actions.py follows the
+    # Net crossings use a vertical line through the court center; actions.py follows the
     # net's leaning line, which contacts.py could use too if crossings near the posts matter.
     net_x = args.net_x if calibration is None else float(calibration.to_image(np.array([[0.0, 0.0]]))[0, 0])
     timings: dict[str, float] = {}
@@ -606,7 +606,7 @@ def main() -> None:
     kept = playing.confirmed(windows, fps, *play[:2]) if play and "keep" in play[2] else None
     idle = actions.no_play(typed, [rallies.rally_of(t[0], windows, lead) for t in typed], windows, crossings, fps, kept)
     if idle:
-        # The play an idle window held gives its place to a rally. ponytail: its touches stay typed floor; typed again there
+        # The play an idle window held gives its place to a rally. Its touches stay typed floor; typed again there
         # they read right (3 Dec match: types 146 -> 137) but each then asks a player, mostly wrong (135 -> 149): retype them
         # once their players are picked better.
         windows, keep = playing.without_idle(windows, idle, [t[0] for t in typed], lead, fps, *(play[:2] if play and "add" in play[2] else ()))
@@ -705,7 +705,7 @@ def main() -> None:
             for t, k, d, g, w in zip(typed, touchers, gaps, contact_teams, who)
         ]
         write_csv(out / "actions.csv", ["frame", "x", "y", "type", "side", "track", "gap", "sure", "team", "identity"], rows_out)
-        # ponytail: a rally with unknown sides counts team 1 on the left, as points.main does.
+        # A rally with unknown sides counts team 1 on the left, as points.main does.
         found_points = points.points(typed, crossings, windows, [g or 1 for g in found_teams.left], sets, fps, calibration, settled["scores"])
         points.write_points(out / "points.csv", windows, found_points)
         names = [team["name"] or teams.default_name(k) for k, team in enumerate(settled["teams"], 1)]

@@ -173,7 +173,7 @@ def score(clips: list[str]) -> None:
             totals.update(tracks=len(labels), colour_only=colour_only, final=final)
 
         if Path(f"benchmarks/attribution/ground_truth/{clip}.csv").exists():
-            # ponytail: the teams keep their ends in the three attribution clips, so a team's side is
+            # The teams keep their ends in the three attribution clips, so a team's side is
             # the one it holds at the first rally.
             def side(team: int) -> str:
                 return "left" if team == found.left[0] else "right"

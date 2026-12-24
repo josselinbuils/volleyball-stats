@@ -86,8 +86,8 @@ Action 3, 4K 50 fps; their processing PC: RTX 5080 under WSL2.
   The online files are built from their own code only (`web/online.ts`): Tailwind's classes and the locales' texts
   of their import graph, a build reaching an app module (its `LOCAL`) fails; so a review or app change never shows
   the hosted pages late. A new module of the review or the app goes in `LOCAL`; their scripts carry their own sheet.
-- Python style: short docstrings, comments only where needed, `ponytail:` comments for deliberate
-  limits with their upgrade path. Tests in `tests/`, web tests beside their helpers.
+- Python style: short docstrings, comments only where needed: a deliberate limit is told in one, with its upgrade path,
+  no marker before it. Tests in `tests/`, web tests beside their helpers.
 
 ## Check a change
 

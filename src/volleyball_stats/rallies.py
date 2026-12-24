@@ -58,7 +58,7 @@ LIVE_WINDOW_S = (1.0, 3.0)
 # side or, starting a ball run, within NET_NEAR pixels of the net (a serve into the net).
 SERVER_X, SERVER_MAX_X, HALF_WIDTH = 9.3, 14.0, 4.5
 SERVER_S, SERVER_GAP_S, SERVE_FLIGHT_S = 1.5, 0.5, 3.0
-# ponytail: one serve into the net labelled (first ASPOM match, last seen 143 px from it); more
+# One serve into the net labelled (first ASPOM match, last seen 143 px from it); more
 # labels would set it.
 NET_NEAR = 200
 # A rally's ball goes out of sight for up to 1.6 s (high balls, the net), the dead ball's next move
@@ -194,7 +194,7 @@ def whistles(audio: np.ndarray, share: jobs.Share = jobs.quiet) -> list[tuple[fl
 def segment(track: np.ndarray, whistle_times: list[tuple[float, float]], fps: float, scale: float = 1.0) -> list[Rally]:
     """Ball runs closed by a whistle; the whistle caps the end when it comes first.
 
-    ponytail: no whistle, no rally. The dead ball keeps bouncing, rolling and being thrown back for
+    No whistle, no rally. The dead ball keeps bouncing, rolling and being thrown back for
     up to 8 s, and only the court module's floor position could retire it without the whistle.
     """
     fast = speed(track) >= LIVE_SPEED / fps * scale

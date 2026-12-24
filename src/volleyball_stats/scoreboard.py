@@ -78,7 +78,7 @@ def steady(found: list[tuple[int, Board]]) -> list[tuple[int, Board]]:
     out = []
     for sets in dict.fromkeys(b[1] + b[2] for _, b in found):
         mine = [(k, b) for k, b in found if b[1] + b[2] == sets]
-        # ponytail: O(n²) over a set's readings, a few dozen.
+        # O(n²) over a set's readings, a few dozen.
         best: list[list[tuple[int, Board]]] = []
         for i, (k, b) in enumerate(mine):
             before = [best[j] for j in range(i) if mine[j][1][0] <= b[0] and mine[j][1][3] <= b[3]]

@@ -127,7 +127,7 @@ COMPACT_MBPS = 40
 def compact(bitrate: float) -> list[str] | None:
     """ffmpeg's flags re-encoding an imported video of `bitrate` bits per second smaller (COMPACT), None where it is only
     copied: a lighter video, or no NVIDIA encoder."""
-    # ponytail: no Mac compacts yet (hevc_videotoolbox, its quality not measured on the analysis: docs/easier.md), nor
+    # No Mac compacts yet (hevc_videotoolbox, its quality not measured on the analysis: docs/easier.md), nor
     # AMD's or Intel's encoders; the CPU's libx265 takes hours.
     return COMPACT if bitrate > COMPACT_MBPS * 1e6 and nvenc("hevc") else None
 

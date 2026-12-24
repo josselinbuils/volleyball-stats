@@ -39,7 +39,7 @@ and no token to paste:
   what was deployed live in `outputs/netlify/` (gitignored, never synced or backed up: a new sign-in makes a new site).
   "Se déconnecter" forgets them here; the site stays on Netlify.
 - The app's OAuth application: `CLIENT_ID` in `netlify.py`, public as the CLI's (the ticket flow has no secret).
-  ponytail: empty until the owner registers it at app.netlify.com/applications (any redirect URI: the flow never uses
+  Empty until the owner registers it at app.netlify.com/applications (any redirect URI: the flow never uses
   it); the card is hidden meanwhile. `VOLLEYBALL_STATS_NETLIFY_CLIENT`, `_API` and `_APP` override the id and
   Netlify's addresses (a fake Netlify for checks).
 - The matches ready (as the export's) each say "Pas en ligne", "En retard" (what changed in the tip, as with the server:
@@ -54,7 +54,7 @@ and no token to paste:
   15 a production deploy, so about 20 publishes a month; bandwidth 20 credits a GB. Past them Netlify pauses every site
   of the account until the next month. The card warns from 15 deploys in 30 days. Each "Publier" is one deploy,
   whatever the number of matches: tick them together.
-- ponytail: a match is never removed from the Netlify site (its folder stays until a new sign-in); a site deleted on
+- A match is never removed from the Netlify site (its folder stays until a new sign-in); a site deleted on
   Netlify's side fails the next deploy: sign out and in again.
 
 ## Your own server
@@ -274,11 +274,11 @@ rsync -rt --delete-after --delay-updates -e "ssh -i ~/.ssh/KEY" outputs/hosted/ 
   Bicubic kept: bilinear 2.6 points lower (90-110 s), the pixel area's average 2.4 lower on the whole picture, Lanczos as
   good and twice slower. A zoomed moment costs more bits (+32% at the same CQ, the picture more detailed): the CQ kept, the
   quality taken. The 4K frames go through the CPU: about 37 minutes for a match of an hour on the RTX 5080. Rejected: ffmpeg's `crop` changed every frame
-  (`sendcmd`): stuck on the size change, and whole pixels only. ponytail: a thread reading the next frame while one is cut
-  and encoded.
+  (`sendcmd`): stuck on the size change, and whole pixels only. A thread reading the next frame while one is cut
+  and encoded would save time.
 - The camera's frames a second, 50 at most (`video_copies.fps`; 11 Dec, the owner's calls; 25 before, every other frame
   of the owner's camera), a keyframe every 2 s still (`-g 100` at 50). The matches made before keep their copies at 25:
-  only a new match's are at its camera's rate. ponytail: a camera over 50 loses frames unevenly (one in six at 60).
+  only a new match's are at its camera's rate. A camera over 50 loses frames unevenly (one in six at 60).
   Measured on the RTX 5080 at the same CQs (10 Dec; two stretches of
   3 minutes and the whole Gradignan match; VMAF against the frames sent to the encoder, so above the other tables'):
 

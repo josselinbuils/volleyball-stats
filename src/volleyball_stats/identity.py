@@ -1177,7 +1177,7 @@ def leftovers(seconds: dict[tuple[int, int], float], names: dict[tuple[int, int]
     the tracking could not join to anyone, bits of several players that no name holds together.
     The review offers no card for them and the page credits them nothing (web.unjoined): one rule
     for both, so a touch never names a player the review cannot show.
-    ponytail: a substitute playing under a tenth of the usual time goes too; tell them apart (one
+    A substitute playing under a tenth of the usual time goes too; tell them apart (one
     face, long pieces) if one goes missing."""
     teams = {team for team, _ in seconds}
     typical = {team: float(np.median([v for (t, _), v in seconds.items() if t == team])) for team in teams}

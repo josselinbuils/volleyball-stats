@@ -37,7 +37,7 @@ NET_RANGE = (1.6, 2.6)
 RECORDING = "recording"
 # The MP4 boxes a camera writes its own tags in, which ffprobe does not show (DJI's, GoPro's), kept as they are.
 TAGGED_BOXES = {b"udta", b"meta", b"uuid", b"camd"}
-# ponytail: a box or a data stream past this is left out, named in metadata.json; none measured yet comes near.
+# A box or a data stream past this is left out, named in metadata.json; none measured yet comes near.
 KEPT_MAX = 64 * 1024 * 1024
 
 

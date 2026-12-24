@@ -24,7 +24,7 @@ from volleyball_stats import club_settings, files, hosted, jobs, matches, update
 API = os.environ.get("VOLLEYBALL_STATS_NETLIFY_API", "https://api.netlify.com/api/v1")
 AUTHORIZE = os.environ.get("VOLLEYBALL_STATS_NETLIFY_APP", "https://app.netlify.com") + "/authorize?response_type=ticket&ticket={ticket}"
 # The app's OAuth application on Netlify (app.netlify.com/applications), public as the CLI's: no secret in the ticket flow.
-# ponytail: empty until the owner registers it; the sign-in is not offered meanwhile.
+# Empty until the owner registers it; the sign-in is not offered meanwhile.
 CLIENT_ID = os.environ.get("VOLLEYBALL_STATS_NETLIFY_CLIENT", "")
 FOLDER = "netlify"
 ACCOUNT, SITE, PUBLISHED, PAGES = "account.json", "site", "published.json", "pages"

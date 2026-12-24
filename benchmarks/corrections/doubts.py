@@ -3,7 +3,7 @@ each doubt's share against chance.
 
     uv run python benchmarks/corrections/doubts.py MATCH RUN
 
-ponytail: `doubtful` ported by hand, the rally's last touch scoring as points.csv's winner says (the page's reading
+`doubtful` ported by hand, the rally's last touch scoring as points.csv's winner says (the page's reading
 is finer): port again when checks.ts changes, or run the TypeScript on the run's touches."""
 import json, sys
 from collections import Counter

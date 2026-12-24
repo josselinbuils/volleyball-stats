@@ -151,7 +151,7 @@ def changed_ends(before: dict[int, tuple[int, bool]], after: dict[int, tuple[int
     """Whether the teams changed ends between two stretches of rallies (`stretch_sides`): most player
     frames after it, SWAP_SHARE, on tracks whose nearest look before it played on the other side.
 
-    ponytail: torso and shorts colours only, near a coin flip when kits differ within the teams and
+    Torso and shorts colours only, near a coin flip when kits differ within the teams and
     no track survives the break; the identity step's re-ID embeddings would tell players apart better.
     """
     known = [t for t in before if t in looks]
@@ -181,7 +181,7 @@ def lefts(rows: list[Row], windows: list[tuple[int, int]], looks: dict[int, np.n
     stretch to the next, the looks do, unless the teams look alike: then the teams changed ends at a
     set start of `starts` (seconds) between them, without `starts` at one of `likely_starts`.
 
-    ponytail: teams alike that keep their ends between sets get it wrong.
+    Teams alike that keep their ends between sets get it wrong.
     """
     starts = starts or likely_starts(windows, fps)
     order = sorted(rows, key=lambda r: r.frame)
@@ -224,7 +224,7 @@ def likely_starts(windows: list[tuple[int, int]], fps: float) -> list[float]:
     """Set starts (s) from the breaks alone, for teams alike: 0, then the middle of breaks of SET_BREAK_S or more, longest
     first, each kept while every set keeps MIN_SET_RALLIES rallies, the last MIN_LAST_RALLIES.
 
-    ponytail: a set won 25-4 or less with a timeout in it, or a short set, gets it wrong; the running score of each side
+    A set won 25-4 or less with a timeout in it, or a short set, gets it wrong; the running score of each side
     would tell a set's end.
     """
     breaks = sorted(((windows[k][0] - windows[k - 1][1], k) for k in range(1, len(windows)) if windows[k][0] - windows[k - 1][1] >= SET_BREAK_S * fps), reverse=True)
@@ -330,7 +330,7 @@ def set_starts(windows: list[tuple[int, int]], left: list[int | None], fps: floa
     """Start time (s) of each set: 0, then the middle of each break of SET_BREAK_S or more after
     which the teams changed ends. Rallies with unknown sides keep the previous rally's.
 
-    ponytail: a side map wrong on one rally after a long break starts a set, and a set break with a
+    A side map wrong on one rally after a long break starts a set, and a set break with a
     rally the segmenter missed on each side of it is still seen; a set won without changing ends
     (the clip ends) is not.
     """
@@ -413,7 +413,7 @@ def colour_name(lab: np.ndarray) -> str:
 def snap(lab: np.ndarray) -> str:
     """The named colour of an OpenCV 8-bit Lab colour, as #rrggbb.
 
-    ponytail: about a dozen named colours; --teams takes any #rrggbb.
+    About a dozen named colours; --teams takes any #rrggbb.
     """
     return COLOURS[colour_name(lab)]
 
@@ -448,7 +448,7 @@ def recording_date(video: Path) -> str:
     """yyyy-mm-dd the video was recorded: its creation_time tag (UTC) in local time, else the file's
     modification date.
 
-    ponytail: a camera writing its local time as UTC shifts the date by a day near midnight only.
+    A camera writing its local time as UTC shifts the date by a day near midnight only.
     """
     try:
         tag = decode.probe(video, "-show_entries", "format_tags=creation_time", "-of", "default=nw=1:nk=1", check=True)

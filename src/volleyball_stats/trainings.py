@@ -17,7 +17,7 @@ import numpy as np
 
 from volleyball_stats import files
 
-# Beside the weights, which the backup shares. ponytail: between two machines the newest file wins, so a training made
+# Beside the weights, which the backup shares. Between two machines the newest file wins, so a training made
 # on each since their last sync loses one's verdicts; a line a verdict, joined as the viewers' reports are, if it happens.
 ROOT = Path(__file__).resolve().parents[2]
 FILE = Path("learned") / "trainings.json"

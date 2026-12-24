@@ -33,7 +33,7 @@ from volleyball_stats.court import LENGTH, WIDTH, Calibration
 from volleyball_stats.teams import parse_score
 
 # Meters outside a line within which a landing still counts as in: the calibration's error on the
-# floor. ponytail: one margin for the whole court; the far end, 20 px per metre, is the least sure.
+# floor. One margin for the whole court; the far end, 20 px per metre, is the least sure.
 IN_M = 0.3
 # Seconds from a rally's end to the next serve under which no rally was missed in between. On the seven matches
 # (19 Dec) the winners right: 932 of 973 at 25 s, 937 at 30, 938 from 35 to 40 and 940 without a limit (too few cases
@@ -42,7 +42,7 @@ NEXT_S = 40.0
 NOT_TOUCHES = ("floor", "net")
 # Points of the team ahead from which a set's last rally ended the set, its winner the team ahead; under
 # it, the recording may have stopped mid-set. A set's 25, less the rallies missed (22 to 34 found on seven matches).
-# ponytail: a fifth set, to 15, keeps its last rally's own end unless its score is given.
+# A fifth set, to 15, keeps its last rally's own end unless its score is given.
 SET_OVER = 18
 # A set is played to 25, the fifth to 15, as one the given score ends at 15; a score is late from LATE_BY points short of it.
 SET_POINTS, SHORT_SET, TIE_BREAK_SET, LATE_BY = 25, 15, 5, 5
@@ -67,7 +67,7 @@ def side_lost(typed: list[Typed], crossings: list[int], calibration: Calibration
     any touch.
 
     Trailing touches at the net are the ball hitting the net or a block: the side that sent the ball
-    there loses. ponytail: a ball off the block and out without a landing seen counts for the
+    there loses. A ball off the block and out without a landing seen counts for the
     blocker's side.
     """
     typed = sorted(typed)
@@ -115,7 +115,7 @@ def combine(ends: list[int | None], nexts: list[int | None], windows: list[tuple
     decides. Later, a rally was likely missed in between: the end rule keeps this rally and the
     missed one goes to the next server. Without an end-of-rally winner, the next server.
 
-    ponytail: one missed rally at most per gap, and only one the other team won; a gap's length
+    One missed rally at most per gap, and only one the other team won; a gap's length
     could count them.
     """
     out: list[tuple[int | None, int | None]] = []

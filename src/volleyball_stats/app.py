@@ -1642,7 +1642,7 @@ def parse(args: list[str]) -> tuple[str | None, list[str]]:
     """The command after `stats` (None: the app in its own window) and the rest, for the review."""
     args = list(args)
     command = args.pop(0) if args[:1] and args[0] in COMMANDS else None
-    # ponytail: the flags the commands replaced, for the habits of then; drop them once forgotten.
+    # The flags the commands replaced, for the habits of then; drop them once forgotten.
     for flag, instead in (("--stop", "stop"), ("--no-browser", "server")):
         if flag in args:
             args.remove(flag)

@@ -71,7 +71,7 @@ LINES = (
     ("attack_right_far", "attack_right_near"),
     ("corner_right_far", "corner_right_near"),
 )
-# ponytail: a camera aligned with the net sees the center line edge-on behind the near post, whose
+# A camera aligned with the net sees the center line edge-on behind the near post, whose
 # padding edges then pass for it: center_* keep their clicks. Snap them for other camera placements.
 UNSNAPPED = {"center_far", "center_near", "post_far", "post_near"}
 # RANSAC inlier threshold: snapped or hand-read landmarks are within a few pixels.
@@ -518,7 +518,7 @@ def match(image: np.ndarray, court: Calibration, sure: bool = False, far: bool =
     shifts = np.stack(np.meshgrid(steps, steps), axis=-1).reshape(-1, 2)
     centre = np.array([width, height]) / 2
     found, turn, shift = -1.0, None, None
-    # ponytail: an exhaustive grid, about 0.5 s at 720p; coarse-to-fine if the ranges grow.
+    # An exhaustive grid, about 0.5 s at 720p; coarse-to-fine if the ranges grow.
     for angle in np.radians(np.arange(-ROLL, ROLL + 1)):
         rotation = np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
         turned = (np.array(court.template) - centre) @ rotation.T + centre
@@ -617,7 +617,7 @@ def camera_moved(image: np.ndarray, court: Calibration, seed: int = 0) -> Calibr
     starts = [np.zeros(6), *grid[np.argsort(-graded)[: POSE_STARTS - 1]]]
     rng = np.random.default_rng(seed)
     best, best_score = np.zeros(6), -1.0
-    # ponytail: random descent from each start, about 5 s a stored court at 4K.
+    # Random descent from each start, about 5 s a stored court at 4K.
     for move in starts:
         step = np.array(POSE_STEP)
         for reach in POSE_REACH:

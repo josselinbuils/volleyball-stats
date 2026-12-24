@@ -135,7 +135,7 @@ def ranked(typed: list[Typed], rows: list[Row], fps: float) -> list[list[Candida
     for r in rows:
         feet.setdefault(r.track, {})[r.frame] = r.court[0]
     out = []
-    # ponytail: scans every track per contact, O(tracks × contacts); index the tracks by frame if a
+    # Scans every track per contact, O(tracks × contacts); index the tracks by frame if a
     # whole match is slow.
     for frame, x, y, kind, side in typed:
         reach = REACH if kind in ABOVE_HEAD else 0.0

@@ -466,7 +466,7 @@ The stage (`playing.predict`) streams the video at 8 fps and runs on an NVIDIA c
   windows against 883;
 - on the processor alone, software decoding and all (12 Nov, one minute of the match): the same P(play) (live or not
   differs on 1 clip of 233) at 6 times the video's length, about 7 hours a match on the PC's processor: it works, a
-  machine with no card is slow. ponytail: a P(play) every 0.5 s there would halve it (`playing.STRIDE`);
+  machine with no card is slow. A P(play) every 0.5 s there would halve it (`playing.STRIDE`);
 - on the Mac's GPU (MPS, M4 Pro, 12 Nov, the same minute, `play_device.py --cpu`): the processor's P(play) (live or not
   differs on 0 clips of 233) at 1.32 times the video's length, about 1 h 30 a match (decoding 20 s of the 79, the model the
   rest); on the Mac's processor alone 2.66 times, about 3 hours.
@@ -498,7 +498,7 @@ all 38 rallies (100%, 91% and 100% of their clips) and calls 13%, 5% and 20% of 
 above), which never costs on the owner's matches. So the weights rank play well anywhere but their threshold and uses hold
 for footage like the training's only: `playing.wanted` keeps the stage to the camera's 4K footage, and the weights are not
 published (the owner asked, 12 Nov; the repository is public and a file over 100 MB would need a release or LFS). Someone
-else gets a play model by reviewing a match of their own: "Apprendre de mes réponses" trains one. ponytail: `wanted`
+else gets a play model by reviewing a match of their own: "Apprendre de mes réponses" trains one. `wanted`
 tells the footage by its height alone; a model trained on 1080p footage would never run: record what it was trained on.
 
 A newcomer's first model (28 Nov): their first match checked trains one on it alone, with no check (`held_out` needs two),

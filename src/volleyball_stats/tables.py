@@ -54,7 +54,7 @@ def cached(path: Path, name: str, parse: Callable[[], dict], pack: Callable[[dic
         with files.replacing(cache, "wb") as f:
             np.savez(f, stamp=stamp, **pack(table))
     except OSError:
-        # ponytail: a read-only or full disk only loses the cache; a warning when that happens would say why it is slow.
+        # A read-only or full disk only loses the cache; a warning when that happens would say why it is slow.
         pass
     return table
 

@@ -183,7 +183,7 @@ def tracknetv3(weights: str) -> Candidate:
         def resize(rgb: np.ndarray) -> np.ndarray:
             return np.moveaxis(np.array(Image.fromarray(rgb).resize((512, 288))), -1, 0)
 
-        # ponytail: median of 300 downscaled frames, upstream takes up to 1800 at full size.
+        # Median of 300 downscaled frames, upstream takes up to 1800 at full size.
         count = int(cv2.VideoCapture(str(video)).get(cv2.CAP_PROP_FRAME_COUNT))
         step = max(1, count // 300)
         samples = [resize(f[..., ::-1].copy()) for i, f in enumerate(read_frames(video)) if i % step == 0]

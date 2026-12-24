@@ -42,7 +42,7 @@ const PlayerContext = createContext<Player | null>(null);
 /** Seconds the video fades through black, picture and sound, out before and in after each jump of ours: the next clip, a loop's start. */
 const FADE_S = 0.3;
 
-// ponytail: one video per page, so its time lives in a module-level store.
+// One video per page, so its time lives in a module-level store.
 let now = 0;
 const listeners = new Set<() => void>();
 

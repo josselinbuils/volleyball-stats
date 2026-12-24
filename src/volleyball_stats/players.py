@@ -47,7 +47,7 @@ MAX_GAP_S = 2.0
 MAX_SPEED, REACH = 4.0, 0.5
 
 
-# ponytail: the offline pass holds every row of the match in memory (~12 per frame, ~0.8 KB each
+# The offline pass holds every row of the match in memory (~12 per frame, ~0.8 KB each
 # with its copies: ~3.5 GB for 2 hours at 50 fps, benchmarks/scale.py); stitch per rally if that is
 # too much.
 @dataclass(slots=True)
@@ -104,7 +104,7 @@ def with_lap() -> None:
     try:
         import lap  # noqa: F401
     except ImportError:
-        # ponytail: ultralytics' trackers need `lap`, not a dependency yet; delete this once it is.
+        # Ultralytics' trackers need `lap`, not a dependency yet; delete this once it is.
         sys.modules["lap"] = SimpleNamespace(__version__="0", lapjv=lapjv)
 
 

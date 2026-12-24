@@ -45,7 +45,7 @@ def factor(outputs: Path) -> float | None:
 def stages(outputs: Path) -> dict[str, float] | None:
     """Each stage's seconds per second of video here: those a run kept, the others the RTX 5080's times `factor`; None
     before any run or measure."""
-    # ponytail: every stage scaled as the tracking (GPU) pass; the CPU-bound ones (the OCR, the jerseys) may scale
+    # Every stage scaled as the tracking (GPU) pass; the CPU-bound ones (the OCR, the jerseys) may scale
     # otherwise on a machine whose CPU and GPU differ from the PC's, until its first full run keeps its own.
     scale = factor(outputs)
     return None if scale is None else {**{k: v * scale for k, v in REFERENCE.items()}, **kept(outputs)}

@@ -21,7 +21,7 @@ WINDOW = 0.17
 # benchmarks/contacts.
 THRESHOLD = 360
 # Minimum seconds between two contacts.
-# ponytail: merges an attack and its block, 2-3 frames apart at 30 fps; a learned spotter on the
+# Merges an attack and its block, 2-3 frames apart at 30 fps; a learned spotter on the
 # trajectory is the fix once a few hundred contacts are labelled (85 today).
 GAP = 0.20
 # Pixels the ball must get past the net for a crossing to count, so a ball played at the net

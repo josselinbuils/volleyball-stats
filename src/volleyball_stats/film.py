@@ -587,7 +587,7 @@ def tracking_stamp(match: Path, legacy: bool = False) -> str:
 def is_made(made: dict, name: str, film: dict, folder: Path, legacy: str) -> bool:
     """Whether the film `name` as planned is the one in `folder` its manifest (`made`) names: by its hash, or the hash it
     had on the tracking's `legacy` stamp.
-    ponytail: `legacy` goes once the films made before 6 Dec are made again."""
+    `legacy` goes once the films made before 6 Dec are made again."""
     hashed = made.get(name, {}).get("hash")
     if not (folder / film["file"]).exists() or not hashed:
         return False

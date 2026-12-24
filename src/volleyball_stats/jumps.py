@@ -57,7 +57,7 @@ def read_tracks(players: Path, tracks: set[int]) -> dict[int, Rows]:
 def attack_rows(players: Path, attacks: list[tuple[int, int]], fps: float, cache: Path | None = None) -> dict[tuple[int, int], Rows]:
     """Each attack's (frame, track) rows over what `measure` reads, its run-up and window, kept in `cache` (npz, by
     "frame_track"): a page's build reads players.csv only for the attacks it has not seen."""
-    # ponytail: keyed by attack alone; delete the cache after changing BEFORE_S, AFTER_S, RUN_UP_S or HOLE_S.
+    # Keyed by attack alone; delete the cache after changing BEFORE_S, AFTER_S, RUN_UP_S or HOLE_S.
     kept = (files.read_npz(cache) if cache else None) or {}
     missing = [(f, t) for f, t in attacks if f"{f}_{t}" not in kept]
     if missing:
@@ -99,7 +99,7 @@ def pose_all(video: Path, attacks: list[tuple[int, int]], rows: dict[tuple[int, 
     """Each attack's (frame, track) keypoints over its `window`: per frame the 17 (x, y, confidence) in the video's pixels
     of the pose matching the track's box (`rows`, by attack), None when none does; kept in `cache` (JSON, by
     "frame:track"). The share of the frames posed is told to `share` as it goes."""
-    # ponytail: the cache is keyed by attack alone; delete jumps.json after changing BEFORE_S, AFTER_S or CROP.
+    # The cache is keyed by attack alone; delete jumps.json after changing BEFORE_S, AFTER_S or CROP.
     kept = json.loads(cache.read_text(encoding="utf-8")) if cache and cache.exists() else {}
     todo = [(f, t) for f, t in attacks if f"{f}:{t}" not in kept]
     if not todo:
@@ -288,7 +288,7 @@ def measure(frame: int, rows: Rows, keypoints: list, calibration: Calibration, f
     the hand on the ball, from the `ball`'s sightings), `late` (ms from the flight's top to it, negative before), `height`
     (m, from the flight time, the hips' rise and arc agreeing), the distances to the net in metres at takeoff (`takeoff_m`), at the run-up's start
     (`start_m`, with its frame `start`) and how far the jump carried towards it (`drift_m`); None without a jump."""
-    # ponytail: one camera on the sideline; a foot hidden at both ends of the flight, or the attacker behind another
+    # One camera on the sideline; a foot hidden at both ends of the flight, or the attacker behind another
     # player, loses the jump (about 30% of the labelled ones). A second camera, or the hips' parabola, would bring some back.
     frames = window(frame, fps)
     hole = round(HOLE_S * fps)

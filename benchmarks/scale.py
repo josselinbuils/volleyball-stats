@@ -22,7 +22,7 @@ Results on the M4 Pro, 20 x side_holdout (3.8 million player rows, 43,000 identi
 | web | 10 s | 0.6 GB (4.5 GB holding every row as text) |
 | review | 2 s | 0.7 GB (4.0 GB holding every box as Python objects) |
 
-ponytail: the players' rows are Python objects, ~0.8 KB each, 2.9 GB of the peaks above; numpy
+The players' rows are Python objects, ~0.8 KB each, 2.9 GB of the peaks above; numpy
 columns would hold them in ~0.2 GB if a match ever needs it.
 """
 

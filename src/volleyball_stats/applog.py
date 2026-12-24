@@ -74,7 +74,7 @@ class Tee:
 def start(path: Path) -> None:
     """Copies the server's output to `path` from now on, trimmed first when it grew too long.
 
-    ponytail: only Python's own output; a command it runs writing to the terminal itself is not kept (the pipeline's
+    Only Python's own output; a command it runs writing to the terminal itself is not kept (the pipeline's
     jobs have their own logs, jobs.py)."""
     if isinstance(sys.stderr, Tee):
         return

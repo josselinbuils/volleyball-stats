@@ -37,7 +37,7 @@ OWN = "lenses"
 # ffmpeg).
 CAMERA = "camera.json"
 # The one lens of the outputs folder before cameras were told apart (26 Nov), for the matches imported then.
-# ponytail: no match without a camera.json left, it goes.
+# No match without a camera.json left, it goes.
 LEGACY = "lens.json"
 # A line of `calibrate`'s output telling how it went, for the app.
 RESULT = "::lens "
@@ -130,7 +130,7 @@ def camera(video: Path) -> dict:
 def fits(lens: dict, filmed: dict) -> bool:
     """Whether `lens` was calibrated on the camera, frame size and frame rate `filmed` names. The rate counts: a camera
     may crop its sensor for its fastest ones.
-    ponytail: the field of view (Standard, Wide) is in none of the tags read; a profile is for the mode recording.md asks."""
+    The field of view (Standard, Wide) is in none of the tags read; a profile is for the mode recording.md asks."""
     made = lens.get("camera") or {}
     return made.get("model") == filmed.get("model") and list(made.get("size") or []) == list(filmed.get("size") or []) and round(made.get("fps") or 0) == round(filmed.get("fps") or 0)
 

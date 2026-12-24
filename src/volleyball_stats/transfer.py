@@ -10,8 +10,8 @@ keeps its name), its quick check (size and time, or -c's checksums), its itemize
 source missing, 24 a file vanished). A file is written beside its place then renamed onto it, never in place: the
 server's copies share their unchanged files by hard links (`backup.snapshot`).
 
-ponytail: whole files go, not rsync's deltas of the changed ones; deltas (a rolling checksum) if a slow link needs them.
-ponytail: folders' times are not kept (nothing reads them); rsync -t keeps them.
+Whole files go, not rsync's deltas of the changed ones; deltas (a rolling checksum) if a slow link needs them.
+Folders' times are not kept (nothing reads them); rsync -t keeps them.
 """
 
 from __future__ import annotations

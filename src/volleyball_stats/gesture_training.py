@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # added up 4 times; the heads 80 epochs of 64 rows.
 EPOCHS, MICRO, ACCUMULATE = 4, 2, 4
 HEAD_EPOCHS, HEAD_BATCH = 80, 64
-# ponytail: at most FOLDS models trained for the heads' scores, as many matches as can be shared out; more folds (one a
+# At most FOLDS models trained for the heads' scores, as many matches as can be shared out; more folds (one a
 # match) for many matches would cost a training each.
 FOLDS = 4
 # The share of the work, in seconds a clip on the PC (measured once on four matches): cut from the video, trained an
@@ -94,7 +94,7 @@ def trained(folder: Path) -> dict:
 
 
 def due(match: Path) -> list[tuple[Path, Path]]:
-    """The matches to train on, none when there is nothing new to learn (`trainings.due`) or under two matches (ponytail: the heads need scores of a match the model did not see; one match
+    """The matches to train on, none when there is nothing new to learn (`trainings.due`) or under two matches (the heads need scores of a match the model did not see; one match
     would need its rallies cut in folds, as measured first)."""
     found, folder = sources(match), gesture.weights(match)
     return found if len(found) >= 2 and trainings.due(signature(found), trained(folder).get("matches", {}), folder) else []

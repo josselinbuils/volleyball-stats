@@ -49,7 +49,7 @@ def lines(calibration: Calibration) -> dict[str, np.ndarray]:
 
 def camera_of(calibration: Calibration) -> np.ndarray | None:
     """The camera's projection, only with its lens known: one guessed (a pinhole squaring the court) puts it metres off.
-    ponytail: a camera without a lens here gets no height nor heads check; calibrating it gives them."""
+    A camera without a lens here gets no height nor heads check; calibrating it gives them."""
     if not calibration.lens or calibration.lens.get("model") == "pinhole":
         return None
     return ball3d.projection(calibration)

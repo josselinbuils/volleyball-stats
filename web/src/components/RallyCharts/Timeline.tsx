@@ -95,7 +95,7 @@ export function Timeline() {
 
 /** The video's time on the timeline, alone in moving 4 times a second: the rallies stay drawn. */
 function Playhead({ from, to }: { from: number; to: number }) {
-  // ponytail: in quarter seconds, enough at this scale.
+  // In quarter seconds, enough at this scale.
   const head = useVideoTime((time) => Math.round(time * 4) / 4);
   if (head < from || head > to) {
     return null;

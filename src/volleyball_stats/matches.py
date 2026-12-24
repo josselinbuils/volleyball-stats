@@ -306,7 +306,7 @@ def build(site: Path, theme: str = CLUB, url: str | None = None, retired: list[s
             # A folder named after its video has just been built: no link has its address yet.
             if listed(data.parent)["name"] != data.parent.name:
                 redirects[data.parent.name] = named.name
-            # ponytail: a new build replaces the folder of the same date and teams, two matches the
+            # A new build replaces the folder of the same date and teams, two matches the
             # same day between the same teams would need a number after it.
             shutil.rmtree(named, ignore_errors=True)
             data.parent.rename(named)
@@ -474,7 +474,7 @@ def newer_code(site: Path) -> bool:
         return False
     here = head_commit()
     if here is None:
-        # ponytail: an app that knows no commit cannot tell its age; a version number in CODE would.
+        # An app that knows no commit cannot tell its age; a version number in CODE would.
         return False
     from volleyball_stats import git_check, updates
 
@@ -1100,7 +1100,7 @@ def upload_all(hosted: list[tuple[Path, Path, Path, dict]], theme: str, told: jo
     site = Path(config["site"]).expanduser()
     feedback = feedback_address(config.get("url"))
     named = lambda match: f"{match.name}: " if len(hosted) > 1 else ""  # noqa: E731
-    # ponytail: a match whose video is gone stops the update of all; skip it, keeping its page, if that happens.
+    # A match whose video is gone stops the update of all; skip it, keeping its page, if that happens.
     for match, video, _, c in hosted:
         if "video" not in c:
             raise RuntimeError(f"{named(match)}with or without the video: not chosen")
@@ -1127,7 +1127,7 @@ def upload_all(hosted: list[tuple[Path, Path, Path, dict]], theme: str, told: jo
     mirror(config, told.share_of_stage)
     if newer_code(site):
         raise RuntimeError("newer code online: update the app")
-    # ponytail: one match at a time, ~23 s each rebuilt, under a second when only the page's code changed; rebuild them in
+    # One match at a time, ~23 s each rebuilt, under a second when only the page's code changed; rebuild them in
     # parallel if a season makes it long.
     renewed = []
     for match, video, court, c in hosted:

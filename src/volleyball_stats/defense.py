@@ -93,7 +93,7 @@ def assign(spots: list[Spot], defenders: dict[int, tuple[float, float]]) -> dict
     places, ends = np.array([defenders[p] for p in people]), np.array([(depth, x) for depth, x, _ in spots])
     far = np.hypot(*(places[:, None] - ends[None]).transpose(2, 0, 1))
     n, m = far.shape
-    # ponytail: every pairing tried at once, 20160 for 8 defenders; Hungarian if crowds ever come.
+    # Every pairing tried at once, 20160 for 8 defenders; Hungarian if crowds ever come.
     ways = orders(n, m)
     if n <= m:
         best = ways[far[np.arange(n), ways].sum(1).argmin()]

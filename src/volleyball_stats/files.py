@@ -1,7 +1,7 @@
 """Files written whole: through a temporary file beside them that then takes their place, so a crash
 or Ctrl+C mid-write leaves the previous file and a reader sees one or the other, never half.
 
-ponytail: no fsync, a power cut may still lose the last write; fsync the file and its folder if
+No fsync, a power cut may still lose the last write; fsync the file and its folder if
 that matters.
 """
 

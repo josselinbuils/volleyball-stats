@@ -41,7 +41,7 @@ SUMMARY = "ranker.json"
 # Its name in the trainings' history.
 NAME = "order"
 # A match is new to an order with this many touches it was not fit on (a review goes on over several trainings): fewer
-# tell two orders apart by chance only. ponytail: the order in place may have been fit on the match's other touches,
+# tell two orders apart by chance only. The order in place may have been fit on the match's other touches,
 # which hardly favours it (fit on a whole match it credits no more of it: 873 of 957 against 877 without, 12 Dec); told
 # on the new touches alone if it comes to matter.
 NEW = 100

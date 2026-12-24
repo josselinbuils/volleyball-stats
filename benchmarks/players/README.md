@@ -225,7 +225,7 @@ The detector's input is 1280 px wide whatever the source, so the cost per frame 
 - The test clips are 720p30 YouTube footage of another camera, not the Osmo at 4K50: far players
   are 60-90 px tall here. The thresholds and the inference size need checking on the first match.
 - The offline pass holds the whole match in memory and compares all track pairs (see the
-  `ponytail` notes in `players.py`).
+  notes in `players.py`).
 
 ## Next steps
 

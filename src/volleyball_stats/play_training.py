@@ -48,7 +48,7 @@ HELD = "held"
 # (`trainings.KNOWN`, when they never saw it), the windows with no model (the audio read), the training on all.
 PARTS = {"frames": 1, "held": 30, "predict": 3, "current": 3, "previous": 3, "windows": 1, "train": 30}
 # Its name in the trainings' history, and the sure clips two weights are told apart by (`trainings.worse`'s block): 10 s
-# of them. ponytail: a rally's end misplaced spoils some seconds of clips in a row, counted here as one or two mistakes;
+# of them. A rally's end misplaced spoils some seconds of clips in a row, counted here as one or two mistakes;
 # the clips by rally if 10 s proves too coarse.
 NAME, BLOCK = "play", 10 * playing.FPS
 
