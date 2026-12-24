@@ -8,7 +8,6 @@ battery: a sleep would stop a job for good. Nothing to set: each system's own wa
 
 import ctypes
 import functools
-import os
 import shutil
 import subprocess
 import sys
@@ -98,10 +97,10 @@ def holder() -> list[str] | None:
         return None
     if in_wsl():
         return ["powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", POWERSHELL] if shutil.which("powershell.exe") else None
+    # `cat` ends when this process closes its input, or stops.
     if sys.platform == "darwin":
-        return ["caffeinate", "-i", "-w", str(os.getpid())]
+        return ["caffeinate", "-i", "cat"]
     if shutil.which("systemd-inhibit"):
-        # `cat` ends when this process closes its input, or stops.
         return ["systemd-inhibit", "--what=idle:sleep", f"--who={WHO}", f"--why={WHY}", "--mode=block", "cat"]
     return None
 
