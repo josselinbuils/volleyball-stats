@@ -390,6 +390,8 @@ class TestApp:
         assert json.loads(app.handle("POST", "/app/server/password/get", "", {}, list)[0]) == {"password": "secret-one", "key": matches.fingerprint("secret-one")}
         assert app.handle("POST", "/app/server/password", "", {"password": "new-password"}, list)[2] == 200
         assert set_ == ["new-password"]
+        # The open match's review may be uploading.
+        assert app.handle("POST", "/app/server/password", "", {"password": "other-one"}, list, lambda: True)[2] == 409
         monkeypatch.setattr(app.jobs, "is_running", lambda outputs, job: job == app.HOSTING)
         assert app.handle("POST", "/app/server/password", "", {"password": "other-one"}, list)[2] == 409
         assert set_ == ["new-password"]

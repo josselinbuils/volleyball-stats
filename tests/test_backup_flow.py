@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from volleyball_stats import backup, server, sync, sync_remote, transfer
+from volleyball_stats import backup, matches, server, sync, sync_remote, transfer
 
 
 # The server's commands are a shell's.
@@ -144,6 +144,12 @@ class TestBackupFlow:
         with pytest.raises(PermissionError):
             server.restore(a, "2026-01-01T10", "m", open_match="m")
 
+        # What sits beside the matches too, but the videos' password: the server opens to the one in use.
+        for folder, password in ((root / "2026-01-01T10", "former"), (a, "in use")):
+            (folder / matches.PASSWORD).write_text(password, encoding="utf-8")
+        server.restore(a, "2026-01-01T10", "shared")
+        assert (a / matches.PASSWORD).read_text(encoding="utf-8") == "in use"
+
         # Past the count kept, the oldest copies go, never a match's newest.
         sync.share_settings(sync.server(a), {"keep": 1})
         hour["id"] = "2026-01-01T12"
@@ -226,8 +232,12 @@ class TestBackupFlow:
         monkeypatch.setattr(app, "OUTPUTS", a)
         monkeypatch.setattr(app, "server_state", lambda: {})
         monkeypatch.setattr(jobs, "start", lambda *args, **kwargs: started.append(args[1]))
-        assert app.start_pull(False) == {"due": 1, "changed": [{"name": "m", "title": None, "teams": None}]} and not started
-        assert app.start_pull(True)["due"] == 1 and started == ["pull"]
+        closed = []
+        assert app.start_pull(False, "m", lambda: closed.append("m")) == {"due": 1, "changed": [{"name": "m", "title": None, "teams": None}]} and not started
+        assert app.start_pull(True, "n", lambda: closed.append("n"))["due"] == 1 and started == ["pull"] and not closed
+        # The review open on a match brought is closed first: it would go on with what it read before.
+        app.start_pull(True, "m", lambda: closed.append("m"))
+        assert closed == ["m"]
         assert sync.pull_all(a) == [] and (a / "matches" / "m" / "answers.json").read_text(encoding="utf-8") == "pc's"
         assert any(p.name.startswith("backup-sync-") for p in (a / "matches" / "m").iterdir())
 

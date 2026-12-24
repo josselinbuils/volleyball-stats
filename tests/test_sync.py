@@ -485,6 +485,47 @@ class TestCutPull:
         assert "pulling" not in sync.local(match) and sync.local(match)["version"] == 3 and not sync.changed(match)
 
 
+    def test_cut_off_before_any_file_came_the_match_is_as_before_and_its_next_changes_count(self, tmp_path, monkeypatch):
+        match, _ = self.setup(tmp_path, monkeypatch, fail=True)
+        (match / "answers.json").write_text("old", encoding="utf-8")
+        sync.remember(match, 2, backup.signature([match]))
+
+        def cut(*args, **kwargs):
+            raise RuntimeError("connection closed")
+
+        monkeypatch.setattr(sync, "rsync", cut)
+        monkeypatch.setattr(sync, "remote", lambda config, op, *a, **k: {"matches": {"m": {"day": "2026-11-08", "version": 3}}} if op == "list" else {"day": "2026-11-08", "version": 3})
+        assert sync.check(match) is None
+        assert "pulling" not in sync.local(match) and sync.local(match)["version"] == 2 and not sync.changed(match)
+
+        # Corrected then: a change on both sides, the owner's choice.
+        (match / "answers.json").write_text("corrected since", encoding="utf-8")
+        assert sync.changed(match) and sync.check(match)["changed"]
+
+    def test_part_brought_it_does_not_open_until_finished_what_it_holds_set_aside(self, tmp_path, monkeypatch):
+        match, calls = self.setup(tmp_path, monkeypatch, fail=True)
+        sync.remember(match, 2, backup.signature([match]))
+        with pytest.raises(RuntimeError):
+            sync.pull("m", match.parent.parent)
+        assert not any(o.startswith("--backup-dir") for o in calls[0])
+
+        with pytest.raises(RuntimeError, match="connection closed"):
+            sync.check(match)
+        assert any(o.startswith("--backup-dir") for o in calls[1])
+
+    def test_a_match_not_here_cut_off_before_any_file_came_is_brought_again(self, tmp_path, monkeypatch):
+        match, _ = self.setup(tmp_path, monkeypatch, fail=True)
+
+        def cut(*args, **kwargs):
+            raise RuntimeError("connection closed")
+
+        monkeypatch.setattr(sync, "rsync", cut)
+        with pytest.raises(RuntimeError):
+            sync.pull("m", tmp_path / "other")
+        new = tmp_path / "other" / "matches" / "m"
+        assert sync.cut_off(new) and not sync.changed(new)
+
+
 class TestSharedMerge:
     @staticmethod
     def merge(tmp_path, monkeypatch, failing):

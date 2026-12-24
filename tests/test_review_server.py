@@ -180,6 +180,14 @@ class TestSwitch:
         opened(two, "exits")
         assert json.loads(ask(two, "GET", "/current")[2]) == {"name": None, "failed": "exits"}
 
+    def test_a_match_let_go_leaves_the_list_and_opens_again(self, two):
+        opened(two, "a")
+        first = two.review
+        two.let_go()
+        assert first.closed and json.loads(ask(two, "GET", "/current")[2]) == {"name": None}
+        opened(two, "a")
+        assert two.review.started and two.review is not first
+
     def test_starts_again_on_the_match_open_now(self, two, monkeypatch):
         assert "--with-window" not in two.arguments() and str(two.out / "a") not in two.arguments()
         opened(two, "a")

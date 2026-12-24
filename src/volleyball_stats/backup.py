@@ -16,13 +16,14 @@ any copy (`server.restore`).
 
 import argparse
 import fnmatch
+import hashlib
 import json
 import os
 import re
 import shlex
 import subprocess
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import datetime
 from pathlib import Path
 
@@ -91,20 +92,32 @@ QUIET = ("review_time.jsonl", "feedback.log")
 DERIVED = ("photo_scores.json", "photo_vectors.npz", "photo_candidates.json", "photo_shown.json", "jersey_pictures.json", "likeness_seen.json")
 
 
-def signature(paths: list[Path], derived: bool = False) -> tuple[int, float]:
-    """The number of files copied from `paths` (but QUIET's) and the latest time one changed (but DERIVED's): any change of
-    the owner's moves it. With `derived`, theirs too: what a state written before 10 Dec holds (`sync.changed`)."""
-    count, latest = 0, 0.0
+def copied(paths: list[Path]) -> Iterator[str]:
+    """The files copied from `paths`, but QUIET's."""
     skipped = lambda name: any(fnmatch.fnmatch(name, p) for p in SKIP)  # noqa: E731
     for path in paths:
         for folder, dirs, names in os.walk(path) if path.is_dir() else [(str(path.parent), [], [path.name])]:
             dirs[:] = [d for d in dirs if not skipped(d)]
             for name in names:
                 if not skipped(name) and name not in QUIET and not os.path.islink(os.path.join(folder, name)):
-                    count += 1
-                    if derived or name not in DERIVED:
-                        latest = max(latest, os.path.getmtime(os.path.join(folder, name)))
+                    yield os.path.join(folder, name)
+
+
+def signature(paths: list[Path], derived: bool = False) -> tuple[int, float]:
+    """The number of files copied from `paths` (but QUIET's) and the latest time one changed (but DERIVED's): any change of
+    the owner's moves it. With `derived`, theirs too: what a state written before 10 Dec holds (`sync.changed`)."""
+    count, latest = 0, 0.0
+    for path in copied(paths):
+        count += 1
+        if derived or os.path.basename(path) not in DERIVED:
+            latest = max(latest, os.path.getmtime(path))
     return count, latest
+
+
+def listing_of(match: Path) -> str:
+    """What `match` holds, each file copied by its path, size and time: any one replaced moves it."""
+    held = sorted((os.path.relpath(p, match), s.st_size, s.st_mtime_ns) for p in copied([match]) if (s := os.stat(p)))
+    return hashlib.sha256(json.dumps(held).encode()).hexdigest()[:16]
 
 
 def newest(held: dict[str, set[str]]) -> dict[str, str]:

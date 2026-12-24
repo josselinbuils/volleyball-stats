@@ -1557,11 +1557,15 @@ class Server(ThreadingHTTPServer):
             self.opening, self.failed = name, None
         return lambda: threading.Thread(target=self.switch, args=(match,), daemon=True).start()
 
-    def switch(self, match: Path) -> None:
+    def let_go(self) -> None:
+        """The match open closed, the list alone left."""
         old, self.review = self.review, None
+        if old:
+            old.close()
+
+    def switch(self, match: Path) -> None:
         try:
-            if old:
-                old.close()
+            self.let_go()
             review = read_review(match, self.theme, self.port, self.roster, self.open)
             review.start()
             self.review = review
@@ -1671,7 +1675,7 @@ class Handler(BaseHTTPRequestHandler):
     def app_context(self) -> dict:
         review = self.server.review
         # None is open while one opens: the server answers for it.
-        return review.app_context() if review else {"busy": lambda: bool(self.server.opening)}
+        return {**review.app_context(), "let_go": self.server.let_go} if review else {"busy": lambda: bool(self.server.opening)}
 
     def get(self) -> Reply:
         s, review = self.server, self.server.review
@@ -1771,8 +1775,7 @@ def serve(out: Path, theme: str, port: int, browser: bool, roster: Path, match: 
         web.built(template)
     web.code_stamp()
     if match:
-        server.review = read_review(match, theme, port, roster, server.open)
-        server.review.start()
+        server.switch(match)
     threading.Thread(target=backing_all, args=(out.parent, lambda: not server.review and not server.opening), daemon=True).start()
     threading.Thread(target=feedback.watch, args=(out.parent, server.reports_came), daemon=True).start()
     presence.watch(server.may_stop, lambda: server.lock)

@@ -944,9 +944,10 @@ def named(name: str) -> dict:
     return {"name": name, "title": page.get("title"), "teams": [t.get("name") for t in page["teams"]] if page.get("teams") else None}
 
 
-def start_pull(apply: bool) -> dict:
+def start_pull(apply: bool, open_match: str | None = None, let_go=lambda: None) -> dict:
     """The Site tab's "Tout récupérer": every match newer on the server, or not here, brought (`sync pull --all`). Those
-    changed here first named (`changed`) for the owner to confirm, unless `apply`; `due`, how many come."""
+    changed here first named (`changed`) for the owner to confirm, unless `apply`; `due`, how many come. The review of
+    `open_match` is closed (`let_go`) before its files are replaced: opened again, it reads them."""
     if any(jobs.is_running(OUTPUTS, j) for j in (HOSTING, BACKUP, PULL)):
         raise jobs.Running(PULL)
     found = sync.due(OUTPUTS)
@@ -954,6 +955,8 @@ def start_pull(apply: bool) -> dict:
     if changed and not apply:
         return {"due": len(found), "changed": changed}
     if found:
+        if open_match in [name for name, _ in found]:
+            let_go()
         jobs.start(OUTPUTS, PULL, PULL, [(PULL, ["volleyball_stats.sync", "--outputs", str(OUTPUTS), "pull", "--all"])])
     return {"due": len(found), "changed": [], **server_state()}
 
@@ -1152,13 +1155,14 @@ def handle(
     busy=lambda: False,
     club_changed=lambda: None,
     open_match: str | None = None,
+    let_go=lambda: None,
     review=lambda: None,
     naming=nullcontext,
     offered=lambda: None,
 ) -> tuple[bytes, str, int] | None:
     """The response to an /app/ request; None when `path` is not one. `listed` gives the review's list of the matches,
     `busy` whether the server is applying answers (no update then), `club_changed` is told the club changed, `open_match`
-    the match whose review is open (it cannot be restored under it), `review` its run for the tasks (`tasks`), `naming` holds it while names change, `offered` gives the names it lists."""
+    the match whose review is open (it cannot be restored under it), `let_go` closes that review, `review` its run for the tasks (`tasks`), `naming` holds it while names change, `offered` gives the names it lists."""
     if not path.startswith("/app/"):
         return None
     reply = lambda data, status=200: (json.dumps(data, ensure_ascii=False).encode(), "application/json", status)  # noqa: E731
@@ -1384,7 +1388,7 @@ def handle(
             if route != "server/password":
                 return None
             # Not while an upload runs: it would put the former password back online.
-            if jobs.is_running(OUTPUTS, HOSTING):
+            if jobs.is_running(OUTPUTS, HOSTING) or busy():
                 return reply({"error": "running"}, 409)
             matches.set_password(OUTPUTS, body.get("password"))
             return reply(server_state())
@@ -1443,7 +1447,7 @@ def handle(
             jobs.start(OUTPUTS, VERIFY, VERIFY, [(VERIFY, ["volleyball_stats.sync", "--outputs", str(OUTPUTS), "verify"])])
             return reply(server_state())
         if route == "server/pull":
-            return reply(start_pull(bool(body.get("apply"))))
+            return reply(start_pull(bool(body.get("apply")), open_match, let_go))
         if route == "server/backup":
             # One running already (the list's timer, unseen yet) does the same: the tab then shows it.
             if not jobs.is_running(OUTPUTS, BACKUP):

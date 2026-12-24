@@ -129,6 +129,17 @@ def own(match: Path) -> bool:
     return True
 
 
+def cut_off(match: Path) -> dict | None:
+    """The mark of a bringing cut off (`pulling`) that left `match` part old, part new. One stopped before it put any file in
+    place left the match as it was: its mark goes, and what is changed here since counts as any change."""
+    state = local(match)
+    cut = state.get("pulling")
+    if cut and cut.get("held") and cut["held"] == backup.listing_of(match):
+        files.write_text(match / STATE, json.dumps({k: v for k, v in state.items() if k != "pulling"}) + "\n")
+        return None
+    return cut
+
+
 def changed(match: Path) -> bool:
     """Whether the match changed here since this machine last pushed or pulled it. Not while a bringing cut off left it
     half replaced (`pulling`): the server's copy is the one to bring again, never this one to send over it."""
@@ -189,14 +200,15 @@ CHECK_S = 15
 
 def check(match: Path) -> dict | None:
     """The server's copy of `match` brought here when it is newer and nothing changed here since; what the review shows
-    when both changed (`shown`), the owner to keep one. None otherwise, and when the server cannot be reached."""
+    when both changed (`shown`), the owner to keep one. None otherwise, and when the server cannot be reached. A bringing
+    cut off half-way (`cut_off`) is finished first, its failure raised: the match is of no version until then."""
     config = server(files.root(match))
     if config is None or not own(match):
         return None
+    if cut := cut_off(match):
+        pull(match.name, files.root(match), cut.get("copy"))
+        return None
     try:
-        if cut := local(match).get("pulling"):
-            pull(match.name, files.root(match), cut.get("copy"))
-            return None
         found = remote(config, "status", match.name, timeout=CHECK_S)
         if not found["day"] or found["version"] == local(match)["version"] or settle(match, found):
             return None
@@ -250,7 +262,7 @@ def push(match: Path, force: bool = False, changed_only: bool = False) -> bool:
     processes may have just sent it). Whether it was sent."""
     if not own(match):
         raise RuntimeError(f"a copy of {local(match)['folder']}: only that one is sent")
-    if cut := local(match).get("pulling"):
+    if cut := cut_off(match):
         pull(match.name, files.root(match), cut.get("copy"))
         return False
     with alone(match):
@@ -525,14 +537,22 @@ def pull(name: str, outputs: Path = DEFAULT_OUTPUTS, copy: str | None = None) ->
         if not copy and found[name].get("busy"):
             raise RuntimeError(f"{found[name]['pushing']['machine']} is sending it: try again in a moment")
         match.mkdir(parents=True, exist_ok=True)
-        cut = local(match).get("pulling") or {}
-        set_aside = bool(copy or cut.get("aside") or changed(match))
+        # Brought again after a cut, what the folder holds is no version: set aside too.
+        set_aside = bool(copy or cut_off(match) or changed(match))
         aside = ["--backup", f"--backup-dir=backup-sync-{time.strftime('%Y%m%d-%H%M%S')}"] if set_aside else []
         day = f"{backup.ROOT}/{copy or found[name]['day']}"
         # A bringing cut off (wifi, the app closed) leaves the folder part old, part new: marked, it is brought again
         # (`check`, `push`), never sent as this machine's (`changed`). The files changed go in place together at the end.
-        files.write_text(match / STATE, json.dumps({**local(match), "pulling": {"copy": copy, "aside": set_aside}}) + "\n")
-        rsync(config, f"{day}/{name}/", match, "--delete-after", "--delay-updates", *[f"--exclude={p}" for p in backup.SKIP], *aside)
+        # `held`: what the folder holds before, to tell whether anything was replaced (`cut_off`); none after a former cut or
+        # for a match not here yet.
+        state = local(match)
+        held = backup.listing_of(match) if not state.get("pulling") and any(backup.copied([match])) else None
+        files.write_text(match / STATE, json.dumps({**state, "pulling": {"copy": copy, "held": held}}) + "\n")
+        try:
+            rsync(config, f"{day}/{name}/", match, "--delete-after", "--delay-updates", *[f"--exclude={p}" for p in backup.SKIP], *aside)
+        except BaseException:
+            cut_off(match)
+            raise
         # Before its signature: the paths made this machine's are no change of its own to send back.
         relative_copies(match)
         remember(match, found[name]["version"], None if copy else backup.signature([match]))

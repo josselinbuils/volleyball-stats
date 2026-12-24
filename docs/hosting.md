@@ -487,7 +487,7 @@ neither.
   failing, a day behind a change, or differ. Weekly (and the tab's "Vérifier"), `sync verify` compares every match
   unchanged here with its copy byte by byte.
 - The tab restores a match or what sits beside the matches from any copy (`server.restore`, this machine's set aside
-  first, the restored one then sent as the newest).
+  first, the restored one then sent as the newest), but the videos' password: the server opens to the one in use.
 - The source video is not in it (42 GB, 18 GB free there): the owner keeps a copy elsewhere.
 
 ## Two machines
@@ -517,10 +517,12 @@ match (the owner's rule, 8 Nov: no machine holds one).
 - A push stopped once the server moved its version on, before this machine noted it (the review stopped or restarted
   mid-copy, 15 Nov: the PC then "changed on both sides" against itself): a `sending` mark left in `.sync.json` before
   the commit lets the next check or push take the server's version as this machine's own (`sync.settle`).
-- A pull cut off (wifi, the app closed) leaves the folder part old, part new: a `pulling` mark in `.sync.json`, written
-  before the copy, makes the next check or push bring it again (this machine's changes still set aside), and the match
-  never reads as changed here, so "Garder" under "Ici" can never send it over the server's. Its files go in place together at
-  the end (`--delay-updates`).
+- A pull cut off (wifi, the app closed) may leave the folder part old, part new: a `pulling` mark in `.sync.json`, written
+  before the copy, makes the next check or push bring it again, what the folder holds set aside, and the match never reads
+  as changed here, so "Garder" under "Ici" can never send it over the server's. Until then the match does not open. Its
+  files go in place together at the end (`--delay-updates`): cut off before, nothing was replaced, the mark goes and the
+  match opens as it was (`sync.cut_off`), what is corrected then a change like any other.
+- "Tout récupérer" closes the review of a match it brings (`Server.let_go`): it would go on with what it read before.
 - One process of a machine sends or brings a match at a time, the others waiting (`sync.alone`: a lock in
   `outputs/.sync_locks/`, freed by the system when its process stops); the server tells machines apart, not processes. On
   21 Nov the review's timer and the Site tab's "Sauvegarder maintenant" sent the same matches together: one refused as
