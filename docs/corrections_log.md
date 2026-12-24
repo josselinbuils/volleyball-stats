@@ -995,3 +995,23 @@ run `base`. **Result**, each match held out whole, right of 6,714, three trainin
 
 Tested on the types it is asked with, seven matches give 6,140-6,143 either way. In corrections, the three matches' order on those types
 against `new`: 1,889 -> 1,894 (players 442 -> 444, to remove 335 -> 337, types 433 -> 434). The types make no difference, four matches fewer lose about ten touches.
+
+## A bad rally tapped again at half speed (24 Dec), not built
+
+**Problem**: the rallies with six fixes or more take a third of the Match tab's time on the three December matches. **Tried**, on paper: the rally
+played again at half speed, an action's letter pressed at each touch; the taps and the touches found paired in order (those paired keep their
+frame and player, the rest are added or removed). Simulated on the seven matches (1,009 rallies, run `new`), the presses late, uneven and sometimes
+wrong; the pause before a touch added, on the logs, comes 0.14 s after it at the median. The time by a fit of the 362 rallies logged: 13 s a
+touch added, 11 s one removed, 5 s a type, 4 s a player.
+
+| On the 208 rallies with 3 fixes or more (touches, types) | Added | Removed | Types | Players | Minutes saved a match |
+| --- | --- | --- | --- | --- | --- |
+| Today | 464 | 158 | 317 | 318 | |
+| Tapped to 0.05 s | 31 | 3 | 72 | 421 | 2.2 |
+| To 0.09 s | 101 | 47 | 124 | 413 | -1.6 |
+| To 0.15 s | 229 | 128 | 198 | 408 | -8.6 |
+
+**Result**: the pass costs what it saves (15 s of play take 30 s to tap), and the players, a third more to fix, still ask for a look at the rally.
+At six fixes or more, 1.5 minutes at 0.09 s. Of about 140 minutes a match in the tab, not worth a second way to correct.
+A rally with nothing to fix takes 12 s at the median, "Valider" to "Valider": 2 s before the serve, 4 s of play, 1 s after, 1.4 s to press.
+Nothing to gain there.
