@@ -12,12 +12,13 @@ unpushed changes kept aside in `backup-sync-*`, and what the outputs folder lack
 import argparse
 import json
 import os
+import re
 import shlex
 import socket
 import subprocess
 import time
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from datetime import datetime
 from pathlib import Path
 
@@ -224,35 +225,11 @@ def check(match: Path) -> dict | None:
 LOCKS = ".sync_locks"
 
 
-@contextmanager
-def alone(match: Path) -> Iterator[None]:
+def alone(match: Path) -> AbstractContextManager[None]:
     """The match sent or brought by one process of this machine at a time, the others waiting: the server tells machines
     apart, not a machine's processes (21 Nov: the review's timer and the app's "Sauvegarder maintenant" sent the same
-    matches together, one refused as newer from this machine itself, the others cut off). The system frees the lock of a
-    process that stopped."""
-    path = files.root(match) / LOCKS / f"{match.name}.lock"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "a+b") as f:
-        if os.name == "nt":
-            import msvcrt
-
-            while True:
-                try:
-                    f.seek(0)
-                    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
-                    break
-                except OSError:
-                    time.sleep(0.5)
-            try:
-                yield
-            finally:
-                f.seek(0)
-                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(f, fcntl.LOCK_EX)
-            yield
+    matches together, one refused as newer from this machine itself, the others cut off)."""
+    return files.alone(files.root(match) / LOCKS / f"{match.name}.lock")
 
 
 def push(match: Path, force: bool = False, changed_only: bool = False) -> bool:
@@ -413,8 +390,8 @@ def join_lines(config: dict, source: str, target: Path) -> None:
 
 def verify(outputs: Path, told: bool = False) -> list[str]:
     """Each match unchanged here since it was last sent or brought compared byte by byte with its newest copy on the
-    server (`rsync --checksum --dry-run`); what differs, noted in outputs/backup_state.json. Its stages `told` as it goes
-    for the app's job."""
+    server (`rsync --checksum --dry-run`), but the files opening it writes, no change of it (`changed`); what differs,
+    noted in outputs/backup_state.json. Its stages `told` as it goes for the app's job."""
     config = server(outputs)
     if config is None:
         raise LookupError("no server")
@@ -429,7 +406,7 @@ def verify(outputs: Path, told: bool = False) -> list[str]:
     for match in found:
         stages.start(f"check:{match.name}")
         run = subprocess.run(
-            transfer.local(["rsync", "-rcn", "--delete", "--itemize-changes", *[f"--exclude={p}" for p in backup.SKIP], "-e", shlex.join(ssh), f"{match}/", f"{host}:{backup.ROOT}/{last[match.name]}/{match.name}/"]),
+            transfer.local(["rsync", "-rcn", "--delete", "--itemize-changes", *[f"--exclude={p}" for p in (*backup.SKIP, *backup.QUIET, *backup.DERIVED)], "-e", shlex.join(ssh), f"{match}/", f"{host}:{backup.ROOT}/{last[match.name]}/{match.name}/"]),
             capture_output=True, text=True, timeout=backup.TIMEOUT_S, encoding="utf-8", errors="replace",
         )  # fmt: skip
         differ = [line for line in run.stdout.splitlines() if line.strip()]
@@ -507,7 +484,8 @@ def listing(outputs: Path) -> dict[str, dict]:
 
 
 class Missing(RuntimeError):
-    """rsync's source not on the server (its code 23); any other failure, a connection lost among them, a RuntimeError."""
+    """rsync's source not on the server; any other failure, a connection lost or some of its files left among them, a
+    RuntimeError."""
 
 
 def rsync(config: dict, source: str, target: Path, *options: str, times: bool = True) -> None:
@@ -515,7 +493,9 @@ def rsync(config: dict, source: str, target: Path, *options: str, times: bool = 
     host, ssh = backup.connection(config)
     run = subprocess.run(transfer.local(["rsync", "-rt" if times else "-r", *options, "-e", shlex.join(ssh), f"{host}:{source}", str(target)]), capture_output=True, text=True, timeout=backup.TIMEOUT_S, encoding="utf-8", errors="replace")
     if run.returncode:
-        raise (Missing if run.returncode == 23 else RuntimeError)(run.stderr.strip() or f"rsync: {run.returncode}")
+        # Code 23 is any file left behind: the source itself is named by the error when it is not there.
+        gone = run.returncode == 23 and re.search(rf'{re.escape(source.rstrip("/"))}/?"?(?: failed)?: .*No such file or directory', run.stderr)
+        raise (Missing if gone else RuntimeError)(run.stderr.strip() or f"rsync: {run.returncode}")
 
 
 def pull(name: str, outputs: Path = DEFAULT_OUTPUTS, copy: str | None = None) -> Path:

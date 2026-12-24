@@ -96,6 +96,7 @@ class TestBackupFlow:
         tmp_path, root, machine, hour = place
         a = self.machine(tmp_path, "a")
         m = self.match(a)
+        self.write(m / "photo_shown.json", "{}", 1000)
         self.write(a / "courts" / "gym.json", "a's court", 1000)
         self.write(a / "feedback" / "feedback.log", "a1\n", 1000)
         self.write(a / "club" / "club.json", "old club", 1000)
@@ -134,6 +135,10 @@ class TestBackupFlow:
 
         # The copies match this machine's; a damaged one is found.
         assert sync.verify(a) == []
+        # Opening a match writes files of its own: no difference.
+        (m / "review_time.jsonl").write_text("{}", encoding="utf-8")
+        (m / "photo_shown.json").write_text("[1]", encoding="utf-8")
+        assert not sync.changed(m) and sync.verify(a) == []
         (root / "2026-01-01T11" / "m" / "answers.json").write_text("damaged", encoding="utf-8")
         assert sync.verify(a) and backup.state(a)["problems"]
 
@@ -144,11 +149,17 @@ class TestBackupFlow:
         with pytest.raises(PermissionError):
             server.restore(a, "2026-01-01T10", "m", open_match="m")
 
+        # A file added since is set aside.
+        (m / "added.json").write_text("{}", encoding="utf-8")
+        server.restore(a, "2026-01-01T10", "m")
+        assert not (m / "added.json").exists() and [p.name for p in m.glob("backup-sync-*/added.json")]
+
         # What sits beside the matches too, but the videos' password: the server opens to the one in use.
         for folder, password in ((root / "2026-01-01T10", "former"), (a, "in use")):
             (folder / matches.PASSWORD).write_text(password, encoding="utf-8")
         server.restore(a, "2026-01-01T10", "shared")
         assert (a / matches.PASSWORD).read_text(encoding="utf-8") == "in use"
+        assert [p.name for p in (a / "courts").iterdir()] == ["gym.json"] and list(a.glob("backup-restore-*/courts/hall.json"))
 
         # Past the count kept, the oldest copies go, never a match's newest.
         sync.share_settings(sync.server(a), {"keep": 1})
@@ -156,6 +167,40 @@ class TestBackupFlow:
         sync.push(m)
         assert sorted(p.name for p in root.iterdir() if backup.COPY.fullmatch(p.name)) == ["2026-01-01T12"]
         assert (root / "2026-01-01T12" / "m" / "answers.json").read_text(encoding="utf-8") == "first"
+
+    def test_a_roster_brought_back_and_a_club_removed_stay_so_on_both_machines(self, place):
+        from volleyball_stats import club_settings, roster
+
+        def keep(name, outputs):
+            machine["name"] = name
+            sync.keep_shared(outputs, sync.server(outputs))
+
+        def entry(name, jersey, edited, **more):
+            return {"name": name, "team": "A", "jersey": jersey, "vectors": {}, "edited": edited, **more}
+
+        tmp_path, root, machine, hour = place
+        a, b = self.machine(tmp_path, "a"), self.machine(tmp_path, "b")
+        sync.push(self.match(a))
+        self.write(a / roster.FILE, json.dumps({"players": [entry("Ana", 4, "2026-01-01T09:00:00"), entry("Bob", 5, "2026-01-01T09:00:00")]}), 1000)
+        club_settings.save({"name": "Club", "accent": "#e30613", "header": "#111111"}, a / "club")
+        os.utime(a / "club" / "club.json", (1000, 1000))
+        keep("mac", a)
+        keep("pc", b)
+        # An hour later the other machine changes Ana, takes Bob out and adds Cleo.
+        os.utime(root / hour["id"] / roster.FILE, (1000, 1000))
+        hour["id"] = "2026-01-01T11"
+        changed = [entry("Ana", 9, "2026-01-01T10:30:00", jerseyHand="2026-01-01"), entry("Bob", 5, "2026-01-01T10:30:00", removed=[]), entry("Cleo", 1, "2026-01-01T10:30:00")]
+        (b / roster.FILE).write_text(json.dumps({"players": changed}), encoding="utf-8")
+        keep("pc", b)
+        keep("mac", a)
+        assert {p["name"]: p["jersey"] for p in roster.read(a / roster.FILE)["players"]} == {"Ana": 9, "Bob": 5, "Cleo": 1}
+
+        server.restore(a, "2026-01-01T10", "shared")
+        club_settings.use("none", a / "club")
+        for name, outputs in (("mac", a), ("pc", b), ("mac", a)):
+            keep(name, outputs)
+            shown = {p["name"]: p["jersey"] for p in roster.read(outputs / roster.FILE)["players"] if "removed" not in p}
+            assert shown == {"Ana": 4, "Bob": 5} and club_settings.read(outputs / "club") is None
 
     def test_a_push_goes_into_the_newest_copy_even_one_of_a_later_hour(self, place):
         # The other machine's clock ahead (or the hour turned during the push): its newer copy is the one pulled.

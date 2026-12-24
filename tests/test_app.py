@@ -421,7 +421,7 @@ class TestApp:
         assert not started
         assert app.handle("POST", "/app/learn", "", {}, list, lambda: False)[2] == 200
         # Nor an upload, an export or a bringing of matches.
-        for route in ("server/host", "export", "server/pull"):
+        for route in ("server/host", "export", "netlify/publish", "server/pull"):
             assert app.handle("POST", f"/app/{route}", "", {}, list, lambda: True)[2] == 409
         assert started == [["volleyball_stats.learn", "--update", str(app.MATCHES)]]
         # From a match's review, that match only.
@@ -487,7 +487,7 @@ class TestApp:
 
     def test_updates_an_install_by_itself_when_idle(self, monkeypatch, place):
         done, restarted, idle, asked = [], threading.Event(), [False], []
-        monkeypatch.setattr(app.updates, "installed", lambda root: {"commit": "a"})
+        monkeypatch.setattr(app.updates, "installed", lambda root: {"commit": "b" if done else "a"})
         monkeypatch.setattr(app.updates, "behind", lambda root: asked.append("behind") or {"behind": 2})
         monkeypatch.setattr(app, "update", lambda: done.append(app.handle("POST", "/app/import", "", {}, list)[2]))
         app.auto_update(lambda: asked.append("idle") or idle[0], restarted.set, every=0.01)
@@ -499,6 +499,39 @@ class TestApp:
         # Nothing else starts meanwhile, the pages show it.
         assert done == [409] and app.tasks()[0] == {"id": "code", "kind": "code", "running": True}
         app.UPDATING.clear()
+
+    def test_an_automatic_update_bringing_nothing_never_starts_the_server_again(self, monkeypatch, tmp_path):
+        done, restarted, code = [], [], ["a"]
+        monkeypatch.setattr(app.git_check, "ROOT", tmp_path)
+        monkeypatch.setattr(app.updates, "installed", lambda root: {"commit": code[-1]})
+        # The feed names a commit GitHub's archive does not hold yet.
+        monkeypatch.setattr(app.updates, "behind", lambda root: {"behind": 1})
+        monkeypatch.setattr(app, "update", lambda: done.append(app.UPDATING.is_set()))
+        thread = app.auto_update(lambda: True, lambda: restarted.append(code[-1]), every=0.01)
+        deadline = time.monotonic() + 5
+        while len(done) < 3 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert done[:3] == [True] * 3 and not restarted
+        # Once it does.
+        monkeypatch.setattr(app, "update", lambda: code.append("b"))
+        thread.join(5)
+        assert restarted == ["b"]
+        app.UPDATING.clear()
+
+    def test_a_restart_that_fails_leaves_the_app_s_actions_free(self, monkeypatch):
+        def refused(*args):
+            raise OSError("no such program")
+
+        lock = threading.Lock()
+        monkeypatch.setattr(app, "restart_command", lambda args: ["stats"])
+        monkeypatch.setattr(app.procs, "WINDOWS", False)
+        monkeypatch.setattr(app.os, "execv", refused)
+        app.UPDATING.set()
+        app.restart_after([], lock)
+        deadline = time.monotonic() + 5
+        while (app.UPDATING.is_set() or lock.locked()) and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert not app.UPDATING.is_set() and not lock.locked()
 
     def test_uninstalls_what_the_installers_put_and_keeps_the_rest(self, monkeypatch, tmp_path):
         monkeypatch.setattr(app.procs, "WINDOWS", False)
@@ -608,6 +641,11 @@ class TestApp:
         monkeypatch.setattr(app.club_settings, "save", lambda body: pytest.fail("saved"))
         refused = app.handle("POST", "/app/club", "", {"name": "x"}, list, open_match="m")
         assert refused[2] == 409 and json.loads(refused[0]) == {"error": "busy"}
+        # And for the open match's run, refused before anything is saved.
+        monkeypatch.setattr(app.jobs, "is_running", lambda outputs, job: False)
+        monkeypatch.setattr(app.club_settings, "use", lambda theme: pytest.fail("saved"))
+        for route, body in (("club", {"name": "x"}), ("club/theme", {"id": "none"})):
+            assert app.handle("POST", f"/app/{route}", "", body, list, lambda: True, open_match="m")[2] == 409
 
     def test_stops_nothing_when_not_running(self, monkeypatch):
         monkeypatch.setattr(app, "already_open", lambda port: False)

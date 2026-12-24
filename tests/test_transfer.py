@@ -151,3 +151,5 @@ class TestStandIn:
         assert transfer.local(["rsync", "-r", "a", "b"]) == [sys.executable, transfer.os.path.abspath(transfer.__file__), "-r", "a", "b"]
         monkeypatch.setattr(transfer.shutil, "which", lambda name: "/usr/bin/rsync")
         assert transfer.local(["rsync", "-r", "a", "b"]) == ["rsync", "-r", "a", "b"]
+        # Not to set files aside: the Mac's leaves those to remove.
+        assert transfer.local(["rsync", "-r", "--backup", "a", "b"])[1:] == [transfer.os.path.abspath(transfer.__file__), "-r", "--backup", "a", "b"]

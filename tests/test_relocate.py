@@ -59,6 +59,25 @@ def test_moves_the_matches(tmp_path, disk, linked):
     whole(app, tmp_path / "new place/é")
 
 
+@pytest.mark.skipif(os.name == "nt", reason="a file's link asks Windows for admin rights")
+def test_moves_the_links_among_the_matches(tmp_path, disk):
+    app = make(tmp_path / "app")
+    card = tmp_path / "card"
+    card.mkdir()
+    (card / "video.mp4").write_bytes(b"video")
+    folder = app / "data/matches" / NAME
+    (folder / "linked.mp4").symlink_to(card / "video.mp4")
+    (folder / "card").symlink_to(card, target_is_directory=True)
+    (folder / "gone.mp4").symlink_to(card / "gone.mp4")
+
+    relocate.move(app, tmp_path / "new")
+
+    whole(app, tmp_path / "new")
+    moved = tmp_path / "new/data/matches" / NAME
+    assert (moved / "linked.mp4").is_symlink() and (moved / "linked.mp4").read_bytes() == b"video"
+    assert os.readlink(moved / "card") == str(card) and os.readlink(moved / "gone.mp4") == str(card / "gone.mp4")
+
+
 def test_moves_them_back_into_the_app(tmp_path, disk):
     app = make(tmp_path / "app", tmp_path / "old")
     relocate.move(app, app)

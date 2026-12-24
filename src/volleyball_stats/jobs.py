@@ -266,7 +266,7 @@ def ffmpeg(command: list[str], seconds: float, share: Share) -> subprocess.Compl
 
 
 class Running(RuntimeError):
-    """The job asked for still runs."""
+    """The job asked for still runs, or one it never runs beside."""
 
 
 def folder(outputs: Path) -> Path:
@@ -289,15 +289,34 @@ def is_running(outputs: Path, job_id: str) -> bool:
 STARTING = threading.Lock()
 
 
+# By kind, the jobs it never starts beside: the matches' files are rewritten by the update ("learn") and the bringing
+# ("pull"), read whole by the uploads, the export and the copies. A match analysed is in no upload nor export yet.
+APART = {
+    "learn": ("pull", "hosting", "export", "netlify"),
+    "pull": ("learn", "hosting", "export", "netlify", "backup"),
+    "hosting": ("learn", "pull"),
+    "export": ("learn", "pull"),
+    "netlify": ("learn", "pull"),
+    "backup": ("pull",),
+    "pipeline": ("pull",),
+}
+
+
+def refuse(outputs: Path, job_id: str, kind: str) -> None:
+    """Running when the job `job_id` still runs, or one its `kind` never starts beside (APART)."""
+    for other in (job_id, *APART.get(kind, ())):
+        if is_running(outputs, other):
+            raise Running(other)
+
+
 def start(outputs: Path, job_id: str, kind: str, steps: list[tuple[str, list[str]]], **extra) -> dict:
-    """Starts the `steps` (name, command arguments after `python -m`) one after the other; Running when the job
-    `job_id` still runs."""
+    """Starts the `steps` (name, command arguments after `python -m`) one after the other; Running when it cannot
+    (`refuse`)."""
     record = record_of(outputs, job_id)
     record.parent.mkdir(parents=True, exist_ok=True)
     jobs = record.parent
     with STARTING:
-        if is_running(outputs, job_id):
-            raise Running(job_id)
+        refuse(outputs, job_id, kind)
         job = {"id": job_id, "kind": kind, "steps": [{"name": n, "args": a} for n, a in steps], "started": time.time(), **extra}
         files.write_text(record, json.dumps(job, indent=1))
     log = open(jobs / f"{job_id}.log", "w", encoding="utf-8")

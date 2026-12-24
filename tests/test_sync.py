@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+import subprocess
 import time
 from datetime import datetime
 
@@ -536,6 +537,24 @@ class TestSharedMerge:
         monkeypatch.setattr(sync, "newest_copy", lambda config: "2026-12-06")
         monkeypatch.setattr(sync, "rsync", rsync)
         sync.merge_shared(tmp_path, {"upload": "root@host:/site/"}, roster=False)
+
+    def test_only_a_source_not_there_is_missing_not_a_file_left_behind(self, tmp_path, monkeypatch):
+        said = []
+        monkeypatch.setattr(sync.subprocess, "run", lambda command, **kwargs: subprocess.CompletedProcess(command, 23, "", said[-1]))
+        config = {"upload": "root@host:/site/", "key": "k"}
+        for line in (
+            'rsync: [sender] change_dir "/b/2026/club" failed: No such file or directory (2)\nrsync error: some files/attrs were not transferred (code 23)',
+            'rsync: link_stat "/b/2026/club/" failed: No such file or directory (2)',
+            "rsync(12): error: /b/2026/club/: (l)stat: No such file or directory",
+        ):
+            said.append(line)
+            with pytest.raises(sync.Missing):
+                sync.rsync(config, "/b/2026/club/", tmp_path)
+        for line in ('rsync: [sender] send_files failed to open "/b/2026/club/logo.png": Permission denied (13)', "rsync(12): error: /b/2026/club/logo.png: (l)stat: No such file or directory", ""):
+            said.append(line)
+            with pytest.raises(RuntimeError) as error:
+                sync.rsync(config, "/b/2026/club/", tmp_path)
+            assert not isinstance(error.value, sync.Missing)
 
     def test_a_file_not_in_the_copy_is_passed(self, tmp_path, monkeypatch):
         self.merge(tmp_path, monkeypatch, (backup.SHARED[0], sync.Missing))

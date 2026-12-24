@@ -178,15 +178,16 @@ def configure_windows(port: int) -> None:
     files.write_text(path, mirrored_config(text))
 
 
-def state(outputs: Path, port: int) -> dict:
-    """What the app's "Réseau local" shows: whether it is on, the address to type elsewhere (by name too), and under WSL whether
-    Windows still has to be set up (`windows`: "mirrored" when done, else the mode WSL is in)."""
+def state(outputs: Path, port: int, lan: bool) -> dict:
+    """What the app's "Réseau local" shows: whether the server listens there (`lan`), the address to type elsewhere (by
+    name too), and under WSL whether Windows still has to be set up (`windows`: "mirrored" when done, else the mode WSL is
+    in)."""
     found = address()
     mode = wsl_mode()
     reached = bool(found) and mode in (None, "mirrored")
     name = local_name() if reached else None
     return {
-        "lan": shared(outputs),
+        "lan": lan,
         "always": always(outputs),
         "url": f"http://{found}:{port}/" if reached else None,
         "named": f"http://{name}:{port}/" if name else None,

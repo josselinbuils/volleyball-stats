@@ -509,7 +509,7 @@ def import_steps(body: dict) -> tuple[str, str, list, float]:
     if target.exists() or (MATCHES / name).exists():
         raise FileExistsError(name)
     DATA.mkdir(parents=True, exist_ok=True)
-    room_for(DATA, import_match.needed(chapters))
+    room_for(DATA, import_match.needed(chapters, start, end))
     net = float(body.get("net") or 0) or None
     if net is not None and not import_match.NET_RANGE[0] <= net <= import_match.NET_RANGE[1]:
         raise ValueError("net")
@@ -948,9 +948,11 @@ def start_pull(apply: bool, open_match: str | None = None, let_go=lambda: None) 
     """The Site tab's "Tout récupérer": every match newer on the server, or not here, brought (`sync pull --all`). Those
     changed here first named (`changed`) for the owner to confirm, unless `apply`; `due`, how many come. The review of
     `open_match` is closed (`let_go`) before its files are replaced: opened again, it reads them."""
-    if any(jobs.is_running(OUTPUTS, j) for j in (HOSTING, BACKUP, PULL)):
-        raise jobs.Running(PULL)
+    jobs.refuse(OUTPUTS, PULL, PULL)
     found = sync.due(OUTPUTS)
+    # A match imported or analysed here, that another machine sent.
+    if any(jobs.is_running(OUTPUTS, name) for name, _ in found):
+        raise jobs.Running(PULL)
     changed = [named(name) for name, mine in found if mine]
     if changed and not apply:
         return {"due": len(found), "changed": changed}
@@ -1070,7 +1072,13 @@ AUTO_UPDATE_S = 3600.0
 def auto_update(idle: Callable[[], bool], restart: Callable[[], None], every: float = AUTO_UPDATE_S) -> threading.Thread:
     """An install without git (the installers') brought up to date by itself, as "Mettre à jour" does, at the server's
     start and every `every` while it runs: only when nothing would be disturbed (`idle`: no job, no apply, no match's
-    review open), then the server started again on it (`restart`). A git checkout keeps the button: its owner pulls."""
+    review open), then the server started again on it (`restart`) if it brought something: GitHub's feed and its archive
+    each lag a while behind the branch, an update due bringing the same code again. A git checkout keeps the button: its
+    owner pulls."""
+
+    def here() -> tuple[str | None, bool]:
+        """The code's commit, and whether its libraries wait."""
+        return (updates.installed(git_check.ROOT) or {}).get("commit"), (git_check.ROOT / updates.UNSYNCED).exists()
 
     def run() -> None:
         while True:
@@ -1078,8 +1086,10 @@ def auto_update(idle: Callable[[], bool], restart: Callable[[], None], every: fl
                 # idle() last, right before UPDATING: the feed's request takes seconds, a job could start meanwhile.
                 if updates.installed(git_check.ROOT) and updates.behind(git_check.ROOT) and idle():
                     UPDATING.set()
+                    before = here()
                     update()
-                    return restart()
+                    if here() != before:
+                        return restart()
             # Any failure (a download cut short, a broken zip): UPDATING left set would refuse every action until a restart.
             except Exception as error:
                 print(f"Automatic update failed: {error!r}", flush=True)
@@ -1325,8 +1335,8 @@ def handle(
             fit_court(name, body["clicks"], str(body["court"]))
             return reply({})
         if route in ("club", "club/theme"):
-            # The match open is built again with it: not while an update makes that match again.
-            if open_match and jobs.is_running(OUTPUTS, LEARN):
+            # The match open is built again with it: not under its run, nor while an update makes that match again.
+            if busy() or open_match and jobs.is_running(OUTPUTS, LEARN):
                 return reply({"error": "busy"}, 409)
             if route == "club":
                 club_settings.save(body)
@@ -1357,7 +1367,7 @@ def handle(
             return reply(server_state())
         # Not under an apply: the open match's pages and answers are rewritten meanwhile, the upload, the export or the
         # bringing would take or leave them half old, half new.
-        if route in ("server/host", "export", "server/pull") and busy():
+        if route in ("server/host", "export", "netlify/publish", "server/pull") and busy():
             return reply({"error": "busy"}, 409)
         if route == "server/host":
             # The matches picked, else every match online; those not online yet with the first upload's choice. `code`: the
@@ -1371,8 +1381,7 @@ def handle(
                 raise ValueError("matches")
             first = [m["name"] for m in listed_ if m["new"] and m["name"] in (picked or [])]
             if first:
-                if jobs.is_running(OUTPUTS, HOSTING):
-                    raise jobs.Running(HOSTING)
+                jobs.refuse(OUTPUTS, HOSTING, HOSTING)
                 if body.get("video") and not matches.password(OUTPUTS):
                     # The first match online with its video: the password chosen with it.
                     matches.set_password(OUTPUTS, body.get("password"))
@@ -1518,8 +1527,9 @@ def restart_after(args: list[str], lock=None) -> None:
                 os._exit(0)
             os.execv(command[0], command)
         except OSError as error:
-            # This server goes on, its review free to change again.
+            # This server goes on, its review and the app's actions free again.
             print(f"Could not start again: {error}", file=sys.stderr, flush=True)
+            UPDATING.clear()
             if lock:
                 lock.release()
 

@@ -40,14 +40,21 @@ SHORT = {"r": "recursive", "t": "times", "c": "checksum", "n": "dry"}
 LONG = {"recursive": "recursive", "times": "times", "checksum": "checksum", "dry-run": "dry", "delete": "delete", "delete-after": "delete", "delay-updates": "delay", "update": "update", "itemize-changes": "itemize", "backup": "backup"}
 
 
+def stand_in() -> list:
+    return [sys.executable, os.path.abspath(__file__)]
+
+
 def command() -> list:
     """rsync where it is installed, else this stand-in, run as a file: the package's start (`git_check`) is not needed."""
-    return ["rsync"] if shutil.which("rsync") else [sys.executable, os.path.abspath(__file__)]
+    return ["rsync"] if shutil.which("rsync") else stand_in()
 
 
 def local(argv: list) -> list:
-    """An rsync command line run by `command()`."""
-    return [*command(), *argv[1:]] if argv and argv[0] == "rsync" else argv
+    """An rsync command line run by `command()`; one setting files aside (--backup) by the stand-in: the Mac's rsync leaves
+    the files to remove, or fails on them."""
+    if not argv or argv[0] != "rsync":
+        return argv
+    return [*(stand_in() if "--backup" in argv else command()), *argv[1:]]
 
 
 class Failure(Exception):

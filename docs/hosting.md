@@ -101,7 +101,8 @@ addresses>;` and `real_ip_header X-Forwarded-For;` (Cloudflare: `CF-Connecting-I
 
 The app never rewrites `nginx.conf`: a server set up from an older copy takes its new lines by hand (6 Dec: the limits for
 all visitors together, `feedback_all` and `video_all`, against a sender with many addresses, and `X-Content-Type-Options`;
-17 Dec: the social networks' endpoint, its maps and `location ~ ^/social/`, with `social/` and `social_tokens.conf`).
+17 Dec: the social networks' endpoint, its maps and `location ~ ^/social/`, with `social/` and `social_tokens.conf`;
+24 Dec: `@no_video`'s `rewrite` without its last `?`, so a player's link outlives a change of password).
 
 ## The Site tab
 
@@ -163,7 +164,8 @@ The app's "Site" tab (on the list, `#site`, `server.py`, `SiteTab.tsx` in `app.j
 ## Uploading
 
 - `outputs/hosted/` holds the hosted site: build each match into it without footage or pictures, list them (which names
-  their folders), copy it over; nothing restarts.
+  their folders), copy it over; nothing restarts. One upload at a time uses it (`matches.host_all`'s lock,
+  `outputs/.hosted.lock`), and none starts beside the matches' update or a download (`jobs.APART`, the export and Netlify too).
 - With `outputs/matches/MATCH/publish.json` (`site`, `url`, `light`, `small`, `club`, `upload` as
   `root@SERVER:…/site/`, `key`, `video`; a match's video copies, once made, in its
   `data/matches/MATCH/reencoded/`), the review's "Mettre en ligne" does all of it (`matches.host`, refusing to upload a
@@ -449,9 +451,10 @@ neither.
   once an upload's video copies (5 GB a match) had taken the room.
 - Each machine notes how its last copy and check went in `outputs/backup_state.json`; the list warns when copies are off,
   failing, a day behind a change, or differ. Weekly (and the tab's "Vérifier"), `sync verify` compares every match
-  unchanged here with its copy byte by byte.
+  unchanged here with its copy byte by byte, but the files opening it writes (`backup.QUIET`, `DERIVED`).
 - The tab restores a match or what sits beside the matches from any copy (`server.restore`, this machine's set aside
-  first, the restored one then sent as the newest), but the videos' password: the server opens to the one in use.
+  first, the restored one then sent as the newest), but the videos' password: the server opens to the one in use. The
+  roster's entries count as edited then (`roster.restored`): what changed since does not come back at the next merge.
 - The source video is not in it (42 GB, 18 GB free there): the owner keeps a copy elsewhere.
 
 ## Two machines
@@ -500,7 +503,8 @@ match (the owner's rule, 8 Nov: no machine holds one).
   (`/matches/listed.json`, `AppList`, a loader meanwhile): reading them may take minutes when their videos' frame times are
   not kept yet (`decode.TIMES`; in `/tmp` until 12 Dec, emptied at each WSL start: the page stayed blank 1 min 30).
 - A pull also brings the courts, lens, club and sponsors this machine lacks, and the roster is joined, each match's names
-  from this machine where its copy is not behind the server's.
+  from this machine where its copy is not behind the server's. A club removed stays in `club.json`, marked
+  (`club_settings.REMOVED`): it is removed on the other machines too.
 - By hand: `uv run python -m volleyball_stats.sync list | pull NAME... | pull --all | push outputs/matches/MATCH` (`pull --all`
   is "Tout récupérer"); a machine
   with no match yet first sets the server in the Site tab (the key copied there).

@@ -81,6 +81,34 @@ def replacing(path: Path, mode: str = "w", **kwargs) -> Iterator[IO]:
         yield f
 
 
+@contextmanager
+def alone(lock: Path) -> Iterator[None]:
+    """The file `lock` held by one process or thread of this machine at a time, the others waiting; the system frees the
+    one of a process that stopped. Asked again by the one holding it, it waits for good."""
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock, "a+b") as f:
+        if os.name == "nt":
+            import msvcrt
+
+            while True:
+                try:
+                    f.seek(0)
+                    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError:
+                    time.sleep(0.5)
+            try:
+                yield
+            finally:
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(f, fcntl.LOCK_EX)
+            yield
+
+
 def read_json(path: Path, default=None):
     """`path`'s JSON, `default` without the file."""
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default

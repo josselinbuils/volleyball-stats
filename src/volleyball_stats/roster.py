@@ -215,6 +215,23 @@ def now() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%S")
 
 
+def restored(path: Path, before: dict) -> None:
+    """The roster at `path` just taken back from a copy, `before` replaced: all it says is the last edit, else the next merge
+    (`sync.merged`) would bring back what changed since. The players and teams added by hand since are out of it."""
+    when = now()
+    with changing(path) as data:
+        was = {key(p.get("team"), p["name"]): p for p in before["players"]}
+        for p in data["players"]:
+            replaced = was.pop(key(p.get("team"), p["name"]), {})
+            p["edited"] = when
+            if p.get("jerseyHand") or replaced.get("jerseyHand"):
+                p["jerseyHand"] = when[:10]
+        data["players"] += [{"removed": [], **p, "edited": when} for p in was.values() if p.get("edited") and not p["vectors"]]
+        teams = {**{t: {"removed": True} for t in before.get("teams", {})}, **data.get("teams", {})}
+        if teams:
+            data["teams"] = {t: {**v, "edited": when} for t, v in teams.items()}
+
+
 def team_renamed(path: Path, outputs: Path, old: str | None, new: str | None) -> None:
     """A match's team renamed: the players no match names yet follow, once no other match has the team."""
     if not old or not new or old == new or teams_in(outputs).get(old):

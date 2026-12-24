@@ -72,6 +72,25 @@ class TestJobs:
             with pytest.raises(ValueError):
                 jobs.forget(tmp_path, job_id)
 
+    def test_starts_none_beside_a_job_rewriting_what_it_reads_nor_the_reverse(self, tmp_path, monkeypatch):
+        running = []
+        monkeypatch.setattr(jobs, "is_running", lambda outputs, job_id: job_id in running)
+        for one, other, apart in (
+            ("hosting", "learn", True), ("export", "learn", True), ("netlify", "pull", True), ("pull", "learn", True), ("learn", "hosting", True), ("backup", "pull", True), ("pull", "backup", True),
+            ("hosting", "export", False), ("hosting", "backup", False), ("models", "learn", False),
+        ):  # fmt: skip
+            running[:] = [other]
+            if apart:
+                with pytest.raises(jobs.Running):
+                    jobs.start(tmp_path, one, one, [])
+            else:
+                jobs.refuse(tmp_path, one, one)
+        # A match's analysis, a job by the match's name.
+        running[:] = ["pull"]
+        with pytest.raises(jobs.Running):
+            jobs.start(tmp_path, "m", "pipeline", [])
+        assert not list(jobs.folder(tmp_path).glob("*.json"))
+
     def test_a_number_given_to_another_process_is_not_the_job(self, tmp_path):
         import os
 

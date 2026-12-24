@@ -98,15 +98,28 @@ def files(folder: Path) -> Iterator[tuple[Path, os.stat_result]]:
             yield path, path.lstat()
 
 
+def leads(path: Path) -> str:
+    """Where the link `path` leads, without the prefix Windows gives it."""
+    return os.readlink(path).removeprefix("\\\\?\\")
+
+
+def held(path: Path, seen: os.stat_result, there: Path) -> bool:
+    """Whether `there` is `path`'s copy: a link's leads to the same place (its own time is the copy's), a file's has its
+    size and time."""
+    if is_link(path):
+        return is_link(there) and leads(there) == leads(path)
+    try:
+        found = there.lstat()
+    except OSError:
+        return False
+    return found.st_size == seen.st_size and abs(found.st_mtime - seen.st_mtime) <= SAME_TIME_S
+
+
 def to_copy(source: Path, target: Path) -> Iterator[tuple[Path, Path, os.stat_result]]:
     """The files of `source` that `target` does not hold yet."""
     for path, seen in files(source):
         there = target / path.relative_to(source)
-        try:
-            held = there.lstat()
-        except OSError:
-            held = None
-        if not held or held.st_size != seen.st_size or abs(held.st_mtime - seen.st_mtime) > SAME_TIME_S:
+        if not held(path, seen, there):
             yield path, there, seen
 
 
@@ -133,7 +146,7 @@ def copy(source: Path, target: Path) -> None:
     for path, there, _ in todo:
         if is_link(path):
             there.unlink(missing_ok=True)
-            link(there, Path(os.readlink(path))) if path.is_dir() else there.symlink_to(os.readlink(path))
+            link(there, Path(leads(path))) if path.is_dir() else there.symlink_to(leads(path))
             continue
         with open(path, "rb") as read, open(there, "wb") as write:
             while chunk := read.read(CHUNK):

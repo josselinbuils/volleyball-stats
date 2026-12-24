@@ -1073,23 +1073,27 @@ def first_uploads(folder: Path, names: list[str]) -> list[tuple[Path, Path, Path
     return found
 
 
-def host_all(hosted: list[tuple[Path, Path, Path, dict]], theme: str, mirrored: bool = False, told: jobs.Stages | None = None, config: dict | None = None) -> None:
+def host_all(hosted: list[tuple[Path, Path, Path, dict]], theme: str, told: jobs.Stages | None = None, config: dict | None = None) -> None:
     """Each match of `hosted` (match, video, court, publish.json) rebuilt as `host` says, in the site as the server holds
-    it (`mirror`, unless already `mirrored`), every other page given the code as built (`web.renew_code`), then the site
-    uploaded once, its new files put in place together at the end. None: the pages' code alone, to the server of `config`.
-    Nothing goes up when one cannot be rebuilt; among several, the error names the match. Its stages `told` as it goes."""
+    it (`mirror`), every other page given the code as built (`web.renew_code`), then the site uploaded once, its new files
+    put in place together at the end. None: the pages' code alone, to the server of `config`. Nothing goes up when one
+    cannot be rebuilt; among several, the error names the match. Its stages `told` as it goes. One upload at a time from
+    the site's folder (the review's, the Site tab's): the next waits, then takes the pages as they then are."""
     config = config or (hosted[0][3] if hosted else None)
     if not config:
         raise RuntimeError("no match online")
     told = told or update_stages(files.root(hosted[0][0]), [m.name for m, *_ in hosted])
+    site = Path(config["site"]).expanduser()
     try:
-        upload_all(hosted, theme, mirrored, told, config)
+        # Beside the folder: inside, the mirror would remove it and the upload send it.
+        with files.alone(site.with_name(f".{site.name}.lock")):
+            upload_all(hosted, theme, told, config)
     finally:
         told.stopped.set()
     told.start(None)
 
 
-def upload_all(hosted: list[tuple[Path, Path, Path, dict]], theme: str, mirrored: bool, told: jobs.Stages, config: dict) -> None:
+def upload_all(hosted: list[tuple[Path, Path, Path, dict]], theme: str, told: jobs.Stages, config: dict) -> None:
     """`host_all`'s work."""
     if any((c["site"], c["upload"]) != (config["site"], config["upload"]) for *_, c in hosted):
         raise RuntimeError("the matches are hosted in different places")
@@ -1119,9 +1123,8 @@ def upload_all(hosted: list[tuple[Path, Path, Path, dict]], theme: str, mirrored
         key = video_key(files.root(shown[0]))
         if not key:
             raise RuntimeError(f"{named(shown[0])}the video has no password")
-    if not mirrored:
-        told.start("mirror")
-        mirror(config, told.share_of_stage)
+    told.start("mirror")
+    mirror(config, told.share_of_stage)
     if newer_code(site):
         raise RuntimeError("newer code online: update the app")
     # ponytail: one match at a time, ~23 s each rebuilt, under a second when only the page's code changed; rebuild them in
@@ -1198,9 +1201,12 @@ def send(hosted: list[tuple[Path, Path, Path, dict]], config: dict, site: Path, 
     rebuilt = [paths[match.name].rstrip("/") for match, *_ in hosted]
     # The video's copies of those built again only: a renewed page has none here (`mirror`), its online ones stay.
     copied = [paths[match.name].rstrip("/") for match, *_ in hosted if match not in renewed]
+    # And those left at a match's old address (a team renamed, the date fixed), which go with its page.
+    redirects = files.read_json(site / REDIRECTS, {})
+    copied += [old for old, new in redirects.items() if new in rebuilt]
     # Pages another machine put online since the mirror (`mirror`) stay.
     dry = subprocess.run(transfer.local(upload_command(config, site, copied, dry=True)), check=True, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    missing = removed_pages(dry.stdout, rebuilt, files.read_json(site / REDIRECTS, {}))
+    missing = removed_pages(dry.stdout, rebuilt, redirects)
     if missing:
         raise RuntimeError(f"online but not here: {', '.join(missing)}: not uploaded")
     # The code another machine put online since stays: its pages name it.
@@ -1333,7 +1339,6 @@ def main() -> None:
                     except Exception as error:  # noqa: BLE001
                         # The match goes online with the films made: its review makes those left.
                         print(f"{match.name}: films not made: {error}", flush=True)
-            told.start("mirror")
             from volleyball_stats import hosted
 
             # Each page as the upload begins: a change made while it runs stays late. One pulled from the other machine comes
@@ -1341,9 +1346,7 @@ def main() -> None:
             for match, video, court, _ in found:
                 ensure_review_page(match, video, court, args.theme)
             taken = {m: hosted.page_taken(m) for m, *_ in found}
-            if config:
-                mirror(config, told.share_of_stage)
-            host_all(found, args.theme, mirrored=config is not None, told=told, config=config)
+            host_all(found, args.theme, told=told, config=config)
         finally:
             # A step failing before the upload stops telling its share, as the upload does.
             told.stopped.set()

@@ -7,6 +7,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import cv2
@@ -492,6 +493,25 @@ class TestHostAll:
         matches.host_all(hosted, "aspom")
 
         assert done == [("bring", tmp_path), ("key", tmp_path)]
+
+    def test_the_videos_at_a_match_s_former_address_go_with_its_page(self, tmp_path, monkeypatch):
+        hosted, _, ran, site = self.matches_of(tmp_path, monkeypatch)
+        (site / matches.REDIRECTS).write_text(json.dumps({"former": "first", "theirs-former": "theirs"}), encoding="utf-8")
+
+        matches.host_all(hosted, "aspom")
+
+        for command in ran[2:4]:
+            assert "--include=/former/**.mp4" in command and "--include=/theirs-former/**.mp4" not in command
+
+    def test_an_upload_waits_for_the_one_using_the_site_s_folder(self, tmp_path, monkeypatch):
+        hosted, built, ran, site = self.matches_of(tmp_path, monkeypatch)
+        upload = threading.Thread(target=matches.host_all, args=(hosted, "aspom"))
+        with files.alone(site.with_name(f".{site.name}.lock")):
+            upload.start()
+            upload.join(0.2)
+            assert upload.is_alive() and not built and not ran
+        upload.join(10)
+        assert not upload.is_alive() and built and ran[0][-1] == f"{site}/"
 
     def test_only_puts_the_page_s_code_in_a_match_built_from_the_same_inputs(self, tmp_path, monkeypatch):
         hosted, built, ran, site = self.matches_of(tmp_path, monkeypatch)
@@ -1191,7 +1211,7 @@ class TestUpdateAll:
         monkeypatch.setattr(sync, "behind", lambda found: {})
         monkeypatch.setattr(matches, "ensure_review_page", lambda *args: None)
         monkeypatch.setattr(matches, "add_copies", lambda m, v, share: done.append(("copies", m.name)) or {"video": True, "light": "l"})
-        monkeypatch.setattr(matches, "host_all", lambda found, theme, mirrored, told, config=None: done.append(("host", [(m.name, c) for m, *_, c in found], told.plan)))
+        monkeypatch.setattr(matches, "host_all", lambda found, theme, told, config=None: done.append(("host", [(m.name, c) for m, *_, c in found], told.plan)))
         monkeypatch.setattr(sys, "argv", ["matches", "--all", str(folder), "--only", "new", "--only", "old"])
 
         matches.main()
@@ -1216,7 +1236,7 @@ class TestUpdateAll:
         monkeypatch.setattr(matches, "ensure_review_page", lambda *args: None)
         monkeypatch.setattr(film, "status", lambda m: {"players": {"total": 2, "stale": ["A"]}, "highlights": {"total": 1, "stale": []}})
         monkeypatch.setattr(film, "build", lambda m, v, c, share, lang: done.append(("films", m.name, lang)))
-        monkeypatch.setattr(matches, "host_all", lambda found, theme, mirrored, told, config=None: done.append(("host", told.plan)))
+        monkeypatch.setattr(matches, "host_all", lambda found, theme, told, config=None: done.append(("host", told.plan)))
         monkeypatch.setattr(sys, "argv", ["matches", "--all", str(folder), "--only", "new", "--only", "bare", "--lang", "en"])
 
         matches.main()
@@ -1244,7 +1264,7 @@ class TestUpdateAll:
         monkeypatch.setattr(matches, "ensure_review_page", lambda *args: None)
         monkeypatch.setattr(film, "status", lambda m: {"players": {"total": 2, "stale": ["A"]}, "highlights": {"total": 1, "stale": []}})
         monkeypatch.setattr(film, "build", build)
-        monkeypatch.setattr(matches, "host_all", lambda found, theme, mirrored, told, config=None: done.append("host"))
+        monkeypatch.setattr(matches, "host_all", lambda found, theme, told, config=None: done.append("host"))
         monkeypatch.setattr(sys, "argv", ["matches", "--all", str(folder), "--only", "new"])
 
         matches.main()

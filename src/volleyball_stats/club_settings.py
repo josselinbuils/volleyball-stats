@@ -14,6 +14,9 @@ from volleyball_stats import files
 
 FOLDER = Path("outputs/club")
 FILE = "club.json"
+# In FILE, kept once the club is removed: newer than the copies' club, it stays (`sync.merge_shared`) and removes it on the
+# other machines, one of an older version still reading its club in it.
+REMOVED = "removed"
 # Where the club was kept before it was named so.
 OLD = Path("outputs/brand")
 THEMES = Path("branding")
@@ -40,11 +43,10 @@ def themes() -> list[dict]:
 
 def read(folder: Path = FOLDER) -> dict | None:
     """The club as the app edits it: name, url, accent and header colours, logo, sponsors (files in `folder`) and
-    teams, None until picked."""
-    path = folder / FILE
-    if not path.exists():
+    teams, None until picked or once removed."""
+    data = files.read_json(folder / FILE)
+    if data is None or data.get(REMOVED):
         return None
-    data = json.loads(path.read_text(encoding="utf-8"))
     listed = folder / "sponsors" / "sponsors.json"
     sponsors = files.read_json(listed, [])
     return {
@@ -117,7 +119,8 @@ def save(body: dict, folder: Path = FOLDER) -> None:
     if teams is not None and (not isinstance(teams, list) or not all(isinstance(t, str) and t.strip() for t in teams)):
         raise ValueError("teams")
     path = folder / FILE
-    previous = files.read_json(path)
+    # One removed says nothing of the new one.
+    previous = files.read_json(path) if read(folder) else None
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "sponsors").mkdir(exist_ok=True)
     kept = {p.name for p in folder.iterdir() if p.is_file() and p.suffix.lower() in PICTURES}
@@ -150,11 +153,14 @@ def save(body: dict, folder: Path = FOLDER) -> None:
 
 
 def use(theme: str, folder: Path = FOLDER) -> None:
-    """A theme of branding/ as the club, its sponsors too, the club's teams kept; "none" for no club."""
+    """A theme of branding/ as the club, its sponsors too, the club's teams kept; "none" for no club (REMOVED)."""
     if theme != "none" and theme not in {t["id"] for t in themes()}:
         raise LookupError(theme)
-    teams = (read(folder) or {}).get("teams")
+    teams, former = (read(folder) or {}).get("teams"), files.read_json(folder / FILE)
     shutil.rmtree(folder, ignore_errors=True)
+    if theme == "none" and former:
+        folder.mkdir(parents=True, exist_ok=True)
+        files.write_text(folder / FILE, json.dumps({**former, REMOVED: True}, indent=2, ensure_ascii=False) + "\n")
     if theme != "none":
         shutil.copytree(THEMES / theme, folder)
         data = json.loads((folder / THEME_FILE).read_text(encoding="utf-8"))

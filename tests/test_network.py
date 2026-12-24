@@ -59,12 +59,12 @@ def test_state_names_the_address_only_where_it_is_reachable(tmp_path, monkeypatc
     monkeypatch.setattr(network, "address", lambda: "192.168.1.20")
     monkeypatch.setattr(network, "local_name", lambda: "pc-de-josselin.local")
     monkeypatch.setattr(network, "wsl_mode", lambda: "nat")
-    assert network.state(tmp_path, 8765) == {"lan": False, "always": False, "url": None, "named": None, "wsl": "nat"}
+    assert network.state(tmp_path, 8765, False) == {"lan": False, "always": False, "url": None, "named": None, "wsl": "nat"}
     monkeypatch.setattr(network, "wsl_mode", lambda: "mirrored")
-    assert network.state(tmp_path, 8765)["url"] == "http://192.168.1.20:8765/"
-    assert network.state(tmp_path, 8765)["named"] == "http://pc-de-josselin.local:8765/"
+    assert network.state(tmp_path, 8765, True)["url"] == "http://192.168.1.20:8765/"
+    assert network.state(tmp_path, 8765, True)["named"] == "http://pc-de-josselin.local:8765/"
     monkeypatch.setattr(network, "wsl_mode", lambda: None)
-    assert json.loads(json.dumps(network.state(tmp_path, 8765)))["url"] == "http://192.168.1.20:8765/"
+    assert json.loads(json.dumps(network.state(tmp_path, 8765, True)))["url"] == "http://192.168.1.20:8765/"
 
 
 def test_local_name_only_where_something_answers_to_it(tmp_path, monkeypatch):

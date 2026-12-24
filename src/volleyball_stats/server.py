@@ -11,7 +11,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from volleyball_stats import backup, files, matches, sync
+from volleyball_stats import backup, files, matches, roster, sync
 
 # Where this machine builds the hosted site before uploading it.
 SITE = "outputs/hosted"
@@ -229,9 +229,12 @@ def restore(outputs: Path, copy: str, what: str, open_match: str | None = None, 
             continue
         target = outputs / name
         source = f"{root}/{copy}/{name}" + ("" if name.endswith(".json") else "/")
+        before = roster.read(target) if name == roster.FILE else None
         try:
             # No -t: the files brought back are the newest, so the other machine takes them too (`sync.merge_shared`).
             sync.rsync(found, source, target, "--delete", "--backup", f"--backup-dir={aside.resolve() / name}", times=False)
+            if before:
+                roster.restored(target, before)
         except sync.Missing:
             # Not in that copy.
             pass

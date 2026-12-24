@@ -1,4 +1,6 @@
 import os
+import threading
+import time
 
 import numpy as np
 import pytest
@@ -60,6 +62,24 @@ class TestFetched:
         assert not path.exists() and list(path.parent.iterdir()) == []
         files.fetched(path, hashlib.sha256(good).hexdigest(), lambda to: to.write_bytes(good))
         assert path.read_bytes() == good
+
+
+def test_a_lock_is_held_by_one_at_a_time(tmp_path):
+    done, inside = [], threading.Event()
+
+    def other():
+        inside.wait(5)
+        with files.alone(tmp_path / "locks" / "site.lock"):
+            done.append("other")
+
+    thread = threading.Thread(target=other)
+    thread.start()
+    with files.alone(tmp_path / "locks" / "site.lock"):
+        inside.set()
+        time.sleep(0.1)
+        done.append("first")
+    thread.join(5)
+    assert done == ["first", "other"]
 
 
 def test_a_cache_missing_or_cut_short_is_read_as_none(tmp_path):

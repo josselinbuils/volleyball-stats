@@ -326,13 +326,16 @@ def same_site(headers, port: int, lan: bool = False) -> bool:
     )
 
 
-def network_route(method: str, path: str, body: dict, port: int) -> Reply | None:
-    """The app's "Réseau local": GET /app/network its state (`network.state`); POST it switched (`on`: the server
-    starts again to listen so, `network_restart`), kept from every start (`action` "always", `on`) or Windows set up for
-    it (`action` "windows"). None for another path."""
+def network_route(method: str, path: str, body: dict, port: int, lan: bool, busy: Callable[[], bool]) -> Reply | None:
+    """The app's "Réseau local": GET /app/network its state (`network.state`, the server listening there or not, `lan`);
+    POST it switched (`on`: the server starts again to listen so, `network_restart`, refused while `busy`: it would wait
+    for the run's end), kept from every start (`action` "always", `on`) or Windows set up for it (`action` "windows").
+    None for another path."""
     if path != "/app/network":
         return None
     if method == "POST":
+        if body.get("action") is None and (busy() or app.UPDATING.is_set()):
+            return reply({"error": "busy"}, 409)
         try:
             if body.get("action") == "windows":
                 network.configure_windows(port)
@@ -342,7 +345,7 @@ def network_route(method: str, path: str, body: dict, port: int) -> Reply | None
                 network.share(app.OUTPUTS, bool(body.get("on")))
         except (OSError, subprocess.SubprocessError) as error:
             return failed(error, 500)
-    return reply(network.state(app.OUTPUTS, port))
+    return reply(network.state(app.OUTPUTS, port, lan))
 
 
 def network_restart(path: str, body: dict, answer: tuple, args: list[str], lock=None) -> None:
@@ -379,6 +382,22 @@ class Edit:
     names_before: list[dict] | None = None
     undone: str | None = None
     undo_applied: bool = False
+
+
+def not_hosted(match: Path) -> Reply | None:
+    """Why `match` cannot go online now: no hosting, the Site tab's upload or a job none runs beside; None when it can."""
+    if not (match / matches.PUBLISH).exists():
+        return NOT_ONLINE
+    try:
+        jobs.refuse(app.OUTPUTS, app.HOSTING, app.HOSTING)
+    except jobs.Running:
+        return reply({"error": "running"}, 409)
+    return None
+
+
+def card_names(table: list[tuple[int, int, int, int, int]], match: Path) -> dict[tuple[int, int], str]:
+    """The name each card (team, number) has, those without one left out."""
+    return {c: n["name"] for c, n in identity.named(table, identity.read_names(match)).items() if n.get("name")}
 
 
 class Review:
@@ -1047,6 +1066,9 @@ class Review:
             return route(body)
         if path not in self.edits and path != "/apply":
             return reply({"error": f"unknown {path}"}, 404)
+        # Nothing starts on code the app's own update half replaced, nor waits under the restart that ends it.
+        if app.UPDATING.is_set():
+            return reply({"error": "busy"}, 409)
         # The app's update makes this match again: nothing changes under it, and what it made is read first.
         if self.updating():
             return reply({"error": "updating"}, 409)
@@ -1395,8 +1417,8 @@ class Review:
 
     def post_host(self, e: Edit, body: dict) -> Reply:
         match, video = self.match, self.video
-        if not (match / matches.PUBLISH).exists():
-            return NOT_ONLINE
+        if refused := not_hosted(match):
+            return refused
         config = json.loads((match / matches.PUBLISH).read_text(encoding="utf-8"))
         if "video" not in config:
             if body.get("video") and not matches.password(self.outputs):
@@ -1416,8 +1438,8 @@ class Review:
         return self.answered(e.log)
 
     def post_host_all(self, e: Edit, body: dict) -> Reply:
-        if not (self.match / matches.PUBLISH).exists():
-            return NOT_ONLINE
+        if refused := not_hosted(self.match):
+            return refused
         # As each match's own upload: the video copies missing or at a former height made first.
         copies = [("copies", lambda m=m, v=v: matches.add_copies(m, v, self.shared)) for m, v, _, c in matches.online(self.match.parent) if c["video"] and v.exists() and matches.copies_missing(c)]
         self.run_steps([*copies, ("hostingAll", lambda: self.hosting(every=True, lang=app.language(body)))])
@@ -1666,6 +1688,12 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(found.body)
 
+    def end_headers(self) -> None:
+        # On the local network (plain http) a browser does not say which site asks: it keeps a `<script>` or an image of
+        # another one from reading the answer.
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        super().end_headers()
+
     def ours(self) -> bool:
         """Whether a request comes from the review itself: binding 127.0.0.1 keeps other machines
         out unless the app opens it to the local network (`network`), not another site open in the same
@@ -1691,7 +1719,7 @@ class Handler(BaseHTTPRequestHandler):
             return reply({"name": review.match.name if review else None, **({"failed": s.failed} if s.failed else {})})
         if url.path == "/" or (url.path == "/review" and not review):
             return moved("/matches/")
-        found = network_route("GET", url.path, {}, s.port) or app.handle("GET", url.path, url.query, {}, lambda: match_list(s.out), **self.app_context())
+        found = network_route("GET", url.path, {}, s.port, s.lan, self.app_context()["busy"]) or app.handle("GET", url.path, url.query, {}, lambda: match_list(s.out), **self.app_context())
         if found:
             return Reply(*found)
         if url.path == "/matches.json":
@@ -1730,7 +1758,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/app/page-error":
             return page_error(body)
         if path.startswith("/app/"):
-            answer = network_route("POST", path, body, s.port) or app.handle("POST", path, "", body, lambda: match_list(s.out), **self.app_context()) or NOT_FOUND
+            answer = network_route("POST", path, body, s.port, s.lan, self.app_context()["busy"]) or app.handle("POST", path, "", body, lambda: match_list(s.out), **self.app_context()) or NOT_FOUND
 
             def then() -> None:
                 network_restart(path, body, answer, s.arguments(), s.lock)
@@ -1740,12 +1768,10 @@ class Handler(BaseHTTPRequestHandler):
                     app.stop_after(s.lock)
 
             return Reply(*answer[:3], then=then)
-        if path == "/pull":
-            return pulled(body, s.out)
-        if path == "/open":
+        if path in ("/pull", "/open"):
             if app.UPDATING.is_set():
                 return reply({"error": "busy"}, 409)
-            return self.open(body)
+            return pulled(body, s.out) if path == "/pull" else self.open(body)
         return review.post(path, body) if review else BUSY
 
     def open(self, body: dict) -> Reply:

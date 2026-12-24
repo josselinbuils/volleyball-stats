@@ -56,7 +56,7 @@ class TestClubSettings:
             with pytest.raises(ValueError):
                 club_settings.save(body, tmp_path / "club")
 
-    def test_starts_from_a_theme_or_none(self, tmp_path):
+    def test_starts_from_a_theme_or_none(self, tmp_path, monkeypatch):
         folder = tmp_path / "club"
         theme = club_settings.themes()[0]["id"]
         club_settings.save({"name": "Club", "accent": "#e30613", "header": "#111111", "teams": ["A 1"]}, folder)
@@ -64,6 +64,15 @@ class TestClubSettings:
         assert (club_settings.read(folder)["name"], club_settings.read(folder)["teams"]) == (club_settings.themes()[0]["name"], ["A 1"])
         club_settings.use("none", folder)
         assert club_settings.read(folder) is None
+        # Kept, dated: the copies' older club does not come back over it. One picked since shows.
+        assert json.loads((folder / club_settings.FILE).read_text(encoding="utf-8"))["light"]
+        monkeypatch.setattr(club_settings, "FOLDER", folder)
+        assert web.club_file(web.CLUB) is None
+        club_settings.use(theme, folder)
+        assert club_settings.read(folder) and web.club_file(web.CLUB)
+        club_settings.use("none", folder)
+        club_settings.save({"name": "Club", "accent": "#e30613", "header": "#111111"}, folder)
+        assert (club_settings.read(folder)["name"], club_settings.read(folder)["teams"]) == ("Club", None)
         with pytest.raises(LookupError):
             club_settings.use("../x", folder)
 
