@@ -13,6 +13,7 @@ import json
 import os
 import shutil
 import stat
+import subprocess
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -44,7 +45,11 @@ def link(path: Path, target: Path) -> None:
     if os.name == "nt":
         import _winapi
 
-        _winapi.CreateJunction(str(target), str(path))
+        try:
+            _winapi.CreateJunction(str(target), str(path))
+        except FileNotFoundError:
+            # Its folder gone (a disk unplugged): only mklink makes one all the same.
+            subprocess.run(f'cmd.exe /d /c mklink /J "{path}" "{target}"', check=True, capture_output=True)
     else:
         path.symlink_to(target, target_is_directory=True)
 
@@ -91,11 +96,19 @@ def note(folder: Path) -> dict:
         return {}
 
 
-def files(folder: Path) -> Iterator[tuple[Path, os.stat_result]]:
+def walk(folder: Path) -> Iterator[tuple[Path, list[str], list[str]]]:
+    """Each folder under `folder`, its folders' names and those of its files and links. Never through a link: os.walk goes
+    into Windows' junctions, and a file copied through the link's own copy is emptied, being the same one."""
     for at, folders, names in os.walk(folder):
-        for name in [*names, *(n for n in folders if is_link(Path(at, n)))]:
-            path = Path(at, name)
-            yield path, path.lstat()
+        links = [n for n in folders if is_link(Path(at, n))]
+        folders[:] = [n for n in folders if n not in links]
+        yield Path(at), folders, [*names, *links]
+
+
+def files(folder: Path) -> Iterator[tuple[Path, os.stat_result]]:
+    for at, _, names in walk(folder):
+        for name in names:
+            yield at / name, (at / name).lstat()
 
 
 def leads(path: Path) -> str:
@@ -138,15 +151,15 @@ def copy(source: Path, target: Path) -> None:
     """`source`'s files in `target`, those already there left; tells its share of the bytes."""
     todo = list(to_copy(source, target))
     total, done, told = sum(seen.st_size for _, _, seen in todo), 0, -1
-    for at, folders, _ in os.walk(source):
+    for at, folders, _ in walk(source):
         for name in folders:
-            if not is_link(Path(at, name)):
-                (target / Path(at, name).relative_to(source)).mkdir(parents=True, exist_ok=True)
+            (target / (at / name).relative_to(source)).mkdir(parents=True, exist_ok=True)
     target.mkdir(parents=True, exist_ok=True)
     for path, there, _ in todo:
         if is_link(path):
             there.unlink(missing_ok=True)
-            link(there, Path(leads(path))) if path.is_dir() else there.symlink_to(leads(path))
+            # A junction stays one, its folder gone too: a file's link asks Windows for admin rights.
+            link(there, Path(leads(path))) if path.is_dir() or path.is_junction() else there.symlink_to(leads(path))
             continue
         with open(path, "rb") as read, open(there, "wb") as write:
             while chunk := read.read(CHUNK):

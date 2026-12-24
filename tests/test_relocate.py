@@ -78,6 +78,30 @@ def test_moves_the_links_among_the_matches(tmp_path, disk):
     assert os.readlink(moved / "card") == str(card) and os.readlink(moved / "gone.mp4") == str(card / "gone.mp4")
 
 
+def test_moves_a_folder_linked_among_the_matches(tmp_path, disk):
+    """A junction on Windows: it leads to the same place, and what it leads to is neither copied nor removed; one whose folder
+    is gone goes along."""
+    app = make(tmp_path / "app")
+    card, gone = tmp_path / "card", tmp_path / "gone & away"
+    for folder in (card, gone):
+        folder.mkdir()
+        (folder / "video.mp4").write_bytes(b"video")
+        relocate.link(app / "data/matches" / NAME / folder.name, folder)
+    (gone / "video.mp4").unlink()
+    gone.rmdir()
+
+    relocate.move(app, tmp_path / "new")
+
+    whole(app, tmp_path / "new")
+    moved = tmp_path / "new/data/matches" / NAME
+    assert relocate.is_link(moved / "card") and relocate.leads(moved / "card") == str(card)
+    assert relocate.is_link(moved / gone.name) and relocate.leads(moved / gone.name) == str(gone)
+    # Its copy is held: nothing is copied again.
+    relocate.copy(tmp_path / "new/data", tmp_path / "again")
+    assert not list(relocate.to_copy(tmp_path / "new/data", tmp_path / "again"))
+    assert (card / "video.mp4").read_bytes() == b"video"
+
+
 def test_moves_them_back_into_the_app(tmp_path, disk):
     app = make(tmp_path / "app", tmp_path / "old")
     relocate.move(app, app)
