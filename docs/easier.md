@@ -158,7 +158,7 @@ Built (26 Nov), everything but what waits on the owner:
   runs `install.sh` in Terminal, its next opens the app. Built on a Mac only.
 - `.github/workflows/installers.yml` builds both (by hand only, `workflow_dispatch`, ~1 min), and given a release's tag
   puts them on that GitHub release with its text.
-- The download page is that release (`releases/latest`, made 26 Nov as `v1.0`; `v1.4` on 12 Dec, the older ones deleted with the history's rewrite, `v1.5` since 13 Dec): its text in
+- The download page is that release (`releases/latest`, made 26 Nov as `v1.0`; `v1.4` on 12 Dec, the older ones deleted with the history's rewrite, `v1.5` on 13 Dec, `v1.6` since 24 Dec): its text in
   `packaging/release/release.md` (French then English: the two files, the way past the warning, the one-liners) with
   the real dialogs' screenshots beside it: SmartScreen on the PC (a copy of `setup.exe` marked as downloaded, run with
   `/?` through Explorer, closed on "Ne pas exécuter"), Gatekeeper on macOS 26 on a GitHub runner (the `.dmg` marked as
@@ -386,6 +386,6 @@ One line per session: date, what was done, what is next.
   repairs the install its launcher names (it made a second, empty app beside one in another folder), stops while an
   analysis or an import runs, and its launcher reads its folder in UTF-8 (`chcp 65001`: `D:\Été\…` was not found, from
   the shortcut nor typed). `setup.exe` over an install made by `install.ps1` alone opens on its folder, without
-  "Désinstaller…" (Windows does not know that one): built and tried, in the next release. Moving the matches to another
+  "Désinstaller…" (Windows does not know that one): built and tried, released as `v1.6`. Moving the matches to another
   disk went through a junction found among them and emptied the files it leads to: never through one now
   (`relocate.walk`). `tests/test_install.py` runs `install.ps1` on Windows.
