@@ -48,17 +48,19 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   (`review_time.py`), backed up with the match; `uv run python benchmarks/review_time/summary.py` sums it per match.
   The Progrès tab tells it (the owner, 12 Dec): "Temps de relecture", a row per reviewed match with the time worked in
   the Noms, Questions and Match tabs and their total (`review_time.by_match`; a run waited on and the Règles tab left out).
+  A question's clip loops on by itself: its beats count for a minute after the last thing done there (`review_time.beats`,
+  24 Dec), the log kept whole: five breaks on it had counted 13 min of the 10 Dec match's 4 h 37.
   What was done is noted with the beats (`helpers/did.ts`, `/did`): each fix on the Match tab (its kind, the key, mouse or
   touch it came by, the seconds since the fix or pause before it; since 6 Dec its touch's frame and the value before and
   after, an added touch's guessed type as before), the video's plays, pauses, seeks (a burst of frame steps one) and the
   speeds the owner picked (an input under a second before, and none the page set itself, `pageRates`: Blanquefort 2's
   961 "speed changes" were mostly the slowdown near touches). The summary gives each fix's cost and share by key, what
-  the fixes changed, the rewinds and frame steps, the questions' answers by kind (the time since the save before each),
+  the fixes changed, the rewinds and frame steps, the questions' answers by kind (the time worked since the save before each),
   and the fixes per checked rally match after match (the pipeline better or worse). Since 9 Dec a touch question's answer
   notes why it was asked (`review_questions.doubtful`) and whether it kept the player proposed: a kind kept 95% of the time
   fixes little the Match tab would not, and goes. Estimated before (the track's player now): touches with another player
   as near kept 87% (92/106, Gradignan) and 75% (139/185, Blanquefort), the others 38% and 29%: none goes yet.
-  The 10 Dec match's 156 "close" questions kept the proposal 142 times (18 min): since 17 Dec a run with the learned order
+  The 10 Dec match's 156 "close" questions kept the proposal 142 times (11 min): since 17 Dec a run with the learned order
   asks instead the picks it gives under 70% of its softmax share ("Joueur incertain", `unsure`, `review_questions.SURE`,
   actions.csv's `sure`); held out by match on the seven reviewed matches, 426 touches asked, 171 picked wrong (40%), against
   994 and 124 (12%) for another player as near (`benchmarks/attribution/doubts.py`). A run before it, or without the

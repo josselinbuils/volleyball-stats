@@ -698,7 +698,7 @@ weights in place: none is told again.
 
 ## Fewer touch questions, a better player for an added touch (17 Dec)
 
-The 10 Dec review (4 h 37): its 156 "close" touch questions kept the proposal 142 times (18 min), and 34 of its 84
+The 10 Dec review (4 h 24, its breaks left out since 24 Dec): its 156 "close" touch questions kept the proposal 142 times (11 min), and 34 of its 84
 touches added had their guessed player changed.
 
 - **Touch questions from the learned order's doubt**: the boxes' gap (`attribution.DOUBT`) is measured before the

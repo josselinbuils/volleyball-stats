@@ -16,8 +16,9 @@ from statistics import median
 from volleyball_stats import review_answers, review_time
 
 MATCHES = Path("outputs/matches")
-# An answer's time is the time since the save before it, up to this (the owner away meanwhile).
-ANSWER_MAX_S = 300
+# An answer's time is the time since the save before it, less the owner away or a run waited on: the beats worked meanwhile
+# and this, the length of one.
+BEAT_S = 10
 # The fixes, by what they correct.
 GROUPS = {"player": ("player", "partner"), "type": ("type",), "touch": ("add", "remove", "restore"), "result": ("result", "cause", "winner", "replay", "wrongCall"),
           "rally": ("start", "end", "endBack", "join", "noPlay", "restoreRally", "timeout")}
@@ -92,15 +93,16 @@ def video(events: list[dict]) -> list[str]:
 
 
 def answers(events: list[dict]) -> list[str]:
-    """The questions' answers by kind (their id's prefix), each its time since the save before it."""
+    """The questions' answers by kind (their id's prefix), each its time worked since the save before it."""
     by: dict[str, list[float]] = defaultdict(list)
+    worked = [e for e in review_time.beats(events) if not e.get("busy")]
     last = None
     for e in events:
         if "save" not in e:
             continue
         kind = str(e.get("id", "")).split(":")[0]
         if e["save"] == "answer" and last is not None and kind not in ("edit", "report", ""):
-            by[kind].append(min(e["t"] - last, ANSWER_MAX_S))
+            by[kind].append(min(e["t"] - last, sum(b["beat"] for b in worked if last < b["t"] <= e["t"]) + BEAT_S))
         last = e["t"]
     if not by:
         return []

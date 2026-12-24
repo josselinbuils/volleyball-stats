@@ -17,6 +17,9 @@ TABS = ("names", "questions", "match", "rules")
 WORKED = ("names", "questions", "match")
 # A beat covers at most this long: a page asleep (a laptop closed) sends a late one that counts no more.
 BEAT_MAX_S = 30.0
+# A question's clip loops on by itself: a beat of that tab counts this long after the last thing done there, as the page's
+# do with no video playing (`beat.ts`, IDLE_S).
+LOOP_IDLE_S = 60.0
 ACTS = ("fix", "video")
 INPUTS = ("key", "mouse", "touch")
 # The page's clock is the machine's or a phone's on the local network: one further off than this is not trusted.
@@ -142,15 +145,26 @@ def read(match: Path) -> list[dict]:
     return out
 
 
+def beats(events: list[dict]) -> list[dict]:
+    """The beats someone worked in, in time: the page counts a video playing for 5 min without an input, a rally watched, but
+    a question's clip looping on alone is the owner gone (LOOP_IDLE_S)."""
+    out, acted = [], -math.inf
+    for e in sorted(events, key=lambda e: e["t"]):
+        if "beat" not in e:
+            acted = e["t"]
+        elif e["tab"] != "questions" or not e.get("playing") or e.get("busy") or e["t"] - acted <= LOOP_IDLE_S:
+            out.append(e)
+    return out
+
+
 def totals(events: list[dict]) -> dict:
     """Seconds by tab, waiting on a run apart; and the days worked."""
     by: dict[str, float] = {}
     days: set[str] = set()
-    for e in events:
-        if "beat" in e:
-            key = "waiting" if e.get("busy") else e["tab"]
-            by[key] = by.get(key, 0.0) + e["beat"]
-            days.add(time.strftime("%Y-%m-%d", time.localtime(e["t"])))
+    for e in beats(events):
+        key = "waiting" if e.get("busy") else e["tab"]
+        by[key] = by.get(key, 0.0) + e["beat"]
+        days.add(time.strftime("%Y-%m-%d", time.localtime(e["t"])))
     return {"seconds": round(sum(by.values())), "by": {k: round(v) for k, v in sorted(by.items())}, "days": sorted(days)}
 
 

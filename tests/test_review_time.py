@@ -49,6 +49,18 @@ def test_the_log_sums_the_beats_by_tab_waiting_apart(tmp_path):
     assert json.loads((tmp_path / review_time.FILE).read_text().splitlines()[2])["save"] == "apply"
 
 
+def test_a_question_s_clip_looping_on_alone_is_no_work():
+    # Left on a question's clip for 5 min, then a rally watched as long without a touch: 10 Dec's questions told 13 min too many.
+    looping = [{"t": 10.0 + 10 * k, "beat": 10.0, "tab": "questions", "playing": True} for k in range(30)]
+    watched = [{"t": 410.0 + 10 * k, "beat": 10.0, "tab": "match", "playing": True} for k in range(30)]
+    waited = [{"t": 800.0, "beat": 10.0, "tab": "questions", "playing": True, "busy": True}]
+
+    # A late line (what was done comes with the next beat) counts at its own time.
+    total = review_time.totals([*looping, {"t": 400.0, "save": "answer"}, *watched, *waited, {"t": 0.0, "save": "answer"}])
+
+    assert total["by"] == {"match": 300, "questions": 60, "waiting": 10}
+
+
 def test_what_the_page_did_keeps_the_fields_it_can_read_and_its_clock_when_near():
     body = {
         "tab": "match",
