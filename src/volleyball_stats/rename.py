@@ -114,10 +114,10 @@ def rename_match(match: Path, new: str, data: Path | None = None) -> Path:
         if cache.exists():
             cache.rename(cache.with_name(f"{new}_{kept}.json"))
     trainings.rename(files.root(target), old, new)
-    # The gesture model's clips, by match (`gesture.CACHE`): minutes to cut again.
-    clips = files.root(target) / gesture.CACHE / old
-    if clips.exists() and not clips.with_name(new).exists():
-        clips.rename(clips.with_name(new))
+    # What the gesture model sees, by match (`gesture.CACHE`): minutes to watch again.
+    seen = files.root(target) / gesture.CACHE / old
+    if seen.exists() and not seen.with_name(new).exists():
+        seen.rename(seen.with_name(new))
     # The play model's frames (`play_training.CACHE`), 10-15 GB a match: still the video's, which keeps its size and time.
     for suffix in (".u8", ".json"):
         frames = files.root(target) / play_training.CACHE / f"{old}{suffix}"

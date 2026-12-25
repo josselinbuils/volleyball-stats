@@ -16,12 +16,12 @@ from volleyball_stats import files
 
 # The pipeline's stages' durations here (match.plan), and this machine's measure.
 TIMINGS, SPEED = "pipeline_timings.json", "speed.json"
-# The RTX 5080's stages per second of a 4K 50 fps video (WSL2, pipeline_timings.json on 26 Nov; the gesture stage,
-# not run there, review.TOOK's scaled as its tracking), and its tracking pass's seconds per frame as `measure` times it.
+# The RTX 5080's stages per second of a 4K 50 fps video (WSL2, pipeline_timings.json on 26 Nov; the gesture stage
+# timed on 25 Dec, 3 min for an hour), and its tracking pass's seconds per frame as `measure` times it.
 # All before 25 Dec, frame by frame: the pass and the stages after it have since halved on that card alike, so another
 # machine's measure still scales them.
 REFERENCE = {
-    "tracking": 1.260, "play": 0.149, "rallies": 0.013, "actions": 0.049, "wrists": 0.049, "gesture": 0.084, "teams": 0.121,
+    "tracking": 1.260, "play": 0.149, "rallies": 0.013, "actions": 0.049, "wrists": 0.049, "gesture": 0.050, "teams": 0.121,
     "jerseys": 0.333, "scoreboard": 0.038, "identity": 0.389, "jumps": 0.073, "page": 0.023,
 }
 REFERENCE_FRAME_S, REFERENCE_FPS = 0.0250, 50.0

@@ -1027,3 +1027,54 @@ before, with their set starts given or not.
 The same day, a rally two seconds longer swapped the last set's: whether the teams look alike was asked of the few rallies before each break,
 and three rallies (14 tracks) stood 68 apart, over the 60 of `KIT_GAP`, on a match whose other stretches stand 22 to 60. A whole match now
 tells it once (`teams.look_alike`): 30 more winners and every player of the set right again, the seven matches' sides and the labelled clips' the same.
+
+## The touches read from the video itself (25 Dec)
+
+**Problem**: the touches to add cost the owner the most (628 of `new`'s 1,889 corrections, 22 s each), and most lie inside a rally found, where the ball's track
+shows no contact. The gesture's model (VideoMAE, fine-tuned) only typed the contacts found, took 76 minutes of "Apprendre" and kept 5 to 7 GB of clips a match.
+
+**Tried**, each match held out:
+
+- A frozen video model instead of a fine-tuned one: V-JEPA 2 (ViT-L, `facebook/vjepa2-vitl-fpc16-256-ssv2`, MIT), small networks on what it sees of the
+  same clips. Types right of 7,102: the fine-tuned one 6,705, the frozen one 6,731, both 6,762. So nothing big is left to train.
+- **The same model watching all through the rallies** (`gesture.views`): 0.96 s round the ball every 0.24 s, 5,000 to 10,000 views a match. Small networks
+  tell each 0.12 s what is there (a type, or no touch), and the heads read that with the rules' types, order, timing and flight, for the contacts and
+  for the moments told a touch where there is none.
+
+**In the pipeline** (the stage "gesture", `gesture.read`): a contact told no touch is left out, a touch told without a contact is added, a rally goes on to a touch
+found within 1.5 s after its end (`gesture.LATE_S`), and the types come from the same heads. The seven matches run again, their weights held out
+(`outputs/benchmarks/held-25dec`, runs `new` and `dense2`):
+
+| | 29 Oct | 2 Nov | 12 Nov | 16 Nov | 3 Dec | 7 Dec | 10 Dec | All |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Before (`new`) | 212 | 309 | 350 | 323 | 379 | 116 | 200 | 1,889 |
+| After (`dense2`) | 207 | 296 | 305 | 310 | 341 | 110 | 201 | 1,770 |
+
+| | To add | To remove | Types | Players | Winners | At 22 s a touch added, 13 one removed, 5 the rest |
+| --- | --- | --- | --- | --- | --- | --- |
+| Before | 628 | 335 | 433 | 442 | 51 | |
+| After | 443 | 308 | 454 | 521 | 44 | 9.4 min less a match |
+
+Touches found: 7,291 -> 7,476 of 7,919, more on every match (235 missed before found, 50 found before missed). The types and players to correct grow with the touches found: a
+touch found with the wrong player takes 5 s to put right, one to add 22.
+
+| | Before | After |
+| --- | --- | --- |
+| "Apprendre", seven matches | 76 min | 4 min, and 4 min once for a match not watched yet |
+| Kept on disk a match | 5-7 GB | 0.2 GB |
+| The weights | 345 MB | 5 MB, over the video model as Meta gives it (1.5 GB, downloaded once) |
+| The stage on a new match, on the 5080 | 3 min | 3-5 min |
+
+**How sure is right**: a contact is left out and a touch added at even odds (`gesture.SURE`). On the runs, those told 0.5 to 0.6 no touch were real for
+20 of 101 contacts and 21 of 87 touches not added; from 0.4 to 0.5, 62 of 100 and 44 of 68.
+
+**Tried and dropped**:
+
+- Views at 320 pixels, a view every 0.48 s (47 fewer types, 32 fewer touches), five networks for three, 20 epochs for 14: nothing, or worse.
+- A second look at each contact, the view centred on it with its player's box: 46 types and 31 false touches more, about 1.5 min a match, for one view more a
+  contact and a second set of networks. Not built, the next thing to try here.
+- The block right after an attack (98 of the 443 left to add) from the same curves: 41 right for 28 false at best, 1 min a match.
+- The unseen touches' network (`unseen.py`) fit again on the new stage's runs: 1,774 against 1,770, the shipped one stays.
+- Only leaving out the contacts the old model saw as no touch (run `none50`): 1,793, but 47 more touches to add.
+- The axes what is seen is kept on (`gesture_basis.npz`, 128 of 1,024): found on the views themselves (`benchmarks/actions/gesture_basis.py`, 88% kept) instead of
+  the contacts' clips (82%), 24 more touches right.

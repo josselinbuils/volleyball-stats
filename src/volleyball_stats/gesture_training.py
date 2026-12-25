@@ -1,44 +1,45 @@
-"""The touch-type model (`gesture`) trained on the matches reviewed here: VideoMAE-base fine-tuned on each contact's clip
-labelled by its checked rally's touch, and the heads reading its scores with the rules' type, written beside the matches
-(`outputs/learned/gesture/`) where the backup shares them with the other machines.
+"""The touches read from the video (`gesture`) learned from the matches reviewed here: small networks on what the video model
+sees round the ball at each moment of the checked rallies, and the heads reading them with the rules' types, written beside the
+matches (`outputs/learned/gesture/`) where the backup shares them with the other machines. The video model itself is not trained.
 
-    uv run python -m volleyball_stats.gesture_training outputs/matches/MATCH [--epochs 4] [--force] [--held DIR]
+    uv run python -m volleyball_stats.gesture_training outputs/matches/MATCH [--epochs 14] [--force] [--held DIR]
 
 "Apprendre de mes réponses" runs it after the play model's training (`learn.train_gesture`), when the checked rallies of
-the matches fully checked changed since the last training (`due`). The heads learn from scores the model gives on matches
-it was not trained on: the matches are cut in folds (one a fold up to FOLDS, then the one the weights are told on alone in its), a model trained without each fold scoring
-it; a last model is trained on all. The check comes with it: each fold typed by its fold's model and heads trained on the
-other folds, against the rules. The new weights replace the old ones only when they type more touches right
+the matches fully checked changed since the last training (`due`). The heads learn from what networks tell of matches
+they were not trained on: the matches are cut in folds (one a match up to FOLDS), networks trained without each telling it, and
+the last ones on all, all of them at once. The check comes with it: each fold's touches found by its own networks and heads,
+against the rules. The new weights replace the old ones only when they find more touches right
 (`refused.json` else, as the play model's), and not clearly fewer than the weights in place on the newest match these
-never saw; the ones of before come back when those in place clearly lose to them there (`trainings.settle`). `--held DIR` keeps each fold's model and heads in DIR/MATCH, for
-`benchmarks/corrections` to run a match with weights that never saw it. Fast on an NVIDIA card (two hours on four matches),
-far longer on a Mac or a processor alone.
+never saw; the ones of before come back when those in place clearly lose to them there (`trainings.settle`). `--held DIR` keeps each fold's networks and heads in DIR/MATCH, for
+`benchmarks/corrections` to run a match with weights that never saw it. 4 min on an RTX 5080 for seven matches, once each match has been
+watched (4 min each there, done by its analysis).
 """
 
 import argparse
 import json
-import math
 import os
 import shutil
 import time
 from collections.abc import Sequence
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
 from volleyball_stats import actions, files, gesture, jobs, learn, review_answers, trainings, web
 
 ROOT = Path(__file__).resolve().parents[2]
-# The recipe measured on four matches (`benchmarks/actions/README.md`): 4 epochs of clips 2 at a time, their gradients
-# added up 4 times; the heads 80 epochs of 64 rows.
-EPOCHS, MICRO, ACCUMULATE = 4, 2, 4
+# The recipe measured on seven matches (`docs/corrections_log.md`, 25 Dec): the networks' epochs, views at once and rates; the heads'
+# epochs of 64 rows. A touch weighs TOUCH times a moment without one.
+EPOCHS, VIEWS, RATE, DECAY, TOUCH = 14, 64, 1e-3, 0.05, 2.0
 HEAD_EPOCHS, HEAD_BATCH = 80, 64
-# At most FOLDS models trained for the heads' scores, as many matches as can be shared out; more folds (one a
-# match) for many matches would cost a training each.
-FOLDS = 4
-# The share of the work, in seconds a clip on the PC (measured once on four matches): cut from the video, trained an
-# epoch, scored.
-CUT_S, EPOCH_S, SCORE_S = 0.4, 0.1, 0.05
+# At most FOLDS folds, as many matches as can be shared out.
+FOLDS = 8
+# A moment is a touch's within TOUCH_S of it, no moment at all until AROUND_S (its frame is not known to the frame), and nobody touches the ball
+# from BEFORE_S before a checked rally to AFTER_S after it but where the review says so.
+TOUCH_S, AROUND_S, BEFORE_S, AFTER_S = 0.0602, 0.16, 1.0, 0.3
+# The share of the work, in seconds on the PC: a view watched, one read once by one network, a match's tables (the heads take four of these).
+WATCH_S, FIT_S, TABLE_S = 0.035, 1.0e-5, 3.0
 # Its name in the trainings' history.
 NAME = "gesture"
 
@@ -60,9 +61,10 @@ def truth(match: Path, fps: float) -> list[dict] | None:
 
 def labels(rallies: list[dict], table: Sequence[dict], fps: float) -> np.ndarray:
     """Each contact's class (`gesture.LABELS`): the checked touch nearest it within `learn.SAME_S` in its rally, "none"
-    without one, -1 for a touch of another kind or a contact out of every rally (left out)."""
-    lead, within = round(actions.LEAD_S * fps), round(learn.SAME_S * fps)
-    y = np.full(len(table), -1, np.int64)
+    without one, or for a touch the video alone shows once the rally is over, -1 for a touch of another kind or a contact out
+    of every rally (left out)."""
+    lead, within, late = round(actions.LEAD_S * fps), round(learn.SAME_S * fps), 2 * gesture.LATE_S * fps
+    y = np.array([gesture.NONE if t.get("new") and any(r["end"] < t["frame"] <= r["end"] + late for r in rallies) else -1 for t in table], np.int64)
     for r in rallies:
         inside = [i for i, t in enumerate(table) if r["start"] - lead <= t["frame"] <= r["end"]]
         frames = [table[i]["frame"] for i in inside]
@@ -75,6 +77,39 @@ def labels(rallies: list[dict], table: Sequence[dict], fps: float) -> np.ndarray
             kind = best.get(table[i]["frame"], ("none", 0))[0]
             y[i] = gesture.LABELS.index(kind) if kind in gesture.LABELS else -1
     return y
+
+
+def moments(rallies: list[dict], frames: np.ndarray, fps: float) -> np.ndarray:
+    """What is at each moment of `frames` (`gesture.moments`): a checked touch's class, "none" in a checked rally, -1 (left out)
+    elsewhere, round a touch and at one of another kind."""
+    y = np.full(frames.shape, -1, np.int64)
+    for r in rallies:
+        y[(frames > r["start"] - BEFORE_S * fps) & (frames < r["end"] + AFTER_S * fps)] = gesture.NONE
+    touches = [t for r in rallies for t in r["touches"]]
+    for frame, _ in touches:
+        y[(np.abs(frames - frame) < AROUND_S * fps) & (y == gesture.NONE)] = -1
+    for frame, kind in touches:
+        y[np.abs(frames - frame) <= TOUCH_S * fps] = gesture.LABELS.index(kind) if kind in gesture.LABELS else -1
+    return y
+
+
+def rights(rallies: list[dict], found: Sequence[tuple[int, str | None]], fps: float) -> np.ndarray:
+    """Whether each checked touch (of `gesture.LABELS`), in time order, is `found` (frame, type) with its type, one for one
+    within `learn.SAME_S`; each touch made up in a rally takes one of its right ones back."""
+    lead, within, out = round(actions.LEAD_S * fps), round(learn.SAME_S * fps), []
+    for r in rallies:
+        left = {frame: kind for frame, kind in found if kind and r["start"] - lead <= frame <= r["end"] + within}
+        right = []
+        for frame, kind in sorted(r["touches"]):
+            f = learn.near(frame, sorted(left), within)
+            given = left.pop(f) if f is not None else None
+            if kind in gesture.LABELS[: gesture.NONE]:
+                right.append(given == kind)
+        for _ in left:
+            if True in right:
+                right[right.index(True)] = False
+        out += right
+    return np.array(out, bool)
 
 
 def sources(match: Path) -> trainings.Found:
@@ -94,46 +129,111 @@ def trained(folder: Path) -> dict:
 
 
 def due(match: Path) -> list[tuple[Path, Path]]:
-    """The matches to train on, none when there is nothing new to learn (`trainings.due`) or under two matches (the heads need scores of a match the model did not see; one match
-    would need its rallies cut in folds, as measured first)."""
+    """The matches to train on, none when there is nothing new to learn (`trainings.due`) or under two matches (the heads need what is told of a match the networks did not see; one match
+    would need its rallies cut in folds)."""
     found, folder = sources(match), gesture.weights(match)
     return found if len(found) >= 2 and trainings.due(signature(found), trained(folder).get("matches", {}), folder) else []
 
 
-def contacts(match: Path, video: Path) -> list[dict]:
-    """The match's contacts as the stage reads them (`gesture.table`), with the rules' types: its gesture.json, else, for an
-    older analysis, made from the pipeline's tables (its final types, near the rules')."""
+def contacts(match: Path) -> tuple[list[actions.Typed], list[int | None]]:
+    """The match's contacts as the stage was given them, with the rules' types, and their tracks: its gesture.json's, without the touches the
+    video alone showed; else, for an older analysis, the pipeline's own (its final types, near the rules')."""
     path = match / gesture.FILE
     if path.exists():
-        return json.loads(path.read_text(encoding="utf-8"))["contacts"]
-    from volleyball_stats import attribution, ball3d, decode
+        rows = [t for t in json.loads(path.read_text(encoding="utf-8"))["contacts"] if not t.get("new")]
+        return [(t["frame"], t["x"], t["y"], t["rules"], t["side"]) for t in rows], [t["track"] for t in rows]
+    rows = files.read_csv(match / "actions.csv")
+    return [(int(r["frame"]), int(r["x"]), int(r["y"]), r["type"], r["side"]) for r in rows], [int(r["track"]) if r["track"] != "" else None for r in rows]
+
+
+class Match(NamedTuple):
+    """A match to learn from: its checked rallies, contacts, and what the video model sees of it."""
+
+    name: str
+    folder: Path
+    fps: float
+    calibration: object
+    windows: list[tuple[int, int]]
+    ball: np.ndarray
+    truth: list[dict]
+    typed: list[actions.Typed]
+    touchers: list[int | None]
+    seen: gesture.Views
+    store: np.ndarray
+    at: list[int]
+
+
+def prepared(match: Path, video: Path, cache: Path, on: str, share: jobs.Share) -> Match:
+    from volleyball_stats import attribution, decode, rallies
     from volleyball_stats.court import Calibration
 
     fps = decode.fps(video)
     calibration = Calibration.load(ROOT / json.loads((match / files.SOURCE).read_text(encoding="utf-8"))["court"])
-    rows = files.read_csv(match / "actions.csv")
-    typed = [(int(r["frame"]), int(r["x"]), int(r["y"]), r["type"], r["side"]) for r in rows]
-    touchers = [int(r["track"]) if r["track"] != "" else None for r in rows]
-    windows = files.read_windows(match / "rallies.csv")
-    places = ball3d.flight_places(typed, windows, round(actions.LEAD_S * fps), match / "ball.csv", calibration, fps) if calibration.lens else {}
-    boxes = gesture.boxes_near(attribution.read_players(match / "players.csv"), {t[0] for t in typed})
-    return gesture.table(typed, touchers, windows, fps, calibration, places, boxes, decode.size(video))
+    windows, ball = files.read_windows(match / "rallies.csv"), rallies.load_track(match / "ball.csv")
+    seen = gesture.views(windows, ball, attribution.read_players(match / "players.csv"), fps, decode.size(video))
+    return Match(match.name, match, fps, calibration, windows, ball, truth(match, fps), *contacts(match), seen, *gesture.watched(video, seen, cache / match.name, on, share))
 
 
-class Clips:
-    """Several matches' clips indexed as one (a match's store and each of its contacts' row there)."""
+def tabled(match: Match, told: gesture.Told) -> list[dict]:
+    """The match's contacts and the touches `told` shows without one, as the heads read them."""
+    from volleyball_stats import ball3d
 
-    def __init__(self, parts: list[tuple[np.ndarray, list[int]]]) -> None:
-        self.parts = parts
-        self.start = np.cumsum([0] + [len(at) for _, at in parts])
+    reach = gesture.reaching(match.windows, match.fps)
+    every = gesture.joined(match.typed, match.touchers, gesture.added(told, match.typed, reach, match.ball, match.calibration, match.fps))
+    places = ball3d.flight_places(every.typed, reach, round(actions.LEAD_S * match.fps), match.folder / "ball.csv", match.calibration, match.fps) if match.calibration.lens else {}
+    return gesture.table(every.typed, every.touchers, reach, match.fps, match.calibration, places, [k is None for k in every.source])
 
-    def __len__(self) -> int:
-        return int(self.start[-1])
 
-    def __getitem__(self, i: int) -> np.ndarray:
-        k = int(np.searchsorted(self.start, i, side="right") - 1)
-        store, at = self.parts[k]
-        return store[at[i - self.start[k]]]
+def orders(rows: Sequence, batch: int, on: str):
+    """An epoch's rows by batch for each network, each its own (`rows`) in its own order, as many batches as the longest has."""
+    import torch
+
+    steps = max(1, max(map(len, rows)) // batch)
+    return torch.stack([r[torch.cat([torch.randperm(len(r), device=on) for _ in range(1 + steps * batch // len(r))])[: steps * batch]] for r in rows]).split(batch, 1)
+
+
+def fit(matches: list[Match], folds: list[list[int]], epochs: int, on: str, share: jobs.Share = jobs.quiet, told=print):
+    """The networks trained without each of `folds` in turn, `gesture.MEMBERS` a fold, all at once (in their order), the share
+    of the steps told to `share`."""
+    import torch
+    import torch.nn.functional as F
+
+    y = np.concatenate([moments(m.truth, gesture.moments(m.seen)[1], m.fps) for m in matches])
+    whose = np.concatenate([np.full(len(m.at), k) for k, m in enumerate(matches)])
+    used = np.flatnonzero((y >= 0).any(1))
+    y, whose = torch.from_numpy(y[used]).to(on), whose[used]
+    x = torch.from_numpy(np.concatenate([np.asarray(m.store[m.at]).reshape(len(m.at), -1, gesture.AXES) for m in matches])[used])
+    try:
+        x = x.to(on)
+    except RuntimeError:  # the card's memory is short: sent batch by batch
+        told("the card's memory holds only part of what was seen")
+    torch.manual_seed(0)
+    rows = [torch.from_numpy(np.flatnonzero(~np.isin(whose, fold))).to(on) for fold in folds for _ in range(gesture.MEMBERS)]
+    net = gesture.networks(len(rows)).to(on)
+    weight = torch.full((len(gesture.LABELS),), TOUCH, device=on)
+    weight[gesture.NONE] = 1.0
+    optimizer = torch.optim.AdamW(net.parameters(), lr=RATE, weight_decay=DECAY)
+    steps = max(1, max(map(len, rows)) // VIEWS)
+    schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, 2 * RATE, total_steps=epochs * steps)
+    seen = jobs.every(epochs * steps, share)
+    net.train()
+    start = time.time()
+    for epoch in range(epochs):
+        total = 0.0
+        for s, b in enumerate(orders(rows, VIEWS, on)):
+            views = x[b.to(x.device)].to(on).float()
+            with torch.autocast(on, dtype=torch.bfloat16, enabled=on == "cuda"):
+                shares = net(views)
+            loss = F.cross_entropy(shares.float().flatten(0, 2), y[b].flatten(), weight=weight, ignore_index=-1)
+            # The mean over the networks, given back to each.
+            (loss * len(rows)).backward()
+            optimizer.step()
+            optimizer.zero_grad(set_to_none=True)
+            schedule.step()
+            total += float(loss.detach()) if s % 50 == 0 else 0.0
+            seen(epoch * steps + s)
+        told(f"epoch {epoch + 1}/{epochs} loss {total / (1 + (steps - 1) // 50):.3f} {time.time() - start:.0f} s")
+    return net.eval()
 
 
 def weight_of(y: np.ndarray, on: str):
@@ -145,98 +245,56 @@ def weight_of(y: np.ndarray, on: str):
     return weight / weight.mean()
 
 
-def fit(clips: Clips, y: np.ndarray, epochs: int, seed: int, on: str, share: jobs.Share = jobs.quiet, told=print):
-    """The model fine-tuned on the labelled clips (y >= 0), the share of its steps told to `share`."""
+def fit_heads(x: list[np.ndarray], y: list[np.ndarray], folds: list[list[int]], on: str, share: jobs.Share = jobs.quiet):
+    """The heads trained on the rows `x` (`gesture.columns`, by match) of the labelled contacts (`y` >= 0) without each of
+    `folds` in turn, `gesture.HEADS` a fold, all at once (in their order)."""
     import torch
-    import torch.nn.functional as F
 
-    torch.manual_seed(seed)
-    np.random.seed(seed)
-    net = gesture.network().to(on)
-    net.body.gradient_checkpointing_enable()
-    keep = np.flatnonzero(y >= 0)
-    labels_on = torch.from_numpy(y).to(on)
-    body = [p for n, p in net.named_parameters() if n.startswith("body")]
-    rest = [p for n, p in net.named_parameters() if n.startswith(("norm", "head."))]
-    optimizer = torch.optim.AdamW([{"params": body, "lr": 4e-5}, {"params": rest, "lr": 1e-3}], weight_decay=0.05)
-    steps = epochs * math.ceil(len(keep) / (MICRO * ACCUMULATE))
-    schedule = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda s: min(1, (s + 1) / 20) * 0.5 * (1 + math.cos(math.pi * min(s, steps) / steps)))
-    weight = weight_of(y[keep], on)
-    seen = jobs.every(epochs * len(keep), share)
+    whose, y_all = np.concatenate([np.full(len(v), k) for k, v in enumerate(y)]), np.concatenate(y)
+    kept = [np.flatnonzero((y_all >= 0) & ~np.isin(whose, fold)) for fold in folds]
+    weight = torch.stack([weight_of(y_all[k], on) for k in kept for _ in range(gesture.HEADS)])
+    rows = [torch.from_numpy(k).to(on) for k in kept for _ in range(gesture.HEADS)]
+    xt, yt = torch.from_numpy(np.concatenate(x)).to(on), torch.from_numpy(y_all).to(on)
+    torch.manual_seed(0)
+    net = gesture.heads(len(rows), xt.shape[1]).to(on)
+    optimizer = torch.optim.AdamW(net.parameters(), lr=2e-3, weight_decay=1e-2)
+    schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, max_lr=2e-3, total_steps=HEAD_EPOCHS * max(1, max(map(len, rows)) // HEAD_BATCH))
+    seen = jobs.every(HEAD_EPOCHS, share)
     net.train()
-    start, done = time.time(), 0
-    for epoch in range(epochs):
-        order = np.random.permutation(keep)
-        total, n = 0.0, 0
-        for s in range(0, len(order), MICRO):
-            ids = sorted(order[s : s + MICRO])
-            with torch.autocast(on, dtype=torch.bfloat16, enabled=on == "cuda"):
-                logits = net(gesture.pixels(clips, ids, on, train=True))
-            loss = F.cross_entropy(logits.float(), labels_on[ids], weight=weight, label_smoothing=0.1)
-            (loss / ACCUMULATE).backward()
-            total, n = total + loss.item(), n + 1
-            if (s // MICRO + 1) % ACCUMULATE == 0 or s + MICRO >= len(order):
-                torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
-                optimizer.step()
-                optimizer.zero_grad(set_to_none=True)
-                schedule.step()
-            done += len(ids)
-            seen(done - 1)
-        told(f"epoch {epoch + 1}/{epochs} loss {total / n:.3f} {time.time() - start:.0f} s")
-    return net
+    for epoch in range(HEAD_EPOCHS):
+        for b in orders(rows, HEAD_BATCH, on):
+            shares, t = net(xt[b]).log_softmax(2), yt[b]
+            w = weight.gather(1, t)
+            # Each head's own weighted mean, its labels smoothed by a tenth.
+            loss = 0.9 * -(shares.gather(2, t[..., None])[..., 0] * w).sum(1) / w.sum(1) - 0.1 * (shares * weight[:, None]).sum((1, 2)) / w.sum(1) / len(gesture.LABELS)
+            optimizer.zero_grad(set_to_none=True)
+            loss.sum().backward()
+            optimizer.step()
+            schedule.step()
+        seen(epoch)
+    return net.eval()
 
 
-def fit_heads(x: np.ndarray, y: np.ndarray, on: str) -> list:
-    """`gesture.HEADS` heads trained on the rows `x` (`gesture.head_input`) of the labelled contacts (y >= 0), a seed each."""
-    import torch
-    import torch.nn.functional as F
-
-    keep = y >= 0
-    xt, yt = torch.from_numpy(x[keep]).to(on), torch.from_numpy(y[keep]).to(on)
-    weight = weight_of(y[keep], on)
-    heads = []
-    for seed in range(gesture.HEADS):
-        torch.manual_seed(seed)
-        head = gesture.head(x.shape[1]).to(on)
-        optimizer = torch.optim.AdamW(head.parameters(), lr=2e-3, weight_decay=1e-2)
-        schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, max_lr=2e-3, total_steps=HEAD_EPOCHS * math.ceil(len(xt) / HEAD_BATCH))
-        for _ in range(HEAD_EPOCHS):
-            head.train()
-            order = torch.randperm(len(xt), device=on)
-            for s in range(0, len(xt), HEAD_BATCH):
-                b = order[s : s + HEAD_BATCH]
-                loss = F.cross_entropy(head(xt[b]), yt[b], weight=weight, label_smoothing=0.1)
-                optimizer.zero_grad()
-                loss.backward()
-                optimizer.step()
-                schedule.step()
-        heads.append(head.eval())
-    return heads
+def part_of(net, make, k: int, count: int):
+    """The `k`th fold's `count` networks (or heads) of `net`, on their own (`make` gives them empty)."""
+    alone = make(count)
+    alone.load_state_dict({name: v[k * count : (k + 1) * count].cpu() for name, v in net.state_dict().items()})
+    return alone.eval()
 
 
-def rights(p: np.ndarray, y: np.ndarray) -> np.ndarray:
-    """Whether each touch (labelled, not "none") has its label as the best touch class in `p`."""
-    touch = (y >= 0) & (y != gesture.NONE)
-    return p[touch, : gesture.NONE].argmax(1) == y[touch]
+def model_of(net, heads, k: int, on: str) -> gesture.Model:
+    return gesture.Model(part_of(net, gesture.networks, k, gesture.MEMBERS).to(on), part_of(heads, lambda n: gesture.heads(n, gesture.READ), k, gesture.HEADS).to(on))
 
 
-def right(p: np.ndarray, y: np.ndarray) -> int:
-    """The touches typed right (`rights`)."""
-    return int(rights(p, y).sum())
-
-
-def save(net, heads: list, folder: Path, about: dict) -> None:
-    """The model and its heads in `folder`, the weights last: their time says which ones typed a match."""
+def save(model: gesture.Model, folder: Path, about: dict) -> None:
+    """The networks and the heads in `folder`, their file last: its time says which ones read a match."""
     from safetensors.torch import save_file
 
-    for k, h in enumerate(heads):
-        net.heads[k].load_state_dict(h.state_dict())
     folder.mkdir(parents=True, exist_ok=True)
     made = folder / (gesture.MODEL + ".part")
-    net.body.config.to_json_file(str(folder / gesture.CONFIG))
-    save_file({k: v.detach().contiguous().cpu() for k, v in net.state_dict().items()}, str(made))
-    os.replace(made, folder / gesture.MODEL)
+    save_file({f"{name}.{k}": v.detach().contiguous().cpu() for name, part in zip(model._fields, model) for k, v in part.state_dict().items()}, str(made))
     files.write_text(folder / trainings.TRAINED, json.dumps(about, indent=1) + "\n")
+    os.replace(made, folder / gesture.MODEL)
 
 
 def folds(count: int, held: int) -> list[list[int]]:
@@ -246,105 +304,83 @@ def folds(count: int, held: int) -> list[list[int]]:
     return [[held], *(rest[k::shares] for k in range(shares))]
 
 
+def found_by(model: gesture.Model, match: Match, on: str) -> list[tuple[int, str | None]]:
+    """The touches the model finds in a match (frame, type)."""
+    told = gesture.told_by(model.networks, match.store, match.at, match.seen, on)
+    rows = tabled(match, told)
+    return list(zip([t["frame"] for t in rows], gesture.kinds(gesture.judged(model.heads, gesture.columns(told, rows, match.fps), on), rows)))
+
+
 def learn_from(found: list[tuple[Path, Path]], outputs: Path, weights: Path, epochs: int = EPOCHS, held: Path | None = None, told=print, share: jobs.Share = jobs.tell) -> bool:
-    """The weights in `weights` trained on the matches of `found` when the check passes (more touches typed right than the
+    """The weights in `weights` trained on the matches of `found` when the check passes (more touches found right than the
     rules, over all the folds) and they do not clearly lose to the ones in place on the newest match these never saw
     (`trainings.settle`, which puts the ones of before back when those in place lose to them); else they stay and the
     matches are written as refused (`due` skips them). Whether they were trained."""
-    import torch
-
-    from volleyball_stats import decode
-
     on = gesture.device()
-    tables = [contacts(m, v) for m, v in found]
-    ys = [labels(truth(m, decode.fps(v)), t, decode.fps(v)) for (m, v), t in zip(found, tables)]
     # The match the weights are told on.
     name = trainings.held_out(signature(found), trained(weights).get("matches", {}))
     last = next(i for i, (m, _) in enumerate(found) if m.name == name)
     parted = folds(len(found), last)
-    cache = outputs / gesture.CACHE
-    missing = []
-    for (m, v), t in zip(found, tables):
-        cut_before = gesture.known(v, cache / m.name)
-        missing.append(sum(gesture.key(c) not in cut_before for c in t))
-    labelled = [int((y >= 0).sum()) for y in ys]
-    total = sum(labelled)
     known = trainings.known(outputs, NAME, weights, trained, name)
-    work = {"clips": CUT_S * sum(missing) + 1}
+    long = [sum(end - start for start, end in files.read_windows(m / "rallies.csv")) / 12 for m, _ in found]
+    cached = [bool(gesture.known(v, outputs / gesture.CACHE / m.name)) for m, v in found]
+    part = jobs.parts(share, {
+        **{f"watch{k}": 1 + WATCH_S * n * (not kept) for k, (n, kept) in enumerate(zip(long, cached))},
+        "fit": FIT_S * epochs * sum(long) * gesture.MEMBERS * (len(parted) + 1), "tables": TABLE_S * len(found), "heads": 4 * TABLE_S,
+    })  # fmt: skip
+    matches = []
+    for k, (m, v) in enumerate(found):
+        told(f"watching {m.name}")
+        matches.append(prepared(m, v, outputs / gesture.CACHE, on, part(f"watch{k}")))
+    told(f"{len(parted) + 1} x {gesture.MEMBERS} networks: without each of {', '.join('+'.join(found[i][0].name for i in fold) for fold in parted)}, and on all")
+    net = fit(matches, [*parted, []], epochs, on, part("fit"), told)
+    tables, reads, ys = ([None] * len(found) for _ in range(3))
     for k, fold in enumerate(parted):
-        work[f"fold{k}"] = EPOCH_S * epochs * (total - sum(labelled[i] for i in fold)) + SCORE_S * sum(len(tables[i]) for i in fold)
-    work["known"] = SCORE_S * len(tables[last]) * len(known)
-    work["final"] = EPOCH_S * epochs * total
-    part = jobs.parts(share, work)
-    cut = part("clips")
-    stores = []
-    for k, ((m, v), t) in enumerate(zip(found, tables)):
-        told(f"clips {m.name}: {missing[k]} to cut")
-        before = sum(missing[:k])
-        stores.append(gesture.clips(v, t, cache / m.name, lambda s, b=before, n=missing[k]: cut((b + s * n) / max(sum(missing), 1))))
-    cut(1.0)
-    tabs = [gesture.tabular(t) for t in tables]
-    scores: list[np.ndarray | None] = [None] * len(found)
-    nets = []
-    for k, fold in enumerate(parted):
-        rest = [i for i in range(len(found)) if i not in fold]
-        told(f"model without {', '.join(found[i][0].name for i in fold)}")
-        fold_part = jobs.parts(part(f"fold{k}"), {"fit": work[f"fold{k}"] - SCORE_S * sum(len(tables[i]) for i in fold), "score": SCORE_S * sum(len(tables[i]) for i in fold)})
-        net = fit(Clips([stores[i] for i in rest]), np.concatenate([ys[i] for i in rest]), epochs, 0, on, fold_part("fit"), told)
-        for j, i in enumerate(fold):
-            scores[i] = gesture.scores(net, *stores[i], on, lambda s, j=j: fold_part("score")((j + s) / len(fold)))
-        if held:
-            nets.append((fold, net.cpu()))
-        del net
-        if on == "cuda":
-            torch.cuda.empty_cache()
-    x = [gesture.head_input(p, tab) for p, tab in zip(scores, tabs)]
-    gain, rules, of = 0, 0, 0
-    checked = {}
-    # Touch by touch on the match the weights are told on.
-    hits = {}
-    for k, fold in enumerate(parted):
-        rest = [i for i in range(len(found)) if i not in fold]
-        heads = fit_heads(np.concatenate([x[i] for i in rest]), np.concatenate([ys[i] for i in rest]), on)
+        alone = part_of(net, gesture.networks, k, gesture.MEMBERS).to(on)
         for i in fold:
-            p = gesture.stacked(heads, scores[i], tabs[i], on)
+            m = matches[i]
+            seen = gesture.told_by(alone, m.store, m.at, m.seen, on)
+            tables[i] = tabled(m, seen)
+            reads[i], ys[i] = gesture.columns(seen, tables[i], m.fps), labels(m.truth, tables[i], m.fps)
+            part("tables")(sum(t is not None for t in tables) / len(tables))
+    heads = fit_heads(reads, ys, [*parted, []], on, part("heads"))
+    gain, checked, hits = 0, {}, {}
+    for k, fold in enumerate(parted):
+        model = model_of(net, heads, k, on)
+        for i in fold:
+            m = matches[i]
+            given = gesture.kinds(gesture.judged(model.heads, reads[i], on), tables[i])
+            new = rights(m.truth, [(t["frame"], kind) for t, kind in zip(tables[i], given)], m.fps)
+            rules = rights(m.truth, [(t[0], t[3]) for t in m.typed], m.fps)
             if i == last:
-                hits["new"] = rights(p, ys[i])
-            by_rules = gesture.onehot([t["rules"] for t in tables[i]], gesture.LABELS)
-            m = found[i][0].name
-            checked[m] = {"rules": right(by_rules, ys[i]), "model": right(p, ys[i]), "of": int(((ys[i] >= 0) & (ys[i] != gesture.NONE)).sum())}
-            told(f"{m} held out: {checked[m]['model']} right types with the model, {checked[m]['rules']} with the rules, of {checked[m]['of']}")
-            gain, rules, of = gain + checked[m]["model"] - checked[m]["rules"], rules + checked[m]["rules"], of + checked[m]["of"]
-        if held:
-            net = next(n for f, n in nets if f == fold)
-            for i in fold:
-                save(net, heads, held / found[i][0].name, {"trained": time.strftime("%Y-%m-%d %H:%M"), "without": found[i][0].name, "matches": signature([found[j] for j in rest])})
-    told(f"held out: {gain:+d} right types over the rules ({rules} of {of})")
-    nets.clear()
-    for k, (which, folder) in enumerate(known.items()):
+                hits["new"] = new
+            checked[m.name] = {"rules": int(rules.sum()), "model": int(new.sum()), "of": len(new)}
+            gain += checked[m.name]["model"] - checked[m.name]["rules"]
+            told(f"{m.name} held out: {checked[m.name]['model']} touches right with the model, {checked[m.name]['rules']} with the rules, of {checked[m.name]['of']}")
+            if held:
+                save(model, held / m.name, {"trained": time.strftime("%Y-%m-%d %H:%M"), "without": m.name, "matches": signature([found[j] for j in range(len(found)) if j not in fold])})
+    told(f"held out: {gain:+d} right touches over the rules")
+    for which, folder in known.items():
         try:
-            net = gesture.load(folder, on)
-            p = gesture.scores(net, *stores[last], on, lambda s, k=k: part("known")((k + s) / len(known)))
-            hits[which] = rights(gesture.stacked(net.heads, p, tabs[last], on), ys[last])
+            hits[which] = rights(matches[last].truth, found_by(gesture.load(folder, on), matches[last], on), matches[last].fps)
         except Exception as error:  # noqa: BLE001 (safetensors and torch raise their own)
             told(f"{which} weights not read ({type(error).__name__}: {error}): not compared, never a stopped training")
             continue
-        told(f"{name}: {int(hits[which].sum())} right types with the {which} weights, which never saw it")
-        del net, p
-        if on == "cuda":
-            torch.cuda.empty_cache()
+        told(f"{name}: {int(hits[which].sum())} right touches with the {which} weights, which never saw it")
     if not trainings.settle(outputs, NAME, weights, name, checked[name]["rules"], hits, gain > 0, told=told):
         trainings.refuse(weights, signature(found), {"checked": checked})
-        told("The gesture model's weights are not replaced: trained without each match, it would not type its touches better than the rules, or clearly worse than them.")
+        told("The gesture model's weights are not replaced: trained without each match, it would not find its touches better than the rules, or clearly worse than them.")
         return False
-    told("model on all the matches")
-    net = fit(Clips(stores), np.concatenate(ys), epochs, 9, on, part("final"), told)
-    heads = fit_heads(np.concatenate(x), np.concatenate(ys), on)
-    about = {"trained": time.strftime("%Y-%m-%d %H:%M"), "matches": signature(found), "epochs": epochs, "base": gesture.BASE, "device": on, "checked": checked, "gain": gain}
+    about = {"trained": time.strftime("%Y-%m-%d %H:%M"), "matches": signature(found), "epochs": epochs, "base": gesture.ENCODER, "device": on, "checked": checked, "gain": gain}
     if "current" in hits:
-        trainings.keep([weights / kept for kept in (gesture.CONFIG, gesture.MODEL, trainings.TRAINED)], trainings.previous(outputs, NAME))
-    save(net, heads, weights, about)
+        trainings.keep([weights / kept for kept in (gesture.MODEL, trainings.TRAINED)], trainings.previous(outputs, NAME))
+    save(model_of(net, heads, len(parted), on), weights, about)
+    # The model of before 25 Dec, 345 MB, here and in the ones kept aside.
+    for folder in (weights, trainings.previous(outputs, NAME)):
+        for old in ("model.safetensors", "config.json"):
+            (folder / old).unlink(missing_ok=True)
     (weights / trainings.REFUSED).unlink(missing_ok=True)
+    share(1.0)
     return True
 
 

@@ -20,7 +20,7 @@ order of who touched the ball and its unseen touches are the code's, fit on ever
 rules only. Held out, each a folder of weights by match:
 
     uv run --group bench python benchmarks/attribution/ranker.py MATCH_DIR:VIDEO:COURT_JSON ... --held DIR   # --order DIR
-    uv run python -m volleyball_stats.gesture_training outputs/matches/MATCH --force --held DIR              # --gesture DIR (2 h on the 5080 for four matches; may replace the app's weights, as "Apprendre" does)
+    uv run python -m volleyball_stats.gesture_training outputs/matches/MATCH --force --held DIR              # --gesture DIR (4 min on the 5080 for seven matches already watched, 4 min more each else; may replace the app's weights, as "Apprendre" does)
     uv run python benchmarks/actions/unseen.py RUN --held DIR                                                # --unseen DIR (5 min; RUN made with --no-unseen)
 
 A player renamed in the review after the freeze: `"renames": {"old": "new"}` in `truth.json` (`score` warns of a truth

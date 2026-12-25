@@ -630,7 +630,7 @@
       "rallies": "Échanges et touches",
       "actions": "Actions et relances",
       "wrists": "Qui a touché (poignets)",
-      "gesture": "Type des touches (geste)",
+      "gesture": "Touches vues dans la vidéo",
       "teams": "Équipes",
       "jerseys": "Numéros de maillot",
       "scoreboard": "Tableau de score",
@@ -829,7 +829,7 @@
     "model": {
       "order": "Qui a touché le ballon",
       "play": "Phases de jeu",
-      "gesture": "Gestes"
+      "gesture": "Touches"
     },
     "weights": {
       "none": "sans modèle",
@@ -857,7 +857,7 @@
       "training": "Apprentissage de vos réponses",
       "match": "Match {{n}} sur {{of}}",
       "play": "Apprentissage des phases de jeu",
-      "gesture": "Apprentissage des gestes"
+      "gesture": "Apprentissage des touches"
     },
     "why": {
       "answers": "Réponses à apprendre",

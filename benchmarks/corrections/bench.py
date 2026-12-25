@@ -71,8 +71,8 @@ def run(name: str, run_name: str, ball_path: Path | None = None, play: Path | No
     """The match folder copied to a scratch folder and the pipeline run again on it, as the review's rerun does (no training).
     With `ball_path`, its ball track replaces the copy's ball.csv; the caches keyed by frame and ball place (wrists.json,
     relances.json, jumps.json) stay, the other contacts' entries unused, and net.csv is rewritten by the run. With
-    `typed_by`, the gesture model's weights there (`gesture_training --held`: DIR/MATCH, trained without the match) type
-    the touches, the clips read from the real matches' cache; with `unseen_by`, the unseen touches' weights there
+    `typed_by`, the gesture model's weights there (`gesture_training --held`: DIR/MATCH, trained without the match) tell
+    the touches, what it sees read from the real matches' cache; with `unseen_by`, the unseen touches' weights there
     (`benchmarks/actions/unseen.py --held`) find them, none with `unseen.OFF`; with `ordered_by`, the order there
     (`benchmarks/attribution/ranker.py --held`: DIR/MATCH.json) picks who touched the ball. With `caches`, the copy starts
     from what that run read from the video (`CACHES`), and reads only the rest: the same output, in a third of the time."""
@@ -103,11 +103,11 @@ def run(name: str, run_name: str, ball_path: Path | None = None, play: Path | No
         os.environ[unseen.OVERRIDE] = unseen.OFF if unseen_by == unseen.OFF else str(Path(unseen_by).resolve())
     if typed_by:
         os.environ[gesture.OVERRIDE] = str(typed_by.resolve())
-        clips, real = files.root(scratch) / gesture.CACHE / name, ROOT / "outputs" / gesture.CACHE / name
+        seen, real = files.root(scratch) / gesture.CACHE / name, ROOT / "outputs" / gesture.CACHE / name
         real.mkdir(parents=True, exist_ok=True)
-        if not clips.is_symlink():
-            clips.parent.mkdir(parents=True, exist_ok=True)
-            clips.symlink_to(real.resolve(), target_is_directory=True)
+        if not seen.is_symlink():
+            seen.parent.mkdir(parents=True, exist_ok=True)
+            seen.symlink_to(real.resolve(), target_is_directory=True)
     shutil.copy2(MATCHES / name / "review" / "data.js", scratch / "review" / "data.js")
     start, stages = time.perf_counter(), {}
     last = ["start", start]

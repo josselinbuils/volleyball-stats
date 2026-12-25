@@ -25,7 +25,7 @@ def main() -> None:
     total = Counter()
     for match in sorted(m for m in args.outputs.iterdir() if (m / gesture.FILE).exists() and (m / "net.csv").exists() and (m / "review" / "data.js").exists()):
         fps, truth = kept(match)
-        typed = [(c["frame"], c["x"], c["y"], c["type"], c["side"]) for c in files.read_json(match / gesture.FILE)["contacts"]]
+        typed = [(c["frame"], c["x"], c["y"], c["type"], c["side"]) for c in files.read_json(match / gesture.FILE)["contacts"] if c["type"] != "none"]
         crossings = sorted(int(r["frame"]) for r in files.read_csv(match / "net.csv"))
         counts = Counter()
         for before, after in zip(typed, actions.sent_over(typed, crossings, fps)):

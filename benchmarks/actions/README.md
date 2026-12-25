@@ -312,3 +312,7 @@ contacts grouped by the pipeline's windows. The corrections rerun, each match ty
 (`bench.py run NAME MATCH --gesture outputs/benchmarks/gesture-held`, the held-out models from
 `gesture_training MATCH --held outputs/benchmarks/gesture-held`): 1,501 -> 1,412, types 447 -> 329
 ([corrections_log.md](../../docs/corrections_log.md) "Kept").
+
+Replaced on 25 Dec by a video model that is not fine-tuned (V-JEPA 2) and watches all through the rallies: it types the contacts, leaves out
+those that are no touch and finds the touches the ball's track misses (1,889 -> 1,770 corrections, "Apprendre" 76 -> 4 min;
+[corrections_log.md](../../docs/corrections_log.md) "The touches read from the video itself"). `gesture_basis.py` finds the axes what it sees is kept on.

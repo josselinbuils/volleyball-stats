@@ -240,14 +240,11 @@ def typed_windows(
     return windows, actions.off_net_blocks(typed, calibration)
 
 
-def by_rules(
-    video: Path, out: Path, typed: list[actions.Typed], touchers: list[int | None], windows: list[rallies.Rally], rows: list[players.Row], calibration: court.Calibration, fps: float
-) -> None:
-    """Where the gesture model does not run, the contacts as it reads them kept with the rules' types: its first training
+def by_rules(out: Path, typed: list[actions.Typed], touchers: list[int | None]) -> None:
+    """Where the gesture model does not run, the contacts it would be given kept with the rules' types: its first training
     learns from them (`gesture_training.contacts`), actions.csv holding what the later steps made of these types."""
-    places = ball3d.flight_places(typed, windows, round(actions.LEAD_S * fps), out / "ball.csv", calibration, fps) if calibration.lens else {}
-    found = gesture.table(typed, touchers, windows, fps, calibration, places, gesture.boxes_near(rows, {t[0] for t in typed}), decode.size(video))
-    files.write_text(out / gesture.FILE, json.dumps({"weights": None, "contacts": [{**t, "type": t["rules"]} for t in found]}))
+    found = [{"frame": f, "x": x, "y": y, "rules": kind, "side": side, "track": track, "type": kind} for (f, x, y, kind, side), track in zip(typed, touchers)]
+    files.write_text(out / gesture.FILE, json.dumps({"weights": None, "contacts": found}))
 
 
 def unseen_serves(
@@ -614,16 +611,16 @@ def main() -> None:
     if by_gesture:
         stage("gesture")
         start = time.perf_counter()
-        part = jobs.parts(told(), {"places": 1, "types": 60})
-        places = ball3d.flight_places(typed, windows, lead, track_path, calibration, fps, part("places")) if calibration.lens else {}
-        part("places")(1.0)
-        typed = gesture.retype(args.video, out, typed, touchers, windows, rows, calibration, places, fps, part("types"))
+        flight = lambda found: ball3d.flight_places(found, windows, lead, track_path, calibration, fps) if calibration.lens else {}  # noqa: E731
+        typed, source, windows = gesture.read(args.video, out, typed, touchers, windows, rows, rallies.load_track(track_path), calibration, flight, fps, told())
+        touchers, gaps = ([of[k] if k is not None else None for k in source] for of in (touchers, gaps))
+        places = flight(typed)
         # Those it says nobody touched have no toucher: the page put the landing at that player's feet, and read the point there.
         for k, t in enumerate(typed):
             if t[3] in attribution.NO_PLAYER:
                 touchers[k] = gaps[k] = None
-        # The contacts typed "floor" until then have no toucher: those the gesture makes touches get theirs (29 Oct match:
-        # 15 of 16 right, each a question to the owner before).
+        # The touches it adds and the contacts typed "floor" until then have no toucher: those it makes touches get theirs (29 Oct
+        # match: 15 of 16 right, each a question to the owner before).
         late = [k for k, (t, track) in enumerate(zip(typed, touchers)) if track is None and t[3] not in attribution.NO_PLAYER]
         if late:
             given = [typed[k] for k in late]
@@ -635,7 +632,7 @@ def main() -> None:
                     touchers[k], gaps[k] = c[0][2], attribution.gap_to_next(boxes)
         timings["gesture"] = time.perf_counter() - start
     elif args.players:
-        by_rules(args.video, out, typed, touchers, windows, rows, calibration, fps)
+        by_rules(out, typed, touchers)
     else:
         (out / gesture.FILE).unlink(missing_ok=True)
     inside = in_rallies(crossings, windows, lead)

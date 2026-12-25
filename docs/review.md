@@ -117,8 +117,8 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   (`learn.measured`), then trains the play model again when such matches' checked rallies changed since its last training
   (`learn.train_play`, `play_training`: half an hour on an NVIDIA card, hours without), its new weights kept only when the
   same training without the newest such match places that match's rallies better than no model (`play_training.check`);
-  then the gesture model (`learn.train_gesture`, `gesture_training`: about an hour on the 5080 for four matches, the clips cut once), kept
-  only when each match typed by a model trained without it gets more types right than the rules, over all of them.
+  then the gesture model (`learn.train_gesture`, `gesture_training`: 4 min on the 5080 for seven matches, each watched once, 4 min, by its analysis), kept
+  only when it finds more touches right than the rules in matches it was trained without, over all of them.
   Both trainings are in the update's plan from its start: its time left counts them.
 - No training may make a model worse unseen (`trainings.py`, 12 Dec; the learned order's, the play model's and the
   gesture model's alike). Each is told on the newest match the weights in place never saw, else the newest changed since they learned from it (`trainings.held_out`; the order's, which learns

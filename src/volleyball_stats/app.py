@@ -68,9 +68,9 @@ EXPORT = "export"
 NETLIFY = "netlify"
 # Every match waiting brought up to date (learn.update).
 LEARN = "learn"
-# The room an analysis needs (the gesture clips, about 6 GB a match, the tracks and pages), and a training (a match's
-# frames for the play model, 10-15 GB, and its clips): under it, refused at once instead of failing hours in.
-PIPELINE_ROOM, LEARN_ROOM = 10e9, 20e9
+# The room an analysis needs (its tables and pages under 1 GB, the video models' first download 2 GB), and a training (a match's
+# frames for the play model, 10-15 GB): under it, refused at once instead of failing hours in.
+PIPELINE_ROOM, LEARN_ROOM = 6e9, 20e9
 # What the server prints, for the page (applog.py).
 LOG = OUTPUTS / "app.log"
 
@@ -854,12 +854,12 @@ def delete(name: str) -> None:
     """A match not reviewed yet taken away, its video and the models' caches of it too."""
     from volleyball_stats import gesture, play_training
 
-    folder, clips = MATCHES / name, OUTPUTS / gesture.CACHE
+    folder, seen = MATCHES / name, OUTPUTS / gesture.CACHE
     if (folder / "report.md").exists() or (folder / files.ANSWERS).exists() or jobs.is_running(OUTPUTS, name):
         raise PermissionError(name)
     jobs.forget(OUTPUTS, name)
-    for path in (folder, DATA / name, clips / name):
-        if path.is_dir() and path.resolve().parent in (MATCHES.resolve(), DATA.resolve(), clips.resolve()):
+    for path in (folder, DATA / name, seen / name):
+        if path.is_dir() and path.resolve().parent in (MATCHES.resolve(), DATA.resolve(), seen.resolve()):
             shutil.rmtree(path)
     for suffix in (".u8", ".json"):
         (OUTPUTS / play_training.CACHE / f"{name}{suffix}").unlink(missing_ok=True)

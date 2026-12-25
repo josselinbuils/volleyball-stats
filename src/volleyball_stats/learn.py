@@ -42,7 +42,7 @@ SAME_S = 0.2
 SERVE_S = 1.5
 # The update's durations here (`update`), and before any: a training, a match's pipeline again, the play and gesture models' trainings.
 TIMINGS = "learn_timings.json"
-TOOK = {"training": 120.0, "match": 900.0, "play": 2100.0, "gesture": 3600.0}
+TOOK = {"training": 120.0, "match": 900.0, "play": 2100.0, "gesture": 300.0}
 
 Score = tuple[int, int]
 
@@ -241,8 +241,8 @@ def gesture_due(match: Path) -> bool:
 
 
 def train_gesture(match: Path, share: jobs.Share = jobs.quiet) -> None:
-    """The gesture model trained again on every match fully checked (`gesture_training`, kept only when it types the
-    touches of each match it did not see better than the rules, and the newest not clearly worse than the weights in
+    """The gesture model trained again on every match fully checked (`gesture_training`, kept only when it finds the
+    touches of the matches it did not see better than the rules, and the newest not clearly worse than the weights in
     place), in its own process as the play model's."""
     jobs.follow([sys.executable, "-m", "volleyball_stats.gesture_training", str(match)], share, cwd=ROOT, stdin=subprocess.DEVNULL)
 

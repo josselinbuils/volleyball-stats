@@ -83,7 +83,7 @@ into BGR and piped whole for a few boxes of it: 125 a second, four readers side 
 | teams | 12.3 | 6.0 | |
 | relances | 7.9 | 6.5 | |
 | ball's widths | 6.7 | 3.2 | |
-| gesture's clips | 6.5 | 3.2 | |
+| the clips of the gesture's model of before 25 Dec | 6.5 | 3.2 | |
 | play's frames, a whole match (67 min) | 385 | 171 | three ffmpeg ahead of the model, which waited for them before |
 
 The tracking on an NVIDIA card (25 Dec): the players' detector reads 16 frames at once in half precision (`players.detections`), the

@@ -118,7 +118,8 @@ The models (ball, players, re-identification) download on their first use (the 3
 Hugging Face, at the first pictures; offline the figures keep made-up looks), or ahead from the app's warning
 (`uv run python -m volleyball_stats.doctor --models`). Two models are not downloaded but learned from the
 matches reviewed here and shared between a person's machines by the backup ([hosting.md](hosting.md)): the play / no-play model
-(`outputs/learned/play/`) and the touch types' from the gesture (`outputs/learned/gesture/`, from two fully checked matches);
+(`outputs/learned/play/`) and the one reading the touches in the video (`outputs/learned/gesture/`, from two fully checked matches; the video model under it,
+V-JEPA 2, MIT, 1.5 GB, downloads on its first use);
 without them the pipeline types touches and cuts rallies by its rules alone. A third, the order of who touched the ball, comes
 with the code and is trained again here (`outputs/learned/ranker.json`).
 

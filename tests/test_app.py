@@ -167,7 +167,7 @@ class TestApp:
         monkeypatch.setattr(app, "court_of", lambda name: place)
         monkeypatch.setattr(jobs, "start", lambda *a, **k: started.append(a[1]))
         monkeypatch.setattr(doctor, "room", lambda path: (5e9, "C:"))
-        for route, needed in (("run", 10), ("learn", 20)):
+        for route, needed in (("run", 6), ("learn", 20)):
             answer = app.handle("POST", f"/app/{route}", "", {"match": "a"}, list)
             assert answer[2] == 409 and json.loads(answer[0])["error"] == f"disk:{needed}:C:"
         assert not started
