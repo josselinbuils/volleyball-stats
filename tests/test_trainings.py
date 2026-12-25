@@ -119,3 +119,13 @@ class TestSettle:
 
         assert model.read_text() == "newer" and (trainings.previous(tmp_path, "play") / "model").read_text() == "older"
         assert "restored" not in trainings.history(tmp_path)[-1]
+
+
+class TestSources:
+    def test_not_a_video_too_small_for_the_models_to_run_on(self, tmp_path, monkeypatch):
+        for name in ("big", "small"):
+            (tmp_path / name).mkdir()
+            (tmp_path / f"{name}.mp4").touch()
+            (tmp_path / name / "source.json").write_text(json.dumps({"video": str(tmp_path / f"{name}.mp4")}), encoding="utf-8")
+        monkeypatch.setattr(trainings.decode, "size", lambda video: (3840, 2160) if video.stem == "big" else (1920, 1080))
+        assert [m.name for m, _ in trainings.sources(tmp_path / "big", lambda folder: True)] == ["big"]

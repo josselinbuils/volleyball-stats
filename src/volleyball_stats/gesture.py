@@ -10,9 +10,11 @@ checked (`gesture_training`). What the video model sees is kept in `outputs/cach
 again when missing: safe to delete), so a run again only watches the moments it moved.
 """
 
+import errno
 import json
 import math
 import os
+import shutil
 import zlib
 from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
@@ -30,8 +32,9 @@ MODEL = "touches.safetensors"
 # trained without it, `gesture_training --held`).
 OVERRIDE = "GESTURE_WEIGHTS"
 CACHE = Path("cache") / "gesture"
-# What is kept for a match is made again whole past this many times what is asked.
-STALE = 2
+# What is kept for a match is made again whole past this many times what is asked, and not at all with less than SPARE bytes left
+# on the disk after it.
+STALE, SPARE = 2, 5e8
 # The video model (Meta, MIT), never trained here, and the main axes of what it sees (`benchmarks/actions/gesture_basis.py`).
 ENCODER, REVISION = "facebook/vjepa2-vitl-fpc16-256-ssv2", "4aa02df83918538fc21cfaf576382fa20e489a80"
 BASIS = Path(__file__).with_name("gesture_basis.npz")
@@ -174,6 +177,9 @@ def watched(video: Path, seen: Views, folder: Path, on: str, share: jobs.Share =
     missing = [k for k, name in enumerate(asked) if name not in keys]
     if missing:
         folder.mkdir(parents=True, exist_ok=True)
+        # Written through the memory, a full disk would end the run without a word.
+        if shutil.disk_usage(folder).free < len(missing) * NBYTES + SPARE:
+            raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
         with open(data, "r+b" if data.exists() else "wb") as f:
             f.truncate((len(keys) + len(missing)) * NBYTES)
         store = np.memmap(data, np.float16, "r+", shape=(len(keys) + len(missing), *VIEW))
@@ -530,6 +536,24 @@ def joined(typed: Sequence[actions.Typed], touchers: Sequence[int | None], new: 
     return Contacts(*([list(v) for v in zip(*every)] if every else ([], [], [])))
 
 
+def by_rules(match: Path, typed: Sequence[actions.Typed], touchers: Sequence[int | None], again: bool = False) -> None:
+    """Where the model does not run, the contacts it would be given kept with the rules' types: its first training learns from
+    them (`gesture_training.contacts`), actions.csv holding what the later steps made of these types. `again`: it could not
+    for now (`passing`), the match waits for another run (`unread`)."""
+    found = [{"frame": f, "x": x, "y": y, "rules": kind, "side": side, "track": track, "type": kind} for (f, x, y, kind, side), track in zip(typed, touchers)]
+    files.write_text(match / FILE, json.dumps({"weights": None, "contacts": found, **({"again": True} if again else {})}))
+
+
+def passing(error: Exception) -> bool:
+    """Whether another run may do without `error`: no network for the video model's download, a full disk or graphics card."""
+    return isinstance(error, OSError) or type(error).__name__ == "OutOfMemoryError"
+
+
+def unread(match: Path) -> bool:
+    """Whether the match's last run could not read the video for now."""
+    return bool(files.read_json(match / FILE, {}).get("again"))
+
+
 def read(
     video: Path, match: Path, typed: list[actions.Typed], touchers: Sequence[int | None], windows: Sequence[tuple[int, int]], rows: Sequence, ball: np.ndarray, calibration,
     flight: Callable[[list[actions.Typed]], dict], fps: float, share: jobs.Share = jobs.quiet, told: Callable[[str], None] = print,
@@ -549,7 +573,7 @@ def read(
         store, at = watched(video, seen, files.root(match) / CACHE / match.name, on, part("video"))
     except Exception as error:  # noqa: BLE001 (safetensors, torch and the download raise their own)
         told(f"gesture: not read ({type(error).__name__}: {error}), the rules' types kept")
-        (match / FILE).unlink(missing_ok=True)
+        by_rules(match, typed, touchers, passing(error))
         share(1.0)
         return typed, list(range(len(typed))), list(windows)
     moment = told_by(model.networks, store, at, seen, on, part("model"))

@@ -13,7 +13,6 @@ for its first open to be quick (--no-page to leave them to the review).
 
 import argparse
 import csv
-import json
 import os
 import queue
 import sys
@@ -238,13 +237,6 @@ def typed_windows(
     if added:
         typed = actions.classify(sorted(found + added), crossings, windows, fps, net_x, calibration, alive)
     return windows, actions.off_net_blocks(typed, calibration)
-
-
-def by_rules(out: Path, typed: list[actions.Typed], touchers: list[int | None]) -> None:
-    """Where the gesture model does not run, the contacts it would be given kept with the rules' types: its first training
-    learns from them (`gesture_training.contacts`), actions.csv holding what the later steps made of these types."""
-    found = [{"frame": f, "x": x, "y": y, "rules": kind, "side": side, "track": track, "type": kind} for (f, x, y, kind, side), track in zip(typed, touchers)]
-    files.write_text(out / gesture.FILE, json.dumps({"weights": None, "contacts": found}))
 
 
 def unseen_serves(
@@ -632,7 +624,7 @@ def main() -> None:
                     touchers[k], gaps[k] = c[0][2], attribution.gap_to_next(boxes)
         timings["gesture"] = time.perf_counter() - start
     elif args.players:
-        by_rules(out, typed, touchers)
+        gesture.by_rules(out, typed, touchers)
     else:
         (out / gesture.FILE).unlink(missing_ok=True)
     inside = in_rallies(crossings, windows, lead)
@@ -712,7 +704,8 @@ def main() -> None:
         text += "\n" + "\n".join(f"- {line}" for line in points.summary(found_points, settled["scores"])) + "\n"
     files.write_text(out / "report.md", text)
     if args.players:
-        analysis.write(out, made)
+        # Not up to date when the video could not be read for now: the match waits for another run.
+        analysis.write(out, f"{made}-unread" if by_gesture and gesture.unread(out) else made)
     print(text, end="")
     print(out / "report.md")
     if with_page:

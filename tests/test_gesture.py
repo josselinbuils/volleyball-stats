@@ -3,7 +3,7 @@ import json
 import numpy as np
 import pytest
 
-from volleyball_stats import decode, gesture, gesture_training, match, trainings
+from volleyball_stats import decode, gesture, gesture_training, trainings
 from volleyball_stats.court import Calibration
 from volleyball_stats.players import Row
 
@@ -255,12 +255,27 @@ class TestRead:
 
         kept, source, windows = gesture.read(tmp_path / "v.mp4", match, TYPED, [None] * 4, WINDOWS, [], ball(), Calibration(np.eye(3)), lambda typed: {}, FPS, told=said.append)
 
-        assert kept == TYPED and source == [0, 1, 2, 3] and windows == WINDOWS and not (match / gesture.FILE).exists() and "rules' types kept" in said[0]
+        assert kept == TYPED and source == [0, 1, 2, 3] and windows == WINDOWS and "rules' types kept" in said[0]
+        # Weights cut short stay so: the match waits for nothing, and what its training reads is there.
+        assert not gesture.unread(match) and gesture_training.contacts(match) == (TYPED, [None] * 4)
+
+    @pytest.mark.parametrize("error", [ConnectionError("no network"), OSError(28, "No space left on device")])
+    def test_a_match_the_video_model_could_not_read_for_now_waits_for_another_run(self, tmp_path, monkeypatch, error):
+        def fails(*_):
+            raise error
+
+        match = tmp_path / "matches" / "a"
+        match.mkdir(parents=True)
+        monkeypatch.setattr(decode, "size", lambda video: (3840, 2160))
+        monkeypatch.setattr(gesture, "load", lambda folder, on: None)
+        monkeypatch.setattr(gesture, "watched", fails)
+        gesture.read(tmp_path / "v.mp4", match, TYPED, [None] * 4, WINDOWS, [], ball(), Calibration(np.eye(3)), lambda typed: {}, FPS, told=lambda _: None)
+        assert gesture.unread(match)
 
 
 class TestByRules:
     def test_without_the_model_its_training_still_reads_the_rules_types(self, tmp_path):
-        match.by_rules(tmp_path, TYPED, [7, None, 8, None])
+        gesture.by_rules(tmp_path, TYPED, [7, None, 8, None])
         # What the later steps make of the types changes nothing of it.
         (tmp_path / "actions.csv").write_text("frame,x,y,type,side,track\n110,500,400,relance,left,7\n", encoding="utf-8")
 
@@ -347,8 +362,12 @@ class TestDue:
         folder = tmp_path / gesture.WEIGHTS
         folder.mkdir(parents=True)
         signature = gesture_training.signature(gesture_training.sources(a))
-        (folder / trainings.REFUSED).write_text(json.dumps({"matches": signature}), encoding="utf-8")
+        (folder / trainings.REFUSED).write_text(json.dumps({"matches": signature, "model": gesture.MODEL}), encoding="utf-8")
         assert gesture_training.due(a) == []
+
+        # A refusal of the model of before tells nothing of this one.
+        (folder / trainings.REFUSED).write_text(json.dumps({"matches": signature}), encoding="utf-8")
+        assert len(gesture_training.due(a)) == 2
 
         (folder / trainings.REFUSED).unlink()
         (folder / gesture.MODEL).touch()

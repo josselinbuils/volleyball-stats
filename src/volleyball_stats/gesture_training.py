@@ -132,7 +132,7 @@ def due(match: Path) -> list[tuple[Path, Path]]:
     """The matches to train on, none when there is nothing new to learn (`trainings.due`) or under two matches (the heads need what is told of a match the networks did not see; one match
     would need its rallies cut in folds)."""
     found, folder = sources(match), gesture.weights(match)
-    return found if len(found) >= 2 and trainings.due(signature(found), trained(folder).get("matches", {}), folder) else []
+    return found if len(found) >= 2 and trainings.due(signature(found), trained(folder).get("matches", {}), folder, gesture.MODEL) else []
 
 
 def contacts(match: Path) -> tuple[list[actions.Typed], list[int | None]]:
@@ -368,7 +368,7 @@ def learn_from(found: list[tuple[Path, Path]], outputs: Path, weights: Path, epo
             continue
         told(f"{name}: {int(hits[which].sum())} right touches with the {which} weights, which never saw it")
     if not trainings.settle(outputs, NAME, weights, name, checked[name]["rules"], hits, gain > 0, told=told):
-        trainings.refuse(weights, signature(found), {"checked": checked})
+        trainings.refuse(weights, signature(found), {"model": gesture.MODEL, "checked": checked})
         told("The gesture model's weights are not replaced: trained without each match, it would not find its touches better than the rules, or clearly worse than them.")
         return False
     about = {"trained": time.strftime("%Y-%m-%d %H:%M"), "matches": signature(found), "epochs": epochs, "base": gesture.ENCODER, "device": on, "checked": checked, "gain": gain}

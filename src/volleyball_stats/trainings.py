@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-from volleyball_stats import files
+from volleyball_stats import decode, files, ranker
 
 # Beside the weights, which the backup shares. Between two machines the newest file wins, so a training made
 # on each since their last sync loses one's verdicts; a line a verdict, joined as the viewers' reports are, if it happens.
@@ -37,11 +37,12 @@ Found = Sequence[tuple[Path, Path]]
 
 
 def sources(match: Path, learns: Callable[[Path], bool]) -> Found:
-    """The matches beside `match` (it too) a model `learns` from on this machine, each with its video, which is here."""
+    """The matches beside `match` (it too) a model `learns` from on this machine, each with its video, which is here and not
+    too small for the models to ever run on (`ranker.MIN_HEIGHT`)."""
     found = []
     for source in sorted(match.parent.glob(f"*/{files.SOURCE}")):
         video = ROOT / json.loads(source.read_text(encoding="utf-8"))["video"]
-        if video.exists() and learns(source.parent):
+        if video.exists() and learns(source.parent) and not 0 < decode.size(video)[1] < ranker.MIN_HEIGHT:
             found.append((source.parent, video))
     return found
 
@@ -56,11 +57,14 @@ def trained(folder: Path, made: object) -> dict:
     return {} if made is None else files.read_json(folder / TRAINED, {})
 
 
-def due(now: dict[str, str], before: dict[str, str], folder: Path) -> bool:
+def due(now: dict[str, str], before: dict[str, str], folder: Path, model: str | None = None) -> bool:
     """Whether the matches of `now` (`signature`) are worth a training of the weights of `folder`, which know `before`:
     not when they know them as they are, when one they know is missing here (its video or its review: fewer matches would
-    not replace them), nor when the last training on them was refused."""
-    return bool(now) and now != before and set(before) <= set(now) and now != files.read_json(folder / REFUSED, {}).get("matches")
+    not replace them), nor when the last training on them was refused: of this `model` when given, another one's (its weights
+    of before) tells nothing of it."""
+    refused = files.read_json(folder / REFUSED, {})
+    told = refused.get("matches") if model is None or refused.get("model") == model else None
+    return bool(now) and now != before and set(before) <= set(now) and now != told
 
 
 def rename(outputs: Path, old: str, new: str) -> None:
