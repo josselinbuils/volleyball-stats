@@ -141,6 +141,26 @@ class TestUpdate:
 
         assert done == ["training", "rerun b", "pages b"]
 
+    def test_a_match_that_fails_leaves_the_others_their_update(self, tmp_path, monkeypatch):
+        a, b = (tmp_path / "matches" / n for n in "ab")
+        done = []
+
+        def rerun(m, v, court, on_share, update):
+            if m == a:
+                raise RuntimeError("no ball seen")
+            done.append(m.name)
+
+        (tmp_path / "matches").mkdir()
+        monkeypatch.setattr(learn, "waiting", lambda outputs: [(a, a, a), (b, b, b)])
+        monkeypatch.setattr(learn, "train", lambda outputs, share=None: None)
+        monkeypatch.setattr(learn, "rerun", rerun)
+        monkeypatch.setattr(learn.review, "rebuilt", lambda m, v, court: None)
+        monkeypatch.setattr(learn.web, "page_data", lambda site: None)
+        monkeypatch.setattr(learn.review_answers, "reviewed", lambda page, log: False)
+        with pytest.raises(SystemExit, match="a: no ball seen"):
+            learn.update(tmp_path / "matches")
+        assert done == ["b"]
+
     def test_nothing_when_the_match_named_is_up_to_date(self, tmp_path, monkeypatch):
         a = tmp_path / "a"
         monkeypatch.setattr(learn, "waiting", lambda outputs: [(a, a, a)])

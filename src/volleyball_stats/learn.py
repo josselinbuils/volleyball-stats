@@ -26,6 +26,7 @@ import shutil
 import subprocess
 import sys
 import time
+import traceback
 from collections.abc import Callable
 from pathlib import Path
 
@@ -359,10 +360,14 @@ def waiting(outputs: Path) -> list[tuple[Path, Path, Path]]:
     """The matches of `outputs` an update would take (`review.due`), with their video and court, oldest first."""
     found = []
     for source in sorted(outputs.glob(f"*/{files.SOURCE}")):
-        match, given = source.parent, json.loads(source.read_text(encoding="utf-8"))
-        video, court = Path(given["video"]), Path(given["court"])
-        if video.exists() and court.exists() and review.due(match):
-            found.append((match, video, court))
+        try:
+            match, given = source.parent, json.loads(source.read_text(encoding="utf-8"))
+            video, court = Path(given["video"]), Path(given["court"])
+            if video.exists() and court.exists() and review.due(match):
+                found.append((match, video, court))
+        except (ValueError, KeyError) as error:
+            # A damaged one (the list says so) leaves the others their update.
+            print(f"{source.parent.name}: {error}", flush=True)
     return found
 
 
@@ -370,7 +375,8 @@ def update(outputs: Path, only: str | None = None) -> None:
     """Every match of `outputs` waiting brought up to date, or the one named `only`: the learned order trained once on
     all the matches' answers, then each one's pipeline again with its pages, the answers applied (`review.rebuilt`); a
     fully checked one only measured, the play and gesture models then trained again if one taught them something. Its stages told as
-    it goes (jobs.Stages), those trainings planned from the start: the time left counts them."""
+    it goes (jobs.Stages), those trainings planned from the start: the time left counts them. A match that fails leaves the
+    others theirs: told at the end, the update then failed."""
     pick = lambda: [m for m in waiting(outputs) if only is None or m[0].name == only]  # noqa: E731
     found = pick()
     if not found:
@@ -386,14 +392,19 @@ def update(outputs: Path, only: str | None = None) -> None:
     # A new learned order makes every match's analysis older: each one not fully checked waits too.
     found = pick()
     told.plan = plan()
+    failed = {}
     for match, video, court in found:
         told.start(f"match:{match.name}")
         print(f"{match.name}:", flush=True)
-        if match in checked:
-            measured(match, video, court, started, told.share_of_stage)
-        else:
-            rerun(match, video, court, on_share=told.share_of_stage, update=started)
-            review.rebuilt(match, video, court)
+        try:
+            if match in checked:
+                measured(match, video, court, started, told.share_of_stage)
+            else:
+                rerun(match, video, court, on_share=told.share_of_stage, update=started)
+                review.rebuilt(match, video, court)
+        except Exception as error:  # noqa: BLE001 (any stage's own)
+            traceback.print_exc()
+            failed[match.name] = error
     if taught:
         told.start("play")
         train_play(taught, told.share_of_stage)
@@ -401,6 +412,8 @@ def update(outputs: Path, only: str | None = None) -> None:
         told.start("gesture")
         train_gesture(typed, told.share_of_stage)
     told.start(None)
+    if failed:
+        sys.exit("; ".join(f"{name}: {error}" for name, error in failed.items()))
 
 
 def main() -> None:
