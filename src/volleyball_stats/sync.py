@@ -147,7 +147,9 @@ def changed(match: Path) -> bool:
     state = local(match)
     if not match.exists() or not any(match.iterdir()) or state.get("pulling"):
         return False
-    return all(state["signature"] != list(backup.signature([match], derived)) for derived in (False, True))
+    # A state written before 25 Dec holds the files' count and latest time alone.
+    known = state["signature"] or []
+    return all(known != list(backup.signature([match], derived))[: len(known) or None] for derived in (False, True))
 
 
 def remember(match: Path, version: int, signature: tuple[int, float] | None) -> None:

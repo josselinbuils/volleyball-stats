@@ -29,20 +29,37 @@ class TestSignature:
         (tmp_path / "answers.json").write_text("a", encoding="utf-8")
         os.utime(tmp_path / "answers.json", (100, 100))
         first = signature([tmp_path])
-        assert first == (1, 100)
+        assert first[:2] == (1, 100)
         (tmp_path / "site" / "data.js").write_text("b", encoding="utf-8")
         (tmp_path / ".answers.json.1.tmp").write_text("c", encoding="utf-8")
         (tmp_path / "photos_stale").touch()
         assert signature([tmp_path]) == first
         os.utime(tmp_path / "answers.json", (200, 200))
-        assert signature([tmp_path]) == (1, 200)
+        assert signature([tmp_path])[:2] == (1, 200)
+
+    def test_moves_with_a_change_timed_before_the_latest(self, tmp_path):
+        # A match brought from a machine whose clock is ahead: what is answered here meanwhile is a change all the same.
+        for name, when in (("ahead.csv", 900), ("answers.json", 100)):
+            (tmp_path / name).write_text("a", encoding="utf-8")
+            os.utime(tmp_path / name, (when, when))
+        first = signature([tmp_path])
+        (tmp_path / "answers.json").write_text("b", encoding="utf-8")
+        os.utime(tmp_path / "answers.json", (300, 300))
+        assert signature([tmp_path])[:2] == first[:2] and signature([tmp_path]) != first
+
+    def test_the_same_in_a_folder_renamed(self, tmp_path):
+        (tmp_path / "a").mkdir()
+        (tmp_path / "a" / "answers.json").write_text("a", encoding="utf-8")
+        first = signature([tmp_path / "a"])
+        (tmp_path / "a").rename(tmp_path / "b")
+        assert signature([tmp_path / "b"]) == first
 
     def test_a_link_to_the_video_is_not_read(self, tmp_path):
         try:
             (tmp_path / "video.mp4").symlink_to(tmp_path / "gone.mp4")
         except OSError:
             pytest.skip("no symbolic links (Windows without its developer mode)")
-        assert signature([tmp_path]) == (0, 0.0)
+        assert signature([tmp_path])[:2] == (0, 0.0)
 
 
 class TestVanished:

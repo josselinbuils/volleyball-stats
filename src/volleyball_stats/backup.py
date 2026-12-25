@@ -23,7 +23,7 @@ import re
 import shlex
 import subprocess
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime
 from pathlib import Path
 
@@ -103,21 +103,26 @@ def copied(paths: list[Path]) -> Iterator[str]:
                     yield os.path.join(folder, name)
 
 
-def signature(paths: list[Path], derived: bool = False) -> tuple[int, float]:
-    """The number of files copied from `paths` (but QUIET's) and the latest time one changed (but DERIVED's): any change of
-    the owner's moves it. With `derived`, theirs too: what a state written before 10 Dec holds (`sync.changed`)."""
-    count, latest = 0, 0.0
-    for path in copied(paths):
-        count += 1
-        if derived or os.path.basename(path) not in DERIVED:
-            latest = max(latest, os.path.getmtime(path))
-    return count, latest
+def signature(paths: list[Path], derived: bool = False) -> tuple[int, float, str]:
+    """The number of files copied from `paths` (but QUIET's), the latest time one changed (but DERIVED's) and what they hold
+    (`held_by`, but DERIVED's): any change of the owner's moves it, even one timed before the latest (a file from a machine
+    whose clock is ahead). With `derived`, theirs too: what a state written before 10 Dec holds (`sync.changed`)."""
+    every = list(copied(paths))
+    owned = [p for p in every if derived or os.path.basename(p) not in DERIVED]
+    # By their paths in the one folder given: the same once it is renamed.
+    root = paths[0] if len(paths) == 1 else Path(os.path.commonpath(paths)) if paths else Path()
+    return len(every), max((os.path.getmtime(p) for p in owned), default=0.0), held_by(owned, root)
+
+
+def held_by(paths: Iterable[str], root: Path) -> str:
+    """What the files `paths` hold, each by its path from `root`, size and time: any one replaced moves it."""
+    held = sorted((os.path.relpath(p, root), s.st_size, s.st_mtime_ns) for p in paths if (s := os.stat(p)))
+    return hashlib.sha256(json.dumps(held).encode()).hexdigest()[:16]
 
 
 def listing_of(match: Path) -> str:
-    """What `match` holds, each file copied by its path, size and time: any one replaced moves it."""
-    held = sorted((os.path.relpath(p, match), s.st_size, s.st_mtime_ns) for p in copied([match]) if (s := os.stat(p)))
-    return hashlib.sha256(json.dumps(held).encode()).hexdigest()[:16]
+    """What `match` holds (`held_by`), every file copied."""
+    return held_by(copied([match]), match)
 
 
 def newest(held: dict[str, set[str]]) -> dict[str, str]:
