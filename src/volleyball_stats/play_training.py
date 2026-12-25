@@ -139,6 +139,12 @@ def no_model(match: Path, video: Path, share: jobs.Share = jobs.quiet) -> tuple[
     return pipeline.rally_windows(track, whistles, fps, net_x, calibration, rows and [(r.frame, *r.court) for r in rows])[0], fps
 
 
+def scored(match: Path, weights: Path) -> bool:
+    """Whether the match folder already holds its P(play) by the weights of the folder `weights` (its analysis' own)."""
+    path, now = match / playing.FILE, playing.stamp(weights)
+    return now is not None and path.exists() and playing.made_with(path) == now
+
+
 def check(
     found: list[tuple[Path, Path]], held: tuple[Path, Path], outputs: Path, steps: int, on: str, part: Callable[[str], jobs.Share], told=print, known: dict[str, Path] | None = None
 ) -> tuple[dict, dict[str, np.ndarray]]:
@@ -151,6 +157,8 @@ def check(
     store = frames(held[1], outputs / CACHE, held[0].name)
 
     def given(weights: Path, name: str) -> tuple[np.ndarray, np.ndarray]:
+        if scored(held[0], weights):
+            return playing.load(held[0] / playing.FILE)[:2]
         told(f"P(play) on {held[0].name}: {name}")
         starts, p = playing.clips_p(store, weights, on=on, seen=jobs.every(len(store), part(name)), total=len(store))
         return (np.array(starts) + playing.T / 2) / playing.FPS, np.array(p)
@@ -301,7 +309,7 @@ def learn(found: list[tuple[Path, Path]], outputs: Path, weights: Path, steps: i
     (`due` skips them). Whether they were trained."""
     on, held = playing.device(), held_out(found, weights)
     known = trainings.known(outputs, NAME, weights, trained, held[0].name) if held else {}
-    part = jobs.parts(jobs.tell, {k: v for k, v in PARTS.items() if k in known or k not in trainings.KNOWN} if held else {k: PARTS[k] for k in ("frames", "train")})
+    part = jobs.parts(jobs.tell, {k: v for k, v in PARTS.items() if k not in trainings.KNOWN or (k in known and not scored(held[0], known[k]))} if held else {k: PARTS[k] for k in ("frames", "train")})
     # The frames of a match gone from this machine (deleted, renamed by an older version): 10-15 GB each.
     for kept in (outputs / CACHE).glob("*") if (outputs / CACHE).is_dir() else ():
         if kept.suffix in (".u8", ".json") and not (outputs / "matches" / kept.stem).is_dir():

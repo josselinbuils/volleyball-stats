@@ -83,6 +83,16 @@ def new(cache: Path, typed: list) -> int:
     return sum(f"{t[0]}:{t[1]}:{t[2]}" not in kept for t in typed)
 
 
+def seeded(match: Path) -> None:
+    """The ball widths and the poses the match's own analysis kept, by the same frame and ball place, put in CACHE beside those
+    there: reading a match's again took 8 min."""
+    for own, name in ((ballsize.FILE, "widths"), ("wrists.json", "wrists")):
+        path = CACHE / f"{match.name}_{name}.json"
+        found, kept = files.read_json(match / own, {}), files.read_json(path, {})
+        if found.keys() - kept.keys():
+            files.write_text(path, json.dumps({**found, **kept}, separators=(",", ":")))
+
+
 def work(match: Path, court: Path | None = None) -> dict[str, float]:
     """`from_match`'s parts and what each weighs: mostly the touches whose ball width or poses are still to make."""
     typed = answered(match)[0]
@@ -219,6 +229,8 @@ def main() -> None:
     CACHE.mkdir(parents=True, exist_ok=True)
     given = [tuple(map(Path, m.split(os.pathsep))) for m in args.matches]
     folders = [m[0] for m in given]
+    for folder in folders:
+        seeded(folder)
     # The school clips' tables are their benchmarks': an install without them learns from its matches only.
     clips = [c for c in args.clips if all(Path(f"outputs/benchmarks/{kind}/{c}_{kind}.csv").exists() for kind in ("players", "ball"))]
     # In a terminal its lines are enough.

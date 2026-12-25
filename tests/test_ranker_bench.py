@@ -115,3 +115,17 @@ class TestFolds:
 
         assert bench.folds(data[:4], ["a", "b"]) == [{"a set 1"}, {"a set 2"}, {"b set 1"}, {"b set 2"}]
         assert bench.folds(data[:1], ["a"]) == [{"a set 1"}]
+
+
+def test_a_training_starts_from_the_poses_and_widths_the_match_kept(tmp_path, monkeypatch):
+    monkeypatch.setattr(bench, "CACHE", tmp_path / "cache")
+    match = tmp_path / "a"
+    for folder in (bench.CACHE, match):
+        folder.mkdir()
+    (match / "wrists.json").write_text(json.dumps({"1:2:3": ["match"], "4:5:6": ["match"]}), encoding="utf-8")
+    (bench.CACHE / "a_wrists.json").write_text(json.dumps({"4:5:6": ["kept"], "7:8:9": ["kept"]}), encoding="utf-8")
+
+    bench.seeded(match)
+
+    assert json.loads((bench.CACHE / "a_wrists.json").read_text(encoding="utf-8")) == {"1:2:3": ["match"], "4:5:6": ["kept"], "7:8:9": ["kept"]}
+    assert not (bench.CACHE / "a_widths.json").exists()

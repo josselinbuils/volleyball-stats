@@ -263,3 +263,15 @@ def test_a_card_short_of_memory_trains_on_fewer_clips_at_a_time(tmp_path, monkey
     assert seen == [8, 4, 2, 2, 2, 2, 2, 2, 2, 2]
     assert sum("short of memory" in line for line in told) == 2
     assert (tmp_path / "w" / trainings.TRAINED).exists()
+
+
+def test_a_match_already_scored_by_the_weights_in_place_is_not_scored_again(tmp_path):
+    match = make(tmp_path, "a", [100, 200])
+    weights(tmp_path, {})
+    folder = tmp_path / playing.WEIGHTS
+
+    assert not play_training.scored(match, folder)
+    for made, same in ((playing.stamp(folder), True), (1, False)):
+        np.savez(match / playing.FILE, starts=np.array([0]), p=np.array([0.5]), fps=8, T=16, weights=made)
+        assert play_training.scored(match, folder) is same
+    assert not play_training.scored(match, tmp_path / "nowhere")
