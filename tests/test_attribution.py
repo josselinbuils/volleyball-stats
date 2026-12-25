@@ -199,9 +199,10 @@ class TestByWrists:
     def test_one_pass_poses_each_touch_on_its_three_frames(self, monkeypatch):
         from volleyball_stats import attribution
 
-        # Frames 0 to 11 only; each image holds its index, which the fake pose gives back.
-        monkeypatch.setattr(attribution.decode, "frames_at", lambda video, wanted: ((f, np.full((20, 20, 3), f, np.uint8)) for f in sorted(wanted) if f < 12))
-        monkeypatch.setattr(attribution, "poses_in", lambda model, image, x, y: [([float(image[0, 0, 0])], [[x, y]])])
+        # Frames 0 to 11 only; each part holds its frame's index, which the fake pose gives back.
+        monkeypatch.setattr(attribution.decode, "size", lambda video: (2000, 1000))
+        monkeypatch.setattr(attribution.decode, "crops", lambda video, wanted: ((f, [np.full((20, 20, 3), f, np.uint8) for _ in wanted[f]]) for f in sorted(wanted) if f < 12))
+        monkeypatch.setattr(attribution, "poses_in", lambda model, part, x0, y0: [([float(part[0, 0, 0])], [[x0, y0]])])
 
         out = attribution.poses_of(None, Path("v.mp4"), [(5, 1, 2), (0, 3, 4), (6, 1, 2), (11, 5, 6)])
 

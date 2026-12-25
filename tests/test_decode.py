@@ -1,10 +1,12 @@
 import os
 import subprocess
 import threading
+import time
 from pathlib import Path
 
 import cv2
 import numpy as np
+import pytest
 
 from volleyball_stats import decode
 from volleyball_stats.decode import SEEK, frame_at, frames, frames_at, scaled
@@ -201,6 +203,87 @@ class TestApart:
 
         assert sorted(found) == [0, 3, 17, 18, 39]
         assert all(like_opencv(found[f], expected[f]) for f in found)
+
+
+class TestCrops:
+    def video(self, tmp_path, count=60, width=320, height=240):
+        raw, path = tmp_path / "raw.mp4", tmp_path / "clip.mp4"
+        writer = cv2.VideoWriter(str(raw), cv2.VideoWriter_fourcc(*"mp4v"), 25, (width, height))
+        rng = np.random.default_rng(0)
+        for _ in range(count):
+            writer.write(cv2.resize(rng.integers(0, 255, (height // 4, width // 4, 3), np.uint8), (width, height)))
+        writer.release()
+        subprocess.run(["ffmpeg", "-v", "error", "-i", str(raw), "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path)], check=True)
+        return path
+
+    def test_gives_the_whole_frames_pixels_inside_the_boxes_in_order(self, tmp_path, monkeypatch):
+        path = self.video(tmp_path)
+        whole = {index: image.copy() for index, image in frames_at(path, range(60))}
+        wanted = {41: [(101, 63, 160, 121)], 3: [(97, 71, 144, 119), (120, 80, 121, 81)], 4: [(100, 100, 101, 140)], 17: [(130, 90, 190, 131)], 59: [(99, 99, 180, 150)]}
+        for stretch, workers in ((1500, None), (10, 3)):
+            monkeypatch.setattr(decode, "STRETCH", stretch)
+
+            found = list(decode.crops(path, wanted, workers=workers))
+
+            assert [index for index, _ in found] == [3, 4, 17, 41, 59]
+            assert all(np.array_equal(part, whole[index][y1:y2, x1:x2]) for index, parts in found for part, (x1, y1, x2, y2) in zip(parts, wanted[index], strict=True))
+
+    def test_leaves_out_the_frames_past_the_end_and_makes_what_is_asked_of_each_part(self, tmp_path):
+        path = self.video(tmp_path, 12)
+        assert list(decode.crops(path, {11: [(0, 0, 30, 20)], 40: [(0, 0, 30, 20)]}, lambda part: part.shape)) == [(11, [(20, 30, 3)])]
+        assert list(decode.crops(tmp_path / "none.mp4", {})) == []
+
+    def test_one_failing_or_the_caller_stopping_ends_the_readers(self, tmp_path, monkeypatch):
+        path = self.video(tmp_path)
+        monkeypatch.setattr(decode, "STRETCH", 10)
+        wanted = {f: [(0, 0, 30, 20)] for f in range(60)}
+
+        def fails(part):
+            raise ValueError("no")
+
+        with pytest.raises(ValueError, match="no"):
+            list(decode.crops(path, wanted, fails))
+        found = decode.crops(path, wanted)
+        assert next(found)[0] == 0
+        found.close()
+        assert not [t for t in threading.enumerate() if t.name.startswith("ThreadPoolExecutor") and t.is_alive()]
+
+    def test_keeps_within_limit_readers(self, monkeypatch):
+        now, most, lock = [0], [0], threading.Lock()
+
+        def fake(video, wanted, region=None):
+            with lock:
+                now[0] += 1
+                most[0] = max(most[0], now[0])
+            try:
+                for frame in wanted:
+                    time.sleep(0.002)
+                    yield frame, np.zeros((region[3], region[2], 3), np.uint8)
+            finally:
+                with lock:
+                    now[0] -= 1
+
+        monkeypatch.setattr(decode, "frames_at", fake)
+        monkeypatch.setattr(decode, "size", lambda video: (100, 100))
+        monkeypatch.setattr(decode, "STRETCH", 5)
+        monkeypatch.setattr(decode, "READERS", [2, threading.BoundedSemaphore(2)])
+
+        assert [f for f, _ in decode.crops(Path("x.mp4"), {f: [(0, 0, 10, 10)] for f in range(40)}, workers=8)] == list(range(40))
+        assert most[0] == 2
+
+    def test_the_part_read_holds_every_box_and_a_border_inside_the_picture(self):
+        assert decode.around([(101, 200, 151, 260), (300, 90, 340, 130)], 3840, 2160) == (68, 58, 304, 234)
+        assert decode.around([(5, 3, 3839, 2159)], 3840, 2160) == (0, 0, 3840, 2160)
+        assert decode.inside((-5, 10, 20, 3000), 3840, 2160) == (0, 10, 20, 2160)
+        assert decode.inside((-50, 10, 0, 30), 3840, 2160) is None
+
+    def test_selects_any_number_of_runs(self):
+        runs = [(3 * k, 3 * k + k % 2) for k in range(400)]
+        given = decode.selected(runs)
+        # ffmpeg's `if(lt(n,X),A,B)` and `between`, read by Python.
+        code = compile(given.replace("if(", "iff("), "select", "eval")
+        chosen = lambda n: eval(code, {"iff": lambda c, a, b: a if c else b, "lt": lambda a, b: a < b, "between": lambda v, a, b: a <= v <= b, "n": n})  # noqa: E731, S307
+        assert [n for n in range(1300) if chosen(n)] == [f for a, b in runs for f in range(a, b + 1)]
 
 
 def test_frames_apart_keeps_within_limit_readers(monkeypatch):

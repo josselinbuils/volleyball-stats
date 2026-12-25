@@ -10,6 +10,8 @@ footage of MIN_HEIGHT pixels or more; alone:
 import argparse
 import csv
 import json
+import os
+import threading
 import time
 from collections import Counter
 from collections.abc import Callable, Iterable
@@ -37,10 +39,10 @@ READINGS_AGREE = 2
 RARE = 0.02
 
 
-def reader():
-    """RapidOCR, on the NVIDIA GPU when onnxruntime has one (onnxruntime-gpu, on Linux and Windows). First ASPOM
-    match on the RTX 5080: jerseys 45.1 -> 23.5 min, the same number on 301 of 303 pieces (readings at
-    the edge of CONFIDENCE tip over); the scoreboard 6.6 -> 3.1 min, its scores the same."""
+def reader(at_once: bool = False):
+    """RapidOCR, on the NVIDIA GPU when onnxruntime has one (onnxruntime-gpu, on Linux and Windows); with its share of the
+    processor when run `at_once` with others. First ASPOM match on the RTX 5080: jerseys 45.1 -> 23.5 min, the same number on
+    301 of 303 pieces (readings at the edge of CONFIDENCE tip over); the scoreboard 6.6 -> 3.1 min, its scores the same."""
     import onnxruntime
     from rapidocr_onnxruntime import RapidOCR
 
@@ -50,14 +52,18 @@ def reader():
     if cuda:
         # The CUDA libraries of the nvidia packages, torch's: onnxruntime does not look there itself.
         onnxruntime.preload_dlls()
-    return RapidOCR(det_use_cuda=cuda, cls_use_cuda=cuda, rec_use_cuda=cuda)
+    return RapidOCR(det_use_cuda=cuda, cls_use_cuda=cuda, rec_use_cuda=cuda, intra_op_num_threads=max(1, (os.cpu_count() or 1) // decode.AHEAD) if at_once else -1)
 
 
-def torso(image: np.ndarray, box: tuple[float, float, float, float]) -> np.ndarray:
+def torso(box: tuple[float, float, float, float]) -> tuple[int, int, int, int]:
+    """The part of a player's box looked at, in whole pixels."""
     x1, y1, x2, y2 = box
     h = y2 - y1
-    part = image[max(0, int(y1 + TORSO[0] * h)) : int(y1 + TORSO[1] * h), max(0, int(x1)) : int(x2)]
-    return cv2.resize(part, None, fx=SCALE, fy=SCALE, interpolation=cv2.INTER_CUBIC) if part.size else part
+    return int(x1), int(y1 + TORSO[0] * h), int(x2), int(y1 + TORSO[1] * h)
+
+
+def larger(part: np.ndarray) -> np.ndarray:
+    return cv2.resize(part, None, fx=SCALE, fy=SCALE, interpolation=cv2.INTER_CUBIC)
 
 
 def number(found: list | None) -> int | None:
@@ -74,21 +80,32 @@ def agreed(readings: list[int]) -> int | None:
 def read(match: Path, video: Path, share: jobs.Share = jobs.quiet) -> list[tuple[int, int, int]]:
     """(frame, track, number) of the boxes read on pieces whose number is agreed; the share of the frames read is told to
     `share` as it goes."""
-    ocr = reader()
-    fps = decode.fps(video)
+    own = threading.local()
+
+    def looked(part: np.ndarray) -> int | None:
+        """The number on a part, read in the thread that decoded it by a reader of its own: four together read 2.6x faster than
+        one on the 5080, 2.2x on its processor alone (25 Dec)."""
+        if not hasattr(own, "ocr"):
+            own.ocr = reader(at_once=True)
+        return number(own.ocr(larger(part))[0])
+
+    fps, size = decode.fps(video), decode.size(video)
     boxes = identity.read_boxes(match / "players.csv")
     segments = identity.split(boxes, identity.covers(boxes))
-    wanted: dict[int, list[int]] = {}
+    wanted: dict[int, list[decode.Box]] = {}
+    whose: dict[int, list[int]] = {}
     for k, s in enumerate(segments):
         if len(s.frames) >= MIN_S * fps:
             frames = identity.picks(s)
             for i in np.linspace(0, len(frames) - 1, min(READS, len(frames))).astype(int):
-                wanted.setdefault(frames[i], []).append(k)
+                part = decode.inside(torso(s.box(frames[i])), *size)
+                if part:
+                    wanted.setdefault(frames[i], []).append(part)
+                    whose.setdefault(frames[i], []).append(k)
     readings: dict[int, list[tuple[int, int, int]]] = {}
     seen = jobs.every(len(wanted), share)
-    for done, (frame, image) in enumerate(decode.frames_at(video, wanted)):
-        for k in wanted[frame]:
-            n = number(ocr(torso(image, segments[k].box(frame)))[0])
+    for done, (frame, numbers) in enumerate(decode.crops(video, wanted, looked)):
+        for k, n in zip(whose[frame], numbers):
             if n is not None:
                 readings.setdefault(k, []).append((frame, segments[k].track, n))
         seen(done)
@@ -124,7 +141,9 @@ def read_pictures(match: Path, pictures: Iterable[tuple[int, tuple[int, ...]]], 
         raw = image(frame, box)
         picture = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR) if raw else None
         if picture is not None:
-            seen[picture_key(frame, box)] = number(ocr(torso(picture, (0, 0, picture.shape[1], picture.shape[0])))[0])
+            height, width = picture.shape[:2]
+            part = decode.inside(torso((0, 0, width, height)), width, height)
+            seen[picture_key(frame, box)] = number(ocr(larger(picture[part[1] : part[3], part[0] : part[2]]))[0]) if part else None
     files.write_text(path, json.dumps({"stamp": stamp, "read": seen}) + "\n")
 
 

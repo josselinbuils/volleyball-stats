@@ -8,6 +8,7 @@ pixels wide: `misfits` tells apart two players in line with the camera, one behi
 """
 
 import json
+from collections import Counter
 from pathlib import Path
 
 import cv2
@@ -87,38 +88,38 @@ def widths(video: Path, typed: list[tuple], ball_path: Path, fps: float, cache: 
         width, height = decode.size(video)
         scale = width / 3840
         half = round(HALF * scale)
-        plans = {f: plan(f, ball, fps, scale) for f in missing}
+        room = lambda x, y: half <= x < width - half and half <= y < height - half  # noqa: E731
+        plans = {f: [t for t in plan(f, ball, fps, scale) if room(*ball[t[0]])] for f in missing}
+        # The squares around the ball's place at a frame, cut from it and from the frames it is compared with.
+        needs = {f: {(h, t[0]) for t in p for h in t} for f, p in plans.items()}
+        places: dict[int, list[int]] = {}
+        for h, g in sorted(set().union(*needs.values())):
+            places.setdefault(h, []).append(g)
+        squares = {h: [(ball[g][0] - half, ball[g][1] - half, ball[g][0] + half, ball[g][1] + half) for g in of] for h, of in places.items()}
+        cuts: dict[tuple[int, int], np.ndarray] = {}
+        # The touches still to measure with each square: kept until the last one.
+        users = Counter(need for of in needs.values() for need in of)
         last = sorted((max((max(t) for t in p), default=f), f) for f, p in plans.items())
-        first = sorted((min((min(t) for t in p), default=f), f) for f, p in plans.items())
-        images: dict[int, np.ndarray] = {}
-        done: set[int] = set()
-
-        def crop(image: np.ndarray, x: int, y: int) -> np.ndarray:
-            x0, y0 = min(max(0, x - half), width - 2 * half), min(max(0, y - half), height - 2 * half)
-            return image[y0 : y0 + 2 * half, x0 : x0 + 2 * half]
 
         def finish(f: int) -> None:
             found = []
             for g, a, b in plans[f]:
-                x, y = ball[g]
-                if all(h in images for h in (g, a, b)) and half <= x < width - half and half <= y < height - half:
-                    got = blob(crop(images[g], x, y), crop(images[a], x, y), crop(images[b], x, y), scale)
+                if all((h, g) in cuts for h in (g, a, b)):
+                    got = blob(cuts[g, g], cuts[a, g], cuts[b, g], scale)
                     if got and got[1] >= SOLID:
                         found.append(got[0])
             kept[keys[f]] = round(float(np.median(found)), 1) if len(found) >= LEAST else None
-            done.add(f)
+            for need in needs[f]:
+                users[need] -= 1
+                if not users[need]:
+                    cuts.pop(need, None)
 
-        needed = {h for p in plans.values() for t in p for h in t}
-        seen = jobs.every(len(needed), share)
-        for k, (index, image) in enumerate(decode.frames_at(video, needed)):
+        seen = jobs.every(len(squares), share)
+        for k, (index, parts) in enumerate(decode.crops(video, squares)):
             seen(k)
-            images[index] = image
+            cuts.update({(index, g): part for g, part in zip(places[index], parts)})
             while last and last[0][0] <= index:
                 finish(last.pop(0)[1])
-            while first and first[0][1] in done:
-                first.pop(0)
-            for h in [h for h in images if h < (first[0][0] if first else index + 1)]:
-                del images[h]
         # Past the video's end, and the touches with no frame to measure: what there is.
         for _, f in last:
             finish(f)

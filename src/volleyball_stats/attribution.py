@@ -289,36 +289,36 @@ def ball_speeds(ball: np.ndarray | None, frame: int, fps: float) -> np.ndarray:
 
 
 def poses_of(model, video: Path, wanted: list[tuple[int, int, int]], share: jobs.Share = jobs.quiet) -> dict[str, list]:
-    """`poses_at` of each (frame, ball x, y) in `wanted`, by "frame:x:y", the video decoded in one
-    pass: one ffmpeg a touch cost 0.7 s each in 4K; the share of its frames read told to `share`."""
-    pending, images, out = sorted(set(wanted)), {}, {}
-
-    def ready(last: float) -> None:
-        while pending and pending[0][0] + 1 <= last:
-            frame, x, y = pending.pop(0)
-            out[f"{frame}:{x}:{y}"] = [poses_in(model, images[f], x, y) for f in range(max(0, frame - 1), frame + 2) if f in images]
-            for f in [f for f in images if not pending or f < pending[0][0] - 1]:
-                del images[f]
-
-    needed = {f for frame, _, _ in pending for f in range(max(0, frame - 1), frame + 2)}
-    seen = jobs.every(len(needed), share)
-    for done, (index, image) in enumerate(decode.frames_at(video, needed)):
-        images[index] = image
-        ready(index)
+    """The poses round the ball (`poses_in`) of each (frame, ball x, y) in `wanted` on its frame and those either side, by
+    "frame:x:y", the video read in one pass, the share of its frames told to `share`."""
+    touches, size = sorted(set(wanted)), decode.size(video)
+    squares: dict[int, list[decode.Box]] = {}
+    whose: dict[int, list[str]] = {}
+    for frame, x, y in touches:
+        for f in range(max(0, frame - 1), frame + 2):
+            squares.setdefault(f, []).append(square(x, y, *size))
+            whose.setdefault(f, []).append(f"{frame}:{x}:{y}")
+    out: dict[str, list] = {f"{frame}:{x}:{y}": [] for frame, x, y in touches}
+    seen = jobs.every(len(squares), share)
+    for done, (frame, parts) in enumerate(decode.crops(video, squares)):
+        for key, (x0, y0, _, _), part in zip(whose[frame], squares[frame], parts):
+            out[key].append(poses_in(model, part, x0, y0))
         seen(done)
-    # Past the video's end: what it has.
-    ready(float("inf"))
     share(1.0)
     return out
 
 
-def poses_in(model, image: np.ndarray, x: int, y: int) -> list[tuple[list[float], list[list[float]]]]:
-    """YOLO pose on a crop of `image` around the ball (`x`, `y`): its boxes and 17 keypoints (x, y,
-    confidence), in the frame's pixels."""
-    height, width = image.shape[:2]
+def square(x: int, y: int, width: int, height: int) -> decode.Box:
+    """The part of a `width` x `height` frame around the ball (`x`, `y`) the poses are read on."""
     side = min(round(POSE_CROP * height), width, height)
     x0, y0 = min(max(0, x - side // 2), width - side), min(max(0, y - side // 2), height - side)
-    result = model.predict(image[y0:y0 + side, x0:x0 + side], imgsz=1280, conf=0.1, verbose=False)[0]
+    return x0, y0, x0 + side, y0 + side
+
+
+def poses_in(model, part: np.ndarray, x0: int, y0: int) -> list[tuple[list[float], list[list[float]]]]:
+    """YOLO pose on the `part` of a frame at (`x0`, `y0`): its boxes and 17 keypoints (x, y,
+    confidence), in the frame's pixels."""
+    result = model.predict(part, imgsz=1280, conf=0.1, verbose=False)[0]
     keypoints = result.keypoints.data.cpu().numpy() + np.array([x0, y0, 0])
     boxes = result.boxes.xyxy.cpu().numpy() + np.array([x0, y0, x0, y0])
     return [(np.round(b, 1).tolist(), np.round(k, 2).tolist()) for b, k in zip(boxes, keypoints)]

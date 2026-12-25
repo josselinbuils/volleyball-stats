@@ -81,11 +81,14 @@ class Teams:
     crops: dict[int, list[np.ndarray]]
 
 
-def part(image: np.ndarray, box: tuple[float, float, float, float], fractions: tuple[float, float, float, float] = TORSO) -> np.ndarray:
-    """Pixels of a part of an xyxy box given as fractions of it (TORSO, SHORTS), N×3."""
+def part(image: np.ndarray, box: tuple[float, float, float, float], fractions: tuple[float, float, float, float] = TORSO, at: tuple[int, int] = (0, 0)) -> np.ndarray:
+    """Pixels of a part of an xyxy box given as fractions of it (TORSO, SHORTS), N×3; `image` the frame, or its part whose
+    corner is `at`."""
     x1, y1, x2, y2 = box
     w, h = x2 - x1, y2 - y1
-    return image[int(y1 + fractions[2] * h) : int(y1 + fractions[3] * h), int(x1 + fractions[0] * w) : int(x1 + fractions[1] * w)].reshape(-1, 3)
+    left, right = (max(0, int(x1 + f * w) - at[0]) for f in fractions[:2])
+    top, bottom = (max(0, int(y1 + f * h) - at[1]) for f in fractions[2:])
+    return image[top:bottom, left:right].reshape(-1, 3)
 
 
 def by_track(rows: list[Row]) -> dict[int, list[Row]]:
@@ -99,26 +102,33 @@ def sample(video: Path, rows: list[Row], samples: int = SAMPLES, share: jobs.Sha
     """Look of each track: its median torso then shorts colour (OpenCV 8-bit Lab, 6 values) over
     `samples` of its boxes spread over the track; and the BGR crop of its tallest sampled box. The share of the
     sampled frames read is told to `share` as it goes."""
-    wanted: dict[int, list[Row]] = {}
+    wanted: dict[int, list[decode.Box]] = {}
+    whose: dict[int, list[Row]] = {}
+    size = decode.size(video)
     for track_rows in by_track(rows).values():
         for i in np.linspace(0, len(track_rows) - 1, min(samples, len(track_rows))).astype(int):
-            wanted.setdefault(track_rows[i].frame, []).append(track_rows[i])
+            r = track_rows[i]
+            x1, y1, x2, y2 = map(int, r.box)
+            box = decode.inside((x1, y1, x2, y2), *size)
+            if box:
+                wanted.setdefault(r.frame, []).append(box)
+                whose.setdefault(r.frame, []).append(r)
     looks: dict[int, list[np.ndarray]] = {}
     crops: dict[int, np.ndarray] = {}
     tallest: dict[int, int] = {}
     seen = jobs.every(len(wanted), share)
-    for done, (frame, image) in enumerate(decode.frames_at(video, wanted)):
-        lab = cv2.cvtColor(image, cv2.COLOR_BGR2LAB)
-        for r in wanted[frame]:
-            top, bottom = part(lab, r.box), part(lab, r.box, SHORTS)
+    for done, (frame, cuts) in enumerate(decode.crops(video, wanted)):
+        for r, (x, y, _, _), cut in zip(whose[frame], wanted[frame], cuts):
+            # Its rows made whole vectors: OpenCV rounds the pixels left over at a row's end another way than on the whole frame.
+            lab = cv2.cvtColor(cv2.copyMakeBorder(cut, 0, 0, 0, -cut.shape[1] % 64, cv2.BORDER_REPLICATE), cv2.COLOR_BGR2LAB)
+            top, bottom = part(lab, r.box, at=(x, y)), part(lab, r.box, SHORTS, (x, y))
             if len(top) and len(bottom):
                 looks.setdefault(r.track, []).append(np.concatenate([np.median(top, axis=0), np.median(bottom, axis=0)]))
-                x1, y1, x2, y2 = map(int, r.box)
-                if y2 - y1 > tallest.get(r.track, 0):
+                height = int(r.box[3]) - int(r.box[1])
+                if height > tallest.get(r.track, 0):
                     # Kept at the naming sheet's height: a 4K match has thousands of tracks.
-                    tallest[r.track] = y2 - y1
-                    cut = image[max(0, y1) : y2, max(0, x1) : x2]
-                    crops[r.track] = cv2.resize(cut, (max(1, round(cut.shape[1] * CROP_PX / cut.shape[0])), CROP_PX), interpolation=cv2.INTER_AREA) if cut.size else cut
+                    tallest[r.track] = height
+                    crops[r.track] = cv2.resize(cut, (max(1, round(cut.shape[1] * CROP_PX / cut.shape[0])), CROP_PX), interpolation=cv2.INTER_AREA)
         seen(done)
     share(1.0)
     return {track: np.median(c, axis=0) for track, c in looks.items()}, crops

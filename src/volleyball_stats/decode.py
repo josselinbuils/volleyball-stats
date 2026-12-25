@@ -14,6 +14,7 @@ from the average frame rate: on the first ASPOM match it gives the frame before 
 
 import contextlib
 import functools
+import itertools
 import os
 import queue
 import subprocess
@@ -21,15 +22,22 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterable, Iterator
+from collections import deque
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 from pathlib import Path
+from typing import TypeVar
 
 import cv2
 import numpy as np
 
 from volleyball_stats import files
 
+T = TypeVar("T")
+# Whole pixels: (x1, y1, x2, y2), and (x, y, width, height).
+Box = tuple[int, int, int, int]
+Region = tuple[int, int, int, int]
 # Where `timestamps` keeps each video's: never the system's temporary folder, emptied as the machine starts (12 Dec: every
 # match's whole video read again, 1 min 30 before the list showed). Another folder when TIMES_ENV names one (the tests').
 TIMES, TIMES_ENV = Path.home() / ".local/share/volleyball-stats/frame_times", "VOLLEYBALL_FRAME_TIMES"
@@ -42,11 +50,16 @@ _listing = threading.Lock()
 WIDTH = 1280
 # ffmpeg restarts at a timestamp over gaps of more frames than this, rather than decoding through them.
 SEEK = 150
-# Runs of wanted frames one ffmpeg selects at most: its select filter tests each frame against them all.
-SELECTED = 64
+# Runs of wanted frames one ffmpeg selects at most: Windows' command lines hold 32,000 characters, some 40 a run.
+SELECTED = 500
 # Readers at once for scattered frames (`frames_apart`): each ffmpeg start reads the video's index and sets up its decoder,
 # most of a lone frame's 0.6 s on a 2-hour 4K match; 8 at once read 40 such frames 4.8 times faster (23.1 -> 4.8 s, 13 Nov, PC).
 APART = max(1, min(8, (os.cpu_count() or 2) // 2))
+# Readers at once for a pass over the video (`crops`), and the frames each reads in a row: the card decodes 1,250 4K frames a
+# second (25 Dec, PC) where one ffmpeg converts and sends 135, the memory's speed the limit from 4 readers on.
+AHEAD, STRETCH = max(1, min(4, (os.cpu_count() or 2) // 2)), 1500
+# The pixels kept around the boxes (`around`).
+BORDER = 32
 # Each 4K reader holds about 1 GB (15 Nov, PC): `limit_readers` caps them over this process's `frames_apart` and `reader`.
 READERS = [APART, threading.BoundedSemaphore(APART)]
 
@@ -255,21 +268,34 @@ def ended(process: subprocess.Popen) -> None:
         process.wait()
 
 
-def piped(video: Path, width: int, height: int, fresh: bool = True, first: int = 0, count: int | None = None, kept: list[int] | None = None, gpu: bool = True) -> Iterator[np.ndarray]:
+def selected(runs: list[tuple[int, int]]) -> str:
+    """ffmpeg's expression true on the frames n of the sorted `runs` (first, last), searched by halves: a sum of over 100
+    terms is refused, and each frame would be tested against them all."""
+    if len(runs) == 1:
+        return f"between(n,{runs[0][0]},{runs[0][1]})"
+    middle = len(runs) // 2
+    return f"if(lt(n,{runs[middle][0]}),{selected(runs[:middle])},{selected(runs[middle:])})"
+
+
+def piped(
+    video: Path, width: int, height: int, fresh: bool = True, first: int = 0, count: int | None = None, kept: list[int] | None = None, gpu: bool = True, region: Region | None = None
+) -> Iterator[np.ndarray]:
     """The BGR frames of the video in order at this size, from index `first` (`count` of them, else to
     the end), or only those `kept` (sorted offsets from `first`): ffmpeg still decodes the others but
-    neither converts nor sends them. Without `fresh` in one array, valid until the next frame. On the
+    neither converts nor sends them. Of each only the `region` when given (its size is `width` x `height`).
+    Without `fresh` in one array, valid until the next frame. On the
     GPU when it can, else on the processor: one busy with other work may refuse another decoder."""
     flags = hardware(video) if gpu else ()
     # Half a frame early, between the frame and the one before, at any rate: ffmpeg drops what comes before the time
     # asked, and no more.
     times = timestamps(video) if first else None
     seek = ("-ss", f"{(times[first - 1] + times[first]) / 2:.6f}") if times is not None else ()
-    select = f"select='{'+'.join(f'between(n,{a},{b})' for a, b in spans(kept))}'," if kept else ""
+    select = f"select='{selected(spans(kept))}'," if kept else ""
+    cut = "crop={2}:{3}:{0}:{1},".format(*region) if region else ""
     count = len(kept) if kept else count
     command = [
         "ffmpeg", "-v", "error", *flags, *seek, "-i", str(video), *(("-frames:v", str(count)) if count else ()), "-an", "-sn", "-dn",
-        "-vf", f"{select}{'format=yuv420p,' if flags else ''}scale={width}:{height}:in_color_matrix=bt601:flags=bicubic", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "bgr24", "-",
+        "-vf", f"{select}{cut}{'format=yuv420p,' if flags else ''}scale={width}:{height}:in_color_matrix=bt601:flags=bicubic", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "bgr24", "-",
     ]
     with tempfile.TemporaryFile() as errors:
         process = popen(command, stderr=errors)
@@ -288,7 +314,7 @@ def piped(video: Path, width: int, height: int, fresh: bool = True, first: int =
             errors.seek(0)
             said = errors.read().decode(errors="replace").strip()
             if flags and not sent:
-                yield from piped(video, width, height, fresh, first, count, kept, gpu=False)
+                yield from piped(video, width, height, fresh, first, count, kept, False, region)
                 return
             raise RuntimeError(f"ffmpeg could not decode {video}: {said}")
 
@@ -310,10 +336,11 @@ def frames(video: Path, width: int = WIDTH, count: int | None = None, first: int
     return piped(video, *scaled(*size(video), width), first=first, count=count)
 
 
-def frames_at(video: Path, wanted: Iterable[int]) -> Iterator[tuple[int, np.ndarray]]:
+def frames_at(video: Path, wanted: Iterable[int], region: Region | None = None) -> Iterator[tuple[int, np.ndarray]]:
     """The video's full-size BGR frames at the `wanted` indices in order, decoded straight through
     close ones (only those wanted converted and sent) and restarting at a timestamp over gaps of more
-    than SEEK frames or after SELECTED runs of consecutive frames."""
+    than SEEK frames or after SELECTED runs of consecutive frames. Of each only the `region` when given, in one array valid
+    until the next frame."""
     runs: list[list[int]] = []
     selected = 0
     for frame in sorted(set(wanted)):
@@ -324,11 +351,11 @@ def frames_at(video: Path, wanted: Iterable[int]) -> Iterator[tuple[int, np.ndar
         else:
             runs.append([frame])
             selected = 1
-    width, height = size(video)
+    width, height = region[2:] if region else size(video)
     for run in runs:
         if run[0] >= len(timestamps(video)):
             return
-        found, decoded = 0, piped(video, width, height, True, run[0], kept=[f - run[0] for f in run])
+        found, decoded = 0, piped(video, width, height, not region, run[0], kept=[f - run[0] for f in run], region=region)
         try:
             for index, image in zip(run, decoded):
                 yield index, image
@@ -393,6 +420,73 @@ def frames_apart(video: Path, wanted: Iterable[int], workers: int | None = None)
         stop.set()
         for thread in threads:
             thread.join()
+
+
+def stretches(wanted: list[int]) -> list[list[int]]:
+    """Sorted frames cut where they span STRETCH frames of the video."""
+    out: list[list[int]] = []
+    for frame in wanted:
+        if out and frame - out[-1][0] < STRETCH:
+            out[-1].append(frame)
+        else:
+            out.append([frame])
+    return out
+
+
+def around(boxes: Iterable[Box], width: int, height: int) -> Region:
+    """The even part of a `width` x `height` picture holding every box, BORDER pixels wider: cut there before its conversion,
+    the pixels inside the boxes stay those of the whole picture (the conversion looks a few pixels around each one)."""
+    x1, y1, x2, y2 = (f(side) for f, side in zip((min, min, max, max), zip(*boxes)))
+    x, y = max(0, x1 - BORDER) // 2 * 2, max(0, y1 - BORDER) // 2 * 2
+    return x, y, min(width, (x2 + BORDER + 1) // 2 * 2) - x, min(height, (y2 + BORDER + 1) // 2 * 2) - y
+
+
+def inside(box: Sequence[int], width: int, height: int) -> Box | None:
+    """The part of a box of whole pixels inside a `width` x `height` picture, None when there is none."""
+    x1, y1, x2, y2 = max(0, box[0]), max(0, box[1]), min(width, box[2]), min(height, box[3])
+    return (x1, y1, x2, y2) if x2 > x1 and y2 > y1 else None
+
+
+def crops(video: Path, wanted: Mapping[int, Sequence[Box]], make: Callable[[np.ndarray], T] = np.copy, workers: int | None = None) -> Iterator[tuple[int, list[T]]]:
+    """`make` of each `wanted` frame's boxes (x1, y1, x2, y2: whole pixels inside the frame), frame by frame in order, those
+    past the video's end left out. Read by `workers` readers at once (AHEAD, within `limit_readers`), each on a STRETCH of the
+    video, only the part of the picture holding the boxes converted and sent: 4x the speed of `frames_at` on the frames the
+    identity reads (114 -> 480 a second of the video, 25 Dec, PC), the same pixels. `make` runs in the readers' threads on a view
+    good for that call only: what it gives waits its turn in memory."""
+    parts = stretches(sorted(wanted))
+    if not parts:
+        return
+    gate, stop = READERS[1], threading.Event()
+    width, height = size(video)
+
+    def read(part: list[int]) -> list[tuple[int, list[T]]]:
+        region = around([box for frame in part for box in wanted[frame]] or [(0, 0, 2, 2)], width, height)
+        x0, y0 = region[:2]
+        out = []
+        with gate:
+            images = frames_at(video, part, region)
+            try:
+                for frame, image in images:
+                    if stop.is_set():
+                        break
+                    out.append((frame, [make(image[y1 - y0 : y2 - y0, x1 - x0 : x2 - x0]) for x1, y1, x2, y2 in wanted[frame]]))
+            finally:
+                images.close()
+        return out
+
+    count = max(1, min(workers or AHEAD, READERS[0], len(parts)))
+    with ThreadPoolExecutor(count) as pool:
+        # One stretch more than the readers: none waits while the frames before are used.
+        left = iter(parts)
+        waiting = deque(pool.submit(read, part) for part in itertools.islice(left, count + 1))
+        try:
+            while waiting:
+                yield from waiting.popleft().result()
+                waiting.extend(pool.submit(read, part) for part in itertools.islice(left, 1))
+        finally:
+            stop.set()
+            for future in waiting:
+                future.cancel()
 
 
 def frame_at(video: Path, index: int) -> np.ndarray | None:

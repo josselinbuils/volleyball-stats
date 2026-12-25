@@ -71,6 +71,20 @@ converted and piped to Python; after: `decode.frames_at` lets ffmpeg's select fi
 
 RapidOCR then on the GPU (onnxruntime-gpu, 8 Nov, the two steps alone): jerseys 45.1 -> 23.5 min,
 the same number on 301 of 303 pieces; scoreboard 6.6 -> 3.1 min, the same scores (22 of 22).
+
+Only the part of the picture asked converted and sent, by four readers at once (`decode.crops`, 25 Dec), the RTX 5080, 2 min of
+play of the 10 Dec match's 4K 50 fps footage, in seconds, the outputs identical. What held these steps was the 4K picture turned
+into BGR and piped whole for a few boxes of it: 125 a second, four readers side by side hardly more; cut first, 480.
+
+| step | before | after | |
+| --- | --- | --- | --- |
+| identity | 57.7 | 31.4 | |
+| jerseys | 43.8 | 21.2 | four RapidOCR, each in the thread that reads its boxes: 22 -> 58 torsos a second (8 -> 18 on the CPU alone) |
+| teams | 12.3 | 6.0 | |
+| relances | 7.9 | 6.5 | |
+| ball's widths | 6.7 | 3.2 | |
+| gesture's clips | 6.5 | 3.2 | |
+| play's frames, a whole match (67 min) | 385 | 171 | three ffmpeg ahead of the model, which waited for them before |
 """
 
 import argparse

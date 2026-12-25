@@ -75,12 +75,12 @@ class TestClips:
         video.write_bytes(b"video")
         asked = []
 
-        def frames(path, wanted, workers=None):
-            asked.append(sorted(set(wanted)))
-            for f in sorted(set(wanted)):
-                yield f, np.full((2160, 3840, 3), f % 251, np.uint8)
+        def crops(path, wanted, make):
+            asked.append(sorted(wanted))
+            for f in sorted(wanted):
+                yield f, [make(np.full((y2 - y1, x2 - x1, 3), f % 251, np.uint8)) for x1, y1, x2, y2 in wanted[f]]
 
-        monkeypatch.setattr(decode, "frames_apart", frames)
+        monkeypatch.setattr(decode, "crops", crops)
         rows = table()
         store, at = gesture.clips(video, rows[:2], tmp_path / "cache")
         assert store.shape[0] == 2 and int(store[at[1]][0, 0, 0, 0]) == (200 - 21) % 251 and len(asked) == 1
@@ -100,12 +100,12 @@ class TestClips:
         video.write_bytes(b"video")
         asked = []
 
-        def frames(path, wanted, workers=None):
-            asked.append(len(set(wanted)))
-            for f in sorted(set(wanted)):
-                yield f, np.full((2160, 3840, 3), 200, np.uint8)
+        def crops(path, wanted, make):
+            asked.append(len(wanted))
+            for f in sorted(wanted):
+                yield f, [make(np.full((y2 - y1, x2 - x1, 3), 200, np.uint8)) for x1, y1, x2, y2 in wanted[f]]
 
-        monkeypatch.setattr(decode, "frames_apart", frames)
+        monkeypatch.setattr(decode, "crops", crops)
         rows, cache = table(), tmp_path / "cache"
         gesture.clips(video, rows[:3], cache)
         assert len(gesture.known(video, cache)) == 3
@@ -124,7 +124,7 @@ class TestClips:
     def test_cut_again_whole_once_the_clips_no_longer_asked_outnumber_the_others(self, tmp_path, monkeypatch):
         video = tmp_path / "match.mp4"
         video.write_bytes(b"video")
-        monkeypatch.setattr(decode, "frames_apart", lambda path, wanted, workers=None: ((f, np.full((2160, 3840, 3), 9, np.uint8)) for f in sorted(set(wanted))))
+        monkeypatch.setattr(decode, "crops", lambda path, wanted, make: ((f, [make(np.full((y2 - y1, x2 - x1, 3), 9, np.uint8)) for x1, y1, x2, y2 in wanted[f]]) for f in sorted(wanted)))
         rows, cache = table(), tmp_path / "cache"
         gesture.clips(video, rows, cache)
 

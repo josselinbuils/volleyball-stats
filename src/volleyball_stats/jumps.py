@@ -112,26 +112,23 @@ def pose_all(video: Path, attacks: list[tuple[int, int]], rows: dict[tuple[int, 
 
     model, device, hole = YOLO(str(POSE_MODEL)), default_device(), round(HOLE_S * fps)
     boxes = {(f, t): at(rows[(f, t)], window(f, fps), hole)[:, :4] for f, t in todo}
-    wanted: dict[int, list[tuple[int, int, int]]] = {}
+    wanted: dict[int, list[decode.Box]] = {}
+    whose: dict[int, list[tuple[int, int, int]]] = {}
+    width, height = decode.size(video)
     for (f, t), b in boxes.items():
         for k, frame in enumerate(window(f, fps)):
             if not np.isnan(b[k, 0]):
-                wanted.setdefault(frame, []).append((f, t, k))
+                x1, y1, x2, y2 = b[k]
+                side = min(round(CROP * (y2 - y1)), width, height)
+                x0 = int(min(max(0, (x1 + x2) / 2 - side / 2), width - side))
+                y0 = int(min(max(0, (y1 + y2) / 2 - side / 2), height - side))
+                wanted.setdefault(frame, []).append((x0, y0, x0 + side, y0 + side))
+                whose.setdefault(frame, []).append((f, t, k))
     out = {f"{f}:{t}": [None] * len(window(f, fps)) for f, t in todo}
     seen = jobs.every(len(wanted), share)
-    for done, (frame, image) in enumerate(decode.frames_at(video, wanted)):
+    for done, (frame, crops) in enumerate(decode.crops(video, wanted)):
         seen(done)
-        height, width = image.shape[:2]
-        crops, origins, whose = [], [], []
-        for f, t, k in wanted[frame]:
-            x1, y1, x2, y2 = boxes[(f, t)][k]
-            side = min(round(CROP * (y2 - y1)), width, height)
-            x0 = int(min(max(0, (x1 + x2) / 2 - side / 2), width - side))
-            y0 = int(min(max(0, (y1 + y2) / 2 - side / 2), height - side))
-            crops.append(image[y0 : y0 + side, x0 : x0 + side])
-            origins.append((x0, y0))
-            whose.append((f, t, k))
-        for result, (x0, y0), (f, t, k) in zip(model.predict(crops, imgsz=POSE_IMGSZ, conf=0.1, device=device, verbose=False), origins, whose):
+        for result, (x0, y0, _, _), (f, t, k) in zip(model.predict(crops, imgsz=POSE_IMGSZ, conf=0.1, device=device, verbose=False), wanted[frame], whose[frame]):
             found = result.boxes.xyxy.cpu().numpy() + np.array([x0, y0, x0, y0])
             if len(found) == 0:
                 continue

@@ -7,9 +7,13 @@ Without the weights the stage does not run and the pipeline is as before. The we
 (`outputs/learned/play/`, shared between the machines by the backup) and are trained on the reviewed matches (`play_training`).
 """
 
+import itertools
+import math
 import subprocess
+import threading
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -23,6 +27,9 @@ WEIGHTS = Path("learned") / "play"
 MODEL = "model.safetensors"
 # A clip: T frames at FPS, the whole width and the top 224 of 252 rows, a P(play) every STRIDE frames.
 FPS, T, WIDTH, HEIGHT, FULL_HEIGHT, STRIDE = 8, 16, 448, 224, 252, 2
+# `frames` read ahead: the ffmpeg reading at once and the seconds of the video each takes, 145 MB in memory. Reading and the
+# model in turn, a match took twice the model's own time.
+READERS, PART_S = 3, 60
 USES = ("ends", "starts", "add", "keep", "alive")
 # Play goes on after a contact when it is live all through this span of seconds after it (`goes_on`).
 ALIVE_S = (1.0, 3.0)
@@ -174,21 +181,52 @@ def device() -> str:
 
 
 def frames(video: Path) -> Iterator[np.ndarray]:
-    """The video at FPS, each frame WIDTH wide and the top HEIGHT rows of FULL_HEIGHT (RGB), streamed from ffmpeg."""
+    """The video at FPS, each frame WIDTH wide and the top HEIGHT rows of FULL_HEIGHT (RGB), read ahead by READERS ffmpeg at
+    once, each on PART_S seconds."""
+    times = decode.timestamps(video)
+    parts = range(0, max(1, math.ceil((float(times[-1]) if len(times) else 0.0) / PART_S)))
+    count = PART_S * FPS
+    with ThreadPoolExecutor(READERS) as pool:
+        stop = threading.Event()
+        left = iter(parts)
+        # The last part reads to the video's end, whatever its length.
+        read = lambda part: pool.submit(piped, video, part * count, count if part < parts[-1] else None, stop)  # noqa: E731
+        waiting = deque(read(part) for part in itertools.islice(left, READERS + 1))
+        try:
+            while waiting:
+                yield from waiting.popleft().result()
+                waiting.extend(read(part) for part in itertools.islice(left, 1))
+        finally:
+            stop.set()
+            for future in waiting:
+                future.cancel()
+
+
+def piped(video: Path, first: int = 0, count: int | None = None, stop: threading.Event | None = None) -> np.ndarray:
+    """`frames` from the one `first`: `count` of them, else to the end (N x HEIGHT x WIDTH x 3)."""
     hardware = decode.hardware(video)
     if hardware[1:] == ("cuda",) and decode.scale_cuda():
         # Scaled on the card: no 4K frame leaves it.
         hardware, scale = (*hardware, "-hwaccel_output_format", "cuda"), f"scale_cuda={WIDTH}:{FULL_HEIGHT},hwdownload,format=nv12"
     else:
         scale = f"scale={WIDTH}:{FULL_HEIGHT}"
-    command = ["ffmpeg", "-v", "error", *hardware, "-i", str(video), "-an", "-sn", "-dn", "-vf", f"fps={FPS},{scale},format=rgb24", "-f", "rawvideo", "-"]
-    size = FULL_HEIGHT * WIDTH * 3
+    # Read from a second before, whole steps of FPS: the frame nearest each step is then the one a reading from the start takes.
+    lead = min(first, FPS)
+    seek = ["-ss", f"{(first - lead) / FPS}"] if first else []
+    ends = ["-frames:v", str(lead + count)] if count is not None else []
+    command = ["ffmpeg", "-v", "error", *hardware, *seek, "-i", str(video), "-an", "-sn", "-dn", "-vf", f"fps={FPS},{scale},format=rgb24", *ends, "-f", "rawvideo", "-"]
+    size, out = FULL_HEIGHT * WIDTH * 3, []
     with decode.popen(command) as process:
         while (buf := process.stdout.read(size)) and len(buf) == size:
-            yield np.frombuffer(buf, np.uint8).reshape(FULL_HEIGHT, WIDTH, 3)[:HEIGHT]
+            out.append(np.frombuffer(buf, np.uint8).reshape(FULL_HEIGHT, WIDTH, 3)[:HEIGHT])
+            if stop and stop.is_set():
+                process.stdout.close()
+                process.wait()
+                return np.empty((0, HEIGHT, WIDTH, 3), np.uint8)
         # A decode cut short would be saved (play.npz, the training's cache) as the whole match.
-        if process.wait():
+        if process.wait() or (count is not None and len(out) < lead + count):
             raise subprocess.CalledProcessError(process.returncode, command)
+    return np.stack(out[lead:]) if len(out) > lead else np.empty((0, HEIGHT, WIDTH, 3), np.uint8)
 
 
 def predict(video: Path, out: Path, folder: Path, batch: int = 32, on: str | None = None, seconds: float = 0.0, share: jobs.Share = jobs.quiet) -> None:

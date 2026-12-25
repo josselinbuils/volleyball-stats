@@ -186,9 +186,12 @@ def clips(video: Path, rows: list[dict], folder: Path, share: jobs.Share = jobs.
     if missing:
         folder.mkdir(parents=True, exist_ok=True)
         need: dict[int, list[tuple[str, int]]] = {}
+        wanted: dict[int, list[decode.Box]] = {}
         for k, t in missing.items():
+            x0, y0, s = t["crop"]
             for slot, offset in enumerate(OFFSETS):
                 need.setdefault(max(t["frame"] + offset, 0), []).append((k, slot))
+                wanted.setdefault(max(t["frame"] + offset, 0), []).append((x0, y0, x0 + s, y0 + s))
         left = {k: len(OFFSETS) for k in missing}
         open_clips: dict[str, np.ndarray] = {}
         seen = jobs.every(len(need), share)
@@ -200,11 +203,9 @@ def clips(video: Path, rows: list[dict], folder: Path, share: jobs.Share = jobs.
                 f.write(open_clips.pop(k, np.zeros(shape, np.uint8)).tobytes())
                 keys[k] = len(keys)
 
-            for n, (frame, image) in enumerate(decode.frames_apart(video, need)):
-                for k, slot in need[frame]:
-                    x0, y0, s = missing[k]["crop"]
-                    clip = open_clips.setdefault(k, np.zeros(shape, np.uint8))
-                    clip[slot] = cv2.resize(image[y0 : y0 + s, x0 : x0 + s], (SIZE, SIZE), interpolation=cv2.INTER_AREA)
+            for n, (frame, parts) in enumerate(decode.crops(video, wanted, lambda part: cv2.resize(part, (SIZE, SIZE), interpolation=cv2.INTER_AREA))):
+                for (k, slot), part in zip(need[frame], parts):
+                    open_clips.setdefault(k, np.zeros(shape, np.uint8))[slot] = part
                     left[k] -= 1
                     if not left[k]:
                         write(k)

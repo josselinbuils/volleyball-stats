@@ -299,10 +299,16 @@ def embed(video: Path, segments: list[Segment], cache: Path | None = None, share
     if missing:
         from volleyball_stats.ball import default_device
 
-        device, wanted = default_device(), {}
+        device, size = default_device(), decode.size(video)
+        wanted: dict[int, list[decode.Box]] = {}
+        whose: dict[int, list[int]] = {}
         for n, k in enumerate(missing):
             for f in picks(segments[k]):
-                wanted.setdefault(f, []).append(n)
+                x1, y1, x2, y2 = (round(v) for v in segments[k].box(f))
+                box = decode.inside((x1, y1, max(x2, x1 + 2), max(y2, y1 + 2)), *size)
+                if box:
+                    wanted.setdefault(f, []).append(box)
+                    whose.setdefault(f, []).append(n)
         model, sums, found = load_reid(device), np.zeros((len(missing), DIM)), np.zeros(len(missing))
         crops: list[np.ndarray] = []
         owners: list[int] = []
@@ -314,15 +320,10 @@ def embed(video: Path, segments: list[Segment], cache: Path | None = None, share
                 del crops[:n], owners[:n]
 
         seen = jobs.every(len(wanted), share)
-        for done, (frame, image) in enumerate(decode.frames_at(video, wanted)):
+        for done, (frame, found_there) in enumerate(decode.crops(video, wanted)):
             seen(done)
-            for n in wanted[frame]:
-                x1, y1, x2, y2 = (round(v) for v in segments[missing[n]].box(frame))
-                crop = image[max(0, y1) : max(y2, y1 + 2), max(0, x1) : max(x2, x1 + 2)]
-                if crop.size:
-                    # A copy, not a view holding the whole frame: crops wait for a chunk to fill.
-                    crops.append(crop.copy())
-                    owners.append(n)
+            crops += found_there
+            owners += whose[frame]
             if len(crops) >= CHUNK:
                 add(CHUNK)
         add(len(crops))

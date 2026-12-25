@@ -111,8 +111,9 @@ def run(match: Path, video: Path, share: jobs.Share = jobs.quiet) -> None:
 
     reader = ocr()
     seen = jobs.every(len(wanted), share)
-    for done, (frame, image) in enumerate(decode.frames_at(video, wanted)):
-        found = reader(image[int(image.shape[0] * LOW) :])[0] or []
+    width, height = decode.size(video)
+    for done, (frame, (low,)) in enumerate(decode.crops(video, dict.fromkeys(wanted, [(0, int(height * LOW), width, height)]))):
+        found = reader(low)[0] or []
         texts[frame] = [t.replace(" ", "") for _, t, confidence in found if confidence >= CONFIDENCE and t.replace(" ", "").isdigit()]
         seen(done)
     share(1.0)

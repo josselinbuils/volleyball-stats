@@ -20,6 +20,7 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
+import cv2
 import numpy as np
 
 from volleyball_stats import decode, files, jobs
@@ -33,6 +34,7 @@ from volleyball_stats.court import Calibration
 # most ABOVE over the head takes 6 of the owner's 8 relances and 2 of 24 attacks of the checked
 # rallies, against none with ABOVE 0 and LIFT 0.1; the school clips' labels score the same.
 POSE_MODEL = Path("models/yolo11m-pose.pt")
+POSE_IMGSZ = 1280
 ABOVE, LIFT = 0.03, 0.6
 # With the ball's 3D place (`by_flight`), an attack leaves from ATTACK_M or higher and rising at under
 # RISE_MS: first ASPOM match's checked rallies, each set held out, 137 -> 144 of 169 attacks and relances.
@@ -362,8 +364,14 @@ def mark_relances(video: Path, typed: list[Typed], fps: float, cache: Path | Non
         return typed
     kept = json.loads(cache.read_text(encoding="utf-8")) if cache and cache.exists() else {}
     model, fresh = None, False
-    reach = UNDER_PX * decode.size(video)[1] / 720
-    # The frames an attack may look at, decoded in one pass: one ffmpeg a frame cost 0.7 s each in 4K.
+    width, height = decode.size(video)
+    reach = UNDER_PX * height / 720
+    step = max(1, round(0.1 * fps))
+    looked = {t[0]: range(t[0], t[0] - round(LIFT_S * fps) - 1, -step) for t in attacks}
+    # The frames the attacks may look at, read in one pass, each at the width the model reads and kept until its last attack.
+    small = min(POSE_IMGSZ, width), round(height * min(POSE_IMGSZ, width) / width)
+    wanted = {f: [(0, 0, width, height)] for of in looked.values() for f in of if f >= 0 and str(f) not in kept}
+    stream = decode.crops(video, wanted, lambda image: cv2.resize(image, small) if image.shape[1::-1] != small else image.copy())
     images: dict[int, np.ndarray] = {}
 
     def boxes_at(frame: int) -> np.ndarray:
@@ -375,25 +383,26 @@ def mark_relances(video: Path, typed: list[Typed], fps: float, cache: Path | Non
                 YOLO = yolo()
                 model = YOLO(str(POSE_MODEL))
             image = images.get(frame)
-            found = model.predict(image, imgsz=1280, conf=0.25, verbose=False)[0].boxes.xyxy.cpu().numpy() if image is not None else np.empty((0, 4))
-            kept[str(frame)], fresh = np.round(found, 1).tolist(), True
+            found = model.predict(image, imgsz=POSE_IMGSZ, conf=0.25, verbose=False)[0].boxes.xyxy.cpu().numpy() if image is not None else np.empty((0, 4))
+            kept[str(frame)], fresh = np.round(found * (np.array([width, height] * 2) / (small * 2)).astype(np.float32), 1).tolist(), True
         return np.array(kept[str(frame)], dtype=float).reshape(-1, 4)
 
     relances = set()
-    step = max(1, round(0.1 * fps))
     every = max(1, len(attacks) // 100)
-    for k, (frame, x, y, _, _) in enumerate(attacks):
+    for k, (frame, x, y, _, _) in enumerate(sorted(attacks)):
         if k % every == 0:
             share(k / len(attacks))
-        images.clear()
-        images.update(decode.frames_at(video, [f for f in range(frame, frame - round(LIFT_S * fps) - 1, -step) if f >= 0 and str(f) not in kept]))
+        for f in [f for f in images if f < looked[frame][-1]]:
+            del images[f]
+        while frame in wanted and frame not in images and (read := next(stream, None)):
+            images[read[0]] = read[1][0]
         boxes = boxes_at(frame)
         i = player_under((x, y), boxes, reach)
         if i is None:
             continue
         box = current = boxes[i]
         feet = [box[3]]
-        for earlier in range(frame - step, frame - round(LIFT_S * fps) - 1, -step):
+        for earlier in looked[frame][1:]:
             candidates = boxes_at(earlier)
             if not len(candidates) or overlap(current, candidates).max() < 0.3:
                 break
