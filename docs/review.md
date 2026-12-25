@@ -63,8 +63,11 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   The 10 Dec match's 156 "close" questions kept the proposal 142 times (11 min): since 17 Dec a run with the learned order
   asks instead the picks it gives under 70% of its softmax share ("Joueur incertain", `unsure`, `review_questions.SURE`,
   actions.csv's `sure`); held out by match on the seven reviewed matches, 426 touches asked, 171 picked wrong (40%), against
-  994 and 124 (12%) for another player as near (`benchmarks/attribution/doubts.py`). A run before it, or without the
-  learned order (footage under 1440 rows), keeps "close".
+  994 and 124 (12%) for another player as near (`benchmarks/attribution/doubts.py`).
+  Since 25 Dec the Questions tab asks only the touches nobody is known for: every touch is watched in the Match tab anyway, where a wrong
+  player takes 4-5 s to put right, as long as an answer, and a right one nothing. The unsure picks are flagged there ("Joueur incertain",
+  `unsurePlayer` in `checks.ts`). On the seven matches run again, a match had 56 unsure ones (half to correct), 15 of a player twice in a row (71%,
+  flagged there already) and 19 asked at random (9%): 90 questions, about 8 min, for 40 fixes, about 3.
   The Names tab's too (5 Dec): each picture marked or unmarked with its card and how many are left, the player picked
   by their rank in its list and the chance shown, each name as proposed, a suggestion (its rank) or typed; each apply's
   seconds, cards and cards left unnamed (`"applied"` lines). A beat keeps the page's time: those sent during an apply
@@ -497,7 +500,7 @@ rally checked: a new check reopens none. No winner, a set's score, the board and
 after its touches; the others at its start or their touch.
 
 The editor also flags what may be right after all, on its touch and gone once the rally is checked (`checks.ts`,
-`doubtful`): a touch seen twice, a team playing on after its attack or relance, a set going to the other team, a set as
+`doubtful`): a player the pipeline is unsure of, until another is picked, a touch seen twice, a team playing on after its attack or relance, a set going to the other team, a set as
 first touch, a dig or reception after the team's own touch, two sets in a row, a rally ending on a set, a point on a
 reception or dig (not a relance: it happens). Scored on the pipeline's rallies against the corrections: a flag sits on a
 correction 82-100% of the time on both matches, 40% by chance (4 Nov); on 14 Nov's pipeline against the answers with the

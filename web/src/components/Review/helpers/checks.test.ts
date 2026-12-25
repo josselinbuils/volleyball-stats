@@ -107,6 +107,12 @@ describe('problems', () => {
         }),
       );
 
+    it('marks the players the pipeline is unsure of, a first touch included', () => {
+      const rally = [{ ...c('serve', 1), unsure: true }, c('pass', 2), { ...c('set', 2), unsure: true }];
+      expect(of(rally)).toEqual({ 0: ['unsurePlayer'], 2: ['unsurePlayer'] });
+      expect(of(rally, false, true)).toEqual({});
+    });
+
     it('marks a touch seen twice, not a block on its attack', () => {
       expect(of([at('dig', 2, 1), at('set', 2, 1.25)])[1]).toEqual(['doubleTouch']);
       expect(of([at('dig', 2, 1), at('set', 2, 1.4)])).toEqual({});

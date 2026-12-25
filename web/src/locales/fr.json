@@ -1540,6 +1540,7 @@
           "attackSpeed": "Record à confirmer : attaque la plus rapide",
           "jump": "Record à confirmer : plus haute détente"
         },
+        "unsurePlayer": "Joueur incertain",
         "doubleTouch": "La même touche vue deux fois ?",
         "overThenSameTeam": "La même équipe rejoue après une attaque ou une relance",
         "setToOtherTeam": "Une passe suivie par l'autre équipe",

@@ -53,13 +53,15 @@ UNKNOWN = ("", "0")
 # answer, Gradignan; the owner, 9 Dec). The 2 aces of a landing seen and a receiver named had them first (Gradignan).
 ACE_FLIGHT_S = 1.5
 ACE_BEFORE_S, ACE_AFTER_S, ACE_AROUND_S = 0.75, 0.5, 0.25
-# Touches not doubted asked too, the same ones each time: how many wrong picks the doubts miss.
-SPOT_CHECKS = 20
 # A pick the learned order gives under SURE of its softmax share is doubted ("unsure"; actions.csv's `sure`, a run since
 # 17 Dec). Held out by match on the 7 reviewed ones (`benchmarks/attribution/doubts.py`): under 0.7, 426 touches doubted,
 # 40% wrong, 171 of the 633 wrong picks; the boxes' gap it replaces (attribution.DOUBT) 994, 12%, 124. Runs without the
 # learned order (footage under ranker.MIN_HEIGHT, a run before) keep the gap.
 SURE = 0.7
+# Who made a doubted touch is asked only where nobody is known: the owner watches every touch in the Match tab, where one put
+# right costs what an answer does (4-5 s) and the right ones nothing. There the unsure picks are flagged instead (`unsure`):
+# on the seven matches run again (25 Dec) half of these are to correct, one asked at random was 9 times in 100.
+FLAGGED = ("twice", "unsure", "close")
 # A rally window asked about is played whole with RALLY_AROUND_S on both sides, unzoomed.
 RALLY_AROUND_S = 1.0
 
@@ -147,7 +149,10 @@ class Questions:
         # The rallies as the page shows them: those joined one, none that is no play or past the match's end.
         windows, rallies, scores = web.merge_rallies(windows, rallies, scores, {a["start"] for a in web.answers(self.match, "join")})
         windows, rallies, _, actions = web.drop_rallies(windows, rallies, scores, actions, web.no_rallies(self.match, self.fps) if rallies else set(), lead)
-        self.touches = doubtful(actions, [(a - lead, b) for a, b in windows], unnamed(self.match / "review", self.fps))
+        doubts = doubtful(actions, [(a - lead, b) for a, b in windows], unnamed(self.match / "review", self.fps))
+        self.touches = [(r, why) for r, why in doubts if why not in FLAGGED]
+        # The picks the Match tab flags, by their frame: "twice" it tells itself, "close" is mostly right.
+        self.unsure = sorted(int(r["frame"]) for r, why in doubts if why == "unsure")
         # Each rally's window by its key: a rally checked answers the questions about it.
         self.window_of = {int(r["start_frame"]): (a - lead, b) for (a, b), r in zip(windows, rallies)}
         self.page = web.page_data(self.match / "review")
@@ -1065,11 +1070,10 @@ def unnamed(site: Path, fps: float) -> dict[int, str]:
 
 
 def doubtful(actions: list[dict], windows: list[tuple[int, int]], unnamed: dict[int, str] | None = None) -> list[tuple[dict, str]]:
-    """The touches of actions.csv's rows (frame order) to ask who made, with why, most at stake
+    """The touches of actions.csv's rows (frame order) whose player is in doubt, with why, most at stake
     first: no player of the touch's team known for it ("unknown"), or none named on the page
     (`unnamed`, by frame, with its reason); one player touching twice in a
-    row in a rally, blocks aside ("twice", the less sure touch of the two); SPOT_CHECKS of the others
-    picked at random, the same each run ("check"); a pick the learned order is unsure of ("unsure", SURE), else, a run
+    row in a rally, blocks aside ("twice", the less sure touch of the two); a pick the learned order is unsure of ("unsure", SURE), else, a run
     without its `sure`, another player about as near the ball ("close", attribution.DOUBT): the least sure first."""
     touch = lambda r: r["type"] not in web.NO_PLAYER and bool(r.get("team"))  # noqa: E731
     learned = any(r.get("sure") for r in actions)
@@ -1089,9 +1093,7 @@ def doubtful(actions: list[dict], windows: list[tuple[int, int]], unnamed: dict[
             r = min(a, b, key=gap)
             found.setdefault(r["frame"], (r, "twice"))
     close = sorted((r for r in actions if touch(r) and gap(r) < 1 and r["frame"] not in found), key=gap)
-    rest = [r for r in actions if touch(r) and r["frame"] not in found and gap(r) >= 1]
-    checks = sorted(rest, key=lambda r: hashlib.sha256(r["frame"].encode()).hexdigest())[:SPOT_CHECKS]
-    return list(found.values()) + [(r, "check") for r in checks] + [(r, "unsure" if learned else "close") for r in close]
+    return list(found.values()) + [(r, "unsure" if learned else "close") for r in close]
 
 
 def untaught(match: Path, table: list) -> tuple[dict[int, tuple[tuple[int, int], set[tuple[int, int]]]], dict[int, tuple[int, int]]]:

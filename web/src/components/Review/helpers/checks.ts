@@ -40,7 +40,7 @@ export const LIVE_PROBLEMS: Problem[] = [
 ];
 
 /** What may well be right after all, in an amateur match: a rally checked shows none of them. */
-type DoubtfulProblem = 'doubleTouch' | 'overThenSameTeam' | 'setToOtherTeam' | 'setFirst' | 'digLater' | 'twoSets' | 'endsOnSet' | 'pointOnTouch';
+type DoubtfulProblem = 'unsurePlayer' | 'doubleTouch' | 'overThenSameTeam' | 'setToOtherTeam' | 'setFirst' | 'digLater' | 'twoSets' | 'endsOnSet' | 'pointOnTouch';
 
 // Over this long between two touches, in seconds, one is often missing (review_questions.GAP_S).
 const GAP_S = 2.5;
@@ -56,6 +56,8 @@ export interface Checked {
   result: string;
   /** In seconds. */
   time?: number;
+  /** The pipeline is unsure of its player, left as it found them. */
+  unsure?: boolean;
 }
 
 /** Where a rally's warnings sit on the match bar, in seconds: on each touch showing one, at its `start` for no touch, at its `end` for how it ended. */
@@ -153,6 +155,11 @@ export function problems(touches: Checked[], winner: number | null, previous: nu
 function doubtful(touches: Checked[], played: number[], teams: boolean, mark: (k: number, p: Problem) => void): void {
   // Each touch's rank in its team's run: a relance on a team's 2nd touch its team plays on is already a problem (relanceSecond).
   const runs: number[] = [];
+  played.forEach((k) => {
+    if (touches[k]!.unsure) {
+      mark(k, 'unsurePlayer');
+    }
+  });
   played.forEach((k, n) => runs.push(touches[k].type === 'block' ? 0 : n && touches[played[n - 1]].team === touches[k].team ? runs[n - 1] + 1 : 1));
   played.forEach((k, n) => {
     if (!n) {

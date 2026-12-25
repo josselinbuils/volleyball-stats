@@ -6,7 +6,7 @@ The pipeline's weak spots and what is left to do, most useful first.
   add 443 (94% found), players 521, types 454, to remove 308; winners right 946 of 990. Rallies on the first match's two labelled 10 minutes (`benchmarks/rallies`): pipeline F1 ±1 s 0.90 on the span the `served` fixes were
   tuned on, 0.58 on the other; the school match's held-out clip 0.86. How a rally ends (in, out, fault) is the least reliable measure.
   Attribution is right 76-87% of the time on the labelled clips; each match held out, 6,140 of 6,714 touches right, the rule 5,814: its
-  doubts, a player twice in a row and spot checks are asked in the review as "Qui a touché le ballon"; `benchmarks/attribution/answers.py` scores the
+  doubts are flagged in the review's Match tab, a touch nobody is known for asked as "Qui a touché le ballon"; `benchmarks/attribution/answers.py` scores the
   picks. Identity IDF1 0.81-0.89. Relances (free balls) rest on the 7 reviewed matches' (512) and what the video model sees. The ball often leaves the frame (high serves and sets): the false touches
   that makes are dropped (`attribution.FAR`) and no net crossing is lost (`contacts.MAX_GAP`); carrying the flight across waits for a match where it shows.
 - Rally ends now carry on through contacts (`rallies.carried_on`); most touches still added by hand have no contact: the ball is unseen near the floor.

@@ -1540,6 +1540,7 @@
           "attackSpeed": "Record to confirm: fastest attack",
           "jump": "Record to confirm: highest jump"
         },
+        "unsurePlayer": "Unsure who",
         "doubleTouch": "The same touch seen twice?",
         "overThenSameTeam": "The same team plays on after an attack or a free ball",
         "setToOtherTeam": "A set followed by the other team",

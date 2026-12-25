@@ -194,6 +194,8 @@ interface ReviewData {
   comments: Record<number, string>;
   /** The touches the owner wants in the films, by their frame. */
   picks: number[];
+  /** The touches whose player the pipeline is unsure of, by their frame: the Match tab flags them. */
+  unsure?: number[];
   timeouts: Timeout[];
   questions: Question[];
   players: Named[];

@@ -165,6 +165,8 @@ type Row = {
   partner: string;
   removed: boolean;
   added: boolean;
+  /** The pipeline is unsure of its player, not said since. */
+  unsure?: boolean;
   contact?: Contact;
 };
 
@@ -223,6 +225,7 @@ export function ReportEditor({
   comments,
   onComment,
   picks,
+  unsure,
   onPick,
   timeouts,
   onTimeout,
@@ -285,6 +288,8 @@ export function ReportEditor({
   onComment: (rally: number, text: string) => Promise<boolean>;
   /** The touches in the films, by their frame. */
   picks: Set<number>;
+  /** The touches whose player the pipeline is unsure of, by their frame. */
+  unsure: number[];
   onPick: (frame: number, picked: boolean) => void;
   timeouts: Timeout[];
   onTimeout: (change: TimeoutChange) => Promise<unknown>;
@@ -431,6 +436,7 @@ export function ReportEditor({
   const offered = new Set(players.map((p) => `${p.team}:${p.identity}`));
   const listed = (player: string) => (offered.has(player) ? player : '');
   // Every touch, to check every rally; those of the rally open listed.
+  const unsureOf = new Set(unsure);
   const allRows: Row[] = [
     ...touches.map(({ contact: c, frame, player, partner }) => {
       const fix = fixes[frame] ?? {};
@@ -446,6 +452,7 @@ export function ReportEditor({
         partner: listed(fix.partner === 'none' ? '' : (fix.partner ?? partner)),
         removed: fix.player === 'none',
         added: false,
+        unsure: fix.player === undefined && unsureOf.has(frame),
         contact: c,
       };
     }),

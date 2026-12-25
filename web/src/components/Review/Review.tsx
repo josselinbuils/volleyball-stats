@@ -106,6 +106,7 @@ export function Review({
   restorable: savedRestorable = {},
   comments: savedComments,
   picks: savedPicks,
+  unsure = [],
   timeouts: savedTimeouts,
   questions: initial,
   players,
@@ -130,6 +131,7 @@ export function Review({
   corrections: Partial<ReportChanges>;
   comments: Record<number, string>;
   picks: number[];
+  unsure?: number[];
   timeouts: Timeout[];
   checked: number[];
   restorable?: Record<string, Was>;
@@ -916,6 +918,7 @@ export function Review({
             comments={comments}
             onComment={saveComment}
             picks={picks}
+            unsure={unsure}
             onPick={(frame, picked) => void savePick(frame, picked)}
             timeouts={timeouts}
             onTimeout={(change) => {

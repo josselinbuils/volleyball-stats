@@ -987,6 +987,7 @@ class Review:
             "built": built(log, self.shown),
             "comments": commented(read_comments(match), questions.page, log),
             "picks": sorted(film.read_picks(match)),
+            "unsure": sorted(set(questions.unsure) - {a["frame"] for a in web.answers(match, "touch")}),
             "timeouts": timeouts.shown(match, questions.fps),
             "questions": found,
             "players": players,

@@ -32,9 +32,7 @@ class TestDoubtful:
         found = doubtful(actions, [(0, 150), (190, 300)])
 
         assert [(r["frame"], why) for r, why in found[:2]] == [("40", "unknown"), ("80", "twice")]
-        # The touches not doubted, all spot-checked here.
-        assert sorted(r["frame"] for r, why in found[2:5]) == ["10", "100", "60"] and {why for _, why in found[2:5]} == {"check"}
-        assert [(r["frame"], why) for r, why in found[5:]] == [("230", "close"), ("200", "close"), ("110", "close")]
+        assert [(r["frame"], why) for r, why in found[2:]] == [("230", "close"), ("200", "close"), ("110", "close")]
 
     def test_a_run_with_the_learned_order_doubts_its_unsure_picks_instead_of_the_gap(self):
         def row(frame, gap, sure):
@@ -44,7 +42,7 @@ class TestDoubtful:
 
         found = doubtful(actions, [(0, 100)])
 
-        assert [(r["frame"], why) for r, why in found if why != "check"] == [("30", "unsure"), ("20", "unsure"), ("40", "unsure")]
+        assert [(r["frame"], why) for r, why in found] == [("30", "unsure"), ("20", "unsure"), ("40", "unsure")]
 
 
 class TestUnnamed:

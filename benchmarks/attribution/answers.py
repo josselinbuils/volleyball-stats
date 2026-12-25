@@ -1,7 +1,6 @@
 """Score attribution on a match's own review answers: each touch asked in the review and answered
 with a player (identity_answers.json's "touch") against the automatic pick (actions.csv's
-identity), by why it was asked and by the gap to the next candidate. The spot checks estimate the
-wrong picks the doubts miss; the gaps, where to set attribution.DOUBT. With --rerank, also
+identity), by why it is doubted and by the gap to the next candidate: where to set attribution.DOUBT. With --rerank, also
 attribution.ranked as it stands run again on actions.csv's contacts and players.csv (the touch's
 identity being its track's in identities.csv), to score a change to the step without rerunning the
 pipeline; with --video, attribution.by_wrists after it too (pose on the video).
@@ -48,7 +47,7 @@ def main() -> None:
         right = said is not None and r["identity"] not in UNKNOWN and int(r["identity"]) == said
         nobody += said is None and a.get("play", True)
         outside += not a.get("play", True)
-        by_reason[why.get(r["frame"], "asked before")].append(right)
+        by_reason[why.get(r["frame"], "not doubted")].append(right)
         if r.get("gap"):
             by_gap[next((g for g in GAPS if float(r["gap"]) < g), None)].append(right)
     print(f"{sum(map(len, by_reason.values()))} touches answered, {nobody} of them no touch at all, {outside} outside the play")

@@ -62,6 +62,7 @@ export function MatchTab({
   comments,
   onComment,
   picks,
+  unsure,
   onPick,
   timeouts,
   onTimeout,
@@ -87,6 +88,8 @@ export function MatchTab({
   onComment: (rally: number, text: string) => Promise<boolean>;
   /** The touches in the films, by their frame. */
   picks: Set<number>;
+  /** The touches whose player the pipeline is unsure of, by their frame. */
+  unsure: number[];
   onPick: (frame: number, picked: boolean) => void;
   timeouts: Timeout[];
   onTimeout: (change: TimeoutChange) => Promise<unknown>;
@@ -347,6 +350,7 @@ export function MatchTab({
             comments={comments}
             onComment={onComment}
             picks={picks}
+            unsure={unsure}
             onPick={onPick}
             timeouts={timeouts}
             onTimeout={onTimeout}
