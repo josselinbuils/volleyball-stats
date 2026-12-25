@@ -85,6 +85,20 @@ into BGR and piped whole for a few boxes of it: 125 a second, four readers side 
 | ball's widths | 6.7 | 3.2 | |
 | gesture's clips | 6.5 | 3.2 | |
 | play's frames, a whole match (67 min) | 385 | 171 | three ffmpeg ahead of the model, which waited for them before |
+
+The tracking on an NVIDIA card (25 Dec): the players' detector reads 16 frames at once in half precision (`players.detections`), the
+ball's model gets each frame once and runs in half precision (`ball.heatmaps`); other machines read frame by frame as before. The RTX 5080,
+the same match, 3,000 frames alone, then the whole match (209,650 frames, other work running):
+
+| | before | after |
+| --- | --- | --- |
+| the pass, frames a second | 40 | 94-102 |
+| the whole match's | 93.5 min | 49.5 min beside other work (71 a second), about 36 alone |
+| frames with the ball | 78,399 | 78,413 (24 differ, 85 moved over 3 px, 1 over 30) |
+| players' boxes kept | 2,301,115 | 2,301,802 |
+| tracks | 982 | 986 |
+| the labelled clips' IDF1 | .899, .897 | .899, .899 |
+| touches to add, remove, retype, no answer given | 70, 19, 54 | 74, 19, 54 (two rally windows on the edge of being cut) |
 """
 
 import argparse

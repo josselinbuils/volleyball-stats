@@ -15,6 +15,20 @@ class TestBestBlob:
 
         assert (x, y, peak) == (201.0, 100.0, 1.0)
 
+    def test_gives_a_blob_its_whole_shape_wherever_it_is_and_however_long(self):
+        rng = np.random.default_rng(0)
+        for (y1, y2), (x1, x2) in (((100, 104), (30, 300)), ((0, 9), (0, 7)), ((HEIGHT - 60, HEIGHT), (WIDTH - 5, WIDTH)), ((50, 60), (80, 91))):
+            heatmap = np.zeros((HEIGHT, WIDTH), np.float32)
+            heatmap[y1:y2, x1:x2] = rng.uniform(0.2, 0.9, (y2 - y1, x2 - x1))
+            # Another ball, weaker, close by: not the peak's.
+            heatmap[150:153, 200:203] = 0.15
+            w = heatmap[y1:y2, x1:x2]
+            ys, xs = np.mgrid[y1:y2, x1:x2]
+
+            x, y, peak = best_blob(heatmap)
+
+            assert np.allclose((x, y), ((xs * w).sum() / w.sum(), (ys * w).sum() / w.sum()), atol=1e-4) and peak == w.max()
+
     def test_ignores_a_heatmap_below_the_floor(self):
         assert best_blob(np.full((HEIGHT, WIDTH), 0.05, dtype=np.float32)) is None
 

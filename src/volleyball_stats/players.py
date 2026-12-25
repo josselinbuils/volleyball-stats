@@ -13,14 +13,15 @@ benchmarks/players/README.md for the numbers behind the constants.
 import argparse
 import bisect
 import csv
-from collections.abc import Iterable, Iterator
+import itertools
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 import cv2
 import numpy as np
 
-from volleyball_stats import decode, files
+from volleyball_stats import ball, decode, files
 from volleyball_stats.ball import default_device, read_frames
 from volleyball_stats.court import LENGTH, WIDTH, Calibration
 
@@ -30,6 +31,9 @@ IMGSZ = 1280
 # pass extends tracks with those down to LOW (its default).
 CONF, LOW = 0.5, 0.1
 TRACKER = "botsort"
+# Frames read at once on an NVIDIA card (`detections`): `resume.CHUNK` holds a whole number of them, so a pass started again
+# reads the same ones together. The overlap past which two boxes are one person, ultralytics' own.
+BATCH, NMS_IOU = 16, 0.7
 # Kept detections, feet in meters beyond the lines: servers stand up to ~3 m behind the end lines,
 # players chase the ball past the sidelines.
 END_MARGIN, SIDE_MARGIN = 3.0, 2.0
@@ -82,6 +86,54 @@ def detect(frame: np.ndarray, model, device: str, imgsz: int = IMGSZ, conf: floa
     """Person boxes, N×5: x1, y1, x2, y2, confidence."""
     result = model.predict(frame, imgsz=imgsz, conf=conf, classes=[0], device=device, verbose=False)[0]
     return result.boxes.data[:, :5].cpu().numpy()
+
+
+def halved(model):
+    """The `model`'s network ready for `boxes_of` on an NVIDIA card: in half precision, but its boxes decoded in full, whose
+    half steps are 1 px past 1024 (they moved 0.25 px, now 0.015, 25 Dec)."""
+    import copy
+
+    import torch
+
+    net = copy.deepcopy(model.model).to("cuda").eval().fuse(verbose=False).half().to(memory_format=torch.channels_last)
+    boxes = net.model[-1].dfl.float()
+    boxes.register_forward_pre_hook(lambda _, given: (given[0].float(),))
+    return net
+
+
+def boxes_of(net, frames: Sequence[np.ndarray], imgsz: int, conf: float) -> list[np.ndarray]:
+    """`detect` of several frames of one size at once, by a `halved` network."""
+    import torch
+    from torchvision.ops import batched_nms
+    from ultralytics.data.augment import LetterBox
+    from ultralytics.utils import ops
+
+    fitted = LetterBox(imgsz, auto=True, stride=int(net.stride.max()))
+    with torch.inference_mode():
+        x = torch.from_numpy(np.stack([fitted(image=frame) for frame in frames])).to("cuda")
+        x = x.permute(0, 3, 1, 2).flip(1).contiguous(memory_format=torch.channels_last).half().div_(255)
+        found = net(x)[0]
+        # The people: the first class, where it is a place's likeliest.
+        scores, kinds = found[:, 4:].max(1)
+        image, place = torch.nonzero((scores > conf) & (kinds == 0), as_tuple=True)
+        boxes, scores = ops.xywh2xyxy(found[image, :4, place]), scores[image, place].float()
+        kept = batched_nms(boxes, scores, image, NMS_IOU)
+        kept = kept[torch.argsort(image[kept], stable=True)]
+        boxes = ops.scale_boxes(x.shape[2:], boxes[kept], frames[0].shape)
+        counts = torch.bincount(image[kept], minlength=len(frames)).tolist()
+        return np.split(torch.cat([boxes, scores[kept, None]], 1).cpu().numpy(), np.cumsum(counts)[:-1])
+
+
+def detections(frames: Iterable[np.ndarray], model, device: str, imgsz: int = IMGSZ, conf: float = CONF) -> Iterator[tuple[np.ndarray, np.ndarray]]:
+    """Each frame with its person boxes (`detect`): on an NVIDIA card BATCH frames at once in half precision, 2.5x faster, the
+    same boxes within 0.4 px for 99 of 100. Reading the court's rows only, 1.8x faster again, finds 1% fewer players on the
+    labelled clips (25 Dec): not done."""
+    if not ball.halves(device):
+        yield from ((frame, detect(frame, model, device, imgsz, conf)) for frame in frames)
+        return
+    net = halved(model)
+    for batch in itertools.batched(frames, BATCH):
+        yield from zip(batch, boxes_of(net, batch, imgsz, conf))
 
 
 def lapjv(cost: np.ndarray, extend_cost: bool = True, cost_limit: float = np.inf):
@@ -154,8 +206,7 @@ def track_frames(
     from ultralytics.engine.results import Boxes
 
     online = tracker or make_tracker(fps=fps)
-    for index, frame in enumerate(frames, first):
-        boxes = detect(frame, model, device, imgsz, LOW)
+    for index, (frame, boxes) in enumerate(detections(frames, model, device, imgsz, LOW), first):
         shape = frame.shape[:2]
         if size:
             boxes[:, :4] *= np.array([size[0] / shape[1], size[1] / shape[0]] * 2, np.float32)

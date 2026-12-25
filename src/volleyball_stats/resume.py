@@ -17,7 +17,7 @@ from volleyball_stats import files
 
 FOLDER, KEY = "tracking_parts", "key.json"
 # The ball's batch in frames (ball.BATCH * ball.STRIDE, not imported: it loads torch, and the app reads `done`), and the
-# frames of a part, a whole number of them: about 3 minutes at 50 fps.
+# frames of a part, a whole number of them and of the players' (players.BATCH): about 3 minutes at 50 fps.
 LEAD, CHUNK = 16, 9600
 # The modules holding the tracking's code (`stamp`).
 TRACKING = ("ball.py", "match.py", "players.py")
@@ -28,7 +28,7 @@ def stamp(video: Path, court: Path | None, with_ball: bool, with_players: bool, 
     under another stamp would not join with what this run tracks."""
     from volleyball_stats import ball, match, players
 
-    code = files.code_text(match.tracked, match.track, match.side_by_side, ball.track_frames, players.track_frames, players.make_tracker)
+    code = files.code_text(match.tracked, match.track, match.side_by_side, ball.track_frames, ball.heatmaps, ball.best_blob, players.track_frames, players.detections, players.boxes_of, players.halved, players.make_tracker)
     sources = [p for p in (court, ball.WEIGHTS_PATH, players.MODEL) if p is not None]
     return files.cache_stamp(video, sources, f"{with_ball}:{with_players}:{fps}:{CHUNK}:{device}:{code}")
 

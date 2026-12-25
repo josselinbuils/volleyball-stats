@@ -136,7 +136,7 @@ def process(video: Path, first: int, last: int, models: tuple, device: str, stor
         index = a + i
         if first <= index <= last:
             frames[index - first] = cv2.cvtColor(cv2.resize(frame, (ball.WIDTH, ball.HEIGHT)), cv2.COLOR_BGR2RGB)
-        p512.append(torch.from_numpy(ball.preprocess(frame)))
+        p512.append((torch.from_numpy(ball.preprocess(frame)).permute(2, 0, 1).float() / 255 - t512.mean[0].cpu()) / t512.std[0].cpu())
         big = torch.from_numpy(cv2.cvtColor(cv2.resize(frame, (1024, 576), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2RGB)).to(device)
         p1024.append(((big.permute(2, 0, 1).float() / 255.0 - t1024.mean[0]) / t1024.std[0]).half())
         if len(p1024) == 3:

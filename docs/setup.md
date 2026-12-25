@@ -132,8 +132,8 @@ with the code and is trained again here (`outputs/learned/ranker.json`).
 - **Numbers read on the graphics card:** the jerseys and the score board (RapidOCR) run on it through
   `onnxruntime-gpu`, which `uv sync` installs on Linux and Windows in place of `onnxruntime`, with torch's CUDA
   libraries.
-- **Processing time:** the RTX 5080 ran a 91-minute 4K match end to end in 4 h 15. Tracking, the longest step,
-  runs the ball's and the players' models in two threads on an NVIDIA card (37 frames a second); on the M4 Pro in turn,
+- **Processing time:** the RTX 5080 ran a 91-minute 4K match end to end in 4 h 15, before 25 Dec halved most steps. Tracking, the longest,
+  runs the ball's and the players' models in two threads and by batches on an NVIDIA card (about 95 frames a second); on the M4 Pro in turn,
   7.8 h for 2 hours of 4K 50 fps (Metal aborts on two threads). `speed.py` projects a video's tracking time.
 - **Memory:** a 2-hour match at 50 fps needs about 6.3 GB of RAM at its peak, the identity step
   holding the players' rows (`benchmarks/scale.py` measures each step on a synthetic long match).

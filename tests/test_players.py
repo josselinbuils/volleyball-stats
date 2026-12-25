@@ -1,5 +1,9 @@
+import cv2
 import numpy as np
+import pytest
 
+from volleyball_stats import ball, players, resume
+from volleyball_stats.ball import default_device
 from volleyball_stats.court import Calibration
 from volleyball_stats.players import END_MARGIN, MIN_S, SIDE_MARGIN, TRACK_END_MARGIN, TRACK_SIDE_MARGIN, Row, feet, finish, on_court, stitch, track_frames
 
@@ -119,6 +123,22 @@ class TestTrackFrames:
         rows = [r for frame_rows in track_frames(frames, calibration, self.FakeModel(), "cpu", size=(1280, 720)) for r in frame_rows]
 
         assert sorted(r.box for r in rows if r.frame == 0) == [(200.0, 300.0, 280.0, 500.0), (800.0, 340.0, 880.0, 540.0)]
+
+    @pytest.mark.skipif(not ball.halves(default_device()) or not players.MODEL.exists(), reason="reads on an NVIDIA card, with the weights here")
+    def test_several_frames_at_once_give_each_frame_s_own_boxes(self):
+        model, rng = players.load_model(), np.random.default_rng(0)
+        frames = [cv2.resize(rng.integers(0, 255, (9, 16, 3), np.uint8), (1280, 720)) for _ in range(players.BATCH + 3)]
+
+        found = list(players.detections(frames, model, "cuda", conf=0.01))
+
+        assert [frame is frames[k] for k, (frame, _) in enumerate(found)] == [True] * len(frames)
+        for frame, boxes in found:
+            alone = players.detect(frame, model, "cuda", conf=0.01)
+            strong = alone[alone[:, 4] > 0.03]
+            assert boxes.shape[1] == 5 and all(np.abs(boxes[:, :4] - box[:4]).max(1).min() < 3 for box in strong)
+
+    def test_a_tracking_started_again_reads_the_same_frames_together(self):
+        assert resume.CHUNK % players.BATCH == 0 and resume.CHUNK % resume.LEAD == 0
 
     def test_frames_without_any_track_give_no_rows(self):
         class EmptyTracker:

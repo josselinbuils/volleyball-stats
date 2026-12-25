@@ -409,7 +409,6 @@ def search_ball(match: Path, video: Path, court: Path, shown: list[tuple[int, fl
     device = tracker.default_device()
     model = tracker.load_model(device)
 
-    @torch.no_grad()
     def look(jobs: list[tuple], crop: tuple[int, int], avoid: Callable[[int], tuple | None] = lambda _: None) -> list[tuple | None]:
         """The best place of each job (three frames, a centre, a frame) in a crop around its centre, away from `avoid`'s for its frame."""
         out = []
@@ -417,8 +416,8 @@ def search_ball(match: Path, video: Path, court: Path, shown: list[tuple[int, fl
         for at in range(0, len(jobs), BATCH):
             part = jobs[at : at + BATCH]
             corners = [(int(np.clip(job[1][0] - w / 2, 0, SOURCE_W - w)), int(np.clip(job[1][1] - h / 2, 0, SOURCE_H - h))) for job in part]
-            inputs = np.stack([np.concatenate([tracker.preprocess(p[y : y + h, x : x + w]) for p in job[0]]) for job, (x, y) in zip(part, corners)])
-            maps = model(torch.from_numpy(inputs).to(device))[0].sigmoid().cpu().numpy()
+            crops = np.stack([tracker.preprocess(p[y : y + h, x : x + w]) for job, (x, y) in zip(part, corners) for p in job[0]])
+            maps = tracker.heatmaps(model, crops, np.arange(len(crops)).reshape(-1, tracker.WINDOW).tolist(), device)
             for heat, (x, y), job in zip(maps, corners, part):
                 middle = heat[1].copy()
                 spot = avoid(job[2]) if len(job) > 2 else None

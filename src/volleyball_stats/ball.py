@@ -9,6 +9,7 @@ loses about 7% of the contacts (benchmarks/contacts).
 
 import argparse
 import csv
+import re
 from collections import deque
 from collections.abc import Iterable, Iterator
 from pathlib import Path
@@ -33,6 +34,8 @@ BATCH = 16
 THRESHOLD = {1: 0.2, 3: 0.3}
 # Heatmap value bounding a blob.
 FLOOR = 0.1
+# Pixels around the peak a blob is first looked for in: 98% of them hold in 20.
+NEAR_PEAK = 24
 IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
@@ -72,6 +75,12 @@ def default_device() -> str:
     return "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
 
 
+def halves(device: str) -> bool:
+    """Whether models run in half precision on `device`: an NVIDIA card (2x faster), but those whose own gives no number (the GTX
+    16 family, ultralytics' list)."""
+    return device == "cuda" and not re.search(r"GTX 16|T(400|500|550|600|1000|1200|2000)\b|MX5[57]0", torch.cuda.get_device_name())
+
+
 def load_model(device: str, path: Path = WEIGHTS_PATH) -> nn.Module:
     if not path.exists():
         import gdown
@@ -84,19 +93,37 @@ def load_model(device: str, path: Path = WEIGHTS_PATH) -> nn.Module:
 
 
 def preprocess(frame: np.ndarray) -> np.ndarray:
-    rgb = cv2.cvtColor(cv2.resize(frame, (WIDTH, HEIGHT)), cv2.COLOR_BGR2RGB) / 255.0
-    return ((rgb - IMAGENET_MEAN) / IMAGENET_STD).transpose(2, 0, 1).astype(np.float32)
+    """A frame at the model's size, RGB."""
+    return cv2.cvtColor(cv2.resize(frame, (WIDTH, HEIGHT)), cv2.COLOR_BGR2RGB)
+
+
+@torch.no_grad()
+def heatmaps(model: nn.Module, frames: np.ndarray, windows: list[list[int]], device: str) -> np.ndarray:
+    """The ball's heatmap of each frame of each window (its WINDOW places in the `preprocess`ed `frames`). In half precision on
+    an NVIDIA card: twice as fast, the same balls (their peak a pixel off on 2 of 769, 25 Dec)."""
+    mean, std = (torch.from_numpy(v).to(device).view(1, 3, 1, 1) for v in (IMAGENET_MEAN, IMAGENET_STD))
+    x = (torch.from_numpy(frames).to(device).permute(0, 3, 1, 2).float() / 255 - mean) / std
+    with torch.autocast("cuda", dtype=torch.float16, enabled=halves(device)):
+        found = model(x[torch.tensor(windows, device=device)].flatten(1, 2))[0]
+    return found.float().sigmoid().cpu().numpy()
 
 
 def best_blob(heatmap: np.ndarray) -> tuple[float, float, float] | None:
     """Weighted centroid of the blob around the heatmap peak, with the peak value."""
-    row, col = np.unravel_index(np.argmax(heatmap), heatmap.shape)
+    row, col = divmod(int(np.argmax(heatmap)), heatmap.shape[1])
     peak = float(heatmap[row, col])
     if peak < FLOOR:
         return None
-    _, labels = cv2.connectedComponents((heatmap >= FLOOR).astype(np.uint8))
-    ys, xs = np.nonzero(labels == labels[row, col])
-    w = heatmap[ys, xs]
+    # The blob is looked for near the peak first, then on the whole heatmap when it runs out of there.
+    for reach in (NEAR_PEAK, max(heatmap.shape)):
+        top, left = max(0, row - reach), max(0, col - reach)
+        near = heatmap[top : row + reach + 1, left : col + reach + 1]
+        _, labels = cv2.connectedComponents((near >= FLOOR).astype(np.uint8))
+        ys, xs = np.nonzero(labels == labels[row - top, col - left])
+        if ys[0] > 0 and ys[-1] < near.shape[0] - 1 and xs.min() > 0 and xs.max() < near.shape[1] - 1:
+            break
+    w = near[ys, xs]
+    ys, xs = ys + top, xs + left
     return float((xs * w).sum() / w.sum()), float((ys * w).sum() / w.sum()), peak
 
 
@@ -122,13 +149,14 @@ def track_frames(
     ready: list[tuple[int, np.ndarray]] = []
     best: dict[int, tuple[float, float, float]] = {}
 
-    @torch.no_grad()
     def run() -> None:
         if not windows:
             return
-        inputs = np.stack([np.concatenate([x for _, _, x in window]) for window, _ in windows])
-        heatmaps = model(torch.from_numpy(inputs).to(device))[0].sigmoid().cpu().numpy()
-        for (window, real), maps in zip(windows, heatmaps):
+        # Each frame sent once, whatever the windows holding it.
+        seen = {index: x for window, _ in windows for index, _, x in window}
+        place = {index: k for k, index in enumerate(seen)}
+        found = heatmaps(model, np.stack(list(seen.values())), [[place[index] for index, _, _ in window] for window, _ in windows], device)
+        for (window, real), maps in zip(windows, found):
             for (index, _, _), heatmap in zip(window[:real], maps[:real]):
                 blob = best_blob(heatmap)
                 if blob and blob[2] > best.get(index, (0.0, 0.0, -1.0))[2]:
