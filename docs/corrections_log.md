@@ -1078,3 +1078,25 @@ touch found with the wrong player takes 5 s to put right, one to add 22.
 - Only leaving out the contacts the old model saw as no touch (run `none50`): 1,793, but 47 more touches to add.
 - The axes what is seen is kept on (`gesture_basis.npz`, 128 of 1,024): found on the views themselves (`benchmarks/actions/gesture_basis.py`, 88% kept) instead of
   the contacts' clips (82%), 24 more touches right.
+
+## The names read again, with what tells this match's players apart (25 Dec), kept
+
+**Problem**: 521 of the 1,770 corrections left put a touch's player right, and most of them are a name gone to the wrong player, not the wrong person picked: two
+players cross and leave with each other's name. The look's model (OSNet) was trained on strangers in the street: what tells two teammates in one kit apart is a
+faint part of what it sees.
+
+**Fix** (`reread.py`, right after `identity.group`): the names given are taken as they are, and what tells *these* players apart is learned from
+them (the directions a player's own pieces spread along count less). A piece that then looks clearly more like another player's changes hands, two who swapped
+swap back whole. What the owner said never moves, nor does a player lose their last piece. No model to train or download, 3 to 6 s a match, on the processor.
+
+**Result**, the seven matches run again (`reread` against `dense2`), nothing else changed:
+
+| Players to correct | 29 Oct | 2 Nov | 12 Nov | 16 Nov | 3 Dec | 7 Dec | 10 Dec | All |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Before | 54 | 83 | 87 | 79 | 132 | 42 | 44 | 521 |
+| After | 38 | 68 | 73 | 55 | 114 | 36 | 42 | 426 |
+
+- The two clips labelled by hand, which it was not made on: IDF1 0.888 -> 0.902 and 0.794 -> 0.812. The first match's answers held out: 437 -> 451 of 567 kept.
+- The names from one apply to the next: the first one after it moves 1% of the played time (0.4% before), the ones after 0.1% (0). No card loses
+  its time: the most one lost is 128 s of 2,895.
+- How near is near (`MARGIN`, `LOSS`) was set on two matches, the five others gain as much; settings around them gave 79 to 98 fewer.

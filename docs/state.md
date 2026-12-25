@@ -2,12 +2,12 @@
 
 The pipeline's weak spots and what is left to do, most useful first.
 
-- Weak spots: touches and rally ends. On the seven matches (25 Dec, every model but the play one held out): 1,770 corrections, of which touches to
-  add 443 (94% found), players 521, types 454, to remove 308; winners right 946 of 990. Rallies on the first match's two labelled 10 minutes (`benchmarks/rallies`): pipeline F1 ±1 s 0.90 on the span the `served` fixes were
+- Weak spots: touches and rally ends. On the seven matches (25 Dec, every model but the play one held out): 1,675 corrections, of which touches to
+  add 443 (94% found), players 426, types 454, to remove 308; winners right 946 of 990. Rallies on the first match's two labelled 10 minutes (`benchmarks/rallies`): pipeline F1 ±1 s 0.90 on the span the `served` fixes were
   tuned on, 0.58 on the other; the school match's held-out clip 0.86. How a rally ends (in, out, fault) is the least reliable measure.
   Attribution is right 76-87% of the time on the labelled clips; each match held out, 6,140 of 6,714 touches right, the rule 5,814: its
   doubts are flagged in the review's Match tab, a touch nobody is known for asked as "Qui a touché le ballon"; `benchmarks/attribution/answers.py` scores the
-  picks. Identity IDF1 0.81-0.89. Relances (free balls) rest on the 7 reviewed matches' (512) and what the video model sees. The ball often leaves the frame (high serves and sets): the false touches
+  picks. Identity IDF1 0.81-0.90. Relances (free balls) rest on the 7 reviewed matches' (512) and what the video model sees. The ball often leaves the frame (high serves and sets): the false touches
   that makes are dropped (`attribution.FAR`) and no net crossing is lost (`contacts.MAX_GAP`); carrying the flight across waits for a match where it shows.
 - Rally ends now carry on through contacts (`rallies.carried_on`); most touches still added by hand have no contact: the ball is unseen near the floor.
 - Attack jumps (`jumps.py`, 7 Nov): takeoff, landing, the hit and the run-up from the attacker's pose; on 40 labelled attacks
@@ -37,7 +37,7 @@ The pipeline's weak spots and what is left to do, most useful first.
 
    From the next import on, the camera's own metadata is kept (`recording/`). On 2 Nov the camera stood behind the end line,
    not on the sideline as the guide says (the attacker about 115 px tall at the far net).
-2. Fewer corrections: 1,770 on the seven matches (25 Dec, every model held out; 1,889 on 24 Dec, before the touches were read from the video itself, `gesture.py`: 9.4 min less a match, the touches to add 628 -> 443): the toucher read from the whole pose, each team's
+2. Fewer corrections: 1,675 on the seven matches (25 Dec, every model held out; 1,889 on 24 Dec, before the touches were read from the video itself, `gesture.py`: 9.4 min less a match, the touches to add 628 -> 443; then the names read again, `reread.py`: players 521 -> 426): the toucher read from the whole pose, each team's
    six, a toucher for the touches the video shows, the touches the ball's track misses or tells twice (`unseen.py`). Left: touches
    to add 443 (98 blocks right after an attack), players 521, types 454, to remove 308, winners 44. Next to try: a second look at each contact
    (about 1.5 min a match, [corrections_log.md](corrections_log.md) "The touches read from the video itself").

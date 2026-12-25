@@ -88,6 +88,9 @@ named time lost 2,382 -> 134 s, newly named 1,273 -> 3,457 s, given another name
 four of its unread pieces checked by eye, all him). Held-out answers unchanged without a previous run (first match
 422/565, second 224/338).
 
+On 25 Dec, the names read again (`reread.py`): 437 -> 451/567 on the first match (1,153 answers), IDF1 0.888 -> 0.902 on side_holdout
+and 0.794 -> 0.812 on side_setend; on the reviewed matches in `docs/corrections_log.md`.
+
 ## Ground truth
 
 `ground_truth/<clip>.csv`: `frame,player,x1,y1,x2,y2,track`, every tracked on-court player on

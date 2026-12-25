@@ -9,6 +9,7 @@ averaged over its clearest boxes, then whitened within its team: teammates share
 differ in faint directions. Per team, segments are followed in time order and handed to identities
 by an optimal assignment on the distance to each identity's prototype, under hard constraints: two
 segments seen at the same time, or too far apart for the time between them, are never one player.
+The names are then read again with what tells these players apart (`reread`).
 Identities on court at the first serve are numbered by zone (1 back right, 2 front right, 3 front
 middle, 4 front left, 5 back left, 6 back middle), the later ones by first appearance; a rerun keeps
 the numbers of the previous identities.csv. See benchmarks/identity/README.md for the numbers behind
@@ -39,7 +40,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from volleyball_stats import decode, files, jobs, tables
+from volleyball_stats import decode, files, jobs, reread, tables
 from volleyball_stats.court import zone
 from volleyball_stats.players import Row
 from volleyball_stats.teams import match_end, side_bounds, side_group
@@ -1106,6 +1107,8 @@ def identify(
     answered = {k for kind in ("same", "different", "team") for entry in answers.get(kind, []) for ref in (entry if isinstance(entry, list) else [entry]) for k in refs(ref)}
     if names and KEEP_CARDS:
         same = same + kept_cards(segments, before, names, numbers or {}, read_numbers(segments, jerseys), answered, cannot)
+    pins = name_pins(segments, names, before) if names else {}
+    said = answered | {k for ks in pins.values() for k in ks}
     last: dict[int, int] = {}
     pieces = []
     for k, s in enumerate(segments):
@@ -1126,7 +1129,9 @@ def identify(
         wv[idx] = sharpen(whiten(v[idx], weights[idx], WHITEN), weights[idx], must, SHARPEN)
         local_cannot = [{local[j] for j in cannot[k] if j in local} for k in idx]
         local_aim = np.array([local.get(aim[k], -1) for k in idx])
-        found = group(wv[idx], weights[idx], mass, np.array([segments[k].start for k in idx]), local_cannot, must, earlier, fps, count, local_aim, np.isin(idx, list(loose)))
+        starts = np.array([segments[k].start for k in idx])
+        found = group(wv[idx], weights[idx], mass, starts, local_cannot, must, earlier, fps, count, local_aim, np.isin(idx, list(loose)))
+        found = reread.again(v[idx], weights[idx], mass, starts, found, local_cannot, {local[k] for k in said if k in local}, fps)
         labels[idx] = np.where(found >= 0, found + labels.max() + 1, -1)
     for s, label in zip(segments, labels):
         s.identity = int(label) + 1
@@ -1141,7 +1146,6 @@ def identify(
     spans: dict[int, list[tuple[int, int]]] = {}
     for k in answered:
         spans.setdefault(segments[k].track, []).append((segments[k].start, segments[k].end))
-    pins = name_pins(segments, names, before) if names else {}
     filled = fill_in(pieces, windows, named_numbers(segments, pins), spans, fps) if names else []
     # A piece the user named is theirs, whoever the lineup misses.
     for k in {k for ks in pins.values() for k in ks}:
