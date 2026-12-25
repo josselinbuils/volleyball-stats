@@ -1,8 +1,9 @@
 """The touches read from the players' gestures: a video model, V-JEPA 2 as Meta gives it, watches round the ball through the
-rallies, and small networks trained on the reviewed matches tell from what it sees where a touch is and which. A last
-small network reads that with the rules' types and what they see (order, timing, side, the ball's 3D flight), and tells each
+rallies, and small networks trained on the reviewed matches tell from what it sees where a touch is and which. Others read
+that again over the whole rally (`readers`): what comes before and after a touch says which it is, or that there is none. A last
+small network reads both with the rules' types and what they see (order, timing, side, the ball's 3D flight), and tells each
 contact's type, those that are no touch, and the touches the ball's track shows no contact for (`read`). Measured in
-`docs/corrections_log.md`, "The touches read from the video itself (25 Dec)".
+`docs/corrections_log.md`, "The touches read from the video itself (25 Dec)" and "The whole rally read at once (25 Dec)".
 
 Without the weights the stage does not run and the types are the rules'. The weights sit beside the matches
 (`outputs/learned/gesture/`, shared by the backup as the play model's) and are trained on the matches whose every rally is
@@ -57,14 +58,22 @@ BATCH = 8
 MOMENTS = (2, 3, 4, 5)
 # The networks trained together, each from its own draw, and their size: queries reading the view, heads, width.
 MEMBERS, QUERIES, SPLIT, WIDTH = 3, 4, 4, 256
+# The networks reading the whole rally, as many: their width, and how far apart (in moments, 0.12 s) the REACH moments each of their
+# layers compares are, 3.6 s either side in all.
+DEEP, REACH, APART = 64, 5, (1, 2, 4, 8)
+# Moments further apart than this are two rallies'. A contact is a moment's within CLOSE_S of it.
+GAP_S, CLOSE_S = 0.2, 0.13
+# The heads read each contact with as many before it and after it.
+BESIDE = 2
 # Heads averaged, each from its own seed.
 HEADS = 5
 # Moments under PEAK are no touch; two touches are over APART_S apart, and one is a contact's within SAME_S of it.
 PEAK, APART_S, SAME_S = 0.25, 0.2, 0.24
 # A rally goes on to a touch found this long after its end at most.
 LATE_S = 1.5
-# A contact, or a touch without one, is a touch when the heads see it at least as likely as not.
-SURE = 0.5
+# A contact, or a touch without one, is no touch from this share of "none" on: over even, where no more real touches are left out than before
+# the readers (adding one takes the owner 22 s, removing one 13 s).
+SURE = 0.6
 SIDES = {"left": 0, "right": 1}
 MEAN, STD = (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)
 
@@ -307,6 +316,42 @@ def networks(count: int):
     return Networks()
 
 
+def readers(count: int):
+    """`count` small networks in one, each reading its own rallies (count, rally, moment, CURVE) for what is at each moment, knowing
+    what comes before and after: (count, rally, moment, LABELS) before their softmax. `there` (count, rally, moment) tells the moments of a rally from
+    those filling up the shorter ones."""
+    import torch
+    import torch.nn as nn
+    import torch.nn.functional as F
+
+    def spread(a: int, b: int) -> nn.Parameter:
+        return nn.Parameter((torch.rand(count, a, b) * 2 - 1) / math.sqrt(a))
+
+    def zeros(width: int) -> nn.Parameter:
+        return nn.Parameter(torch.zeros(count, 1, width))
+
+    class Readers(nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.enter, self.enter_0 = spread(CURVE, DEEP), zeros(DEEP)
+            self.look, self.look_0 = nn.ParameterList(spread(REACH * DEEP, 2 * DEEP) for _ in APART), nn.ParameterList(zeros(2 * DEEP) for _ in APART)
+            self.keep, self.keep_0 = nn.ParameterList(spread(DEEP, DEEP) for _ in APART), nn.ParameterList(zeros(DEEP) for _ in APART)
+            self.tell, self.tell_0 = spread(DEEP, len(LABELS)), zeros(len(LABELS))
+
+        def forward(self, x: torch.Tensor, there: torch.Tensor) -> torch.Tensor:
+            long, there, held = x.shape[2], there[..., None].to(x.dtype), 0.2
+            by = lambda v, a, a_0: v @ a[:, None] + a_0[:, None]  # noqa: E731
+            z = F.dropout(F.gelu(by(x, self.enter, self.enter_0)), held, self.training) * there
+            for apart, look, look_0, keep, keep_0 in zip(APART, self.look, self.look_0, self.keep, self.keep_0):
+                side = apart * (REACH // 2)
+                wide = F.pad(F.layer_norm(z, (DEEP,)) * there, (0, 0, side, side))
+                seen, how = by(torch.cat([wide[:, :, k * apart : k * apart + long] for k in range(REACH)], 3), look, look_0).chunk(2, 3)
+                z = (z + F.dropout(by(torch.tanh(seen) * torch.sigmoid(how), keep, keep_0), held, self.training)) * there
+            return by(F.dropout(z, 0.3, self.training), self.tell, self.tell_0)
+
+    return Readers()
+
+
 def heads(count: int, width: int):
     """`count` small networks in one, each reading its own rows (count, row, `width`) for their type (`LABELS`)."""
     import torch
@@ -328,7 +373,10 @@ def heads(count: int, width: int):
 
 
 class Model(NamedTuple):
+    """The networks of each step; `readers` None in the weights of before they were (25 Dec), whose heads do without."""
+
     networks: object
+    readers: object
     heads: object
 
 
@@ -336,10 +384,11 @@ def load(folder: Path, on: str) -> Model:
     from safetensors.torch import load_file
 
     held = load_file(str(folder / MODEL))
-    model = Model(networks(MEMBERS), heads(HEADS, READ))
+    model = Model(networks(MEMBERS), readers(MEMBERS) if "readers.enter" in held else None, heads(HEADS, held["heads.a"].shape[1]))
     for name, part in zip(Model._fields, model):
-        part.load_state_dict({k.removeprefix(f"{name}."): v for k, v in held.items() if k.startswith(f"{name}.")})
-        part.to(on).eval()
+        if part is not None:
+            part.load_state_dict({k.removeprefix(f"{name}."): v for k, v in held.items() if k.startswith(f"{name}.")})
+            part.to(on).eval()
     return model
 
 
@@ -370,6 +419,39 @@ def told_by(net, store: np.ndarray, at: Sequence[int], seen: Views, on: str, sha
     when = np.zeros(len(order))
     when[row.ravel()] = frames.ravel()
     return Told(when, shares / np.bincount(row.ravel())[:, None])
+
+
+def curve(told: Told, rows: list[dict], fps: float) -> np.ndarray:
+    """What the readers read at each moment, CURVE columns: what the networks tell there, and the contact by it (how far from it, its
+    side, its rules' type), but those the video alone shows."""
+    out = np.zeros((len(told.frames), CURVE), np.float32)
+    out[:, : len(LABELS)] = np.log(told.shares + 1e-3) / 3
+    for t in rows if len(told.frames) else ():
+        k = int(np.argmin(np.abs(told.frames - t["frame"])))
+        off = t["frame"] - told.frames[k]
+        if t["new"] or abs(off) > CLOSE_S * fps:
+            continue
+        out[k, len(LABELS) :] = [1, off / fps / 0.06, t["side"] == "left", t["side"] == "right", *(t["rules"] == kind for kind in LABELS[:NONE])]
+    return out
+
+
+def stretches(frames: np.ndarray, fps: float) -> list[tuple[int, int]]:
+    """The moments of each rally, first and one past the last."""
+    cuts = (np.flatnonzero(np.diff(frames) > GAP_S * fps) + 1).tolist()
+    return [(a, b) for a, b in zip([0, *cuts], [*cuts, len(frames)]) if b > a]
+
+
+def told_again(net, told: Told, rows: list[dict], fps: float, on: str) -> Told:
+    """`told` read again over each whole rally by `net` (`readers`), averaged over its networks."""
+    import torch
+
+    seen, out = curve(told, rows, fps), np.zeros_like(told.shares)
+    count = len(net.enter)
+    with torch.inference_mode():
+        for a, b in stretches(told.frames, fps):
+            x = torch.from_numpy(seen[a:b]).to(on).expand(count, 1, -1, -1)
+            out[a:b] = net(x, torch.ones(count, 1, b - a, dtype=torch.bool, device=on)).softmax(3).mean(0)[0].cpu().numpy()
+    return Told(told.frames, out)
 
 
 def peaks(told: Told, fps: float) -> list[int]:
@@ -478,9 +560,13 @@ def tabular(rows: list[dict]) -> np.ndarray:
 
 # What the match's FILE keeps of each contact.
 KEPT = ("frame", "x", "y", "rules", "side", "track", "new", "type", "none")
-# The columns the heads read: the video's (`shown`), then `tabular`'s.
+# The columns the heads read: the video's (`shown`), then `tabular`'s; with the readers, what they tell too, and what both tell of the
+# contacts beside it (`beside`).
 SHOWN = len(LABELS) + 4
 READ = SHOWN + 3 * NONE + 2 + 16
+WHOLE = READ + SHOWN + 2 * 2 * BESIDE * (len(LABELS) + 3)
+# What the readers read of a moment (`curve`).
+CURVE = len(LABELS) + 4 + NONE
 
 
 def shown(told: Told, rows: list[dict], fps: float) -> np.ndarray:
@@ -499,9 +585,32 @@ def shown(told: Told, rows: list[dict], fps: float) -> np.ndarray:
     return out
 
 
-def columns(told: Told, rows: list[dict], fps: float) -> np.ndarray:
-    """What the heads read, READ columns a contact."""
-    return np.concatenate([shown(told, rows, fps), tabular(rows)], 1) if rows else np.zeros((0, READ), np.float32)
+def beside(shares: np.ndarray, rows: list[dict], fps: float) -> np.ndarray:
+    """What is told (`shares`, a row a contact) of the BESIDE contacts before each and after it in its rally: with how long between them,
+    whether there is one, on the same side."""
+    count = len(rows)
+    frames, whose = np.array([t["frame"] for t in rows]), np.array([t["rally"] for t in rows])
+    side = np.array([SIDES.get(t["side"], -1) for t in rows])
+    out = []
+    for d in (*range(-BESIDE, 0), *range(1, BESIDE + 1)):
+        j = np.arange(count) + d
+        there = (j >= 0) & (j < count)
+        j = j.clip(0, count - 1)
+        there &= whose[j] == whose
+        out += [np.where(there[:, None], shares[j], 0), np.where(there, np.abs(frames[j] - frames) / fps, 4)[:, None].clip(0, 4) / 2, there[:, None], (there & (side[j] == side))[:, None]]
+    return np.concatenate(out, 1).astype(np.float32)
+
+
+def columns(told: Told, rows: list[dict], fps: float, again: Told | None = None) -> np.ndarray:
+    """What the heads read of each contact: READ columns, WHOLE of them with what the readers tell (`told_again`)."""
+    if not rows:
+        return np.zeros((0, WHOLE if again else READ), np.float32)
+    seen = shown(told, rows, fps)
+    out = [seen, tabular(rows)]
+    if again:
+        whole = shown(again, rows, fps)
+        out += [whole, *(beside(np.exp(v[:, : len(LABELS)]), rows, fps) for v in (seen, whole))]
+    return np.concatenate(out, 1)
 
 
 def judged(net, x: np.ndarray, on: str) -> np.ndarray:
@@ -580,7 +689,8 @@ def read(
     reach = reaching(windows, fps)
     every = joined(typed, touchers, added(moment, typed, reach, ball, calibration, fps))
     found = table(every.typed, every.touchers, reach, fps, calibration, flight(every.typed), [k is None for k in every.source])
-    shares = judged(model.heads, columns(moment, found, fps), on)
+    again = told_again(model.readers, moment, found, fps, on) if model.readers else None
+    shares = judged(model.heads, columns(moment, found, fps, again), on)
     given = kinds(shares, found)
     for t, kind, p in zip(found, given, shares):
         t["type"], t["none"] = kind or "none", round(float(p[NONE]), 3)

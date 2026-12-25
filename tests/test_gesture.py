@@ -207,11 +207,84 @@ class TestTable:
         assert x[3, : len(gesture.LABELS)] == pytest.approx(np.log(0.05)) and gesture.columns(shown, [], FPS).shape == (0, gesture.READ)
 
 
+class TestWholeRally:
+    def test_what_is_read_of_each_moment(self):
+        rows = table(new=[False, True, False, False])
+        x = gesture.curve(told([104, 110, 116, 200], f110=("serve", 0.9)), rows, FPS)
+
+        # The serve's contact by its moment; the pass, which the video alone shows, is no contact.
+        assert x.shape == (4, gesture.CURVE) and x[:, len(gesture.LABELS)].tolist() == [0, 1, 0, 0] and x[1, len(gesture.LABELS) :].tolist() == [1, 0, 1, 0, 1, *[0] * 8]
+        assert np.exp(3 * x[1, 0]) == pytest.approx(0.901)
+
+    def test_a_rally_is_cut_where_moments_are_missing(self):
+        assert gesture.stretches(np.array([104, 110, 116, 200, 206.0]), FPS) == [(0, 3), (3, 5)] and gesture.stretches(np.zeros(0), FPS) == []
+
+    def test_a_moment_knows_what_comes_before_and_after_not_the_other_rallies_nor_what_fills_up(self):
+        torch = pytest.importorskip("torch")
+        net = gesture.readers(2).eval()
+        x = torch.randn(2, 1, 60, gesture.CURVE)
+        there = torch.arange(60).expand(2, 1, 60) < 40
+        with torch.no_grad():
+            alone = net(x[:, :, :40], there[:, :, :40])
+            assert torch.allclose(net(x, there)[:, :, :40], alone, atol=1e-5)
+            x[:, :, 30] += 5
+            moved = (net(x[:, :, :40], there[:, :, :40]) - alone).abs().sum(3)[0, 0] > 1e-6
+        assert moved[0] and moved[39]
+
+    def test_told_again_for_each_moment_over_the_networks(self):
+        pytest.importorskip("torch")
+        seen = told([104, 110, 116, 200, 206], f110=("serve", 0.9))
+
+        again = gesture.told_again(gesture.readers(3).eval(), seen, table(), FPS, "cpu")
+
+        assert again.frames is seen.frames and again.shares.shape == seen.shares.shape and again.shares.sum(1) == pytest.approx(1)
+
+    def test_what_is_told_of_the_contacts_beside_each_one_in_its_rally(self):
+        rows = table()
+        shares = np.eye(4, len(gesture.LABELS), dtype=np.float32)
+
+        x = gesture.beside(shares, rows, FPS).reshape(4, 2 * gesture.BESIDE, -1)
+
+        # Two before the set: the serve from the other side, 3 s sooner. None after it: the attack is out of its rally.
+        assert x[2, 0].tolist() == [*shares[0], 1.5, 1, 0] and x[2, 1, -3:].tolist() == pytest.approx([0.6, 1, 1]) and x[2, 2].tolist() == [*[0] * len(gesture.LABELS), 2, 0, 0]
+        assert gesture.columns(told([110]), rows, FPS, told([110])).shape == (4, gesture.WHOLE) and gesture.columns(told([110]), [], FPS, told([110])).shape == (0, gesture.WHOLE)
+
+
+class TestSpans:
+    def test_every_moment_of_a_rally_once_filled_up_with_none(self):
+        rng = np.random.default_rng(0)
+        cut = gesture_training.spans([(0, 300), (300, 305), (310, 400)], 999, rng)
+
+        kept = cut[cut != 999]
+        assert cut.shape[1] == gesture_training.SPAN and len(set(kept)) == len(kept) and set(range(20, 280)) <= set(kept) and not set(range(300, 310)) & set(kept)
+        assert gesture_training.spans([], 999, rng).shape == (0, gesture_training.SPAN)
+
+
+class TestFitReaders:
+    def test_it_learns_what_the_moments_before_tell(self):
+        torch = pytest.importorskip("torch")
+        # A "dig" is what comes three moments after a mark, unseen itself.
+        rng, x, y = np.random.default_rng(1), [], []
+        for _ in range(2):
+            at = np.sort(rng.choice(np.arange(5, 2900, 12), 200, replace=False))
+            a, b = np.zeros((3000, gesture.CURVE), np.float32), np.full(3000, gesture.NONE)
+            a[at, 0], b[at + 3] = 1, gesture.LABELS.index("dig")
+            x.append(a)
+            y.append(b)
+
+        net = gesture_training.fit_readers(x, y, [[(0, 3000)]] * 2, [[0], []], "cpu")
+
+        alone = gesture_training.part_of(net, gesture.readers, 0, gesture.MEMBERS)
+        with torch.no_grad():
+            found = alone(torch.from_numpy(x[0])[None, None].expand(gesture.MEMBERS, -1, -1, -1), torch.ones(gesture.MEMBERS, 1, 3000, dtype=torch.bool)).softmax(3).mean(0)[0].argmax(1).numpy()
+        assert (found == y[0]).mean() > 0.99
+
+
 class TestKinds:
     def test_the_likeliest_type_none_for_no_touch_and_no_floor_added(self):
         p = np.zeros((4, len(gesture.LABELS)), np.float32)
         p[0, [gesture.NONE, gesture.LABELS.index("dig")]] = 0.4, 0.3
-        p[1, [gesture.NONE, gesture.LABELS.index("set")]] = 0.6, 0.4
+        p[1, [gesture.NONE, gesture.LABELS.index("set")]] = 0.65, 0.35
         p[2:, gesture.LABELS.index("floor")] = 1
 
         assert gesture.kinds(p, [{"rules": "pass"}, {"rules": "attack"}, {"rules": "dig"}, {"rules": "dig", "new": True}]) == ["dig", None, "floor", None]
@@ -222,7 +295,7 @@ class TestRead:
         match = tmp_path / "matches" / "a"
         match.mkdir(parents=True)
         monkeypatch.setattr(decode, "size", lambda video: (3840, 2160))
-        monkeypatch.setattr(gesture, "load", lambda folder, on: gesture.Model(None, None))
+        monkeypatch.setattr(gesture, "load", lambda folder, on: gesture.Model(None, None, None))
         monkeypatch.setattr(gesture, "watched", lambda video, seen, *_: (None, []))
         monkeypatch.setattr(gesture, "told_by", lambda *_: shown)
         monkeypatch.setattr(gesture, "judged", lambda *_: shares)
@@ -285,17 +358,31 @@ class TestByRules:
 class TestSaved:
     def test_a_fold_s_networks_and_heads_read_back_as_they_were(self, tmp_path):
         torch = pytest.importorskip("torch")
-        net, heads = gesture.networks(2 * gesture.MEMBERS).eval(), gesture.heads(2 * gesture.HEADS, gesture.READ).eval()
+        net, readers, heads = gesture.networks(2 * gesture.MEMBERS).eval(), gesture.readers(2 * gesture.MEMBERS).eval(), gesture.heads(2 * gesture.HEADS, gesture.WHOLE).eval()
         (tmp_path / "w").mkdir()
 
-        gesture_training.save(gesture_training.model_of(net, heads, 1, "cpu"), tmp_path / "w", {"matches": {"a": "1"}})
+        gesture_training.save(gesture_training.model_of(net, readers, heads, 1, "cpu"), tmp_path / "w", {"matches": {"a": "1"}})
         back = gesture.load(tmp_path / "w", "cpu")
 
         x = torch.randn(2 * gesture.MEMBERS, 3, gesture.TIMES * gesture.PLACES, gesture.AXES)
-        rows = torch.randn(2 * gesture.HEADS, 3, gesture.READ)
+        rows = torch.randn(2 * gesture.HEADS, 3, gesture.WHOLE)
+        rally, there = torch.randn(2 * gesture.MEMBERS, 1, 40, gesture.CURVE), torch.ones(2 * gesture.MEMBERS, 1, 40, dtype=torch.bool)
         with torch.no_grad():
+            assert torch.allclose(back.readers(rally[gesture.MEMBERS :], there[gesture.MEMBERS :]), readers(rally, there)[gesture.MEMBERS :], atol=1e-5)
             assert torch.allclose(back.networks(x[gesture.MEMBERS :]), net(x)[gesture.MEMBERS :], atol=1e-5) and torch.allclose(back.heads(rows[gesture.HEADS :]), heads(rows)[gesture.HEADS :], atol=1e-5)
         assert gesture_training.trained(tmp_path / "w") == {"matches": {"a": "1"}}
+
+    def test_the_weights_of_before_the_whole_rally_was_read_still_serve(self, tmp_path):
+        pytest.importorskip("torch")
+        from safetensors.torch import save_file
+
+        parts = {"networks": gesture.networks(gesture.MEMBERS), "heads": gesture.heads(gesture.HEADS, gesture.READ)}
+        save_file({f"{name}.{k}": v for name, part in parts.items() for k, v in part.state_dict().items()}, str(tmp_path / gesture.MODEL))
+
+        back = gesture.load(tmp_path, "cpu")
+        rows = table()
+
+        assert back.readers is None and gesture.judged(back.heads, gesture.columns(told([110]), rows, FPS), "cpu").shape == (4, len(gesture.LABELS))
 
 
 RALLIES = [{"key": 1, "start": 2.0, "end": 8.0}]
@@ -426,10 +513,12 @@ class TestLearnFrom:
         monkeypatch.setattr(gesture_training, "fit", lambda *_: None)
         monkeypatch.setattr(gesture_training, "part_of", lambda *_: type("Net", (), {"to": lambda self, on: self})())
         monkeypatch.setattr(gesture_training, "fit_heads", lambda *_: None)
-        monkeypatch.setattr(gesture_training, "tabled", lambda m, told: [{"frame": frame, "rules": "relance"} for frame in self.FRAMES])
-        monkeypatch.setattr(gesture, "told_by", lambda *_: None)
-        monkeypatch.setattr(gesture, "columns", lambda told, rows, fps: np.zeros((len(rows), 1), np.float32))
-        monkeypatch.setattr(gesture, "load", lambda folder, on: gesture.Model(None, right[folder.parent.name] if right[folder.parent.name] is not None else 1 / 0))
+        monkeypatch.setattr(gesture_training, "fit_readers", lambda *_: None)
+        monkeypatch.setattr(gesture_training, "tabled", lambda m, told: [{"frame": frame, "rules": "relance", "side": "left", "new": False} for frame in self.FRAMES])
+        monkeypatch.setattr(gesture, "told_by", lambda *_: told([98, 104, 110]))
+        monkeypatch.setattr(gesture, "told_again", lambda net, seen, *_: seen)
+        monkeypatch.setattr(gesture, "columns", lambda told, rows, fps, again=None: np.zeros((len(rows), 1), np.float32))
+        monkeypatch.setattr(gesture, "load", lambda folder, on: gesture.Model(None, None, right[folder.parent.name] if right[folder.parent.name] is not None else 1 / 0))
         monkeypatch.setattr(gesture, "judged", lambda heads, x, on: heads if isinstance(heads, int) else new)
         monkeypatch.setattr(gesture, "kinds", lambda count, rows: self.TOUCHES[:count] + ["block"] * (len(self.TOUCHES) - count))
         monkeypatch.setattr(gesture_training, "save", lambda model, folder, about: saved.append(about))

@@ -1,12 +1,12 @@
 """The touches read from the video (`gesture`) learned from the matches reviewed here: small networks on what the video model
-sees round the ball at each moment of the checked rallies, and the heads reading them with the rules' types, written beside the
-matches (`outputs/learned/gesture/`) where the backup shares them with the other machines. The video model itself is not trained.
+sees round the ball at each moment of the checked rallies, those reading what they tell over each whole rally, and the heads reading
+both with the rules' types, written beside the matches (`outputs/learned/gesture/`) where the backup shares them with the other machines. The video model itself is not trained.
 
     uv run python -m volleyball_stats.gesture_training outputs/matches/MATCH [--epochs 14] [--force] [--held DIR]
 
 "Apprendre de mes réponses" runs it after the play model's training (`learn.train_gesture`), when the checked rallies of
-the matches fully checked changed since the last training (`due`). The heads learn from what networks tell of matches
-they were not trained on: the matches are cut in folds (one a match up to FOLDS), networks trained without each telling it, and
+the matches fully checked changed since the last training (`due`). Each step learns from what the one before tells of matches
+it was not trained on: the matches are cut in folds (one a match up to FOLDS), networks trained without each telling it, and
 the last ones on all, all of them at once. The check comes with it: each fold's touches found by its own networks and heads,
 against the rules. The new weights replace the old ones only when they find more touches right
 (`refused.json` else, as the play model's), and not clearly fewer than the weights in place on the newest match these
@@ -33,13 +33,16 @@ ROOT = Path(__file__).resolve().parents[2]
 # epochs of 64 rows. A touch weighs TOUCH times a moment without one.
 EPOCHS, VIEWS, RATE, DECAY, TOUCH = 14, 64, 1e-3, 0.05, 2.0
 HEAD_EPOCHS, HEAD_BATCH = 80, 64
+# The readers': SPAN moments of a rally at once (15 s), cut elsewhere each time, READ_BATCH of them.
+READ_EPOCHS, READ_BATCH, SPAN, READ_RATE = 14, 32, 128, 4e-3
 # At most FOLDS folds, as many matches as can be shared out.
 FOLDS = 8
 # A moment is a touch's within TOUCH_S of it, no moment at all until AROUND_S (its frame is not known to the frame), and nobody touches the ball
 # from BEFORE_S before a checked rally to AFTER_S after it but where the review says so.
 TOUCH_S, AROUND_S, BEFORE_S, AFTER_S = 0.0602, 0.16, 1.0, 0.3
-# The share of the work, in seconds on the PC: a view watched, one read once by one network, a match's tables (the heads take four of these).
-WATCH_S, FIT_S, TABLE_S = 0.035, 1.0e-5, 3.0
+# The share of the work, in seconds on the PC: a view watched, one read once by one network, a match's tables (the heads take four of these), a
+# moment read once by one reader.
+WATCH_S, FIT_S, TABLE_S, READ_S = 0.035, 1.0e-5, 3.0, 5.0e-7
 # Its name in the trainings' history.
 NAME = "gesture"
 
@@ -236,6 +239,58 @@ def fit(matches: list[Match], folds: list[list[int]], epochs: int, on: str, shar
     return net.eval()
 
 
+def spans(stretches: list[tuple[int, int]], none: int, rng: np.random.Generator) -> np.ndarray:
+    """The moments of `stretches` (first, one past the last) cut in SPAN of them, each from a start of its own; what is short filled with
+    the row `none`."""
+    out = []
+    for a, b in stretches:
+        for start in range(a - int(rng.integers(0, SPAN // 2)), b, SPAN):
+            moments = np.arange(max(start, a), min(start + SPAN, b))
+            if len(moments) > 8:
+                out.append(np.pad(moments, (0, SPAN - len(moments)), constant_values=none))
+    return np.array(out).reshape(-1, SPAN)
+
+
+def fit_readers(x: list[np.ndarray], y: list[np.ndarray], stretches: list[list[tuple[int, int]]], folds: list[list[int]], on: str, share: jobs.Share = jobs.quiet):
+    """The readers (`gesture.readers`) trained on the moments `x` (`gesture.curve`, by match) of the checked rallies (`y`, `moments`) without
+    each of `folds` in turn, `gesture.MEMBERS` a fold, all at once (in their order)."""
+    import torch
+    import torch.nn.functional as F
+
+    first = np.cumsum([0, *map(len, x)])
+    none = int(first[-1])
+    whole = [[(a + first[k], b + first[k]) for a, b in found] for k, found in enumerate(stretches)]
+    xt = torch.from_numpy(np.concatenate([*x, np.zeros((1, gesture.CURVE), np.float32)])).to(on)
+    yt = torch.from_numpy(np.concatenate([*y, [-1]])).to(on)
+    learnt = [[s for k, found in enumerate(whole) if k not in fold for s in found] for fold in folds for _ in range(gesture.MEMBERS)]
+    torch.manual_seed(0)
+    rng = np.random.default_rng(0)
+    net = gesture.readers(len(learnt)).to(on)
+    weight = torch.full((len(gesture.LABELS),), TOUCH, device=on)
+    weight[gesture.NONE] = 1.0
+    optimizer = torch.optim.AdamW(net.parameters(), lr=READ_RATE / 2, weight_decay=2e-2)
+    # As many batches an epoch, however the rallies are cut.
+    steps = max(1, max(sum((b - a) / SPAN + 0.75 for a, b in found) for found in learnt).__ceil__() // READ_BATCH)
+    schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, READ_RATE, total_steps=READ_EPOCHS * steps)
+    seen = jobs.every(READ_EPOCHS, share)
+    net.train()
+    for epoch in range(READ_EPOCHS):
+        drawn = [rng.permutation(spans(found, none, rng)) for found in learnt]
+        rows = torch.from_numpy(np.stack([np.resize(d, (steps * READ_BATCH, SPAN)) for d in drawn])).to(on)
+        for b in rows.split(READ_BATCH, 1):
+            t = yt[b]
+            shares = net(xt[b], b != none)
+            loss = F.cross_entropy(shares.flatten(0, 2), t.flatten(), weight=weight, ignore_index=-1, reduction="none").view(len(learnt), -1).sum(1)
+            # Each reader's own weighted mean.
+            optimizer.zero_grad(set_to_none=True)
+            (loss / (weight[t.clamp(min=0)] * (t >= 0)).flatten(1).sum(1).clamp(min=1)).sum().backward()
+            torch.nn.utils.clip_grad_norm_(net.parameters(), len(learnt) ** 0.5)
+            optimizer.step()
+            schedule.step()
+        seen(epoch)
+    return net.eval()
+
+
 def weight_of(y: np.ndarray, on: str):
     """The classes' loss weights: the square root of their rarity, averaging 1."""
     import torch
@@ -282,12 +337,16 @@ def part_of(net, make, k: int, count: int):
     return alone.eval()
 
 
-def model_of(net, heads, k: int, on: str) -> gesture.Model:
-    return gesture.Model(part_of(net, gesture.networks, k, gesture.MEMBERS).to(on), part_of(heads, lambda n: gesture.heads(n, gesture.READ), k, gesture.HEADS).to(on))
+def model_of(net, readers, heads, k: int, on: str) -> gesture.Model:
+    return gesture.Model(
+        part_of(net, gesture.networks, k, gesture.MEMBERS).to(on),
+        part_of(readers, gesture.readers, k, gesture.MEMBERS).to(on),
+        part_of(heads, lambda n: gesture.heads(n, gesture.WHOLE), k, gesture.HEADS).to(on),
+    )
 
 
 def save(model: gesture.Model, folder: Path, about: dict) -> None:
-    """The networks and the heads in `folder`, their file last: its time says which ones read a match."""
+    """The model's networks in `folder`, their file last: its time says which ones read a match."""
     from safetensors.torch import save_file
 
     folder.mkdir(parents=True, exist_ok=True)
@@ -308,7 +367,8 @@ def found_by(model: gesture.Model, match: Match, on: str) -> list[tuple[int, str
     """The touches the model finds in a match (frame, type)."""
     told = gesture.told_by(model.networks, match.store, match.at, match.seen, on)
     rows = tabled(match, told)
-    return list(zip([t["frame"] for t in rows], gesture.kinds(gesture.judged(model.heads, gesture.columns(told, rows, match.fps), on), rows)))
+    again = gesture.told_again(model.readers, told, rows, match.fps, on) if model.readers else None
+    return list(zip([t["frame"] for t in rows], gesture.kinds(gesture.judged(model.heads, gesture.columns(told, rows, match.fps, again), on), rows)))
 
 
 def learn_from(found: list[tuple[Path, Path]], outputs: Path, weights: Path, epochs: int = EPOCHS, held: Path | None = None, told=print, share: jobs.Share = jobs.tell) -> bool:
@@ -326,7 +386,8 @@ def learn_from(found: list[tuple[Path, Path]], outputs: Path, weights: Path, epo
     cached = [bool(gesture.known(v, outputs / gesture.CACHE / m.name)) for m, v in found]
     part = jobs.parts(share, {
         **{f"watch{k}": 1 + WATCH_S * n * (not kept) for k, (n, kept) in enumerate(zip(long, cached))},
-        "fit": FIT_S * epochs * sum(long) * gesture.MEMBERS * (len(parted) + 1), "tables": TABLE_S * len(found), "heads": 4 * TABLE_S,
+        "fit": FIT_S * epochs * sum(long) * gesture.MEMBERS * (len(parted) + 1), "tables": TABLE_S * len(found),
+        "readers": READ_S * READ_EPOCHS * 2 * sum(long) * gesture.MEMBERS * (len(parted) + 1), "heads": 4 * TABLE_S,
     })  # fmt: skip
     matches = []
     for k, (m, v) in enumerate(found):
@@ -334,19 +395,26 @@ def learn_from(found: list[tuple[Path, Path]], outputs: Path, weights: Path, epo
         matches.append(prepared(m, v, outputs / gesture.CACHE, on, part(f"watch{k}")))
     told(f"{len(parted) + 1} x {gesture.MEMBERS} networks: without each of {', '.join('+'.join(found[i][0].name for i in fold) for fold in parted)}, and on all")
     net = fit(matches, [*parted, []], epochs, on, part("fit"), told)
-    tables, reads, ys = ([None] * len(found) for _ in range(3))
+    seen, tables, reads, ys = ([None] * len(found) for _ in range(4))
     for k, fold in enumerate(parted):
         alone = part_of(net, gesture.networks, k, gesture.MEMBERS).to(on)
         for i in fold:
             m = matches[i]
-            seen = gesture.told_by(alone, m.store, m.at, m.seen, on)
-            tables[i] = tabled(m, seen)
-            reads[i], ys[i] = gesture.columns(seen, tables[i], m.fps), labels(m.truth, tables[i], m.fps)
+            seen[i] = gesture.told_by(alone, m.store, m.at, m.seen, on)
+            tables[i] = tabled(m, seen[i])
+            ys[i] = labels(m.truth, tables[i], m.fps)
             part("tables")(sum(t is not None for t in tables) / len(tables))
+    curves = [gesture.curve(told_of, rows, m.fps) for told_of, rows, m in zip(seen, tables, matches)]
+    marks = [moments(m.truth, told_of.frames, m.fps) for told_of, m in zip(seen, matches)]
+    readers = fit_readers(curves, marks, [gesture.stretches(told_of.frames, m.fps) for told_of, m in zip(seen, matches)], [*parted, []], on, part("readers"))
+    for k, fold in enumerate(parted):
+        alone = part_of(readers, gesture.readers, k, gesture.MEMBERS).to(on)
+        for i in fold:
+            reads[i] = gesture.columns(seen[i], tables[i], matches[i].fps, gesture.told_again(alone, seen[i], tables[i], matches[i].fps, on))
     heads = fit_heads(reads, ys, [*parted, []], on, part("heads"))
     gain, checked, hits = 0, {}, {}
     for k, fold in enumerate(parted):
-        model = model_of(net, heads, k, on)
+        model = model_of(net, readers, heads, k, on)
         for i in fold:
             m = matches[i]
             given = gesture.kinds(gesture.judged(model.heads, reads[i], on), tables[i])
@@ -374,7 +442,7 @@ def learn_from(found: list[tuple[Path, Path]], outputs: Path, weights: Path, epo
     about = {"trained": time.strftime("%Y-%m-%d %H:%M"), "matches": signature(found), "epochs": epochs, "base": gesture.ENCODER, "device": on, "checked": checked, "gain": gain}
     if "current" in hits:
         trainings.keep([weights / kept for kept in (gesture.MODEL, trainings.TRAINED)], trainings.previous(outputs, NAME))
-    save(model_of(net, heads, len(parted), on), weights, about)
+    save(model_of(net, readers, heads, len(parted), on), weights, about)
     # The model of before 25 Dec, 345 MB, here and in the ones kept aside.
     for folder in (weights, trainings.previous(outputs, NAME)):
         for old in ("model.safetensors", "config.json"):

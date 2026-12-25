@@ -1100,3 +1100,46 @@ swap back whole. What the owner said never moves, nor does a player lose their l
 - The names from one apply to the next: the first one after it moves 1% of the played time (0.4% before), the ones after 0.1% (0). No card loses
   its time: the most one lost is 128 s of 2,895.
 - How near is near (`MARGIN`, `LOSS`) was set on two matches, the five others gain as much; settings around them gave 79 to 98 fewer.
+
+## The whole rally read at once (25 Dec), kept
+
+**Problem**: the networks reading the video tell each moment alone, from the second round it, and the heads read each contact with only the rules' types of the
+two beside it. 454 types and 308 false touches were left to correct.
+
+**Fix** (`gesture.readers`, between the two): small networks read what is told at every moment of a rally at once, with the contacts there, and tell
+each moment again knowing what comes before and after it, 3.6 s either way. The heads then read both, for the contact and the two either side of it. Trained with the rest by
+"Apprendre", 16 s more on the 5080 for seven matches (24 networks at once); nothing more to watch or download. The weights of before still serve, without them.
+
+**Result**, the seven matches run again with weights that never saw them (`outputs/benchmarks/held-25dec2/gestures`, run `whole` against `reread`):
+
+| | 29 Oct | 2 Nov | 12 Nov | 16 Nov | 3 Dec | 7 Dec | 10 Dec | All |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Before (`reread`) | 191 | 281 | 291 | 286 | 323 | 104 | 199 | 1,675 |
+| After (`whole`) | 189 | 262 | 275 | 270 | 296 | 96 | 174 | 1,562 |
+
+| | To add | To remove | Types | Players | Winners |
+| --- | --- | --- | --- | --- | --- |
+| Before | 443 | 308 | 454 | 426 | 44 |
+| After | 477 | 251 | 366 | 422 | 46 |
+
+At the training's own check, 774 right touches over the rules for 626 before, more on each match. At even odds 34 more real touches were told no touch, though: a contact is
+now dropped from 0.6 of "none" on (`gesture.SURE`), run `final`, with the servers of the section below. On the stage alone the owner's time is the same from 0.5 to 0.6.
+
+| | 29 Oct | 2 Nov | 12 Nov | 16 Nov | 3 Dec | 7 Dec | 10 Dec | All |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Before (`reread`) | 191 | 281 | 291 | 286 | 323 | 104 | 199 | 1,675 |
+| Both (`final`) | 188 | 261 | 277 | 275 | 296 | 101 | 174 | 1,572 |
+
+| | To add | To remove | Types | Players | Winners | Real touches found | Owner's minutes a match |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Before | 443 | 308 | 454 | 426 | 44 | 7,476 of 7,919 | 43.7 |
+| Both | 433 | 304 | 379 | 410 | 46 | 7,486 of 7,919 | 42.0 |
+
+**Tried and dropped**:
+
+- A recurrent network (GRU) in their place: the same (37.3 min a match on the stage alone against 36.9), and one network at a time. The two contacts either side given to the heads
+  without the readers: half the gain.
+- **The block right after an attack**, told apart by a linear reading of what the video model saw then: 54 found for 56 made up. Watched again frame by frame round
+  each contact (0.32 s, 1.5 to 2.5 min more of video a match): 49 for 44. As many made up as found: not built.
+- That same frame-by-frame look given to the heads for every contact: 29 fewer corrections of 1,098 on the stage alone, 0.8 min a match, for a second reading of the video.
+- More heads (8, 24 for 5): nothing.
