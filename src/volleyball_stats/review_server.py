@@ -975,6 +975,7 @@ class Review:
                 who = t if t in SAID else t and identity.lookup(questions.table, t["track"], t["frame"])
                 odd[piece_key(o)] = who if isinstance(who, str) or who is None else f"{who[0]}:{who[1]}"
         conflicts = questions.conflicts(log, identity.read_names(match))
+        said = {a["frame"] for a in web.answers(match, "touch")}
         publish = match / matches.PUBLISH
         return {
             "width": self.width,
@@ -987,7 +988,8 @@ class Review:
             "built": built(log, self.shown),
             "comments": commented(read_comments(match), questions.page, log),
             "picks": sorted(film.read_picks(match)),
-            "unsure": sorted(set(questions.unsure) - {a["frame"] for a in web.answers(match, "touch")}),
+            "unsure": sorted(set(questions.unsure) - said),
+            "said": sorted(said),
             "timeouts": timeouts.shown(match, questions.fps),
             "questions": found,
             "players": players,

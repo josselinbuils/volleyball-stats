@@ -107,6 +107,7 @@ export function Review({
   comments: savedComments,
   picks: savedPicks,
   unsure = [],
+  said = [],
   timeouts: savedTimeouts,
   questions: initial,
   players,
@@ -132,6 +133,7 @@ export function Review({
   comments: Record<number, string>;
   picks: number[];
   unsure?: number[];
+  said?: number[];
   timeouts: Timeout[];
   checked: number[];
   restorable?: Record<string, Was>;
@@ -919,6 +921,7 @@ export function Review({
             onComment={saveComment}
             picks={picks}
             unsure={unsure}
+            said={[...said, ...initial.filter((q) => q.kind === 'touch' && !questions.includes(q)).map((q) => Number(q.id.split(':')[1]))]}
             onPick={(frame, picked) => void savePick(frame, picked)}
             timeouts={timeouts}
             onTimeout={(change) => {

@@ -181,6 +181,15 @@ export function nextServer(serves: { team: Group; player: string }[], team: Grou
   return k < 0 ? undefined : turns[k + 1];
 }
 
+/** Who serves again once a rally is checked: the player of `serve`, its first touch, when `keeps` (its team won it, or it is
+ * to replay) and `next`, the next rally's first touch, is the same team's serve by someone else; else undefined. On the seven
+ * matches run again (25 Dec), 32 servers put right, 2 made wrong. */
+export function keptServer(serve: Served | undefined, keeps: boolean, next: Served | undefined): string | undefined {
+  const again = keeps && serve?.type === 'serve' && next?.type === 'serve' && next.team === serve.team && next.player !== serve.player;
+  return (again && serve.player) || undefined;
+}
+type Served = { type: string; team: Group; player: string };
+
 /** The touch most likely added `apart` seconds after `before` (none: the rally's first, a serve by `server`): a
  * serve's reception, a free ball's or an attack's dig by the other team, a block just after an attack; a reception's or
  * a dig's set, a set's attack by the same team; after a block, a dig on the blockers' side. After a point, the losing

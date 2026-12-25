@@ -392,6 +392,9 @@ the card before, with the other matches' reports, 140 px in all).
   three matches blocks came 0.02-0.54 s after it, median 0.2 s; digs 0.1-1.7 s, median 0.8 s), else a dig.
   After a point, the losing team's touch (the ball fell on their side): a reception after an ace, a block or a dig after
   an attack, else a dig.
+- A rally checked puts its server on the next one's serve too (25 Dec, `keptServer`): its team won it, or it is to replay, and the next
+  unchecked rally of the set starts with that team's serve by someone else. Never over a player said or answered (`said`, the server's list).
+  Replayed on the seven matches run again: 32 servers put right, 2 made wrong. The rotation's next server is not carried (19 right, 12 wrong).
 - A touch added comes with its player (the owner's, 19 Nov): a serve's as the set's serves before it say (`nextServer`:
   the same server when the team kept the serve, else the one after them in the rotation; on the first ASPOM match 82 of
   82 and 41 of 43), else the nearest named player of its team to the ball (`Questions.nearest`, `GET /nearest`, as the

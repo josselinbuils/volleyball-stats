@@ -55,6 +55,7 @@ import {
   freeFrame,
   goneFrom,
   goneWith,
+  keptServer,
   LEAD_S,
   NEXT_TOUCH_S,
   nextServer,
@@ -226,6 +227,7 @@ export function ReportEditor({
   onComment,
   picks,
   unsure,
+  said,
   onPick,
   timeouts,
   onTimeout,
@@ -290,6 +292,8 @@ export function ReportEditor({
   picks: Set<number>;
   /** The touches whose player the pipeline is unsure of, by their frame. */
   unsure: number[];
+  /** The touches whose player was answered, by their frame: kept as said. */
+  said: number[];
   onPick: (frame: number, picked: boolean) => void;
   timeouts: Timeout[];
   onTimeout: (change: TimeoutChange) => Promise<unknown>;
@@ -1005,6 +1009,28 @@ export function ReportEditor({
   );
   // A set's last rally: the video stops after it, and nothing plays on from it by itself.
   const setEnds = (k: number) => shown[k + 1]?.set !== shown[k].set;
+  // The servers put on the next rally by a check, by their touch's frame: another check may change them, never a player said.
+  const carried = useRef(new Map<number, string>());
+  /** The corrections once the rally `k` is checked: its server on the next serve too when their team keeps it (`keptServer`). */
+  const withServer = (k: number): ReportChanges => {
+    const w = joinStart(k, joins);
+    let n = joinEnd(k, joins) + 1;
+    while (n < shown.length && isDeleted(n)) {
+      n++;
+    }
+    const next = shown[n]?.set === shown[w].set && !isWholeChecked(n) ? mineOf(n)[0] : undefined;
+    const serve = mineOf(w)[0];
+    const player = keptServer(serve, !calledWrong(w) && (toReplay(w) || winnerOf(w) === serve?.team), next);
+    const fix = next && fixes[next.frame];
+    if (!player || !next || next.added || said.includes(next.frame) || (fix?.player && fix.player !== carried.current.get(next.frame))) {
+      return changes;
+    }
+    carried.current.set(next.frame, player);
+    const { player: _, ...rest } = fix ?? {};
+    const own = pageTouches.get(next.frame)?.player === player;
+    const others = changes.touches.filter((x) => x.frame !== next.frame);
+    return { ...changes, touches: own && !Object.keys(rest).length ? others : [...others, { frame: next.frame, ...rest, ...(own ? {} : { player }) }] };
+  };
   // What still warns once a rally is checked (a doubt no longer does): asked about before checking it.
   const validate = async (k: number) => {
     const w = joinStart(k, joins);
@@ -1015,7 +1041,7 @@ export function ReportEditor({
       return;
     }
     fixed('check', k);
-    if ((await run(actionOn('check', k), () => send({ changes, checked: partKeys(k, joins, keyOf) }))) && k === here) {
+    if ((await run(actionOn('check', k), () => apply(withServer(k), { checked: partKeys(k, joins, keyOf) }))) && k === here) {
       goOn(joinEnd(k, joins));
     }
   };

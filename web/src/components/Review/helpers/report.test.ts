@@ -19,6 +19,7 @@ import {
   unwarnedReports,
   firstStep,
   matchFinished,
+  keptServer,
   nextServer,
   notTwice,
   nextTouch,
@@ -436,6 +437,21 @@ describe('nextServer', () => {
     expect(nextServer(set, 1)).toBe('1:9');
     expect(nextServer(set, 2)).toBe('2:5');
     expect(nextServer(set.slice(0, -1), 2)).toBe('2:3');
+  });
+});
+
+describe('keptServer', () => {
+  const touch = (type: string, team: Group, player: string) => ({ type, team, player });
+  it('puts the server of a team that keeps the serve on its next one, when someone else has it', () => {
+    const serve = touch('serve', 1, '1:4');
+    expect(keptServer(serve, true, touch('serve', 1, '1:9'))).toBe('1:4');
+    expect(keptServer(serve, true, touch('serve', 1, ''))).toBe('1:4');
+    expect(keptServer(serve, true, serve)).toBeUndefined();
+    expect(keptServer(serve, false, touch('serve', 1, '1:9'))).toBeUndefined();
+    expect(keptServer(serve, true, touch('serve', 2, '2:9'))).toBeUndefined();
+    expect(keptServer(serve, true, touch('pass', 1, '1:9'))).toBeUndefined();
+    expect(keptServer(touch('serve', 1, ''), true, touch('serve', 1, '1:9'))).toBeUndefined();
+    expect(keptServer(undefined, true, undefined)).toBeUndefined();
   });
 });
 

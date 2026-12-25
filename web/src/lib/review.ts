@@ -196,6 +196,8 @@ interface ReviewData {
   picks: number[];
   /** The touches whose player the pipeline is unsure of, by their frame: the Match tab flags them. */
   unsure?: number[];
+  /** The touches whose player was answered, by their frame: never guessed again. */
+  said?: number[];
   timeouts: Timeout[];
   questions: Question[];
   players: Named[];
