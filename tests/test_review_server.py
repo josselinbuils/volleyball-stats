@@ -278,6 +278,15 @@ class TestMatchList:
 
         assert not match_list(tmp_path)[0]["ready"]
 
+    @pytest.mark.parametrize("damaged", [files.SOURCE, "teams.json"])
+    def test_a_match_with_a_damaged_file_says_so_and_leaves_the_others(self, tmp_path, damaged):
+        self.folder(tmp_path, "2026-10-29-a-vs-b", "2026-10-29")
+        self.folder(tmp_path, "2026-11-02-c-vs-d", "2026-11-02")
+        (tmp_path / "2026-11-02-c-vs-d" / damaged).write_text("", encoding="utf-8")
+
+        assert [(m["path"], m["ready"], m.get("missing")) for m in match_list(tmp_path)] == [("2026-11-02-c-vs-d", False, "damaged"), ("2026-10-29-a-vs-b", True, None)]
+        assert openable(tmp_path, "2026-10-29-a-vs-b") == tmp_path / "2026-10-29-a-vs-b"
+
     def test_opens_only_a_finished_match_of_the_list(self, tmp_path):
         self.folder(tmp_path, "done", "2026-10-29")
         self.folder(tmp_path, "running", "2026-11-02", finished=False)

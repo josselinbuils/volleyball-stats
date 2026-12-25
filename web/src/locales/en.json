@@ -1128,7 +1128,8 @@
     "noVideo": "Video missing",
     "setsN_one": "{{count, number}} set",
     "setsN_other": "{{count, number}} sets",
-    "noCourt": "Court missing"
+    "noCourt": "Court missing",
+    "damaged": "Damaged file"
   },
   "sync": {
     "conflict": "Changed here and on {{machine}}",

@@ -174,32 +174,48 @@ def range_of(header: str | None, size: int) -> tuple[int, int] | None:
 def match_list(out: Path) -> list[dict]:
     """The matches of `out` that have a SOURCE, newest first, as the hosted list shows them, by their folder's name; `ready` once
     their pipeline has ended and their files are there, `checked` their rallies checked in the review, `online` once their
-    page is on the hosting server: "late" when the match changed since it went up (`hosted.read_hosted`), else "current"."""
+    page is on the hosting server: "late" when the match changed since it went up (`hosted.read_hosted`), else "current".
+    One with a file that cannot be read is `missing` it ("damaged"), the others there all the same."""
     found = []
     online = {match.name for match, *_ in matches.online(out)}
     for source in out.glob(f"*/{files.SOURCE}"):
-        folder, given = source.parent, json.loads(source.read_text(encoding="utf-8"))
-        if (folder / "review" / "data.js").exists():
-            page = matches.page_of(folder / "review")
-            item = matches.listed(folder / "review", page)
-            # How far its review is: its rallies checked.
-            item["checked"] = len({r.get("key") for r in page["rallies"]} & set(checked(load_log(folder / files.ANSWERS))))
-        else:
-            saved = files.read_json(folder / "teams.json", {})
-            scores = saved.get("scores") or []
-            item = {"name": folder.name, "date": saved.get("date"), "title": saved.get("title"), "teams": saved.get("teams"), "scores": scores, "sets": sum(map(bool, scores)), "rallies": 0}
-        item["path"] = folder.name
-        item["ready"] = all(p.exists() for p in (folder / "report.md", Path(given["video"]), Path(given["court"])))
-        if item["ready"]:
-            item["due"] = due(folder)
-        if folder.name in online:
-            item["online"] = "late" if hosted.read_hosted(folder)["behind"] else "current"
-        if not Path(given["video"]).exists():
-            item["missing"] = "video"
-        elif not Path(given["court"]).exists() and (folder / "report.md").exists():
-            item["missing"] = "court"
-        found.append(item)
+        try:
+            found.append(match_item(source.parent, online))
+        except (ValueError, KeyError) as error:
+            name = source.parent.name
+            print(f"{name}: a file cannot be read ({error})", file=sys.stderr, flush=True)
+            found.append({"name": name, "path": name, "date": dated(name), "title": None, "teams": None, "scores": [], "sets": 0, "rallies": 0, "ready": False, "missing": "damaged"})
     return sorted(found, key=lambda m: (m["date"] or "", m["path"]), reverse=True)
+
+
+def match_item(folder: Path, online: set[str]) -> dict:
+    """The match in `folder` as `match_list` shows it, `online` those on the hosting server."""
+    given = json.loads((folder / files.SOURCE).read_text(encoding="utf-8"))
+    if (folder / "review" / "data.js").exists():
+        page = matches.page_of(folder / "review")
+        item = matches.listed(folder / "review", page)
+        # How far its review is: its rallies checked.
+        item["checked"] = len({r.get("key") for r in page["rallies"]} & set(checked(load_log(folder / files.ANSWERS))))
+    else:
+        saved = files.read_json(folder / "teams.json", {})
+        scores = saved.get("scores") or []
+        item = {"name": folder.name, "date": saved.get("date"), "title": saved.get("title"), "teams": saved.get("teams"), "scores": scores, "sets": sum(map(bool, scores)), "rallies": 0}
+    item["path"] = folder.name
+    item["ready"] = all(p.exists() for p in (folder / "report.md", Path(given["video"]), Path(given["court"])))
+    if item["ready"]:
+        item["due"] = due(folder)
+    if folder.name in online:
+        item["online"] = "late" if hosted.read_hosted(folder)["behind"] else "current"
+    if not Path(given["video"]).exists():
+        item["missing"] = "video"
+    elif not Path(given["court"]).exists() and (folder / "report.md").exists():
+        item["missing"] = "court"
+    return item
+
+
+def dated(name: str) -> str | None:
+    """The day a match folder's `name` starts with."""
+    return name[:10] if re.match(r"\d{4}-\d{2}-\d{2}", name) else None
 
 
 def on_server(out: Path, listed: list[dict]) -> list[dict]:
@@ -209,7 +225,6 @@ def on_server(out: Path, listed: list[dict]) -> list[dict]:
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
         return []
     here = {m["path"] for m in listed}
-    dated = lambda name: name[:10] if re.match(r"\d{4}-\d{2}-\d{2}", name) else None  # noqa: E731
     return [{"name": n, "path": n, "date": dated(n), "title": None, "teams": None, "scores": [], "sets": 0, "rallies": 0, "ready": False, "remote": True} for n in sorted(found) if n not in here]
 
 

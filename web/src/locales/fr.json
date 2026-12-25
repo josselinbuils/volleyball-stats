@@ -1128,7 +1128,8 @@
     "noVideo": "Vidéo absente",
     "setsN_one": "{{count, number}} set",
     "setsN_other": "{{count, number}} sets",
-    "noCourt": "Terrain absent"
+    "noCourt": "Terrain absent",
+    "damaged": "Fichier abîmé"
   },
   "sync": {
     "conflict": "Modifié ici et sur {{machine}}",

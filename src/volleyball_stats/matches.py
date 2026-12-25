@@ -26,6 +26,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -1048,13 +1049,17 @@ def hosted_folder(match: Path, site: Path) -> Path | None:
 
 
 def online(folder: Path) -> list[tuple[Path, Path, Path, dict]]:
-    """The matches of `folder` whose page is online, with their video, court and publish.json."""
+    """The matches of `folder` whose page is online, with their video, court and publish.json; not one with either of these
+    damaged (the app's list says so), which leaves the others theirs."""
     found = []
     for path in sorted(folder.glob(f"*/{PUBLISH}")):
-        match, config = path.parent, json.loads(path.read_text(encoding="utf-8"))
-        if "video" in config and (match / files.SOURCE).exists() and hosted_folder(match, Path(config["site"]).expanduser()):
-            given = json.loads((match / files.SOURCE).read_text(encoding="utf-8"))
-            found.append((match, Path(given["video"]), Path(given["court"]), config))
+        try:
+            match, config = path.parent, json.loads(path.read_text(encoding="utf-8"))
+            if "video" in config and (match / files.SOURCE).exists() and hosted_folder(match, Path(config["site"]).expanduser()):
+                given = json.loads((match / files.SOURCE).read_text(encoding="utf-8"))
+                found.append((match, Path(given["video"]), Path(given["court"]), config))
+        except (ValueError, KeyError) as error:
+            print(f"{path.parent.name}: {error}", file=sys.stderr, flush=True)
     return found
 
 

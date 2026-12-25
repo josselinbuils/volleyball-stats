@@ -1,8 +1,8 @@
 """Files written whole: through a temporary file beside them that then takes their place, so a crash
 or Ctrl+C mid-write leaves the previous file and a reader sees one or the other, never half.
 
-No fsync, a power cut may still lose the last write; fsync the file and its folder if
-that matters.
+A text (`write_text`: the answers, a match's settings) is on the disk before it takes the old one's place, so a power cut
+leaves one of the two; the tables, made again when lost, are not waited for.
 """
 
 import csv
@@ -167,6 +167,8 @@ def read_js(path: Path, default=None):
 def write_text(path: Path, text: str) -> None:
     with replacing(path) as f:
         f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
 
 
 def write_changed(path: Path, text: str) -> None:

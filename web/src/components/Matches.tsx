@@ -39,8 +39,8 @@ export interface ListedMatch {
   ready?: boolean;
   /** In the review: only on the server, to download. */
   remote?: boolean;
-  /** In the review: its video is not on this machine. */
-  missing?: 'video' | 'court';
+  /** In the review: its video or court is not on this machine, or one of its files cannot be read. */
+  missing?: 'video' | 'court' | 'damaged';
   /** In the review: why it waits for the update, null when up to date. */
   due?: Due | null;
   /** In the review: how many of its rallies are checked there. */

@@ -104,7 +104,7 @@ export function AppMatches({ matches: here, club, first }: MatchList) {
                   m.checked != null && m.rallies > 0 && t('matches.checkedN', { count: m.checked }),
                   m.online && t(m.online === 'late' ? 'matches.onlineLate' : 'matches.online'),
                   !busy && m.remote && t('matches.toPull'),
-                  m.missing && t(m.missing === 'video' ? 'matches.noVideo' : 'matches.noCourt'),
+                  m.missing && t(({ video: 'matches.noVideo', court: 'matches.noCourt', damaged: 'matches.damaged' } as const)[m.missing]),
                 ],
                 children: (
                   <>
