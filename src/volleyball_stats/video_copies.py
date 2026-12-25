@@ -13,7 +13,6 @@ a 2560x1440 one; on 20 s of the whole picture 86.8 against 86.2. The copies come
 decodes it (on the GPU when it can), OpenCV cuts each frame at sub-pixel precision (bicubic: 2.6 points over bilinear,
 the area's 2.4 under on the whole picture), ffmpeg encodes them (NVENC when it can, else x264). A copy only appears
 once whole.
-A frame read while the last one is encoded (a thread) would save the pipe's share of the time.
 A source over MAX_FPS loses frames unevenly (one in six at 60); its own rate, or half of it, would play evenly.
 """
 
@@ -23,6 +22,8 @@ import json
 import subprocess
 import sys
 import tempfile
+from collections import deque
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
 import cv2
@@ -56,6 +57,9 @@ FOLDER = "reencoded"
 # The copies' height, which the frames are cut at, the small one resized from them; their sound's rate.
 HEIGHT = 1440
 RATE = 48000
+# The frames cut side by side, and those read, cut or on their way to the encoder at most: 18 MB each at 4K. One thread doing
+# it all in turn, the encoder waited most of the time.
+CUTTERS, AHEAD = 4, 8
 # Beside a match's outputs: how its listed copies were made, their time map and camera (`timeline.cut`), which its
 # hosted page plays and draws on them by.
 MADE = "copies_made.json"
@@ -234,30 +238,50 @@ def encode(video: Path, made_by: dict, made: dict[str, Path], heard: Path | None
         reader = decode.popen(reading(video, flags, spans), stderr=read_errors)
         writer = decode.popen(writing(heard, size, rate, made), "stdin", stderr=write_errors)
         delivered = (k for a, b in spans for k in range(a, b + 1))
-        # Read into `incoming`, kept in `frame` once whole: a short read never shows half a frame.
-        frame, incoming = (np.empty(width * high * 3 // 2, np.uint8) for _ in range(2))
+        # Read into `incoming`, kept in `frame` once whole: a short read never shows half a frame. `free`, those no cut reads any more.
+        room = lambda: np.empty(width * high * 3 // 2, np.uint8)  # noqa: E731
+        frame, incoming, free = room(), room(), []
         current, sent, ended, stopped = -1, 0, False, False
+        # The frames on their way to the encoder, in order, each with the source's one it is cut from.
+        waiting: deque[tuple[Future, np.ndarray]] = deque()
+        cutters, sender = ThreadPoolExecutor(CUTTERS), ThreadPoolExecutor(1)
+
+        def left() -> None:
+            """The oldest of `waiting` sent, or why not."""
+            nonlocal sent
+            sending, source = waiting.popleft()
+            sending.result()
+            if source is not frame and not any(source is s for _, s in waiting):
+                free.append(source)
+            told(sent)
+            sent += 1
+
         try:
             for n in range(count):
                 while not ended and current < wanted[n]:
                     if reader.stdout.readinto(incoming) != incoming.nbytes:
                         ended = True
                         break
+                    used = any(frame is source for _, source in waiting)
                     frame, incoming = incoming, frame
+                    if used:
+                        incoming = free.pop() if free else room()
                     current = next(delivered)
                 # The source's last frames may be missing (its index counts one more): held a moment, never longer.
                 if current < 0 or (ended and times[wanted[n]] - times[current] > ENDED_S):
                     break
-                picture = cut(frame, (width, high), size, views[n], float(shown[n]))
-                try:
-                    writer.stdin.write(picture)
-                except OSError:
-                    # ffmpeg stopped, its own words said below: a broken pipe, on Windows an invalid argument.
-                    stopped = True
-                    break
-                told(n)
-                sent += 1
+                picture = cutters.submit(cut, frame, (width, high), size, views[n], float(shown[n]))
+                waiting.append((sender.submit(lambda of: writer.stdin.write(of.result()), picture), frame))
+                if len(waiting) >= AHEAD:
+                    left()
+            while waiting:
+                left()
+        except OSError:
+            # ffmpeg stopped, its own words said below: a broken pipe, on Windows an invalid argument.
+            stopped = True
         finally:
+            for pool in (cutters, sender):
+                pool.shutdown(cancel_futures=True)
             with contextlib.suppress(OSError):
                 writer.stdin.close()
             decode.ended(reader)

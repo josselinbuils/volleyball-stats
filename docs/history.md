@@ -488,7 +488,8 @@ The items `state.md` listed until 25 Nov, with their numbers, which other notes 
     off as well; ball.js is now video.js (the ball and the camera). The hosted video is shorter than the match (`timeline.py`):
     breaks within a set x2, long pauses cut with a fade, each close call slowed to its bounce and held while the camera
     closes in, the page's data and commentary retimed by it, the review on the match's time (67, 85, 91 min play in 40, 47,
-    52). The four matches' copies remade so (16-19 Nov) and online. A reading thread: noted in `video_copies.py`.
+    52). The four matches' copies remade so (16-19 Nov) and online. Since 25 Dec the frames are cut side by side and
+    sent by a thread of their own: 76 -> 106 a second on the PC, the same files to the last bit.
 25. The fourth match (`2026-11-16-eysines-3-vs-aspom-2`, 181 rallies): imported and its court clicked in the app (16 Nov),
     reviewed, learned from and online (19 Nov; the learned order retrained, held out set by set 3,680 of 4,061 against the
     rule's 3,545). Held out (20 Nov, [corrections_log.md](corrections_log.md) "The fourth match"): 433 corrections, 2.39 a
