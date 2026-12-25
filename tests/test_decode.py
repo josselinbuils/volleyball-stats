@@ -226,7 +226,7 @@ class TestCrops:
             found = list(decode.crops(path, wanted, workers=workers))
 
             assert [index for index, _ in found] == [3, 4, 17, 41, 59]
-            assert all(np.array_equal(part, whole[index][y1:y2, x1:x2]) for index, parts in found for part, (x1, y1, x2, y2) in zip(parts, wanted[index], strict=True))
+            assert all(like_opencv(part, whole[index][y1:y2, x1:x2]) for index, parts in found for part, (x1, y1, x2, y2) in zip(parts, wanted[index], strict=True))
 
     def test_leaves_out_the_frames_past_the_end_and_makes_what_is_asked_of_each_part(self, tmp_path):
         path = self.video(tmp_path, 12)
@@ -272,7 +272,7 @@ class TestCrops:
         assert most[0] == 2
 
     def test_the_part_read_holds_every_box_and_a_border_inside_the_picture(self):
-        assert decode.around([(101, 200, 151, 260), (300, 90, 340, 130)], 3840, 2160) == (68, 58, 304, 234)
+        assert decode.around([(101, 200, 151, 260), (300, 90, 340, 130)], 3840, 2160) == (64, 58, 320, 234)
         assert decode.around([(5, 3, 3839, 2159)], 3840, 2160) == (0, 0, 3840, 2160)
         assert decode.inside((-5, 10, 20, 3000), 3840, 2160) == (0, 10, 20, 2160)
         assert decode.inside((-50, 10, 0, 30), 3840, 2160) is None

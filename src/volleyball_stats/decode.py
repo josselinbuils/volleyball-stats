@@ -58,8 +58,8 @@ APART = max(1, min(8, (os.cpu_count() or 2) // 2))
 # Readers at once for a pass over the video (`crops`), and the frames each reads in a row: the card decodes 1,250 4K frames a
 # second (25 Dec, PC) where one ffmpeg converts and sends 135, the memory's speed the limit from 4 readers on.
 AHEAD, STRETCH = max(1, min(4, (os.cpu_count() or 2) // 2)), 1500
-# The pixels kept around the boxes (`around`).
-BORDER = 32
+# The pixels kept around the boxes, and those ffmpeg converts together (`around`).
+BORDER, BLOCK = 32, 64
 # Each 4K reader holds about 1 GB (15 Nov, PC): `limit_readers` caps them over this process's `frames_apart` and `reader`.
 READERS = [APART, threading.BoundedSemaphore(APART)]
 
@@ -434,11 +434,12 @@ def stretches(wanted: list[int]) -> list[list[int]]:
 
 
 def around(boxes: Iterable[Box], width: int, height: int) -> Region:
-    """The even part of a `width` x `height` picture holding every box, BORDER pixels wider: cut there before its conversion,
-    the pixels inside the boxes stay those of the whole picture (the conversion looks a few pixels around each one)."""
+    """The part of a `width` x `height` picture holding every box, BORDER pixels wider: cut there before its conversion, the
+    pixels inside the boxes stay those of the whole picture (the conversion looks a few pixels around each one, and rounds
+    those left over after its last whole BLOCK of a row another way)."""
     x1, y1, x2, y2 = (f(side) for f, side in zip((min, min, max, max), zip(*boxes)))
-    x, y = max(0, x1 - BORDER) // 2 * 2, max(0, y1 - BORDER) // 2 * 2
-    return x, y, min(width, (x2 + BORDER + 1) // 2 * 2) - x, min(height, (y2 + BORDER + 1) // 2 * 2) - y
+    x, y = max(0, x1 - BORDER) // BLOCK * BLOCK, max(0, y1 - BORDER) // 2 * 2
+    return x, y, min(width, -(-(x2 + BORDER) // BLOCK) * BLOCK) - x, min(height, (y2 + BORDER + 1) // 2 * 2) - y
 
 
 def inside(box: Sequence[int], width: int, height: int) -> Box | None:
@@ -451,8 +452,8 @@ def crops(video: Path, wanted: Mapping[int, Sequence[Box]], make: Callable[[np.n
     """`make` of each `wanted` frame's boxes (x1, y1, x2, y2: whole pixels inside the frame), frame by frame in order, those
     past the video's end left out. Read by `workers` readers at once (AHEAD, within `limit_readers`), each on a STRETCH of the
     video, only the part of the picture holding the boxes converted and sent: 4x the speed of `frames_at` on the frames the
-    identity reads (114 -> 480 a second of the video, 25 Dec, PC), the same pixels. `make` runs in the readers' threads on a view
-    good for that call only: what it gives waits its turn in memory."""
+    identity reads (114 -> 480 a second of the video, 25 Dec, PC), the same pixels (within a few levels on Apple chips). `make`
+    runs in the readers' threads on a view good for that call only: what it gives waits its turn in memory."""
     parts = stretches(sorted(wanted))
     if not parts:
         return
