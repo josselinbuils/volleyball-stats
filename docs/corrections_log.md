@@ -1015,3 +1015,11 @@ touch added, 11 s one removed, 5 s a type, 4 s a player.
 At six fixes or more, 1.5 minutes at 0.09 s. Of about 140 minutes a match in the tab, not worth a second way to correct.
 A rally with nothing to fix takes 12 s at the median, "Valider" to "Valider": 2 s before the serve, 4 s of play, 1 s after, 1.4 s to press.
 Nothing to gain there.
+
+## A set's sides swapped by balls hit before it (25 Dec)
+
+**Problem**: teams alike change ends at a set's start by the rule; on the 10 Dec match, tracked anew without its answers, balls hit before the
+teams had changed made a false rally there, then the tracks showed them changing ends: counted twice, sets 2 and 3 had their sides, and so 63
+winners, wrong. **Fix**: a change seen within 8 rallies of a set start whose change was taken from the rule is that one
+(`teams.SET_CHANGE_RALLIES`; a deciding set's own comes at 8 points). **Result**: 74 winners to correct -> 12; the seven matches' sides are the same as
+before, with their set starts given or not.

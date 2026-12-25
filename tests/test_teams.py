@@ -95,6 +95,15 @@ class TestLefts:
         assert lefts(rows, [(0, 20), (2990, 3020)], looks, 30.0, [0.0, 200.0]) == [0, 0]
         assert lefts(rows, [(0, 20), (2990, 3020)], looks, 60.0, [0.0, 40.0]) == [0, 1]
 
+    def test_a_change_seen_just_after_a_set_start_is_that_set_s_only_one(self):
+        # Balls hit at the set's start before the teams change ends (10 Dec match), then the set, seen by the same tracks.
+        rows = [row(f, 1, -3.0) for f in range(10)] + [row(f, 2, 3.0) for f in range(10)]
+        rows += [row(f, 3, -3.0) for f in range(3000, 3010)] + [row(f, 4, 3.0) for f in range(3000, 3010)]
+        rows += [row(f, 3, 3.0) for f in range(6000, 6010)] + [row(f, 4, -3.0) for f in range(6000, 6010)]
+        looks = {track: np.full(6, 100.0) for track in (1, 2, 3, 4)}
+
+        assert lefts(rows, [(0, 20), (2990, 3020), (5990, 6020)], looks, 30.0, [0.0, 40.0]) == [0, 0, 1]
+
 
 class TestLikelyStarts:
     @staticmethod

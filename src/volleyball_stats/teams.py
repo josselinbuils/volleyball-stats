@@ -57,6 +57,8 @@ SET_BREAK_S = 90.0
 # Rallies a set holds at least, the last one apart (a deciding set to 15, a recording cut short): teams alike tell a set
 # break from a timeout by it. On the three ASPOM matches the sets hold 38-59 windows, a timeout of 94-111 s leaves 8-32.
 MIN_SET_RALLIES, MIN_LAST_RALLIES = 30, 12
+# Rallies after a set start within which a change of ends is that set's own: the deciding set's comes at 8 points.
+SET_CHANGE_RALLIES = 8
 # Named jersey colours, English then French names; a detected colour snaps to one of them.
 COLOURS = {
     "white": "#f4f4f4", "black": "#151515", "grey": "#8a8a8a", "red": "#d22630", "dark red": "#7a1426",
@@ -189,7 +191,8 @@ def lefts(rows: list[Row], windows: list[tuple[int, int]], looks: dict[int, np.n
     with players; None for a rally without players. Consecutive rallies sharing CONTINUITY of their
     player frames form a stretch, where those tracks tell whether the teams changed ends; from one
     stretch to the next, the looks do, unless the teams look alike: then the teams changed ends at a
-    set start of `starts` (seconds) between them, without `starts` at one of `likely_starts`.
+    set start of `starts` (seconds) between them, without `starts` at one of `likely_starts`; when the tracks then show
+    them changing ends within SET_CHANGE_RALLIES (balls hit before they did), they changed there, once.
 
     Teams alike that keep their ends between sets get it wrong.
     """
@@ -214,6 +217,8 @@ def lefts(rows: list[Row], windows: list[tuple[int, int]], looks: dict[int, np.n
         previous = k
     out: list[int | None] = [None] * len(windows)
     swapped = False
+    # The first rally of a set whose change of ends was taken from its start, not seen.
+    taken = None
     for i, stretch in enumerate(stretches):
         if i:
             before, after = stretch_sides(stretches[i - 1], seen), stretch_sides(stretch, seen)
@@ -223,9 +228,13 @@ def lefts(rows: list[Row], windows: list[tuple[int, int]], looks: dict[int, np.n
                 gap = (windows[last[0]][1], windows[stretch[0][0]][0])
                 set_break = any(gap[0] < s * fps <= gap[1] for s in starts[1:])
                 swapped ^= last[1] != set_break
+                taken = stretch[0][0] if set_break else taken
             else:
                 swapped ^= changed_ends(before, after, looks)
-        for k, changed in stretch:
+        for n, (k, changed) in enumerate(stretch):
+            if n and changed != stretch[n - 1][1] and taken is not None and k - taken < SET_CHANGE_RALLIES:
+                out[taken:k] = [None if g is None else 1 - g for g in out[taken:k]]
+                swapped, taken = not swapped, None
             out[k] = int(swapped != changed)
     return out
 
