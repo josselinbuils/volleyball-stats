@@ -24,6 +24,7 @@ describe('reportPageError', () => {
     const { catchPageErrors, reportPageError } = await import('@/lib/pageErrors');
     reportPageError('shown', 'off');
     catchPageErrors();
+    reportPageError('error', 'ResizeObserver loop completed with undelivered notifications.');
     reportPageError('shown', 'a');
     reportPageError('shown', 'a');
     for (let n = 0; n < 30; n++) {

@@ -6,10 +6,12 @@ const MAX = 20;
 let on = false;
 let sent = 0;
 const seen = new Set<string>();
+// Only says a resize was told a frame later: nothing failed.
+const HARMLESS = /^ResizeObserver loop/;
 
 export function reportPageError(kind: 'error' | 'rejection' | 'shown', text: string, detail?: string | null) {
   const key = `${kind}|${text}|${detail ?? ''}`;
-  if (!on || sent >= MAX || seen.has(key)) {
+  if (!on || sent >= MAX || seen.has(key) || HARMLESS.test(text)) {
     return;
   }
   seen.add(key);

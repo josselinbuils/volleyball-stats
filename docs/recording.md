@@ -16,6 +16,8 @@ In short: one fixed camera on a sideline, aligned with the net, framing both end
 ## Camera placement
 
 - One fixed camera on a sideline, aligned with the net, about 6 m from the sideline, 3.6 m high.
+- On the side opposite the referee's stand: a referee between the camera and the net hides it and gets touches of their own
+  (7 Dec 2026: up to 14 wrong players).
 - It frames both end lines. No auto-tracking or panning camera.
 - It sits on a light stand (Manfrotto 1004BAC):
   - the stand's base on the floor behind a handball goal post;
