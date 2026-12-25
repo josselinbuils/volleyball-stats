@@ -305,7 +305,8 @@ def rerun(
             if (match / name).exists():
                 shutil.copy2(match / name, before / name)
         page_before = files.read_js(before / "review-data.js")
-        rekey.carry(match, files.read_windows(before / "rallies.csv"), page_before, round(actions.LEAD_S * decode.fps(video)))
+        fps = decode.fps(video)
+        rekey.carry(match, files.read_windows(before / "rallies.csv"), page_before, round(actions.LEAD_S * fps), before / "actions.csv", fps)
         # The answers name the new windows from here: stopped before its end, the next rerun moves them from those.
         keep(match)
         if page_before:

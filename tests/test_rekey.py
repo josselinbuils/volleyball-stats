@@ -1,5 +1,5 @@
 from volleyball_stats import review_questions
-from volleyball_stats.rekey import added_rallies, found, moved, moved_comments, overlaps, renamed_reports, with_reports
+from volleyball_stats.rekey import added_rallies, found, moved, moved_comments, overlaps, renamed_reports, retouched, with_reports
 
 
 class TestOverlaps:
@@ -137,3 +137,51 @@ class TestReports:
 
     def test_ids(self):
         assert with_reports([{"id": "report:a+b"}, {"id": "touch:1"}], {"a": "c"}) == [{"id": "report:c+b"}, {"id": "touch:1"}]
+
+
+def touch(frame, kind="set", side="left", team="1"):
+    return {"frame": str(frame), "type": kind, "side": side, "team": team}
+
+
+class TestRetouched:
+    BEFORE = [touch(60, "serve"), touch(90, "pass"), touch(120), touch(150, "attack")]
+
+    def moved(self, log, after, windows=((50, 250),)):
+        return retouched(log, self.BEFORE, after, list(windows), 8, 12)
+
+    def test_a_correction_follows_its_touch_a_few_frames_away(self):
+        log = [
+            {"id": "edit:1", "action": [{"frame": 120, "type": "dig"}], "touch": [{"frame": 150, "team": 1, "identity": None}]},
+            {"id": "touch:90", "touch": [{"frame": 90, "team": 1, "identity": 4}]},
+            {"id": "edit:2", "action": [{"frame": 150, "cause": 120}]},
+        ]
+        out = self.moved(log, [touch(60, "serve"), touch(87, "pass"), touch(122), touch(153, "attack")])
+        assert out[0] == {"id": "edit:1", "action": [{"frame": 122, "type": "dig"}], "touch": [{"frame": 153, "team": 1, "identity": None}]}
+        assert out[1] == {"id": "touch:87", "touch": [{"frame": 87, "team": 1, "identity": 4}]}
+        assert out[2]["action"] == [{"frame": 153, "cause": 122}]
+
+    def test_two_touches_never_go_to_one(self):
+        log = [{"id": "edit:1", "touch": [{"frame": 120, "team": 1, "identity": 2}, {"frame": 150, "team": 2, "identity": None}]}]
+        before = [touch(120), touch(126, "block", "right", "2")]
+        out = retouched([{"id": "edit:1", "touch": [{"frame": 120, "team": 1, "identity": 2}, {"frame": 126, "team": 2, "identity": 5}]}], before, [touch(123), touch(128, "block", "right", "2")], [(50, 250)], 8, 12)
+        assert [a["frame"] for a in out[0]["touch"]] == [123, 128]
+        # The same touches at the same frames: nothing moves.
+        assert self.moved(log, self.BEFORE) == log
+
+    def test_a_corrected_touch_no_longer_found_is_one_the_review_added(self):
+        log = [{"id": "edit:1", "action": [{"frame": 120, "type": "dig"}], "touch": [{"frame": 120, "team": 2, "identity": 3}, {"frame": 90, "team": 1, "identity": None}]}]
+        out = self.moved(log, [touch(60, "serve"), touch(150, "attack")])
+        assert out[0]["added"] == [{"start": 50, "frame": 120, "team": 2, "type": "dig"}]
+        assert out[0]["touch"] == log[0]["touch"] and out[0]["action"] == log[0]["action"]
+        # In the part of a split rally it falls in.
+        out = self.moved([{"id": "edit:0", "split": [{"frame": 100}]}, *log], [touch(60, "serve")])
+        assert out[1]["added"][0]["start"] == 100
+
+    def test_the_touches_the_review_holds_itself_stay(self):
+        # A rally checked, a touch added: the page shows them at their own frames, whatever the rerun finds.
+        log = [
+            {"id": "edit:1", "touch": [{"frame": 120, "team": 1, "identity": 3}, {"frame": 150, "team": 1, "identity": None}], "added": [{"start": 50, "frame": 200, "team": 1, "type": "dig"}]},
+            {"id": "lock", "locked": [{"start": 50, "touches": [{"frame": 120, "team": 1, "type": "set"}, {"frame": 154, "team": 1, "type": "attack"}]}]},
+        ]
+        out = self.moved(log, [touch(60, "serve"), touch(122), touch(154, "attack"), touch(198, "dig")])
+        assert out == log

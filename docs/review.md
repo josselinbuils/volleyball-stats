@@ -110,7 +110,8 @@ How it runs, what it asks, its Match tab. Hosting: [hosting.md](hosting.md).
   weighing a second each: a newly reviewed match takes some 20 min on the M4), then reruns the pipeline of each match waiting (the open one alone from a review),
   those the new learned order makes older included (`learn.rerun`: 3 min on the M4 with the poses cached, 40 without),
   rebuilds its pages and applies its answers (`review.rebuilt`). It moves the answers onto the new windows itself
-  (`rekey`; a rally the review added that the pipeline now finds moves onto its window). While it runs a review
+  (`rekey`; a rally the review added that the pipeline now finds moves onto its window; a correction on a touch follows it to where the rerun
+  finds it, within 0.24 s, and stays as an added touch when it no longer does). A match that fails leaves the others theirs, told at the end. While it runs a review
   refuses every change (409 `updating`) and waits; once it ends the review's server reads its match again (`follow`,
   by its page's time) and the page reloads.
 - A match whose every rally is checked keeps its labels: only new answers make it wait, and the update only measures it

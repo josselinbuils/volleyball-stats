@@ -1,7 +1,8 @@
 """The review's answers moved onto the rally windows of a pipeline rerun: the answers name rallies by
 their rallies.csv start (`rally`, `added`, `join`, `winner`, `end`, the rallies checked) and the
 automatic reports by their page start, which a rerun moves. Each old rally goes to the new window it
-overlaps most; one overlapping none keeps its key (the page then leaves its answers out).
+overlaps most; one overlapping none keeps its key (the page then leaves its answers out). They name touches by their frame,
+which a rerun moves too: each goes to the touch found again near it (`retouched`).
 
     uv run python -m volleyball_stats.rekey outputs/matches/VIDEO --before BACKUP/rallies.csv --page-before BACKUP/review-data.js --video VIDEO --court COURT_JSON
 """
@@ -10,10 +11,14 @@ import argparse
 import shutil
 from pathlib import Path
 
-from volleyball_stats import files, review, review_answers, review_questions, scoreboard, web
+from volleyball_stats import files, rallies, review, review_answers, review_questions, scoreboard, web
 from volleyball_stats.court import Calibration
 
 Window = tuple[int, int]
+# A touch found again by a rerun is within this of where it was.
+SAME_TOUCH_S = 0.24
+# The answers that name a touch, by its frame, and the questions whose id does.
+ON_TOUCH, ASKED = ("touch", "action", "receiver", "partner"), ("touch", "receiver")
 
 
 def overlaps(before: list[Window], after: list[Window], lead: int) -> dict[int, int]:
@@ -118,6 +123,58 @@ def moved(log: list[dict], before: list[Window], after: list[Window], lead: int,
     return [entry(e) for e in log]
 
 
+def followed(before: list[dict], after: list[dict], named: set[int], given: set[int], near: int) -> dict[int, int]:
+    """Where each touch the answers name (`named`, frames) that `after` (actions.csv's rows) no longer has at its frame now is: the
+    nearest one new in `after`, one for one, under `near` frames from it, those of its side first. Not onto a frame the review
+    itself `given`."""
+    old, new = {int(r["frame"]): r["side"] for r in before}, {int(r["frame"]): r["side"] for r in after}
+    free = {f: side for f, side in new.items() if f not in old and f not in given}
+    pairs = sorted((side != old[a], abs(a - b), a, b) for a in named & (old.keys() - new.keys() - given) for b, side in free.items() if abs(a - b) <= near)
+    to: dict[int, int] = {}
+    for _, _, a, b in pairs:
+        if a not in to and b not in to.values():
+            to[a] = b
+    return to
+
+
+def retouched(log: list[dict], before: list[dict], after: list[dict], windows: list[Window], lead: int, near: int) -> list[dict]:
+    """The answers' `log` with the touches they name (by their frames in actions.csv's rows `before` the rerun) named where the rows
+    `after` it have them (`followed`). One the review gave a player or a type that the rerun no longer finds is a touch all
+    the same: it becomes one the review added, in its rally of `windows`. The touches the review added, and those of a rally
+    checked (`locked`), stay where they are: the page shows them there."""
+    # The rallies as the answers split them.
+    windows = [(a, b) for a, b, _ in web.split_at(windows, sorted({a["frame"] for e in log for a in e.get("split", [])}))]
+    given = {a["frame"] for e in log for a in e.get("added", [])} | {t["frame"] for e in log for a in e.get("locked", []) for t in a["touches"] or []}
+    who = {a["frame"]: a for e in log for a in e.get("touch", [])}
+    kind = {a["frame"]: a["type"] for e in log for a in e.get("action", []) if "type" in a}
+    named = {a["frame"] for e in log for k in ON_TOUCH for a in e.get(k, [])} | {a["cause"] for e in log for a in e.get("action", []) if a.get("cause")}
+    to = followed(before, after, named, given, near)
+    held = {int(r["frame"]) for r in after} | given
+    lost = {}
+    for row in before:
+        frame, said = int(row["frame"]), who.get(int(row["frame"]))
+        rally, team, what = rallies.rally_of(frame, windows, lead), said["team"] if said else row.get("team"), kind.get(frame, row["type"])
+        real = said["identity"] is not None if said else frame in kind
+        if frame not in held and frame not in to and real and rally is not None and team and what not in web.NO_PLAYER:
+            lost[frame] = {"start": windows[rally][0], "frame": frame, "team": int(team), "type": what}
+
+    def renamed(qid: str) -> str:
+        asked, _, frame = qid.partition(":")
+        return f"{asked}:{to[int(frame)]}" if asked in ASKED and frame.isdigit() and int(frame) in to else qid
+
+    def entry(e: dict) -> dict:
+        e = {**e, "id": renamed(e["id"])} if "id" in e else dict(e)
+        for k in ON_TOUCH:
+            if k in e:
+                again = [lost.pop(a["frame"]) for a in e[k] if a["frame"] in lost]
+                e[k] = [{**a, "frame": to.get(a["frame"], a["frame"]), **({"cause": to.get(a["cause"], a["cause"])} if a.get("cause") else {})} for a in e[k]]
+                if again:
+                    e["added"] = [*e.get("added", []), *again]
+        return e
+
+    return [entry(e) for e in log]
+
+
 def renamed_reports(before: dict, after: dict, texts: dict[int, list[str]] | None = None, crossed: list[int] | None = None) -> dict[str, str]:
     """The automatic reports' keys of page `before` (its data.js MATCH) to those of
     page `after` (`web.match_data`'s): the same reason on the rally it overlaps most. Those read off the score board's
@@ -168,14 +225,17 @@ def moved_comments(comments: dict[int, str], before: list[Window], after: list[W
     return out
 
 
-def carry(match: Path, old: list[Window], page_before: dict | None, lead: int) -> None:
+def carry(match: Path, old: list[Window], page_before: dict | None, lead: int, touches: Path | None = None, fps: float = 50.0) -> None:
     """The answers and the comments of `match` moved from the rally windows `old`, a page `page_before` of then, onto those of
-    its rallies.csv."""
+    its rallies.csv; from the `touches` of then (their actions.csv), onto those of its own."""
     new, path = files.read_windows(match / "rallies.csv"), match / files.ANSWERS
     adopted = found(added_rallies(page_before, old), old, new, lead) if page_before else {}
     log = review_answers.load_log(path)
     if path.exists():
-        review_answers.save(path, moved(log, old, new, lead, adopted))
+        log = moved(log, old, new, lead, adopted)
+        if touches and touches.exists():
+            log = retouched(log, files.read_csv(touches), files.read_csv(match / "actions.csv"), new, lead, round(SAME_TOUCH_S * fps))
+        review_answers.save(path, log)
     if (match / review.COMMENTS).exists():
         parts, cut, _ = halves(log, old, new, lead, adopted)
         review.write_comments(match, moved_comments(review.read_comments(match), parts, cut, lead, adopted))
@@ -198,12 +258,13 @@ def main() -> None:
     parser.add_argument("match", type=Path)
     parser.add_argument("--before", type=Path, required=True, help="rallies.csv before the rerun")
     parser.add_argument("--page-before", type=Path, required=True, help="The review page's data.js before the rerun")
+    parser.add_argument("--touches-before", type=Path, help="actions.csv before the rerun: the answers on its touches move too")
     parser.add_argument("--video", type=Path, required=True)
     parser.add_argument("--court", type=Path, required=True)
     args = parser.parse_args()
     shutil.copy2(args.match / files.ANSWERS, args.match / "identity_answers.before-rekey.json")
     page_before = files.read_js(args.page_before)
-    carry(args.match, files.read_windows(args.before), page_before, round(web.LEAD_S * page_before["fps"]))
+    carry(args.match, files.read_windows(args.before), page_before, round(web.LEAD_S * page_before["fps"]), args.touches_before, page_before["fps"])
     print(f"{carry_reports(args.match, args.video, args.court, page_before)} automatic reports renamed")
 
 
