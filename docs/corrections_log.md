@@ -1143,3 +1143,13 @@ now dropped from 0.6 of "none" on (`gesture.SURE`), run `final`, with the server
   each contact (0.32 s, 1.5 to 2.5 min more of video a match): 49 for 44. As many made up as found: not built.
 - That same frame-by-frame look given to the heads for every contact: 29 fewer corrections of 1,098 on the stage alone, 0.8 min a match, for a second reading of the video.
 - More heads (8, 24 for 5): nothing.
+
+## A serve whose server the camera did not hold (25 Dec), kept
+
+**Problem**: a server standing out of the picture left the serve to the player nearest the ball, a teammate on the court: wrong 29 times of 33.
+
+**Fix** (`servers.py`): someone over a metre inside the end line, the ball out of reach, is not the server. The serve then goes, without a track nor a place on the
+court, to the one whose turn it is: the likeliest order of six over the team's other serves of the set, a turn missed or told twice allowed.
+
+**Result**: 39 such serves on the seven matches, 27 players put right and 3 made wrong (run `servers` against `whole`: 422 -> 398). The order used on the servers who are seen as well: 32 put right for 26 made
+wrong, not built.

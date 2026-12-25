@@ -321,6 +321,15 @@ class TestContacts:
 
         assert [(c["x"], c["y"], c["person"], c["team"]) for c in out] == [(-4.0, 2.0, 7, None), (2.0, 0.5, 9, 2)]
 
+    def test_a_server_nobody_was_seen_as_is_out_of_the_picture_the_review_s_word_first(self):
+        serve = {"x": "0", "y": "0", "type": "serve", "side": "left", "track": "", "team": "2", "identity": "5"}
+        under = {"x1": "-1", "y1": "-1", "x2": "1", "y2": "1", "court_x": "-1.0", "court_y": "0.5", "track": "8"}
+        who = lambda track, frame, said=None: said or track  # noqa: E731
+
+        out = contacts([{**serve, "frame": "10"}, {**serve, "frame": "20"}, {**serve, "frame": "30", "identity": ""}], [(5, 40)], {f: [under] for f in (10, 20, 30)}, 10.0, IDENTITY, 15, who, {20: (2, 7)})
+
+        assert [(c["x"], c["person"]) for c in out] == [(None, (2, 5)), (None, (2, 7)), (-1.0, None)]
+
 
 class TestPlayerSamples:
     def test_keeps_every_steps_frame_of_the_video_as_track_and_feet_rounded_to_the_centimetre(self):

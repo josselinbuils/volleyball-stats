@@ -28,7 +28,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from volleyball_stats import actions, analysis, attribution, ball, ball3d, ballsize, contacts, court, decode, estimate, files, gesture, identity, jerseys, jobs, jumps, players, playing, points, procs, rallies, ranker, resume, scoreboard, teams, timeouts, unseen
+from volleyball_stats import actions, analysis, attribution, ball, ball3d, ballsize, contacts, court, decode, estimate, files, gesture, identity, jerseys, jobs, jumps, players, playing, points, procs, rallies, ranker, resume, scoreboard, servers, teams, timeouts, unseen
 
 TYPES = ["serve", "pass", "set", "attack", "relance", "block", "dig", "floor", "net"]
 # Balls under the line SPARE_Y meters toward the camera (1 m past the near sideline) are spare ones,
@@ -689,11 +689,13 @@ def main() -> None:
         who = [identity.touch_identity(known, k, t[0], fps) if k is not None else None for t, k in zip(typed, touchers)]
         # A track swapping players across the net can hold an identity of the other team.
         # `gap`: box heights from the toucher to the next candidate; `sure`: the learned order's share for it. The doubt about the pick.
+        columns = ["frame", "x", "y", "type", "side", "track", "gap", "sure", "team", "identity"]
         rows_out = [
-            [*t, "" if k is None else k, "" if k is None or d is None else round(d, 3), "" if k is None or t[0] not in sure else round(sure[t[0]], 3), "" if g is None else g, "" if w is None or w[0] != g else w[1]]
+            dict(zip(columns, [*t, "" if k is None else k, "" if k is None or d is None else round(d, 3), "" if k is None or t[0] not in sure else round(sure[t[0]], 3), "" if g is None else g, "" if w is None or w[0] != g else w[1]]))
             for t, k, d, g, w in zip(typed, touchers, gaps, contact_teams, who)
         ]
-        write_csv(out / "actions.csv", ["frame", "x", "y", "type", "side", "track", "gap", "sure", "team", "identity"], rows_out)
+        servers.settle(rows_out, identity.boxes_of(rows), windows, sets, fps)
+        write_csv(out / "actions.csv", columns, [r.values() for r in rows_out])
         # A rally with unknown sides counts team 1 on the left, as points.main does.
         found_points = points.points(typed, crossings, windows, [g or 1 for g in found_teams.left], sets, fps, calibration, settled["scores"])
         points.write_points(out / "points.csv", windows, found_points)

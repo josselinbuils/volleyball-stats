@@ -163,10 +163,12 @@ def contacts(typed: list[dict], windows: list[tuple[int, int]], players: dict[in
         # A floor contact after the floor one is a dead ball's, anywhere in the air.
         dead = kind == "floor" and bool(out) and out[-1]["rally"] == rally and out[-1]["type"] == "floor"
         track = int(row["track"]) if row.get("track") else None
+        # A server nobody was seen as, told by their team's order (`servers`): out of the picture, wherever that is.
+        away = (int(row["team"]), int(row["identity"])) if track is None and row.get("team") and row.get("identity") else None
         xy = None
         if not dead:
             xy = track_feet(track, frame, players, gap) if track is not None else None
-            xy = xy or (spot(kind, (float(row["x"]), float(row["y"])), boxes, feet, calibration, reach) if row["x"] != "" else None)
+            xy = xy or (spot(kind, (float(row["x"]), float(row["y"])), boxes, feet, calibration, reach) if row["x"] != "" and not away else None)
         out.append({
             "t": round(frame / fps, 2),
             # The exact frame: the answers name touches by it, which `t` may miss by one.
@@ -178,7 +180,7 @@ def contacts(typed: list[dict], windows: list[tuple[int, int]], players: dict[in
             "x": None if xy is None else round(xy[0], 2),
             "y": None if xy is None else round(xy[1], 2),
             "zone": None if xy is None else zone(*xy),
-            "person": who(track, frame, (said or {}).get(frame)),
+            "person": who(track, frame, (said or {}).get(frame) or away),
         })
     for k, contact in enumerate(out):
         rest = [c for c in out[k + 1 :] if c["rally"] == contact["rally"]]

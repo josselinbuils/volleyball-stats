@@ -40,7 +40,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from volleyball_stats import decode, files, jobs, reread, tables
+from volleyball_stats import decode, files, jobs, reread, servers, tables
 from volleyball_stats.court import zone
 from volleyball_stats.players import Row
 from volleyball_stats.teams import match_end, side_bounds, side_group
@@ -124,6 +124,14 @@ class Boxes:
             box, court = np.array([r.box for r in rows], float).reshape(-1, 4), np.array([r.court for r in rows], float).reshape(-1, 2)
         order = np.lexsort((frame, track))
         self.track, self.frame, self.box, self.court = track[order], frame[order], box[order], court[order]
+
+    def at(self, track: int, frame: int, within: int) -> tuple[list[float], list[float]] | None:
+        """A track's box and court place at `frame`, else at its nearest frame `within` that many."""
+        a, b = np.searchsorted(self.track, [track, track + 1])
+        if a == b:
+            return None
+        k = a + int(np.abs(self.frame[a:b] - frame).argmin())
+        return (self.box[k].tolist(), self.court[k].tolist()) if abs(int(self.frame[k]) - frame) <= within else None
 
     def tracks(self) -> dict[int, slice]:
         """Each track's rows."""
@@ -1319,6 +1327,8 @@ def rerun(match: Path, video: Path, squad: tuple[int, int] | None = None, share:
         # As the first run (`match`): a piece with no identity takes its track's nearest one with one.
         found = (find(int(r["track"]), int(r["frame"])) or touch_identity(table, int(r["track"]), int(r["frame"]), fps)) if r.get("track") else None
         r["identity"] = "" if found is None or str(found[0]) != r.get("team") else found[1]
+    if typed and "team" in typed[0]:
+        servers.settle(typed, rows, windows, [int(r.get("set") or 1) for r in rallies], fps)
     with files.replacing(actions, newline="") as f:
         writer = csv.DictWriter(f, fieldnames=[*[k for k in typed[0] if k != "identity"], "identity"] if typed else ["identity"])
         writer.writeheader()
