@@ -1023,3 +1023,7 @@ teams had changed made a false rally there, then the tracks showed them changing
 winners, wrong. **Fix**: a change seen within 8 rallies of a set start whose change was taken from the rule is that one
 (`teams.SET_CHANGE_RALLIES`; a deciding set's own comes at 8 points). **Result**: 74 winners to correct -> 12; the seven matches' sides are the same as
 before, with their set starts given or not.
+
+The same day, a rally two seconds longer swapped the last set's: whether the teams look alike was asked of the few rallies before each break,
+and three rallies (14 tracks) stood 68 apart, over the 60 of `KIT_GAP`, on a match whose other stretches stand 22 to 60. A whole match now
+tells it once (`teams.look_alike`): 30 more winners and every player of the set right again, the seven matches' sides and the labelled clips' the same.

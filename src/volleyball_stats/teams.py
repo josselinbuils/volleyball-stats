@@ -47,10 +47,12 @@ CONTINUITY = 0.25
 # Share of the player frames after a long break whose look matches a player of the other side
 # before it from which the teams changed ends: the rarer case needs a clear majority.
 SWAP_SHARE = 0.6
-# Distance between the median looks of the two sides of a stretch (OpenCV 8-bit Lab, torso and
+# Distance between the median looks of the two sides of the net (OpenCV 8-bit Lab, torso and
 # shorts) under which the teams look alike. On side_setend, white against navy is 84-121 apart; one
 # kit on either half 12 (white) and 43 apart (navy: small far players take the floor's colour).
 KIT_GAP = 60.0
+# Tracks with a look from which a match tells it once for all: 860 to 1,660 a match of the seven, 130 at most in a clip of a few rallies.
+KIT_TRACKS = 300
 # Seconds between two rallies from which a change of ends is a set break; in a deciding set the
 # teams change ends at 8 points within a minute.
 SET_BREAK_S = 90.0
@@ -179,11 +181,19 @@ def changed_ends(before: dict[int, tuple[int, bool]], after: dict[int, tuple[int
     return total > 0 and moved >= SWAP_SHARE * total
 
 
-def look_alike(sides: dict[int, tuple[int, bool]], looks: dict[int, np.ndarray]) -> bool:
-    """Whether the two sides of a stretch (`stretch_sides`) look alike: their tracks' median looks
-    are under KIT_GAP apart, or a side has none."""
-    groups = [[looks[t] for t, (_, on_left) in sides.items() if t in looks and on_left == side] for side in (True, False)]
-    return not all(groups) or float(np.linalg.norm(np.median(groups[0], axis=0) - np.median(groups[1], axis=0))) < KIT_GAP
+def look_alike(stretches: list[dict[int, tuple[int, bool]]], looks: dict[int, np.ndarray]) -> list[bool]:
+    """Whether the two teams look alike at each of a match's `stretches` (`stretch_sides`): the median looks of their two sides are
+    under KIT_GAP apart, or a side has none. One answer for all, each stretch counting for its tracks, once they are KIT_TRACKS: on
+    three rallies alone, two alike teams' few tracks stood 68 apart (10 Dec match, 22 to 60 on its others)."""
+    apart, tracks = np.zeros(len(stretches)), np.zeros(len(stretches), int)
+    for k, sides in enumerate(stretches):
+        groups = [[looks[t] for t, (_, on_left) in sides.items() if t in looks and on_left == side] for side in (True, False)]
+        if all(groups):
+            apart[k], tracks[k] = np.linalg.norm(np.median(groups[0], axis=0) - np.median(groups[1], axis=0)), sum(map(len, groups))
+    if tracks.sum() >= KIT_TRACKS:
+        order = np.argsort(apart)
+        apart[:] = apart[order][np.searchsorted(np.cumsum(tracks[order]), tracks.sum() / 2)]
+    return [bool(gap < KIT_GAP) for gap in apart]
 
 
 def lefts(rows: list[Row], windows: list[tuple[int, int]], looks: dict[int, np.ndarray], fps: float, starts: list[float] | None = None) -> list[int | None]:
@@ -219,10 +229,11 @@ def lefts(rows: list[Row], windows: list[tuple[int, int]], looks: dict[int, np.n
     swapped = False
     # The first rally of a set whose change of ends was taken from its start, not seen.
     taken = None
+    sides = [stretch_sides(stretch, seen) for stretch in stretches]
+    alike = look_alike(sides, looks)
     for i, stretch in enumerate(stretches):
         if i:
-            before, after = stretch_sides(stretches[i - 1], seen), stretch_sides(stretch, seen)
-            if look_alike(before, looks):
+            if alike[i - 1]:
                 # From the previous stretch's first rally: its own changes, then the break's.
                 last = stretches[i - 1][-1]
                 gap = (windows[last[0]][1], windows[stretch[0][0]][0])
@@ -230,7 +241,7 @@ def lefts(rows: list[Row], windows: list[tuple[int, int]], looks: dict[int, np.n
                 swapped ^= last[1] != set_break
                 taken = stretch[0][0] if set_break else taken
             else:
-                swapped ^= changed_ends(before, after, looks)
+                swapped ^= changed_ends(sides[i - 1], sides[i], looks)
         for n, (k, changed) in enumerate(stretch):
             if n and changed != stretch[n - 1][1] and taken is not None and k - taken < SET_CHANGE_RALLIES:
                 out[taken:k] = [None if g is None else 1 - g for g in out[taken:k]]

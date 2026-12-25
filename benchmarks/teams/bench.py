@@ -240,7 +240,7 @@ def mixed(clips: list[str], seeds: int = 5, same: bool = False) -> None:
             for t in looks:
                 kit = kits.setdefault(("", "") if same else owner.get(t, ("", str(t))), np.concatenate([palette[rng.integers(len(palette))], palette[rng.integers(3)]]))
                 dressed[t] = kit + rng.normal(0, 6, 6)
-            teams.sample = lambda video, rows, dressed=dressed: (dressed, crops)
+            teams.sample = lambda video, rows, dressed=dressed, **_: (dressed, crops)
             found = teams.assign(Path(f"data/benchmarks/{clip}.mp4"), rows, windows, FPS)
             teams.sample = sample
             # Team colours are random here: a rally is right when its left team is the first rally's
