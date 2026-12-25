@@ -265,10 +265,14 @@ def describe(crops: list[np.ndarray], model, device: str, batch: int = 64) -> np
     with its mirror image."""
     import torch
 
+    # What the model reads of each byte, by channel (red, green, blue): looked up on the card, ten times quicker than made here.
+    of_byte = torch.from_numpy((((np.arange(256)[:, None] / 255 - MEAN) / STD).T).astype(np.float32)).to(device)
+
     def run(images: list[np.ndarray], size: tuple[int, int]) -> np.ndarray:
-        x = np.stack([((cv2.cvtColor(cv2.resize(c, size), cv2.COLOR_BGR2RGB) / 255 - MEAN) / STD).transpose(2, 0, 1) for c in images])
         with torch.no_grad():
-            t = torch.from_numpy(x.astype(np.float32)).to(device)
+            x = torch.from_numpy(np.stack([cv2.resize(c, size) for c in images])).to(device).long()
+            # The channels last in memory: the other way round, the card's sums differ in the 4th digit.
+            t = torch.stack([of_byte[c][x[..., 2 - c]] for c in range(3)], -1).permute(0, 3, 1, 2)
             f = (model(t) + model(torch.flip(t, dims=[3]))).cpu().numpy()
         return f / np.maximum(np.linalg.norm(f, axis=1, keepdims=True), 1e-9)
 
