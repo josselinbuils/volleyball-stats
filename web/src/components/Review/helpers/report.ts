@@ -238,6 +238,9 @@ export function freeFrame(taken: number[], frame: number): number {
 /** A report's video starts this long before the reported moment, and a touch's replay before the touch. */
 export const REPORT_LEAD_S = 2;
 
+/** Whether `touch` comes too long after `at` for a key to change it: out of sight, the next rally's serve named before its rally. */
+export const isFar = (touch: { time: number }, at: number) => touch.time - at > REPORT_LEAD_S;
+
 /** Where the Match tab's video opens: REPORT_LEAD_S before the first of `rallies` not `checked` (keys), else the first report, else the first rally. */
 export function openingTime(rallies: Pick<Rally, 'key' | 'start'>[], checked: number[], reports: { reports?: { time: number }[] }[], fps: number): number {
   const done = new Set(checked);

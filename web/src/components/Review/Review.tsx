@@ -65,7 +65,7 @@ import { useKeydown } from '@/hooks/useKeydown';
 import { useAppUpdate } from '@/components/Review/hooks/useAppUpdate';
 import { useLeave } from '@/components/Review/hooks/useLeave';
 import { useAppDown } from '@/components/Review/hooks/useAppDown';
-import { forget } from '@/components/Review/helpers/kept';
+import { fate, forget, keepNote, keptNotes, readKept } from '@/components/Review/helpers/kept';
 import { did } from '@/components/Review/helpers/did';
 import { useReviewTime } from '@/components/Review/hooks/useReviewTime';
 import { workedRally } from '@/components/Review/helpers/beat';
@@ -196,6 +196,14 @@ export function Review({
   const [roster, setRoster] = useState(listed);
   // A save that failed: true, or the server's reason when it refused (an undo after a restart).
   const [error, setError] = useState<boolean | (Explained & { stale?: boolean; network?: boolean })>(false);
+  // Corrections a page left unsaved before the match was analysed again: said once, they name rallies that are no more.
+  useEffect(() => {
+    const left = readKept(match.name);
+    if (left && fate(left, savedCorrections, review?.built, review?.analysis) === 'gone') {
+      forget(match.name);
+      setError({ text: t('review.keptGone'), detail: null, log: false });
+    }
+  }, []);
   const [failure, setFailure] = useState<Failure | null>(null);
   useEffect(() => {
     void readFailure().then(setFailure);
@@ -324,23 +332,29 @@ export function Review({
         setQuestions((qs) => qs.filter((q) => !(q.kind === 'report' && q.rally != null && on.has(q.rally))));
       }),
     );
-  // Shown at once: the editor starting again from `comments` must not lose one being saved.
+  // Shown at once: the editor starting again from `comments` must not lose one being saved. Kept in the browser until it is:
+  // one written while a run goes is sent once it ends (`busy`).
   const saveComment = async (rally: number, text: string) => {
-    const before = comments[rally];
-    const put = (value: string | undefined) =>
-      setComments((all) => {
-        const out = { ...all };
-        delete out[rally];
-        return value ? { ...out, [rally]: value } : out;
-      });
-    put(text);
+    keepNote(match.name, rally, text);
+    setComments(({ [rally]: _, ...others }) => (text ? { ...others, [rally]: text } : others));
+    if (busyNow.current !== null) {
+      return true;
+    }
     const saved = await attempt(() => post('comment', { rally, text }));
-    if (!saved) {
-      // Back to what is saved.
-      put(before);
+    // Not one written since.
+    if (saved && keptNotes(match.name)[rally] === text) {
+      keepNote(match.name, rally, null);
     }
     return saved;
   };
+  const busyNow = useRef(busy);
+  busyNow.current = busy;
+  const sendNotes = () => Object.entries(keptNotes(match.name)).forEach(([rally, text]) => void saveComment(Number(rally), text));
+  useEffect(() => {
+    if (busy === null) {
+      sendNotes();
+    }
+  }, [busy]);
 
   const [backup, setBackup] = useState(savedBackup);
   const [backingUp, setBackingUp] = useState(false);
@@ -380,16 +394,15 @@ export function Review({
     });
 
   // An answer on a piece earlier answers give to another player, to settle.
-  const [conflict, setConflict] = useState<{ names: string[]; choice: string; extra: object } | null>(null);
+  const [conflict, setConflict] = useState<{ names: string[]; choice: string; extra: object; at: number } | null>(null);
   // The answer being sent: its button shows a loader, and no other answer goes until it is saved.
   const [answering, setAnswering] = useState<string | null>(null);
   const sending = useRef(false);
-  const answer = async (choice: string, extra: object = {}, byKey = false) => {
+  const answer = async (choice: string, extra: object = {}, byKey = false, at = clipTime.current) => {
     if (!question || sending.current) {
       return;
     }
-    // A cut falls where the clip stands when asked, playing or paused, inside the outlined piece.
-    const at = clipTime.current;
+    // A cut falls where the clip stands when asked (`at`), playing or paused, inside the outlined piece.
     if (choice === 'cut' && !(at > question.clip.start && at < question.clip.end)) {
       setNotice(t('review.cutWhere'));
       return;
@@ -406,7 +419,7 @@ export function Review({
         return;
       }
       if (saved.conflict) {
-        setConflict({ names: saved.conflict, choice, extra });
+        setConflict({ names: saved.conflict, choice, extra, at });
         return;
       }
       if (choice === 'cut') {
@@ -584,9 +597,12 @@ export function Review({
   const down = useAppDown(() => {
     appAnswered();
     void flush.current?.();
+    sendNotes();
     setNotice(t('review.appBack'));
   });
   const shownError = down === 'restarting' && error !== true && error && error.network ? false : error || (down === 'gone' && { ...explain(t, 'network'), network: true });
+  // The match analysed again under the page: its rallies and touches would no longer be those corrected.
+  const frozen = busy === 'update' || busy === 'sets';
   const failed = shownError && (
     <ErrorNote
       {...(shownError === true ? {} : shownError)}
@@ -874,14 +890,14 @@ export function Review({
                 ? nameOf(Number(conflict.choice.split(':')[1]) as Group, Number(conflict.choice.split(':')[2]))
                 : nameOf(question.team, question.choices[Number(conflict.choice)]?.identity)
             }
-            cutAt={clipTime.current}
+            cutAt={conflict.at}
             onReplace={() => {
               setConflict(null);
               void answer(conflict.choice, { ...conflict.extra, replace: true });
             }}
             onCut={() => {
               setConflict(null);
-              void answer('cut');
+              void answer('cut', {}, false, conflict.at);
             }}
             onCancel={() => setConflict(null)}
           />
@@ -936,6 +952,8 @@ export function Review({
             timeRef={matchTime}
             onUnsaved={setUnsaved}
             running={busy !== null}
+            frozen={frozen}
+            failed={failed}
           />
         ) : (
           <div ref={block} className={cn(full && 'fixed inset-0 z-40 flex h-screen flex-col gap-4 overflow-y-auto overscroll-contain bg-background p-4')}>

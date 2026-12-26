@@ -3,6 +3,7 @@ import type { Group } from '@/lib/match';
 import {
   cutChanges,
   settled,
+  isFar,
   closedEnd,
   partKeys,
   wonBy,
@@ -615,5 +616,11 @@ describe('notTwice', () => {
     expect(notTwice(nearest, 'dig', { type: 'block', player: '1:4' })).toEqual(nearest);
     expect(notTwice(nearest, 'block', undefined, { player: '1:4' })).toEqual(nearest);
     expect(notTwice(nearest, 'set')).toEqual(nearest);
+  });
+});
+
+describe('isFar', () => {
+  it('holds a key from the next rally long before it, not from a touch near nor passed', () => {
+    expect([isFar({ time: 20 }, 8.3), isFar({ time: 20 }, 19), isFar({ time: 20 }, 24)]).toEqual([true, false, false]);
   });
 });

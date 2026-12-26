@@ -8,7 +8,6 @@ import { frameTime } from '@/components/Review/helpers/scrub';
 import { ErrorNote } from '@/components/ErrorNote';
 import { PictureAction } from '@/components/Review/PictureBar';
 import { Spinner } from '@/components/ui/spinner';
-import { useFullscreenElement } from '@/hooks/useFullscreenElement';
 import { refusal, type Explained } from '@/lib/errors';
 import { match } from '@/lib/match';
 import { pieceClip, review, type Clip, type Piece } from '@/lib/review';
@@ -17,7 +16,6 @@ import { pieceClip, review, type Clip, type Piece } from '@/lib/review';
  * comes from, the player outlined. None without the video. */
 export function InVideo({ piece }: { piece: Piece }) {
   const { t } = useTranslation();
-  const full = useFullscreenElement();
   if (!match.video || !review) {
     return null;
   }
@@ -29,7 +27,6 @@ export function InVideo({ piece }: { piece: Piece }) {
         </PictureAction>
       </DialogTrigger>
       <DialogContent
-        container={full}
         aria-describedby={undefined}
         // Space plays the video, not its close button.
         onOpenAutoFocus={focusSelf}

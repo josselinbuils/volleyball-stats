@@ -819,6 +819,17 @@ def fingerprint(log: list[dict]) -> str:
     return hashlib.sha1(json.dumps([[e["id"], e["changes"], e.get("applied", True)] for e in log if "changes" in e], sort_keys=True).encode()).hexdigest()[:12]
 
 
+def analysis_stamp(match: Path) -> str:
+    """The analysis the answers name their rallies and touches by: only the pipeline run again changes it."""
+    named = [sorted({r[k] for r in files.read_csv(match / name)}) if (match / name).exists() else [] for name, k in (("rallies.csv", "start_frame"), ("actions.csv", "frame"))]
+    return hashlib.sha1(json.dumps(named).encode()).hexdigest()[:12]
+
+
+def seen_as(match: Path, log: list[dict]) -> str:
+    """What a page saves its corrections over: the log's (`fingerprint`) and the analysis they are named by."""
+    return f"{fingerprint(log)}.{analysis_stamp(match)}"
+
+
 def log_of(match: Path) -> list[dict]:
     """The log of the review's answers on `match`, empty before any."""
     return load_log(match / files.ANSWERS)

@@ -4,6 +4,7 @@ import type { Told } from '@/components/JobLine';
 import type { AppState } from '@/components/Setup/helpers/setup';
 import { call } from '@/lib/app';
 import { explain, type Explained } from '@/lib/errors';
+import { analysedAgain } from '@/lib/review';
 
 // How often the review asks how the app's update goes.
 const UPDATE_POLL_MS = 3000;
@@ -31,7 +32,8 @@ export function useAppUpdate(updating: boolean, busy: (on: 'update' | null) => v
         return;
       }
       window.clearInterval(timer);
-      if (job?.failed) {
+      // Failed once this match was analysed again: its rallies are no longer this page's.
+      if (job?.failed && !(await analysedAgain())) {
         setUpdate(null);
         busy(null);
         setUpdateError(explain(t, job.error));

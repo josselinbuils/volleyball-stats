@@ -18,7 +18,7 @@ Window = tuple[int, int]
 # A touch found again by a rerun is within this of where it was.
 SAME_TOUCH_S = 0.24
 # The answers that name a touch, by its frame, and the questions whose id does.
-ON_TOUCH, ASKED = ("touch", "action", "receiver", "partner"), ("touch", "receiver")
+ON_TOUCH, ASKED = ("touch", "action", "receiver", "partner", "wrong"), ("touch", "receiver")
 
 
 def overlaps(before: list[Window], after: list[Window], lead: int) -> dict[int, int]:
@@ -70,7 +70,8 @@ def moved(log: list[dict], before: list[Window], after: list[Window], lead: int,
     winner, its end) moves only onto a window that is mostly that rally: a false window joined to
     the rally before it is no reason to drop that rally; it goes when another rally now starts where that one did. A rally
     the review added that the pipeline now finds (`adopted`, from `found`) moves whole onto its window, and the split that
-    made it goes. A rally the review split moves part by part (`halves`)."""
+    made it goes. A rally the review split moves part by part (`halves`). Several now one stay checked, with all their touches,
+    when each was; else that rally is to check again."""
     adopted = adopted or {}
     # The splits that go take with them which answers came before them.
     log = web.on_parts(log, before)
@@ -120,7 +121,27 @@ def moved(log: list[dict], before: list[Window], after: list[Window], lead: int,
             e["split"] = [a for a in e["split"] if a["frame"] not in adopted and a["frame"] not in gone]
         return e
 
-    return [entry(e) for e in log]
+    # The last lock of a rally is the one the page shows (`web.match_data`): several moved onto one window would hide the others' touches.
+    locks = {a["start"]: a["touches"] or [] for e in log for a in e.get("locked", [])}
+    unplayed = {s for s, play in {a["start"]: a["play"] for e in log for a in e.get("rally", [])}.items() if not play}
+    done, parts = set(review_answers.checked(log)), {}
+    joins = {a["start"] for e in log for a in e.get("join", [])}
+    for k, (s, _) in enumerate(before):
+        # A rally the review joined to the one before it is checked with it, under that one's lock.
+        if k and before[k - 1][0] in joins & done:
+            done.add(s)
+        if k in to:
+            parts.setdefault(after[to[k]][0], []).append(s)
+    again = []
+    for new, olds in parts.items():
+        real = [s for s in olds if s not in unplayed]
+        if len(real) < 2 or not done & set(real):
+            continue
+        if done >= set(real):
+            again.append({"id": "lock", "choice": "locked", "locked": [{"start": new, "touches": [t for s in real for t in locks.get(s, [])]}], "applied": True})
+        else:
+            again.append({"id": "unlock", "choice": "unlocked", "locked": [{"start": new, "touches": None}], "unchecked": [new], "applied": True})
+    return [*(entry(e) for e in log), *again]
 
 
 def followed(before: list[dict], after: list[dict], named: set[int], given: set[int], near: int) -> dict[int, int]:
@@ -144,7 +165,8 @@ def retouched(log: list[dict], before: list[dict], after: list[dict], windows: l
     checked (`locked`), stay where they are: the page shows them there."""
     # The rallies as the answers split them.
     windows = [(a, b) for a, b, _ in web.split_at(windows, sorted({a["frame"] for e in log for a in e.get("split", [])}))]
-    given = {a["frame"] for e in log for a in e.get("added", [])} | {t["frame"] for e in log for a in e.get("locked", []) for t in a["touches"] or []}
+    locks = {a["start"]: a["touches"] or [] for e in log for a in e.get("locked", [])}
+    given = {a["frame"] for e in log for a in e.get("added", [])} | {t["frame"] for touches in locks.values() for t in touches}
     who = {a["frame"]: a for e in log for a in e.get("touch", [])}
     kind = {a["frame"]: a["type"] for e in log for a in e.get("action", []) if "type" in a}
     named = {a["frame"] for e in log for k in ON_TOUCH for a in e.get(k, [])} | {a["cause"] for e in log for a in e.get("action", []) if a.get("cause")}

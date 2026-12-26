@@ -291,7 +291,7 @@ export function DrillsButton({ skill, className, row }: { skill: Cause; classNam
         </Button>
       )}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent container={document.fullscreenElement} className="max-h-[90dvh] grid-rows-[auto_auto_minmax(0,1fr)] sm:max-w-xl">
+        <DialogContent className="max-h-[90dvh] grid-rows-[auto_auto_minmax(0,1fr)] sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>{t(`drills.skills.${skill}`)}</DialogTitle>
             <DialogDescription>{t(drills.some((d) => d.home) ? 'drills.captionHome' : 'drills.caption')}</DialogDescription>

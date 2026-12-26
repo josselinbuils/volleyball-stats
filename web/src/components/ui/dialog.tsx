@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
+import { useFullscreenElement } from "@/hooks/useFullscreenElement"
+
 function Dialog({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
@@ -50,16 +52,15 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
-  container,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
-  // Where it is put: the body unless given (full screen shows only its element).
-  container?: Element | null
 }) {
   const { t } = useTranslation()
+  // Full screen shows only its element: the dialog goes there, whichever came first.
+  const full = useFullscreenElement()
   return (
-    <DialogPortal container={container}>
+    <DialogPortal container={full}>
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"

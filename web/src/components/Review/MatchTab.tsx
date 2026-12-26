@@ -1,5 +1,5 @@
 import { noBall } from '@/helpers/contacts';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, Maximize, Minimize } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -75,6 +75,8 @@ export function MatchTab({
   timeRef: clipTime,
   onUnsaved,
   running,
+  frozen,
+  failed,
 }: {
   width: number;
   height: number;
@@ -111,6 +113,10 @@ export function MatchTab({
   onUnsaved: (count: number) => void;
   /** A run goes (an apply): the corrections wait until it ends. */
   running: boolean;
+  /** The match is analysed again: nothing here is corrected meanwhile. */
+  frozen: boolean;
+  /** A save that failed, shown here in full screen, which hides the page's own. */
+  failed: ReactNode;
 }) {
   const { t } = useTranslation();
   const { shownKey } = useShortcuts();
@@ -200,6 +206,7 @@ export function MatchTab({
       <CardContent className="grid grid-cols-[minmax(0,1fr)] gap-6">
         <div
           ref={block}
+          inert={frozen}
           className={cn(
             'grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]',
             full &&
@@ -315,12 +322,14 @@ export function MatchTab({
               showView={showView}
               onSeek={(time) => go(time)}
             />
+            {full && failed}
           </div>
           <ReportEditor
             place={listPlace}
             onWarnings={setFound}
             onUnsaved={(keys) => setUnsaved(new Set(keys))}
             running={running}
+            frozen={frozen}
             onHeld={setHeld}
             onTouches={setTouchTimes}
             onRallies={setSpans}

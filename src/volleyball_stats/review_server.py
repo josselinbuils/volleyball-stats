@@ -32,11 +32,11 @@ from volleyball_stats.review import APPLIED, STALE_PHOTOS, TIMINGS, TOOK, applie
 from volleyball_stats.review_answers import (
     ROSTER,
     SAID,
+    analysis_stamp,
     built,
     checked,
     compared,
     constraints,
-    fingerprint,
     follow_teams,
     given_sets,
     load_log,
@@ -49,11 +49,12 @@ from volleyball_stats.review_answers import (
     rally_answer,
     read_absent,
     reanchor,
-    renamed_in,
     receiver_answer,
     remember,
+    renamed_in,
     report_answer,
     save,
+    seen_as,
     set_end,
     set_look,
     set_name,
@@ -602,7 +603,7 @@ class Review:
         return waiting(self.match, log, self.shown)
 
     def answered(self, log: list[dict], rebuilt: bool = False, undone: str | None = None, **more) -> Reply:
-        return reply({"answered": len(log), "seen": fingerprint(log), **self.waiting(log), "rebuilt": rebuilt, "undone": undone, **more})
+        return reply({"answered": len(log), "seen": seen_as(self.match, log), **self.waiting(log), "rebuilt": rebuilt, "undone": undone, **more})
 
     def page_changed(self) -> None:
         """The review's page written: whether the online one is late read again."""
@@ -733,10 +734,9 @@ class Review:
         if ends and self.stopping.is_set():
             raise Stopped
 
-    def page_mark(self) -> int | None:
-        """When the review's page was last written."""
-        path = self.site / "data.js"
-        return path.stat().st_mtime_ns if path.exists() else None
+    def page_mark(self) -> tuple[int | None, int | None]:
+        """When the review's page was last written, and the rallies its answers name."""
+        return tuple(p.stat().st_mtime_ns if p.exists() else None for p in (self.site / "data.js", self.match / "rallies.csv"))
 
     def updating(self) -> bool:
         """Whether the app's update runs (learn.update): it may make this match again under the review."""
@@ -748,6 +748,10 @@ class Review:
         if self.page_seen == self.page_mark() or self.progress or self.updating():
             return
         with self.lock:
+            if self.page_seen[0] == self.page_mark()[0]:
+                # Analysed again, but its pages failed after it: the answers name rallies this page does not have.
+                web.review_page(self.match, self.video, self.court, self.theme, False)
+                self.stale_photos.touch()
             self.questions.load()
             self.history.clear()
             self.shown.clear()
@@ -983,7 +987,8 @@ class Review:
             "matchEnd": given_end(match),
             "sets": given_sets(match),
             "answered": len(log),
-            "seen": fingerprint(log),
+            "seen": seen_as(match, log),
+            "analysis": analysis_stamp(match),
             **self.waiting(log),
             "built": built(log, self.shown),
             "comments": commented(read_comments(match), questions.page, log),
@@ -1313,7 +1318,8 @@ class Review:
             # An edit sent without corrections only checks or unchecks rallies: the corrections stay.
             sent = choice == "report" and "changes" in body
             # Corrections sent from a state the log has left (another window saved since): they would replace its.
-            if sent and body.get("seen") is not None and body["seen"] != fingerprint(log):
+            # Or from before the match was analysed again: they name its rallies and touches of then.
+            if sent and body.get("seen") is not None and body["seen"] != seen_as(match, log):
                 return reply({"error": "stale"}, 409)
             changes = body.get("changes") or {}
             teams, windows, keys = questions.page_index()

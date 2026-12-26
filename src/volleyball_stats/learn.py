@@ -295,14 +295,16 @@ def rerun(
     before = match / KEPT
     before.mkdir(exist_ok=True)
     keep(match)
-    (before / "review-data.js").unlink(missing_ok=True)
+    said = (files.ANSWERS, review.COMMENTS)
+    for name in ("review-data.js", *said):
+        (before / name).unlink(missing_ok=True)
     if (match / "review" / "data.js").exists():
         shutil.copy2(match / "review" / "data.js", before / "review-data.js")
     (before / PENDING).touch()
     try:
         analysed(match, video, court, on_stage, on_share, on_part)
         on_stage("answers")
-        for name in (files.ANSWERS, review.COMMENTS):
+        for name in said:
             if (match / name).exists():
                 shutil.copy2(match / name, before / name)
         page_before = files.read_js(before / "review-data.js")
@@ -310,10 +312,15 @@ def rerun(
         rekey.carry(match, files.read_windows(before / "rallies.csv"), page_before, round(actions.LEAD_S * fps), before / "actions.csv", fps)
         # The answers name the new windows from here: stopped before its end, the next rerun moves them from those.
         keep(match)
+        said = ()
         if page_before:
             rekey.carry_reports(match, video, court, page_before)
     except BaseException:
         put_back(match)
+        # Moved while the tables were not kept (a full disk): as those put back name them.
+        for name in said:
+            if (before / name).exists():
+                files.write_text(match / name, (before / name).read_text(encoding="utf-8"))
         raise
     (before / PENDING).unlink()
     return record(match, video, court, replaced, update)

@@ -48,7 +48,7 @@ export function Elsewhere({ claim, onKept }: { claim: Claim; onKept: () => void 
 
   return (
     <Dialog open>
-      <DialogContent className="sm:max-w-lg" showCloseButton={false} container={document.fullscreenElement} onEscapeKeyDown={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
+      <DialogContent className="sm:max-w-lg" showCloseButton={false} onEscapeKeyDown={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
         <DialogHeader>
           <DialogTitle>{t('sync.conflict', { machine: claim.machine })}</DialogTitle>
           <DialogDescription>{t('sync.which')}</DialogDescription>

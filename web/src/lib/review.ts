@@ -174,8 +174,10 @@ interface ReviewData {
   /** Each set's start, as written, the first one's "0:00". */
   sets?: string[];
   answered: number;
-  /** The answers' log as this page saw it last (review_answers.fingerprint): corrections sent from another are refused. */
+  /** The answers' log as this page saw it last (review_answers.seen_as): corrections sent from another are refused. */
   seen?: string;
+  /** The analysis the corrections name their rallies and touches by (review_answers.analysis_stamp). */
+  analysis?: string;
   /** Answers not applied yet; whether the answers (or the jersey numbers read), and the names, differ
    * from what the players were last computed from. */
   pending: number;
@@ -469,6 +471,17 @@ export async function post(
     seen = saved.seen;
   }
   return saved;
+}
+
+/** Whether the match was analysed again since the page came: its corrections name rallies and touches that are no more. */
+export async function analysedAgain(): Promise<boolean> {
+  try {
+    const text = await (await fetch('review.js', { cache: 'no-store' })).text();
+    const now = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) as ReviewData;
+    return now.analysis !== review?.analysis;
+  } catch {
+    return false;
+  }
 }
 
 /** A piece of track looking like a player, with its picture. */

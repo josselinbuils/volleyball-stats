@@ -1,5 +1,6 @@
 from volleyball_stats import review_questions
 from volleyball_stats.rekey import added_rallies, found, moved, moved_comments, overlaps, renamed_reports, retouched, with_reports
+from volleyball_stats.review_answers import checked
 
 
 class TestOverlaps:
@@ -24,6 +25,22 @@ class TestMovedComments:
 
 
 class TestMoved:
+    def test_checked_rallies_now_one_keep_all_their_touches(self):
+        lock = lambda start, *frames: {"id": "lock", "locked": [{"start": start, "touches": [{"frame": f, "team": 1, "type": "set"} for f in frames]}]}  # noqa: E731
+        shown = lambda log: {a["start"]: a["touches"] and [t["frame"] for t in a["touches"]] for e in log for a in e.get("locked", [])}  # noqa: E731
+        windows, whole = [(50, 250), (300, 400)], [(50, 400)]
+        both = moved([lock(50, 60, 120), lock(300, 310), {"id": "edit:1", "checked": [50, 300]}], windows, whole, 10)
+        assert shown(both) == {50: [60, 120, 310]} and checked(both) == [50]
+        # One of them never checked: the rally is to check again, all its touches shown.
+        one = moved([lock(50, 60, 120), {"id": "edit:1", "checked": [50]}], windows, whole, 10)
+        assert shown(one) == {50: None} and checked(one) == []
+        # Joined by the review, both under the first one's lock.
+        joined = moved([{"id": "edit:0", "join": [{"start": 50}]}, lock(50, 60, 120, 310), {"id": "edit:1", "checked": [50]}], windows, whole, 10)
+        assert shown(joined) == {50: [60, 120, 310]} and checked(joined) == [50]
+        # A false window, no rally, asks nothing.
+        false = moved([lock(50, 60, 120), {"id": "edit:1", "checked": [50], "rally": [{"start": 300, "play": False}]}], windows, whole, 10)
+        assert shown(false) == {50: [60, 120]} and checked(false) == [50]
+
     def test_starts_moved(self):
         log = [{"id": "report:a", "added": [{"start": 100, "frame": 95, "team": 1, "type": "serve"}], "checked": [100, 300]}, {"id": "rally:100", "rally": [{"start": 300, "play": False}]}]
         out = moved(log, [(100, 200), (300, 400)], [(90, 200), (310, 400)], 10)
@@ -176,6 +193,15 @@ class TestRetouched:
         # In the part of a split rally it falls in.
         out = self.moved([{"id": "edit:0", "split": [{"frame": 100}]}, *log], [touch(60, "serve")])
         assert out[1]["added"][0]["start"] == 100
+
+    def test_a_rally_unchecked_since_lets_its_corrections_follow_their_touch(self):
+        lock = {"id": "lock", "locked": [{"start": 50, "touches": [{"frame": 120, "team": 1, "type": "set"}]}]}
+        log = [lock, {"id": "unlock", "locked": [{"start": 50, "touches": None}]}, {"id": "edit:1", "action": [{"frame": 120, "type": "dig"}]}]
+        assert self.moved(log, [touch(60, "serve"), touch(122)])[2]["action"] == [{"frame": 122, "type": "dig"}]
+
+    def test_a_record_said_wrong_follows_its_touch(self):
+        log = [{"id": "report:x", "wrong": [{"frame": 150, "key": "jump"}]}]
+        assert self.moved(log, [touch(60, "serve"), touch(153, "attack")])[0]["wrong"] == [{"frame": 153, "key": "jump"}]
 
     def test_the_touches_the_review_holds_itself_stay(self):
         # A rally checked, a touch added: the page shows them at their own frames, whatever the rerun finds.

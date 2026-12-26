@@ -53,6 +53,7 @@ import {
   cutChanges,
   comingFirstTouch,
   freeFrame,
+  isFar,
   goneFrom,
   goneWith,
   keptServer,
@@ -82,7 +83,7 @@ import { problems, warningTimes, type Problem } from '@/components/Review/helper
 import { labelled, noBall } from '@/helpers/contacts';
 import { Tip } from '@/components/Tip';
 import { ask, choose } from '@/components/ask';
-import { fate, forget, keep, NONE_HELD, readKept, type Held } from '@/components/Review/helpers/kept';
+import { beyond, fate, forget, keep, NONE_HELD, readKept, type Held } from '@/components/Review/helpers/kept';
 import { SLOW_BEFORE_S } from '@/helpers/slow';
 import { did, type Detail } from '@/components/Review/helpers/did';
 import { KeyHint, withKey } from '@/components/Review/KeyHint';
@@ -219,6 +220,7 @@ export function ReportEditor({
   onWarnings,
   onUnsaved,
   running,
+  frozen,
   onHeld,
   onTouches,
   onRallies,
@@ -272,6 +274,8 @@ export function ReportEditor({
   onUnsaved?: (keys: number[]) => void;
   /** A run goes (an apply): the saves wait until it ends (`useAutosave`). */
   running: boolean;
+  /** The match is analysed again: nothing is corrected, its rallies and touches would be others'. */
+  frozen: boolean;
   /** The rallies checked or unchecked while a run went, not saved yet. */
   onHeld?: (held: Held) => void;
   /** The moments of the ball's touches as they stand with the corrections, sorted. */
@@ -306,8 +310,10 @@ export function ReportEditor({
   const saved = useMemo(() => settled(given, pageTouches), [given]);
   // The corrections a reload, a closed window or the server stopping left unsaved: taken back, saved with the next save.
   const [left] = useState(() => readKept(match.name));
-  const [leftFate] = useState(() => left && fate(left, given, review?.built));
-  const [start] = useState(() => (left && leftFate === 'restore' ? settled(left.changes, pageTouches) : saved));
+  const [leftFate] = useState(() => left && fate(left, given, review?.built, review?.analysis));
+  /** The corrections kept as they go on the page: with none saved, an apply put the earlier ones in it. */
+  const takenBack = (changes: ReportChanges) => settled(Object.keys(given).length ? changes : beyond(changes, review?.built ?? {}), pageTouches);
+  const [start] = useState(() => (left && leftFate === 'restore' ? takenBack(left.changes) : saved));
   const [fixes, setFixes] = useState(() => fixesOf(start));
   const [added, setAdded] = useState(() => addedOf(start));
   // The rallies started by the review, by their start frame.
@@ -566,7 +572,7 @@ export function ReportEditor({
     changedIn,
     wasOf,
     running,
-    heldAtStart: left && leftFate !== 'ask' ? (left.held ?? NONE_HELD) : NONE_HELD,
+    heldAtStart: left && leftFate !== 'ask' && leftFate !== 'gone' ? (left.held ?? NONE_HELD) : NONE_HELD,
   });
   const waiting = held.checked.length > 0 || held.unchecked.length > 0;
   useEffect(() => onHeld?.(held), [JSON.stringify(held)]);
@@ -575,7 +581,7 @@ export function ReportEditor({
   const changesText = JSON.stringify(changes);
   useEffect(() => {
     if (unsaved.size || waiting) {
-      keep(match.name, changes, given, held);
+      keep(match.name, changes, given, held, review?.analysis);
       keeping.current = true;
     } else if (keeping.current) {
       forget(match.name);
@@ -592,7 +598,7 @@ export function ReportEditor({
     } else if (leftFate === 'ask') {
       void choose({ title: t('review.keptTitle'), text: t('review.keptText'), confirm: t('review.keptRestore'), other: t('review.keptDrop') }).then((yes) => {
         if (yes) {
-          load(settled(left.changes, pageTouches));
+          load(takenBack(left.changes));
           setHeld(left.held ?? NONE_HELD);
         } else if (yes === false) {
           forget(match.name);
@@ -668,10 +674,13 @@ export function ReportEditor({
       // No guess leaves the field to fill, as without one.
       .catch(() => undefined);
   };
+  // The player a touch removed here had been given, by its frame: put back with it.
+  const dropped = useRef(new Map<number, string | undefined>());
   const drop = (row: Row) => {
     if (row.added) {
       setAdded((all) => all.filter((a) => a.frame !== row.frame));
     } else {
+      dropped.current.set(row.frame, fixes[row.frame]?.player);
       edit(row, { player: 'none' });
     }
   };
@@ -696,7 +705,7 @@ export function ReportEditor({
     if (last && last.time < row.time && row.result !== 'play' && last.result !== 'play' && !noBall(last) && !calledWrong(k)) {
       changeRow(last, { result: 'play' });
     }
-    edit(row, { player: undefined });
+    edit(row, { player: dropped.current.get(row.frame) });
   };
   // A rally started where one already starts is that one. A new one comes with its serve (unless one is there), by
   // the last rally's winner.
@@ -1112,13 +1121,17 @@ export function ReportEditor({
   }, [caption, asking, named?.team, named?.frame, named?.type, named?.result, named?.player, named && likelyFor(named).join(), named && describe(problemsOf(named)), closing, saving]);
   useKeydown((event) => {
     // A key held acts once: no touch added per repeat, no rally validated unseen.
-    if (event.defaultPrevented || combined(event) || event.shiftKey || event.repeat || typing(event.target) || covered()) {
+    if (event.defaultPrevented || combined(event) || event.shiftKey || event.repeat || typing(event.target) || covered() || frozen) {
       return;
     }
     const key = keyName(event);
     const action = actionOf('match', event);
     const type = TYPES.find((one) => one === action);
-    if (type && named && !named.removed) {
+    if ((type || REMOVE_KEYS.includes(key)) && named && !named.removed && isFar(named, timeOf())) {
+      // Shown first, changed by the next press.
+      event.preventDefault();
+      onPause(named.time);
+    } else if (type && named && !named.removed) {
       event.preventDefault();
       setType(named, type);
     } else if (action === 'validate' && shown[here] && here === seen && validatable(here) && saving === null) {

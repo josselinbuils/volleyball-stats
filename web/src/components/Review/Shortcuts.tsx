@@ -166,7 +166,6 @@ export function Shortcuts({ tab }: { tab: 'match' | 'questions' | 'names' }) {
       )}
       <Dialog open={open} onOpenChange={change}>
         <DialogContent
-          container={document.fullscreenElement}
           aria-describedby={undefined}
           className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
           onPointerDown={() => setWaiting(null)}

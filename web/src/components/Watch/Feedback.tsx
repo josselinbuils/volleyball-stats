@@ -129,7 +129,7 @@ export function Feedback({ inline = false, className }: { inline?: boolean; clas
       )}
       {/* Escape, a click outside or Annuler close it. */}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent showCloseButton={false} container={document.fullscreenElement}>
+        <DialogContent showCloseButton={false}>
           <form onSubmit={(e) => void send(e)} className="grid gap-4">
             <DialogHeader>
               <DialogTitle>{t('feedback.what')}</DialogTitle>

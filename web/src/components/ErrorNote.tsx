@@ -46,7 +46,7 @@ export function LogDialog({ onClose }: { onClose: () => void }) {
   }, [text]);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent container={document.fullscreenElement} aria-describedby={undefined} className="sm:max-w-3xl">
+      <DialogContent aria-describedby={undefined} className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{t('error.log')}</DialogTitle>
         </DialogHeader>

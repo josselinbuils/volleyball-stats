@@ -236,6 +236,43 @@ class TestRerunFailed:
         # Put back: with the touches and points of before, it is them the review and the pages read.
         assert (match / "rallies.csv").read_text(encoding="utf-8") == "original" and not (match / "before-rerun" / "pending").exists()
 
+    def test_answers_moved_but_the_tables_not_kept_come_back_with_them(self, tmp_path, monkeypatch):
+        # The disk fills up once the answers name the new rallies: the old ones put back need the answers of before.
+        match = tmp_path / "m"
+        match.mkdir()
+        window = lambda start: f"start_frame,end_frame\n{start},{start + 500}\n"  # noqa: E731
+        (match / "rallies.csv").write_text(window(2000), encoding="utf-8")
+        log = {"log": [{"id": "edit:1", "checked": [2000]}]}
+        (match / "identity_answers.json").write_text(json.dumps(log), encoding="utf-8")
+
+        class Run:
+            args, returncode, stdout = ["match"], 0, iter([])
+
+            def __init__(self, *_, **__):
+                (match / "rallies.csv").write_text(window(2060), encoding="utf-8")
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+        kept = learn.keep
+
+        def full(folder):
+            if (match / "rallies.csv").read_text(encoding="utf-8") != window(2000):
+                raise OSError("disk full")
+            kept(folder)
+
+        monkeypatch.setattr(learn, "keep", full)
+        monkeypatch.setattr(learn, "scores", lambda *_, **__: {})
+        monkeypatch.setattr(learn.subprocess, "Popen", Run)
+        monkeypatch.setattr(learn.decode, "fps", lambda video: 50.0)
+        with pytest.raises(OSError):
+            learn.rerun(match, tmp_path / "v.mp4", tmp_path / "c.json")
+        assert (match / "rallies.csv").read_text(encoding="utf-8") == window(2000)
+        assert json.loads((match / "identity_answers.json").read_text(encoding="utf-8")) == log
+
     def test_one_killed_part_way_is_put_back_as_the_match_opens(self, tmp_path):
         (tmp_path / "before-rerun").mkdir()
         for name in ("rallies.csv", "points.csv"):

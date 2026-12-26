@@ -10,7 +10,7 @@ export function RunFailure({ failure: { step, error }, onClose }: { failure: Fai
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent showCloseButton={false} container={document.fullscreenElement}>
+      <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>{t('review.failed', { step: t(`review.step.${step}`).replace(/( \(.*\))?…$/, '') })}</DialogTitle>
         </DialogHeader>

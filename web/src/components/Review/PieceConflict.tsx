@@ -29,7 +29,6 @@ export function PieceConflict({
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent
         showCloseButton={false}
-        container={document.fullscreenElement}
         // On the dialog, not its first button: the Enter that answered must not settle it too.
         onOpenAutoFocus={focusSelf}
       >

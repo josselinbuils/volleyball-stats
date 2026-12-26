@@ -49,7 +49,7 @@ function Asked({ title, text, confirm, other, danger, onDone }: Question & { oth
   };
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close(other ? null : false)}>
-      <DialogContent container={document.fullscreenElement} showCloseButton={false} {...(text ? {} : { 'aria-describedby': undefined })}>
+      <DialogContent showCloseButton={false} {...(text ? {} : { 'aria-describedby': undefined })}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {text && <DialogDescription>{text}</DialogDescription>}

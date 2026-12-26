@@ -240,7 +240,7 @@
   "scoreHint": "Worked out automatically from the end of each rally.",
   "review": {
     "reload": "Reload",
-    "stale": "Not saved: the review changed in another window. Reload the page.",
+    "stale": "Not saved: the review changed in the meantime. Reload the page.",
     "title": "Review",
     "intro": "The analysis's doubts, the most important first. “Apply” puts your answers into the match page.",
     "introReviewed": "Match checked: the questions left help the next matches.",
@@ -757,6 +757,7 @@
     "autoUpdating": "Updating the app…",
     "mergeTitle": "Join these players?",
     "unsavedLeave": "Lose them",
+    "keptGone": "Match analysed again: your last corrections, not saved yet, are lost.",
     "keptTitle": "Restore the unsaved corrections?",
     "keptText": "The saved corrections have changed since.",
     "keptRestore": "Restore them",

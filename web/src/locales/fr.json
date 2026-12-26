@@ -240,7 +240,7 @@
   "scoreHint": "Calculé automatiquement à partir de la fin de chaque échange.",
   "review": {
     "reload": "Recharger",
-    "stale": "Non enregistré : la relecture a changé dans une autre fenêtre. Rechargez la page.",
+    "stale": "Non enregistré : la relecture a changé entre-temps. Rechargez la page.",
     "title": "Relecture",
     "intro": "Les doutes de l'analyse, les plus importants d'abord. « Appliquer » met vos réponses dans la page du match.",
     "introReviewed": "Match validé : restent les questions utiles aux prochains matchs.",
@@ -757,6 +757,7 @@
     "autoUpdating": "Mise à jour de l'application…",
     "mergeTitle": "Relier ces joueurs ?",
     "unsavedLeave": "Les perdre",
+    "keptGone": "Match analysé à nouveau : vos dernières corrections, pas encore enregistrées, sont perdues.",
     "keptTitle": "Reprendre les corrections non enregistrées ?",
     "keptText": "Les corrections enregistrées ont changé depuis.",
     "keptRestore": "Les reprendre",

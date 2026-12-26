@@ -430,8 +430,10 @@ class TestTeamRename:
 def test_corrections_sent_from_a_state_another_window_changed_are_refused(tmp_path):
     from types import SimpleNamespace
 
-    from volleyball_stats.review_answers import fingerprint
+    from volleyball_stats.review_answers import seen_as
     from volleyball_stats.review_server import Edit, Review
+
+    fingerprint = lambda log: seen_as(tmp_path, log)  # noqa: E731
 
     class Past(Exception):
         """The save went on past the check."""
@@ -450,6 +452,36 @@ def test_corrections_sent_from_a_state_another_window_changed_are_refused(tmp_pa
     for body, now in (({**sent, "seen": fingerprint(log)}, log), ({**sent, "seen": fingerprint(log)}, restarted), (sent, log)):
         with pytest.raises(Past):
             Review.post_answer(me, Edit("/answer", list(now), list(now)), body)
+    # Analysed again since: the corrections name its rallies and touches of before.
+    before = fingerprint(log)
+    (tmp_path / "rallies.csv").write_text("start_frame,end_frame\n60,250\n", encoding="utf-8")
+    refused = Review.post_answer(me, Edit("/answer", list(log), list(log)), {**sent, "seen": before})
+    assert refused.status == 409 and json.loads(refused.body) == {"error": "stale"}
+
+
+def test_a_match_analysed_again_whose_page_failed_is_read_from_its_new_rallies(tmp_path, monkeypatch):
+    import threading
+    from types import SimpleNamespace
+
+    from volleyball_stats import review_server
+    from volleyball_stats.review_server import Review
+
+    done = []
+    (tmp_path / "rallies.csv").write_text("start_frame,end_frame\n1,2\n", encoding="utf-8")
+    me = SimpleNamespace(
+        match=tmp_path, video=None, court=None, theme="", site=tmp_path / "review", progress={}, updating=lambda: False, lock=threading.Lock(), questions=SimpleNamespace(load=lambda: done.append("read")),
+        history=[], shown=set(), answers=tmp_path / "answers.json", stale_photos=tmp_path / "stale", page_changed=lambda: None, generation=0,
+    )
+    me.page_mark = lambda: Review.page_mark(me)
+    me.page_seen = me.page_mark()
+    monkeypatch.setattr(review_server.web, "review_page", lambda *_: done.append("page"))
+    Review.follow(me)
+    assert not done
+    (tmp_path / "rallies.csv").unlink()
+    Review.follow(me)
+    assert done == ["page", "read"]
+    Review.follow(me)
+    assert done == ["page", "read"]
 
 
 def test_an_unknown_change_or_putting_online_a_match_never_hosted_fails_and_saves_nothing(tmp_path):
