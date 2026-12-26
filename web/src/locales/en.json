@@ -2343,6 +2343,7 @@
     "logLoading": "Loading…",
     "logEmpty": "Nothing written yet.",
     "video": "The video could not load.",
+    "videoUnseen": "This browser cannot show this video (HEVC).",
     "updating": "The matches are being updated: try again once it ends.",
     "running": "Already running: try again once it ends.",
     "undoLost": "Can't undo since the review restarted: correct the rally by hand.",

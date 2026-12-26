@@ -59,6 +59,20 @@ class TestScript:
         assert any("Mathis" in t and "un à zéro" in t and "ASPOM un" in t for t in found)
         assert any("Èsse" in t and "deux à zéro" in t for t in found)
 
+    def test_gives_a_set_to_who_won_it_on_the_given_score(self):
+        rallies = [rally(10, [12, 26], winner=2), rally(40, [1, 0], set_number=2)]
+        said = [touch(0, 11, "attack", 3, 2, "point"), touch(1, 41, "serve", 2, 1, "point")]
+        found = texts({**match(rallies, said), "scores": ["25-12"]})
+        assert any("ASPOM un remporte le set, vingt-cinq à douze" in t for t in found)
+        assert not any("ASPOM deux remporte" in t or "Sam" in t for t in found)
+        # No final score given, and the points counted put the last one's winner behind: nobody wins the set.
+        assert not any("remporte le set" in t for t in texts(match([{**rallies[0], "winner": 1}, rallies[1]], said)))
+
+    def test_says_goodbye_when_the_last_set_goes_to_who_loses_the_match(self):
+        rallies = [rally(10, [25, 20]), rally(40, [25, 20], set_number=2), rally(70, [20, 25], winner=2, set_number=3)]
+        found = texts(match(rallies, [touch(k, 11 + 30 * k, "attack", 2 if k < 2 else 3, 1 if k < 2 else 2, "point") for k in range(3)]))
+        assert found[-1].startswith("Merci") and not any("et le match" in t for t in found)
+
     def test_names_who_gave_the_point_away(self):
         found = texts(match([rally(10, [0, 1], winner=2), rally(40, [0, 2], winner=2)], [touch(0, 11, "serve", 3, 2), touch(0, 12, "attack", 1, 1, "error")]))
         assert any(t.startswith("L'attaque d'Elliot") and "ASPOM deux" in t and "un à zéro" in t for t in found)

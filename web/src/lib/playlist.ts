@@ -92,6 +92,9 @@ export function matchTime<R extends { start: number; end: number; real?: [number
   return Math.round((start + Math.min(Math.max(time - rally.start, 0), end - start)) * 100) / 100;
 }
 
+/** `time`, or just past 0: sent to 0, a video with nothing loaded yet makes no seek, and `seeked` never comes. */
+export const seekable = (time: number): number => Math.max(0.01, time);
+
 /** The rally to show at `time` when nothing plays: the one whose clip holds it, else the next one,
  * else the last. */
 export function rallyNear<R extends { start: number; end: number }>(rallies: R[], time: number): R | undefined {

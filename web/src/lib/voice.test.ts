@@ -18,4 +18,10 @@ describe('lineStarting', () => {
     expect(lineStarting(lines, 10.6, 0.5)).toBeUndefined();
     expect(lineStarting(lines, 12, 0.5)?.[1]).toBe('b.mp3');
   });
+
+  it('finds the line told next, past the video’s own end too', async () => {
+    const { lineAfter } = await load();
+    expect(lineAfter(lines, 10)?.[1]).toBe('b.mp3');
+    expect(lineAfter(lines, 12)).toBeUndefined();
+  });
 });

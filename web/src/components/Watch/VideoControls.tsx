@@ -110,11 +110,11 @@ export function VideoControls({
         paused: video.paused,
         muted: video.muted,
       });
-    // The video stays inside the allowed stretch: before it, it starts there; past it, it stops.
+    // The video stays inside the allowed stretch: before it, it starts there; past it, it stops (a clip ending there first).
     const keep = () => {
       if (video.currentTime < span.start - 0.05) {
         video.currentTime = span.start;
-      } else if (video.currentTime > span.end) {
+      } else if (video.currentTime > span.end + 0.1) {
         video.pause();
         video.currentTime = span.end;
       }

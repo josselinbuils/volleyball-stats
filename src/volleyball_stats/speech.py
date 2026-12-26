@@ -14,7 +14,7 @@ import json
 import re
 from pathlib import Path
 
-from volleyball_stats.points import LATE_BY, ends_set, target_in
+from volleyball_stats.points import LATE_BY, ends_set, set_won, target_in
 
 TOUCHES = ("serve", "pass", "set", "attack", "relance", "block", "dig")
 # From this many touches a rally is a long one; from this many, the longest so far is remarked on, and joked about.
@@ -63,7 +63,7 @@ TEAM_POINTS = {
 }
 FAULTS = {
     "serve": ("Le service de {name} ne passe pas.", "Service manqué pour {name}."),
-    "attack": ("L'attaque de {name} ne passe pas.", "L'attaque de {name} sort du terrain."),
+    "attack": ("L'attaque de {name} ne passe pas.", "L'attaque de {name} est manquée."),
     "pass": ("La réception de {name} ne tient pas.",),
     "set": ("Le ballon échappe à {name}.",),
     "dig": ("{name} ne peut pas suivre en défense.",),
@@ -199,9 +199,9 @@ def _scored(touches: list[dict]) -> dict | None:
     return before if last and last["result"] == "error" and before and before["result"] == "point" and before.get("team") != last.get("team") else None
 
 
-def _end(rally: dict, k: int, contacts: list[dict], name, team, set_end: tuple[int, int, bool] | None, before: list[int], ways: Ways) -> dict | None:
-    """What a rally's end says: who scored or gave the point away, then the score, or the set won (`set_end`: its score
-    from the winner's side, and whether it ends the match)."""
+def _end(rally: dict, k: int, contacts: list[dict], name, team, set_end: tuple[int, list[int], bool] | None, before: list[int], ways: Ways) -> dict | None:
+    """What a rally's end says: who scored or gave the point away, then the score, or the set won (`set_end`: by whom, its
+    score, and whether it ends the match), alone when the point was counted for the other team."""
     if rally.get("redo"):
         return {"t": rally["end"] - 0.2, "text": "Le point est à rejouer.", "strong": True, "late": True}
     winner = rally.get("winner")
@@ -224,8 +224,10 @@ def _end(rally: dict, k: int, contacts: list[dict], name, team, set_end: tuple[i
     elif final.get("team") != winner and final["result"] == "error" and final["type"] in FAULTS and name(final["person"]):
         said = ways(f"fault:{final['type']}", FAULTS[final["type"]], seed, name=name(final["person"]))
     if set_end:
-        mine, theirs, match_over = set_end
-        tail = f"{'Et le set' if named else team(winner) + ' remporte le set'}, {mine} à {theirs}{', et le match' if match_over else ''} !"
+        side, final, match_over = set_end
+        if side != winner:
+            said, named = "", False
+        tail = f"{'Et le set' if named else team(side) + ' remporte le set'}, {max(final)} à {min(final)}{', et le match' if match_over else ''} !"
         return {"t": t, "text": f"{said} {tail}".strip(), "strong": True, "late": True}
     score = rally.get("score")
     tail = _score_line(winner, score, before, team(winner), ways, seed // 7, named) if score else "" if named else f"Point pour {team(winner)}."
@@ -253,8 +255,9 @@ class Story:
         self.worst = {1: 0, 2: 0}
         self.down = {1: 0, 2: 0}
 
-    def after(self, k: int, rally: dict, touches: list[dict], scored: dict | None, before: list[int], name, team, ways: Ways, set_over: bool, to: int) -> tuple[list[str], str | None]:
-        """The remarks on rally `k` of a set to `to` points (the first is said), and a joke if one is due."""
+    def after(self, k: int, rally: dict, touches: list[dict], scored: dict | None, before: list[int], name, team, ways: Ways, set_over: bool, final: tuple[int, list[int]] | None, to: int) -> tuple[list[str], str | None]:
+        """The remarks on rally `k` of a set to `to` points, `final` who won it and its score (`points.set_won`) when it ends
+        it (the first is said), and a joke if one is due."""
         winner = rally.get("winner")
         seed = _seed(rally, k)
         if rally.get("redo") or not winner:
@@ -332,7 +335,10 @@ class Story:
             jokes.append("tight")
         if set_over and score:
             mine, theirs = (score[0], score[1]) if winner == 1 else (score[1], score[0])
-            if mine - theirs <= 2:
+            if final != (winner, list(score)):
+                # The points counted do not lead to the final score: how the set went is not known.
+                remarks.insert(0, ways("sides", REMARKS["sides"], seed))
+            elif mine - theirs <= 2:
                 remarks.insert(0, ways("close_set", REMARKS["close_set"], seed))
             elif self.worst[winner] >= 0:
                 remarks.insert(0, ways("never_behind", REMARKS["never_behind"], seed, team=team(winner)))
@@ -382,7 +388,6 @@ def script(data: dict) -> list[dict]:
     rallies = data["rallies"]
     if not rallies:
         return []
-    last_set = max(r["set"] for r in rallies)
     won = {1: 0, 2: 0}
     ways = Ways()
     story = Story()
@@ -416,21 +421,18 @@ def script(data: dict) -> list[dict]:
         if len(touches) >= LONG_RALLY:
             lines.append({"t": touches[LONG_RALLY - 2]["t"], "text": ways("long", LONG, k, ), "strong": False, "kind": "reaction"})
         set_over = ends_set(data, k)
+        final = set_won(data, k)
         set_end = None
-        winner = r.get("winner")
-        ends_match = False
-        if set_over and winner and r.get("score"):
-            won[winner] += 1
-            mine, theirs = (r["score"][0], r["score"][1]) if winner == 1 else (r["score"][1], r["score"][0])
-            ends_match = k + 1 == len(rallies) and r["set"] == last_set and won[winner] > won[3 - winner]
-            set_end = (mine, theirs, ends_match)
+        if final:
+            won[final[0]] += 1
+            set_end = (*final, k + 1 == len(rallies) and won[final[0]] > won[3 - final[0]])
         end = _end(r, k, contacts, name, team, set_end, before, ways)
         if end:
             lines.append(end)
-        remarks, joke = story.after(k, r, touches, scored, before, name, team, ways, set_over, to)
+        remarks, joke = story.after(k, r, touches, scored, before, name, team, ways, set_over, final, to)
         nxt = rallies[k + 1]["start"] if k + 1 < len(rallies) else max(data.get("duration") or 0, r["end"] + 12)
         said_after = [*remarks[:1], *([joke] if joke else [])]
-        if ends_match:
+        if set_over and k + 1 == len(rallies):
             said_after = [ways("goodbye", GOODBYE, 0)]
         lines += _between(end["t"] if end else r["end"], nxt - REMARK_ROOM_S, said_after)
         before = r.get("score") or before

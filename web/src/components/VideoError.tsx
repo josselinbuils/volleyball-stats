@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 
 // A failed load is tried again once by itself after this long (a phone between Wi-Fi and 4G); then on a tap.
@@ -23,11 +24,12 @@ function reload(element: HTMLVideoElement, playing: boolean) {
 }
 
 /** Over `video`, once it cannot load (a file gone, no network), says so in place of a black picture, with a retry, tried
- * once by itself; gone when another one loads. `onFailed`, told whether the video played, may take another copy instead
+ * once by itself; gone when another one loads. One whose sound alone the browser plays (HEVC without its decoder) is told too. `onFailed`, told whether the video played, may take another copy instead
  * (a 1440p one the device cannot decode): it says whether it did. */
 export function VideoError({ video, onFailed }: { video: HTMLVideoElement | RefObject<HTMLVideoElement | null> | null; onFailed?: (element: HTMLVideoElement, playing: boolean) => boolean }) {
   const { t } = useTranslation();
   const [failed, setFailed] = useState<HTMLVideoElement | null>(null);
+  const [unseen, setUnseen] = useState(false);
   const failedRef = useRef(onFailed);
   failedRef.current = onFailed;
   // Whether it played when it failed, to play again once loaded.
@@ -46,6 +48,7 @@ export function VideoError({ video, onFailed }: { video: HTMLVideoElement | RefO
         return;
       }
       setFailed(broken ? element : null);
+      setUnseen(!broken && element.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && !element.videoWidth);
       window.clearTimeout(timer);
       if (broken && !tried) {
         tried = true;
@@ -72,26 +75,28 @@ export function VideoError({ video, onFailed }: { video: HTMLVideoElement | RefO
       element.removeEventListener('pause', paused);
     };
   }, [video]);
-  if (!failed) {
+  if (!failed && !unseen) {
     return null;
   }
   return (
     <div role="alert" className="pointer-events-none absolute inset-0 grid place-items-center p-4">
-      <p className="m-0 flex items-center gap-2 rounded-full bg-black/60 py-1.5 pr-1.5 pl-3 text-sm text-white backdrop-blur-sm">
+      <p className={cn('m-0 flex items-center gap-2 rounded-full bg-black/60 py-1.5 pl-3 text-sm text-white backdrop-blur-sm', failed ? 'pr-1.5' : 'pr-3')}>
         <TriangleAlert aria-hidden className="size-4 shrink-0" />
-        {t('error.video')}
-        <Button
-          variant="secondary"
-          size="sm"
-          className="pointer-events-auto h-7 rounded-full"
-          onClick={(event) => {
-            // Not a tap on the video, which plays or pauses it.
-            event.stopPropagation();
-            reload(failed, playing.current);
-          }}
-        >
-          {t('error.retry')}
-        </Button>
+        {t(failed ? 'error.video' : 'error.videoUnseen')}
+        {failed && (
+          <Button
+            variant="secondary"
+            size="sm"
+            className="pointer-events-auto h-7 rounded-full"
+            onClick={(event) => {
+              // Not a tap on the video, which plays or pauses it.
+              event.stopPropagation();
+              reload(failed, playing.current);
+            }}
+          >
+            {t('error.retry')}
+          </Button>
+        )}
       </p>
     </div>
   );

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Rally } from '@/lib/match';
+import { broadcastClips } from '@/components/Watch/helpers/director';
 import { span } from '@/components/Watch/helpers/span';
 
 describe('span', () => {
@@ -16,7 +17,14 @@ describe('span', () => {
 
   it('stops before the next set’s first rally when the breaks were cut, and starts after the last one before', () => {
     const every = [rally(90, 95), rally(100, 110), rally(300, 320), rally(326, 330)];
-    expect(span(every.slice(1, 3), false, 600, every)).toEqual({ start: 98, end: 324 });
-    expect(span(every.slice(1, 3), false, 600, [rally(97, 99), ...every.slice(1)])).toEqual({ start: 99, end: 324 });
+    expect(span(every.slice(1, 3), false, 600, every)).toEqual({ start: 98, end: 325 });
+    expect(span(every.slice(1, 3), false, 600, [rally(97, 99), ...every.slice(1)])).toEqual({ start: 99, end: 325 });
+  });
+
+  it('holds the whole broadcast of a set, which ends by itself', () => {
+    const every = [rally(100, 110), rally(300, 320), rally(326, 330)].map((r, i) => ({ ...r, i, set: i < 2 ? 1 : 2, contacts: [] }) as unknown as Rally);
+    const shown = every.slice(0, 2);
+    const { end } = span(shown, false, 600, every);
+    expect(broadcastClips(shown, new Map(), 600, [], every).every((c) => c.end <= end)).toBe(true);
   });
 });

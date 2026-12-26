@@ -5,7 +5,7 @@ import { rallies, type Rally } from '@/lib/match';
 import { nextFrame } from '@/lib/frames';
 import { calm } from '@/lib/motion';
 import { isPhone } from '@/lib/phone';
-import { PAD, rallyAt, type Clip } from '@/lib/playlist';
+import { PAD, rallyAt, seekable, type Clip } from '@/lib/playlist';
 
 /** What plays the moments: the video, or the clock replaying the court when the page has none. */
 export type Media = HTMLVideoElement | Clock;
@@ -64,7 +64,7 @@ export function seek(media: Media, time: number): void {
   if (media instanceof HTMLVideoElement) {
     media.preload = 'auto';
   }
-  media.currentTime = time;
+  media.currentTime = seekable(time);
 }
 
 /** The box holding `media` and its controls, the one going full screen: the video's `[data-player]` ancestor. */
@@ -218,8 +218,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const p = current.current;
       const time = video.currentTime;
       const playing = !video.seeking && !video.paused;
+      // The file's own end pauses it, where the last clip's may be told a moment later.
+      const ended = video instanceof HTMLVideoElement && video.ended;
       // A seek past the clip's end is the user's, left to onSeeked.
-      if (p && !seeking.current && playing && time >= p.clips[p.at].end) {
+      if (p && !seeking.current && (ended || (playing && time >= p.clips[p.at].end))) {
         if (looping.current) {
           update({ ...p });
         } else if (p.at + 1 < p.clips.length) {

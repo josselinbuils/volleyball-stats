@@ -75,6 +75,19 @@ export function endsSet(rallies: Pick<Rally, 'set' | 'score'>[], k: number, give
   return score !== null && (score.join('-') === given[set - 1] || (Math.max(...score) >= targetOf(set, given[set - 1]) && Math.abs(score[0] - score[1]) >= 2));
 }
 
+/** Who won the set rally `k` of `rallies` ended, and its final score: the `given` one, else the rally's when it puts the
+ * rally's winner ahead (counted from winners not all checked, it may not: nobody is told to win then; `points.set_won`). */
+export function setWon(rallies: Pick<Rally, 'set' | 'score' | 'winner'>[], k: number, given: (string | null)[] = []): { winner: Group; score: [number, number] } | null {
+  const { set, winner, score: counted } = rallies[k];
+  const final = given[set - 1]?.split('-').map(Number) as [number, number] | undefined;
+  const score = final ?? counted;
+  if (!endsSet(rallies, k, given) || !score || score[0] === score[1]) {
+    return null;
+  }
+  const won: Group = score[0] > score[1] ? 1 : 2;
+  return final || won === winner ? { winner: won, score } : null;
+}
+
 /** The points each set was played to, from the match's `given` final scores by set. */
 export const targets =
   (given: (string | null)[] = []) =>

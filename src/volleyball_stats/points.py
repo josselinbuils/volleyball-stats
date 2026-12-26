@@ -178,6 +178,18 @@ def ends_set(page: dict, k: int) -> bool:
     return bool(score) and ("-".join(map(str, score)) == _given(page, number) or max(score) >= target_in(page, number) and abs(score[0] - score[1]) >= 2)
 
 
+def set_won(page: dict, k: int) -> tuple[int, list[int]] | None:
+    """Who won the set the page's rally `k` ended, and its final score: the given one, else the rally's when it puts the
+    rally's winner ahead (counted from winners not all checked, it may not: nobody is told to win then; the page's `setWon`)."""
+    rally = page["rallies"][k]
+    given = _given(page, rally["set"])
+    score = [int(v) for v in given.split("-")] if given else rally.get("score")
+    if not ends_set(page, k) or not score or score[0] == score[1]:
+        return None
+    winner = 1 if score[0] > score[1] else 2
+    return (winner, score) if given or winner == rally.get("winner") else None
+
+
 def is_late(page: dict, number: int, score: list[int], before: list[int]) -> bool:
     """Whether a point making `before` `score` in set `number` was played close, near the set's end."""
     return max(score) >= target_in(page, number) - LATE_BY and abs(score[0] - score[1]) <= 1 and abs(before[0] - before[1]) <= 1

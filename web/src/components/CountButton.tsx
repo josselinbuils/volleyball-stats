@@ -8,9 +8,9 @@ import { match, contacts as allContacts, type Contact } from '@/lib/match';
 import { usePlayer } from '@/lib/player';
 import { contactClips } from '@/lib/playlist';
 
-/** A count of touches, or `value` in its place, that plays them, `tip` on hover before the
- * count; a dash for none. */
-export function CountButton({ title, picked, value, tip, className }: { title: (t: TFunction) => string; picked: Contact[]; value?: string; tip?: string; className?: string }) {
+/** A count of touches, or `value` in its place (null for one not measured), that plays them, `tip` on hover before the
+ * count; a dash for none, unless `value` says it. */
+export function CountButton({ title, picked, value, tip, className }: { title: (t: TFunction) => string; picked: Contact[]; value?: string | null; tip?: string; className?: string }) {
   const { t } = useTranslation();
   const f = useFormat();
   const { play } = usePlayer();
@@ -18,8 +18,12 @@ export function CountButton({ title, picked, value, tip, className }: { title: (
   if (!picked.length) {
     return (
       <span className={cn('inline-block min-w-12 text-center leading-8 text-muted-foreground max-sm:min-w-10', className)}>
-        <span aria-hidden>–</span>
-        <span className="sr-only">0</span>
+        {value ?? (
+          <>
+            <span aria-hidden>–</span>
+            {value === undefined && <span className="sr-only">0</span>}
+          </>
+        )}
       </span>
     );
   }

@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from volleyball_stats.court import Calibration
-from volleyball_stats.points import by_rally, combine, ends_set, landing, next_servers, points, running_score, server_side, set_drift, set_winners, side_lost, target, won_sets
+from volleyball_stats.points import by_rally, combine, ends_set, landing, next_servers, points, running_score, server_side, set_drift, set_winners, set_won, side_lost, target, won_sets
 
 # Court meters to pixels: 40 px per meter along the length, the net at x = 612.
 CAL = Calibration(np.array([[40.0, 0.0, 612.0], [0.0, 20.0, 400.0], [0.0, 0.0, 1.0]]))
@@ -118,3 +118,12 @@ def test_the_sets_won_leave_out_a_level_one_and_one_the_recording_cuts_short():
 
 def test_a_set_followed_by_another_ended():
     assert ends_set({"rallies": [{"set": 1, "score": [24, 22]}, {"set": 2, "score": [1, 0]}]}, 0)
+
+
+def test_a_set_is_won_on_its_given_score_whoever_took_the_last_point():
+    rallies = [{"set": 1, "score": [12, 26], "winner": 2}, {"set": 2, "score": [1, 0], "winner": 1}]
+    assert set_won({"rallies": rallies, "scores": ["25-12"]}, 0) == (1, [25, 12])
+    assert set_won({"rallies": rallies}, 0) == (2, [12, 26])
+    assert set_won({"rallies": rallies, "scores": ["25-12"]}, 1) is None
+    # Counted from winners not all checked: the last point's winner is behind.
+    assert set_won({"rallies": [{**rallies[0], "winner": 1}, rallies[1]]}, 0) is None

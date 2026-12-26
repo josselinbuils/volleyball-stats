@@ -1,7 +1,7 @@
 import { ofName } from '@/lib/format';
 import type { Contact, Group, Rally } from '@/lib/match';
 import { isTouch, noBall } from '@/helpers/contacts';
-import { endsSet, LATE_BY, scoresBefore, scoringTouch, targets } from '@/helpers/plays';
+import { LATE_BY, scoresBefore, scoringTouch, setWon, targets } from '@/helpers/plays';
 
 /** A line of commentary: `key` under `broadcast.lines`, `vars` its values, shown from `t`. `strong` lines are spoken over
  * the one going on. */
@@ -45,8 +45,9 @@ function touchLine(c: Contact, names: Names): Line | null {
   return { t: c.t, key: `${c.type}_${c.i % ways}`, vars: vars({ name, team: names.team(c.g) }), strong: c.type === 'attack' || c.type === 'block' };
 }
 
-/** What the rally's end says: who scored, or who gave the point away, by name when known. */
-function endLine(rally: Rally, names: Names, set: boolean): Line | null {
+/** What the rally's end says: who scored, or who gave the point away, by name when known; the `set` it ends, alone when the
+ * point was counted for the other team. */
+function endLine(rally: Rally, names: Names, set: ReturnType<typeof setWon>): Line | null {
   const winner = rally.winner;
   const touches = rally.contacts.filter((c) => isTouch(c) || noBall(c));
   const last = touches.at(-1);
@@ -57,10 +58,14 @@ function endLine(rally: Rally, names: Names, set: boolean): Line | null {
     return null;
   }
   const scored = scoringTouch(rally);
-  const score = rally.score ? (winner === 1 ? rally.score : [rally.score[1], rally.score[0]]).join('-') : '';
+  const told = set?.score ?? rally.score;
+  const score = told ? ((set?.winner ?? winner) === 1 ? told : [told[1], told[0]]).join('-') : '';
   const common = { team: names.team(winner), other: names.team((3 - winner) as Group), score };
   const t = Math.max(last.t + 0.2, Math.min(rally.end, (scored?.t ?? last.t) + 0.6));
   const suffix = set ? 'Set' : '';
+  if (set && set.winner !== winner) {
+    return { t, key: 'pointSet', vars: vars({ ...common, team: names.team(set.winner) }), strong: true };
+  }
   if (scored && scored.g === winner && ['serve', 'attack', 'block'].includes(scored.type)) {
     const name = names.player(scored.person);
     return { t, key: `${scored.type}Point${name ? '' : 'Team'}${suffix}`, vars: vars({ ...common, name: name ?? '' }), strong: true };
@@ -120,7 +125,7 @@ export function commentary(rallies: Rally[], names: Names, given: (string | null
         lines.push({ t: c.t + 0.3, key: 'longRally', vars: {}, strong: false });
       }
     });
-    const end = endLine(r, names, r.score !== null && endsSet(rallies, k, given));
+    const end = endLine(r, names, setWon(rallies, k, given));
     if (end) {
       lines.push(end);
     }

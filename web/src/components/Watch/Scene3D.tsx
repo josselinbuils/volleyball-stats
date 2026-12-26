@@ -203,7 +203,7 @@ export function Scene3D({
           </div>
         </div>
       )}
-      {status === 'ready' && badge && (
+      {ready && badge && (
         // Its hint's tap: not the view's, which plays or pauses.
         <p
           onClick={(e) => e.stopPropagation()}

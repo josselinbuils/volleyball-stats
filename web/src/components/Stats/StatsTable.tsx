@@ -141,7 +141,7 @@ export function StatsTable({
             <CountButton
               title={(tr) => `${tr(`stats.names.${stat}`)}, ${r.title(tr)}`}
               picked={picked}
-              value={value === undefined ? undefined : said(stat, value)}
+              value={value === undefined ? (isMeasure(stat) ? null : undefined) : said(stat, value)}
               tip={isMeasure(stat) ? undefined : r.tips?.[stat]}
               className="min-w-10"
             />

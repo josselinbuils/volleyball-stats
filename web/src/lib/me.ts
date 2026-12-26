@@ -140,12 +140,14 @@ export function pickMe(key: string | null) {
   write({ me: toMe(key), asking: false });
 }
 
-/** A section's own choice, opening on `given` (the viewer's team or player) and back on it when it changes; made by
- * hand, it stays until then. */
+/** A section's own choice, opening on `given` (the viewer's team or player) and back on it when it changes or the viewer
+ * says who they are; made by hand, it stays until then. */
 export function useFollowing<T>(given: T): [T, (value: T) => void] {
-  const [own, setOwn] = useState({ given, value: given });
-  if (own.given !== given) {
-    setOwn({ given, value: given });
+  const by = useMe().key;
+  const [own, setOwn] = useState({ given, by, value: given });
+  const kept = own.given === given && own.by === by;
+  if (!kept) {
+    setOwn({ given, by, value: given });
   }
-  return [own.given === given ? own.value : given, (value) => setOwn({ given, value })];
+  return [kept ? own.value : given, (value) => setOwn({ given, by, value })];
 }

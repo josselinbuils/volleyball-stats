@@ -60,6 +60,11 @@ describe('commentary', () => {
     expect(alone([18, 15])).toBe('servePoint');
   });
 
+  it('gives the set to who won it on the given score', () => {
+    const rallies = [rally(0, [touch(0, 'serve', 2, 3, 'point')], 2, [12, 26]), rally(1, [touch(30, 'serve', 2, 3)], 2, [0, 1], { set: 2 })];
+    expect(lines(rallies, 0, ['25-12']).at(-1)).toMatchObject({ key: 'pointSet', vars: { team: 'T1', score: '25-12' } });
+  });
+
   it('calls a set point and a late tie before the serve', () => {
     const serve = (t: number) => [touch(t, 'serve', 1, 2)];
     const before = (a: number, b: number) => [rally(0, serve(0), 1, [a, b]), rally(1, serve(30), 1, [a + 1, b])];

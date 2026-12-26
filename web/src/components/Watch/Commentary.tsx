@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ofName } from '@/lib/format';
 import { groupName, match, playerLabel, rallies as allRallies, versioned } from '@/lib/match';
-import { lineStarting, loadVoice, recordedIn, useCommentary, useRecorded } from '@/lib/voice';
+import { lineAfter, lineStarting, loadVoice, recordedIn, useCommentary, useRecorded } from '@/lib/voice';
 import { setUnder, usePlayer } from '@/lib/player';
 import { commentary, lineAt, type Line } from '@/components/Watch/helpers/commentary';
 import type { ReplayMoment } from '@/components/Watch/helpers/director';
@@ -112,6 +112,17 @@ export function Commentary({ time, rally, replay }: { time: number; rally: numbe
     }
   }, [on, live]);
 
+  // The video over, the lines told after it (the match won, the goodbye) are said one after another.
+  const finish = useRef<() => void>(() => {});
+  finish.current = () => {
+    const next = on && live && recorded && sound?.ended ? lineAfter(recorded.lines, Number(playing.current) || sound.currentTime) : undefined;
+    if (next && audio.current) {
+      playing.current = `${next[0]}`;
+      audio.current.src = versioned(`voice/${next[1]}`);
+      audio.current.play().catch(() => {});
+    }
+  };
+
   // The recorded voice: each line from its moment, cut by a jump in the match.
   useEffect(() => {
     const jumped = Math.abs(time - was.current) > JUMP_S;
@@ -123,7 +134,10 @@ export function Commentary({ time, rally, replay }: { time: number; rally: numbe
       const clip = new Audio();
       clip.addEventListener('playing', () => duck.current(true));
       clip.addEventListener('pause', () => duck.current(false));
-      clip.addEventListener('ended', () => duck.current(false));
+      clip.addEventListener('ended', () => {
+        duck.current(false);
+        finish.current();
+      });
       audio.current = clip;
     }
     // A jump (Prev, a loop, the timeline) cuts the line; back on it, it is said again.
@@ -161,6 +175,10 @@ export function Commentary({ time, rally, replay }: { time: number; rally: numbe
       return;
     }
     const pause = () => {
+      // The video's own end pauses it: the line goes on.
+      if (sound?.ended) {
+        return;
+      }
       audio.current?.pause();
       if (speaks()) {
         speechSynthesis.cancel();
@@ -179,16 +197,23 @@ export function Commentary({ time, rally, replay }: { time: number; rally: numbe
         speechSynthesis.cancel();
       }
     };
+    const ended = () => {
+      if (!audio.current || audio.current.paused) {
+        finish.current();
+      }
+    };
     // Back on a line, it is said again.
     const again = () => (spoken.current = null);
     video.addEventListener('pause', pause);
     video.addEventListener('play', play);
     video.addEventListener('seeking', again);
+    sound?.addEventListener('ended', ended);
     sound?.addEventListener('volumechange', mute);
     return () => {
       video.removeEventListener('pause', pause);
       video.removeEventListener('play', play);
       video.removeEventListener('seeking', again);
+      sound?.removeEventListener('ended', ended);
       sound?.removeEventListener('volumechange', mute);
     };
   }, [video, sound, on]);

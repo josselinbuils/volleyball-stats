@@ -54,6 +54,11 @@ export function lineStarting(lines: Recorded['lines'], time: number, window: num
   return lines.findLast(([t]) => t <= time && time - t < window);
 }
 
+/** The first of `lines` told after `time`. */
+export function lineAfter(lines: Recorded['lines'], time: number): Recorded['lines'][number] | undefined {
+  return lines.find(([t]) => t > time);
+}
+
 // Whether the commentary is heard, as last chosen in this browser.
 const ON_KEY = 'commentary';
 let chosen: boolean | null = (() => {

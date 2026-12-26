@@ -2343,6 +2343,7 @@
     "logLoading": "Chargement…",
     "logEmpty": "Rien d'écrit pour l'instant.",
     "video": "La vidéo n'a pas pu se charger.",
+    "videoUnseen": "Ce navigateur ne montre pas cette vidéo (HEVC).",
     "updating": "La mise à jour des matchs est en cours : réessayez à sa fin.",
     "running": "Déjà en cours : réessayez à sa fin.",
     "undoLost": "Impossible d'annuler depuis le redémarrage de la relecture : corrigez l'échange à la main.",

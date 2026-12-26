@@ -79,6 +79,12 @@ describe('director', () => {
       expect(clips[1].end).toBe(50.5);
     });
 
+    it('never waits for a timeout called long after the rally', () => {
+      const rallies = apart(2);
+      const clips = broadcastClips(rallies, new Map(), 1000, [{ start: 30, end: 38, team: 1 }]);
+      expect(clips[0].end).toBe(9.2);
+    });
+
     it('leaves the next rally its serve, and starts past the one before', () => {
       const close = [rally(0, 0, kill(0)), rally(1, 8, kill(8)), rally(2, 13.5, kill(13.5))];
       const clips = broadcastClips(close, new Map(), 1000, [{ start: 5, end: 8, team: 1 }]);

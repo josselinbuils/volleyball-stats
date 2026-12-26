@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import cases from '../../../tests/set_ends.json';
 import type { Contact, Group, Person, Rally } from '@/lib/match';
-import { duos, endsSet, longestRally, scoringTouch, serveRun, targetOf } from '@/helpers/plays';
+import { duos, endsSet, longestRally, scoringTouch, serveRun, setWon, targetOf } from '@/helpers/plays';
 
 describe('plays', () => {
   const people: Record<string, Person> = {
@@ -106,5 +106,15 @@ describe('the end of a set', () => {
 
   it('is told by the next set', () => {
     expect(endsSet([{ set: 1, score: [24, 22] }, { set: 2, score: [1, 0] }], 0)).toBe(true);
+  });
+
+  // The same cases as the voice's (test_points.py).
+  it('gives the set to who won it on the given score, whoever took the last point', () => {
+    const next = { set: 2, score: [1, 0] as [number, number], winner: 1 as const };
+    const last = { set: 1, score: [12, 26] as [number, number], winner: 2 as const };
+    expect(setWon([last, next], 0, ['25-12'])).toEqual({ winner: 1, score: [25, 12] });
+    expect(setWon([last, next], 0)).toEqual({ winner: 2, score: [12, 26] });
+    expect(setWon([last, next], 1, ['25-12'])).toBeNull();
+    expect(setWon([{ ...last, winner: 1 }, next], 0)).toBeNull();
   });
 });
