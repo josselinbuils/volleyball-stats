@@ -15,16 +15,15 @@ import { usePlayer } from '@/lib/player';
 import { contactClips, rallyClips, type Clip } from '@/lib/playlist';
 import { useSet } from '@/lib/sets';
 import { bestPlayer, playingTime } from '@/components/Stats/helpers/best';
-import { strengths, toWorkOn } from '@/components/Stats/helpers/strengths';
+import { measures } from '@/components/Stats/helpers/measures';
+import { strengths } from '@/components/Stats/helpers/strengths';
 import { lines, type Stat } from '@/components/Stats/helpers/stats';
 import { InsightChip } from '@/components/Stats/StatsTable';
-import { highlights, measures, tops } from '@/components/MyMatch/helpers/myMatch';
+import { highlights, tops } from '@/components/MyMatch/helpers/myMatch';
 import { Film } from '@/components/Film';
 import { MyLink } from '@/components/MyMatch/MyLink';
 import { SeasonLink } from '@/components/MyMatch/SeasonLink';
 import { PlayerCard, type CardRow } from '@/components/MyMatch/PlayerCard';
-import { DrillsButton } from '@/components/Drills/Drills';
-import { skillOf } from '@/components/Drills/helpers/drills';
 import { Tip } from '@/components/Tip';
 
 // What a player can lead their team in.
@@ -32,6 +31,8 @@ const TOPS: readonly Stat[] = ['points', 'kills', 'aces', 'blockPoints', 'digs',
 // What a player mostly does, the serves left out: everyone serves.
 const MAIN = ['sets', 'attacks', 'receptions', 'digs'] as const;
 const DUOS_SHOWN = 4;
+// A hit this near the jump's top is at the top: a frame of the video.
+const AT_TOP_MS = 20;
 
 /** The match of the player the viewer says they are (`MePicker`): what they did, their best points, who they play with
  * and their card. */
@@ -86,7 +87,6 @@ function Player({ player }: { player: string }) {
   if (!line) {
     return <p className="text-sm text-muted-foreground">{t('myMatch.none')}</p>;
   }
-  const team = found[found.length - 1].stats;
   const mates = found.filter((l) => typeof l.id === 'number' && l.id !== line.id).map((l) => l.stats);
   const name = playerLabel(t, line.id) ?? '';
   const seconds = playingTime(line.id, set);
@@ -96,9 +96,7 @@ function Player({ player }: { player: string }) {
   const moments = highlights(allRallies, player, match.people, undefined, match.scores, set);
   const run = serveRun(rallies, player, match.people);
   const partners = duos(contacts, player, match.people);
-  const work = toWorkOn(line.stats, team)[0];
-  const chips = [...(strengths(found, (p) => playingTime(p, set), rallies, targets(match.scores)).get(line.id) ?? []), ...(work ? [work] : [])];
-  const drills = work ? skillOf(work) : null;
+  const chips = strengths(found, (p) => playingTime(p, set), rallies, targets(match.scores)).get(line.id) ?? [];
   const touches = t('myMatch.summaryTouches', { count: line.stats.touches.length });
   const points = line.stats.points.length;
   const headline = [
@@ -108,9 +106,31 @@ function Player({ player }: { player: string }) {
     .filter(Boolean)
     .join(', ');
   const main = MAIN.map((stat) => ({ stat, n: line.stats[stat].length })).sort((a, b) => b.n - a.n)[0];
-  const measured = measures(line.stats.serves, line.stats.attacks);
-  const fastest = measured.fastest;
-  const fastestAttack = measured.fastestAttack;
+  const { winRate, serveSpeed, attackSpeed, reach, jump, timing, fastest, fastestAttack } = measures(line.stats);
+  const rows: { key: string; text: (tr: TFunction) => string; note: string | null; on: Contact[] }[] = [];
+  if (fastest) {
+    const note = serveSpeed.value !== null ? t('myMatch.usualSpeed', { speed: serveSpeed.value, count: serveSpeed.on.length }) : null;
+    rows.push({ key: 'serve', text: (tr) => tr('myMatch.fastestServe', { speed: fastest.speed }), note, on: [fastest] });
+  }
+  if (fastestAttack) {
+    const note = attackSpeed.value !== null ? t('myMatch.usualAttackSpeed', { speed: attackSpeed.value, count: attackSpeed.on.length }) : null;
+    rows.push({ key: 'attack', text: (tr) => tr('myMatch.fastestAttack', { speed: fastestAttack.attackSpeed }), note, on: [fastestAttack] });
+  }
+  if (winRate.value) {
+    const note = t('myMatch.winRateOf', { won: winRate.on.length, count: line.stats.attacks.length });
+    rows.push({ key: 'winRate', text: (tr) => tr('myMatch.winRate', { p: winRate.value }), note, on: winRate.on });
+  }
+  if (reach.value !== null) {
+    rows.push({ key: 'reach', text: (tr) => tr('myMatch.reach', { height: f.dec(reach.value as number) }), note: t('myMatch.reachOf', { count: reach.on.length }), on: reach.on });
+  }
+  if (jump.value !== null) {
+    rows.push({ key: 'jump', text: (tr) => tr('myMatch.jump', { cm: jump.value }), note: t('myMatch.jumpOf', { count: jump.on.length }), on: jump.on });
+  }
+  if (timing.value !== null) {
+    const ms = timing.value;
+    const when = Math.abs(ms) < AT_TOP_MS ? 'top' : ms > 0 ? 'after' : 'before';
+    rows.push({ key: 'timing', text: (tr) => tr(`myMatch.timing.${when}`, { ms: Math.abs(ms) }), note: t('myMatch.jumpOf', { count: timing.on.length }), on: timing.on });
+  }
 
   return (
     <div className="grid gap-6 md:grid-cols-[15rem_minmax(0,1fr)]">
@@ -138,36 +158,17 @@ function Player({ player }: { player: string }) {
               {chips.map((i) => (
                 <InsightChip key={i.key} insight={i} who={title} />
               ))}
-              {drills && <DrillsButton skill={drills} className="ml-1" />}
             </div>
           )}
         </div>
-        {(fastest || fastestAttack || measured.reach !== null || measured.jump !== null) && (
+        {rows.length > 0 && (
           <Section title={t('myMatch.measures')}>
-            {fastest && (
-              <Row title={(tr) => tr('myMatch.fastestServe', { speed: fastest.speed })} clips={contactClips([fastest], match.duration, allContacts)}>
-                <b className="font-semibold">{t('myMatch.fastestServe', { speed: fastest.speed })}</b>
-                {measured.speed !== null && <span className="block text-xs text-muted-foreground">{t('myMatch.usualSpeed', { speed: measured.speed, count: measured.timed })}</span>}
+            {rows.map((r) => (
+              <Row key={r.key} title={r.text} clips={contactClips(r.on, match.duration, allContacts)}>
+                <b className="font-semibold">{r.text(t)}</b>
+                {r.note && <span className="block text-xs text-muted-foreground">{r.note}</span>}
               </Row>
-            )}
-            {fastestAttack && (
-              <Row title={(tr) => tr('myMatch.fastestAttack', { speed: fastestAttack.attackSpeed })} clips={contactClips([fastestAttack], match.duration, allContacts)}>
-                <b className="font-semibold">{t('myMatch.fastestAttack', { speed: fastestAttack.attackSpeed })}</b>
-                {measured.attackSpeed !== null && <span className="block text-xs text-muted-foreground">{t('myMatch.usualAttackSpeed', { speed: measured.attackSpeed, count: measured.hit })}</span>}
-              </Row>
-            )}
-            {measured.reach !== null && (
-              <Row title={(tr) => tr('myMatch.reach', { height: f.dec(measured.reach as number) })} clips={contactClips(measured.reached, match.duration, allContacts)}>
-                <b className="font-semibold">{t('myMatch.reach', { height: f.dec(measured.reach) })}</b>
-                <span className="block text-xs text-muted-foreground">{t('myMatch.reachOf', { count: measured.reached.length })}</span>
-              </Row>
-            )}
-            {measured.jump !== null && (
-              <Row title={(tr) => tr('myMatch.jump', { cm: measured.jump })} clips={contactClips(measured.jumped, match.duration, allContacts)}>
-                <b className="font-semibold">{t('myMatch.jump', { cm: measured.jump })}</b>
-                <span className="block text-xs text-muted-foreground">{t('myMatch.jumpOf', { count: measured.jumped.length })}</span>
-              </Row>
-            )}
+            ))}
             <li className="px-1.5 text-xs text-muted-foreground">{t('myMatch.measuresNote')}</li>
           </Section>
         )}

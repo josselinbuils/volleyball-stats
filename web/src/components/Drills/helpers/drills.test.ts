@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAUSES } from '@/components/Coach/helpers/coach';
-import { DRILLS, drillsOf, skillOf } from '@/components/Drills/helpers/drills';
+import { DRILLS, drillsOf } from '@/components/Drills/helpers/drills';
 import en from '@/locales/en.json';
 import fr from '@/locales/fr.json';
 
@@ -30,11 +30,5 @@ describe('drills', () => {
         expect(Math.abs(x) <= 10.5 && Math.abs(y) <= 5, id).toBe(true);
       }
     }
-  });
-
-  it("trains a match page's thing to work on, never a strength", () => {
-    expect(skillOf({ key: 'poorPasses' })).toBe('reception');
-    expect(skillOf({ key: 'digOver' })).toBe('defense');
-    expect(skillOf({ key: 'topScorer' })).toBeNull();
   });
 });

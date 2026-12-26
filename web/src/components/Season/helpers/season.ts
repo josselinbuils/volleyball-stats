@@ -1,21 +1,17 @@
 import type { ListedMatch } from '@/components/Matches';
-import type { Insight } from '@/components/Stats/helpers/insights';
-import { lines, meanAttackRating, meanDigRating, meanRating, meanServeRating, type Stats } from '@/components/Stats/helpers/stats';
-import { strengths, toWorkOn } from '@/components/Stats/helpers/strengths';
+import { measures } from '@/components/Stats/helpers/measures';
+import { lines, type Stats } from '@/components/Stats/helpers/stats';
+import { strengths } from '@/components/Stats/helpers/strengths';
 import { timeOnCourt } from '@/helpers/players';
 import type { Contact, Data, Group } from '@/lib/match';
 import { setScores, setsWon } from '@/components/Header/helpers/score';
 import { targets } from '@/helpers/plays';
-import { measures } from '@/components/MyMatch/helpers/myMatch';
-import { skillOf } from '@/components/Drills/helpers/drills';
 import type { Cause } from '@/components/Coach/helpers/coach';
 
-export const MEASURES = ['points', 'serve', 'reception', 'attack', 'dig'] as const;
+/** What a season follows, in its order: points per set, then what the matches measure (`measures`). */
+export const MEASURES = ['points', 'winRate', 'serveSpeed', 'attackSpeed', 'reach', 'jump', 'timing'] as const;
 export type Measure = (typeof MEASURES)[number];
 export type Values = Record<Measure, (number | null)[]>;
-/** What the video measures: the usual serve and attack speeds in km/h, the usual jump in cm (`measures`). */
-export const SPEEDS = ['serveSpeed', 'attackSpeed', 'jump'] as const;
-export type Speed = (typeof SPEEDS)[number];
 /** A season's best single reading and the match it came in (an index of `played`). */
 export type Best = { value: number; match: number } | null;
 
@@ -49,11 +45,8 @@ export interface SeasonPlayer {
   matches: number;
   /** Those shown most often first, SHOWN at most. */
   strengths: SeasonStrength[];
-  /** What their last match's page gave them to work on. */
-  work: Insight | null;
-  /** Their usual speeds and jump, one entry per match as `values`, and their best single ones. */
-  speeds: Record<Speed, (number | null)[]>;
-  records: Record<Speed, Best>;
+  /** Their best single readings, of the speeds and the jump: a single hitting height or timing is too rough. */
+  records: Partial<Record<Measure, Best>>;
 }
 
 export interface SeasonData {
@@ -65,7 +58,7 @@ export interface SeasonData {
   players: SeasonPlayer[];
 }
 
-// Fewer in a match say too little of a player.
+// Fewer touches in a match say too little of a player's points.
 const MIN_SAMPLE = 5;
 
 /** A season follows a team over at least this many matches. */
@@ -97,23 +90,14 @@ export function matchesOf(matches: ListedMatch[], team: string): ListedMatch[] {
   return matches.filter((m) => m.rallies > 0 && m.teams?.some((t) => t.name === team)).sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
 }
 
-function values(s: Stats): Record<Measure, number | null> {
-  const enough = (rated: Contact[], value: number | null) => (rated.length >= MIN_SAMPLE ? value : null);
-  const sets = new Set(s.touches.map((c) => c.set)).size;
-  return {
-    points: enough(s.touches, s.points.length / sets),
-    serve: enough(s.serveRated, meanServeRating(s)),
-    reception: enough(s.rated, meanRating(s)),
-    attack: enough(s.attackRated, meanAttackRating(s)),
-    dig: enough(s.digRated, meanDigRating(s)),
-  };
-}
+const pointsPerSet = ({ touches, points }: Stats) => (touches.length >= MIN_SAMPLE ? points.length / new Set(touches.map((c) => c.set)).size : null);
 
 const emptyValues = (n: number) => Object.fromEntries(MEASURES.map((m) => [m, Array<number | null>(n).fill(null)])) as Values;
 
 /** What `team` did over its `played` matches, oldest first, with the stats and the strengths of the match pages. */
 export function buildSeason(team: string, played: { match: ListedMatch; data: Data }[]): SeasonData {
-  const players = new Map<string, SeasonPlayer & { touches: number; found: Map<string, SeasonStrength> }>();
+  type Tracked = SeasonPlayer & { touches: number; found: Map<string, SeasonStrength> };
+  const players = new Map<string, Tracked>();
   let colour: string | null = null;
   const results = played.map(({ match, data }, k): Played => {
     const at = data.teams?.findIndex((t) => t.name === team) ?? -1;
@@ -121,7 +105,6 @@ export function buildSeason(team: string, played: { match: ListedMatch; data: Da
     colour = data.teams?.[at]?.colour ?? colour;
     const contacts: Contact[] = data.contacts.map((c, i) => ({ ...c, i, g: c.team ?? (c.side === 'left' ? 1 : 2), player: null, name: null }));
     const found = lines(contacts, data.people, g);
-    const teamStats = found[found.length - 1].stats;
     const earned = strengths(
       found,
       (p) => timeOnCourt(p, null, data.people),
@@ -136,43 +119,37 @@ export function buildSeason(team: string, played: { match: ListedMatch; data: Da
       // A match's own number for an unnamed player says nothing of the next match.
       const key = person.name ? `name ${person.name}` : person.jersey != null ? `jersey ${person.jersey}` : null;
       if (key) {
-        const player = players.get(key) ?? {
+        const player: Tracked = players.get(key) ?? {
           key,
           name: person.name ?? null,
           jersey: person.jersey,
           values: emptyValues(played.length),
           matches: 0,
           strengths: [],
-          work: null,
-          speeds: Object.fromEntries(SPEEDS.map((m) => [m, Array<number | null>(played.length).fill(null)])) as Record<Speed, (number | null)[]>,
           records: { serveSpeed: null, attackSpeed: null, jump: null },
           touches: 0,
           found: new Map(),
         };
         player.touches += line.stats.touches.length;
         player.matches += 1;
-        for (const [measure, value] of Object.entries(values(line.stats))) {
-          player.values[measure as Measure][k] = value;
-        }
         for (const i of earned.get(line.id) ?? []) {
           const had = player.found.get(i.key) ?? { key: i.key, n: 0, of: 0, matches: 0 };
           // Kinds of touch are not added up from one match to the next.
           player.found.set(i.key, { key: i.key, n: i.key === 'versatile' ? Math.max(had.n, i.n) : had.n + i.n, of: had.of + i.of, matches: had.matches + 1 });
         }
-        player.work = toWorkOn(line.stats, teamStats)[0] ?? null;
-        const measured = measures(line.stats.serves, line.stats.attacks);
-        player.speeds.serveSpeed[k] = measured.speed;
-        player.speeds.attackSpeed[k] = measured.attackSpeed;
-        player.speeds.jump[k] = measured.jump;
-        const best: Record<Speed, number | null> = {
-          serveSpeed: measured.fastest?.speed ?? null,
-          attackSpeed: measured.fastestAttack?.attackSpeed ?? null,
-          jump: measured.jumped.length ? Math.round(Math.max(...measured.jumped.map((c) => c.jump as number)) * 100) : null,
+        const measured = measures(line.stats);
+        for (const measure of MEASURES) {
+          player.values[measure][k] = measure === 'points' ? pointsPerSet(line.stats) : measured[measure].value;
+        }
+        const jumps = measured.jump.on.map((c) => c.jump as number);
+        const best: Partial<Record<Measure, number | null>> = {
+          serveSpeed: measured.fastest?.speed,
+          attackSpeed: measured.fastestAttack?.attackSpeed,
+          jump: jumps.length ? Math.round(Math.max(...jumps) * 100) : null,
         };
-        for (const m of SPEEDS) {
-          const value = best[m];
-          if (value !== null && value > (player.records[m]?.value ?? -Infinity)) {
-            player.records[m] = { value, match: k };
+        for (const [measure, value] of Object.entries(best) as [Measure, number | null | undefined][]) {
+          if (value != null && value > (player.records[measure]?.value ?? -Infinity)) {
+            player.records[measure] = { value, match: k };
           }
         }
         players.set(key, player);
@@ -207,52 +184,37 @@ export function buildSeason(team: string, played: { match: ListedMatch; data: Da
   };
 }
 
-/** The rated measures a goal is set on, and the skill training each. */
-const GOALS: Partial<Record<Measure, Cause>> = { serve: 'serve', reception: 'reception', attack: 'attack', dig: 'defense' };
-// At most this many goals, and a rating this far under its season's best is one to get back.
+// What a goal is set on, the likeliest first: the skill training it, a goal's round steps, and how far under the season's best
+// is a fall, more than usual from a match to the next.
+const GOALS: { measure: Measure; skill: Cause; step: number; fell: number }[] = [
+  { measure: 'winRate', skill: 'attack', step: 5, fell: 10 },
+  { measure: 'serveSpeed', skill: 'serve', step: 5, fell: 5 },
+  { measure: 'jump', skill: 'attack', step: 5, fell: 5 },
+];
+// At most this many goals.
 const GOALS_SHOWN = 2;
-const FELL = 0.5;
 
-/** A goal for a player's next match: a rating out of 5 to reach, from `last` (their last match's), why (their last
- * page's thing to work on, a rating back to its `best`, or their lowest) and the skill training it. */
+/** A goal for a player's next match: the value to reach (`target`) from `last` (their last match's), `back` when it is
+ * their season's best, and the skill training it. */
 export interface Goal {
   measure: Measure;
   skill: Cause;
   target: number;
   last: number;
-  best: number;
-  why: 'work' | 'back' | 'lowest';
+  back: boolean;
 }
 
-/** The next half point above `last`, at least a quarter above it; null past what a rating gives. */
-const nextStep = (last: number): number | null => {
-  const step = Math.ceil((last + 0.25) * 2) / 2;
-  return step <= 5 ? step : null;
-};
-
-/** Goals for `player`'s next match, GOALS_SHOWN at most: first the rating of what their last match gave them to work on,
- * then one fallen FELL or more under their season's best, back to it; without either their lowest; each from their last value. */
-export function goals(player: Pick<SeasonPlayer, 'values' | 'work'>): Goal[] {
-  const found: Goal[] = [];
-  const known = (Object.keys(GOALS) as Measure[]).flatMap((measure) => {
+/** Goals for `player`'s next match: what fell under their season's best, back to it, the largest fall first, GOALS_SHOWN at
+ * most; without any, the next step, half a one above at least, of the first measure of GOALS they have. */
+export function goals(player: Pick<SeasonPlayer, 'values'>): Goal[] {
+  const known = GOALS.flatMap(({ measure, skill, step, fell }) => {
     const values = player.values[measure].filter((v): v is number => v !== null);
-    return values.length ? [{ measure, skill: GOALS[measure] as Cause, last: values[values.length - 1], best: Math.max(...values) }] : [];
+    const last = values[values.length - 1];
+    return values.length ? [{ measure, skill, step, last, best: Math.max(...values), fall: (Math.max(...values) - last) / fell }] : [];
   });
-  const add = (m: (typeof known)[number], why: Goal['why'], target: number | null) => {
-    if (target !== null && found.length < GOALS_SHOWN && !found.some((g) => g.measure === m.measure)) {
-      found.push({ ...m, target, why });
-    }
-  };
-  const worked = player.work && skillOf(player.work);
-  for (const m of known.filter((m) => m.skill === worked)) {
-    add(m, 'work', nextStep(m.last));
+  const fallen = known.filter((m) => m.fall >= 1).sort((a, b) => b.fall - a.fall);
+  if (fallen.length) {
+    return fallen.slice(0, GOALS_SHOWN).map(({ measure, skill, last, best }) => ({ measure, skill, target: best, last, back: true }));
   }
-  for (const m of known.filter((m) => m.best - m.last >= FELL).sort((a, b) => b.best - b.last - (a.best - a.last))) {
-    add(m, 'back', Math.round(m.best * 10) / 10);
-  }
-  const lowest = [...known].sort((a, b) => a.last - b.last).find((m) => nextStep(m.last) !== null);
-  if (!found.length && lowest) {
-    add(lowest, 'lowest', nextStep(lowest.last));
-  }
-  return found;
+  return known.slice(0, 1).map(({ measure, skill, step, last }) => ({ measure, skill, target: Math.ceil((last + step / 2) / step) * step, last, back: false }));
 }

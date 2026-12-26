@@ -15,19 +15,19 @@ import { usePhone } from '@/lib/phone';
 import { useSet } from '@/lib/sets';
 import { bestPlayer, playingTime } from '@/components/Stats/helpers/best';
 import { drops, type Drop } from '@/components/Stats/helpers/between';
-import { strengths, toWorkOn } from '@/components/Stats/helpers/strengths';
+import { strengths } from '@/components/Stats/helpers/strengths';
 import { lines } from '@/components/Stats/helpers/stats';
 import { Mvp } from '@/components/Stats/Mvp';
 import { COLUMNS, StatsTable } from '@/components/Stats/StatsTable';
 
-// The column groups in their order, then the strengths and things to work on.
+// The column groups in their order, then the strengths.
 const GROUPS_SHOWN = [...new Set(COLUMNS.map((c) => c.of)), 'insights'] as const;
 type Shown = (typeof GROUPS_SHOWN)[number] | 'overview' | 'all';
 // The groups a computer's first view joins; the others have each their own, then the whole table.
-const OVERVIEW: readonly Shown[] = ['touches', 'overall', 'insights'];
+const OVERVIEW: readonly Shown[] = ['touches', 'overall', 'measures', 'insights'];
 const WIDE_VIEWS: readonly Shown[] = ['overview', ...GROUPS_SHOWN.filter((g) => !OVERVIEW.includes(g)), 'all'];
-// A phone's views, a group each: the summary and the analysis first, where a computer has its overview.
-const PHONE_FIRST: readonly Shown[] = ['overall', 'insights'];
+// A phone's views, a group each: first those a computer has in its overview.
+const PHONE_FIRST: readonly Shown[] = ['overall', 'insights', 'measures'];
 const PHONE_VIEWS: readonly Shown[] = [...PHONE_FIRST, ...GROUPS_SHOWN.filter((g) => !PHONE_FIRST.includes(g))];
 
 /** What each player of a team did with the ball, a count per action and how it ended, and the whole
@@ -50,7 +50,6 @@ export function PlayersTable() {
   const best = useMemo(() => (withPlayers ? bestPlayer() : null), [withPlayers]);
   const found = lines(contacts, match.people, group, dropped);
   const earned = strengths(found, seconds, rallies, targets(match.scores));
-  const team = found[found.length - 1].stats;
   const rows = found
     .filter((line) => withPlayers || line.id === 'total')
     .map((line) => ({
@@ -64,7 +63,7 @@ export function PlayersTable() {
       title: (tr: TFunction) => (line.id === 'rest' ? tr('players.rest') : line.id === 'total' ? groupName(tr, group) : (playerLabel(tr, line.id) ?? '')),
       stats: line.stats,
       tips: { between: pairs(t, dropped, line.stats.between) },
-      insights: typeof line.id === 'number' ? [...(earned.get(line.id) ?? []), ...toWorkOn(line.stats, team)] : undefined,
+      insights: typeof line.id === 'number' ? earned.get(line.id) : undefined,
       badge: typeof line.id === 'number' && best && playerKey(line.id, match.people) === best.key ? <Mvp stats={best.stats} seconds={best.seconds} /> : undefined,
       seconds: typeof line.id === 'number' ? seconds(line.id) : undefined,
       total: line.id === 'total',
@@ -124,7 +123,7 @@ export function PlayersTable() {
         >
           {views.map((g) => (
             <ToggleGroupItem key={g} value={g} className="h-9 shrink-0 bg-card px-3 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground sm:h-8">
-              {g === 'insights' ? t('stats.insights.title') : t(`stats.names.${g}`)}
+              {g === 'insights' ? t('stats.insights.strengths') : t(`stats.names.${g}`)}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>

@@ -121,11 +121,11 @@ describe('season', () => {
     });
 
     it('leaves out a measure with too few touches', () => {
-      expect(season.players[0].values.serve).toEqual([null, null]);
+      expect(season.players[0].values.serveSpeed).toEqual([null, null]);
     });
 
     it('adds up the strengths of the match pages over the matches they showed in', () => {
-      expect(season.players[0]).toMatchObject({ matches: 2, strengths: [{ key: 'topScorer', n: 6, of: 6, matches: 1 }], work: null });
+      expect(season.players[0]).toMatchObject({ matches: 2, strengths: [{ key: 'topScorer', n: 6, of: 6, matches: 1 }] });
     });
 
     it("keeps each match's usual serve speed and the season's fastest serve", () => {
@@ -139,7 +139,7 @@ describe('season', () => {
         { match: listed('one', '2026-01-01', 'A', 'B'), data: timed([50, 60, 70]) },
         { match: listed('two', '2026-01-08', 'A', 'B'), data: timed([65, 80]) },
       ]).players[0];
-      expect(fast.speeds.serveSpeed).toEqual([60, null]);
+      expect(fast.values.serveSpeed).toEqual([60, null]);
       expect(fast.records.serveSpeed).toEqual({ value: 80, match: 1 });
       expect(fast.records.jump).toBeNull();
     });
@@ -151,25 +151,23 @@ describe('season', () => {
   });
 
   describe('goals', () => {
-    const values = (given: Partial<Values>): Values => ({ points: [], serve: [], reception: [], attack: [], dig: [], ...given });
-    const work = (key: string) => ({ key }) as never;
+    const values = (given: Partial<Values>): Values => ({ points: [], winRate: [], serveSpeed: [], attackSpeed: [], reach: [], jump: [], timing: [], ...given });
 
-    it("aims first at the last match's thing to work on, half a point above it", () => {
-      const found = goals({ values: values({ reception: [2, 2.4], serve: [3, 3] }), work: work('poorPasses') });
-      expect(found[0]).toEqual({ measure: 'reception', skill: 'reception', target: 3, last: 2.4, best: 2.4, why: 'work' });
-    });
-
-    it('brings back a rating fallen from its best, the largest fall first, two goals at most', () => {
-      const found = goals({ values: values({ serve: [4, 3], attack: [3.5, 2], dig: [3, 2.4] }), work: null });
-      expect(found.map((g) => [g.measure, g.target, g.why])).toEqual([
-        ['attack', 3.5, 'back'],
-        ['serve', 4, 'back'],
+    it("goes back to the season's best what fell from it, the largest fall first, two at most", () => {
+      const found = goals({ values: values({ winRate: [40, 30], serveSpeed: [50, null, 40], jump: [38, 32] }) });
+      expect(found).toEqual([
+        { measure: 'serveSpeed', skill: 'serve', target: 50, last: 40, back: true },
+        { measure: 'jump', skill: 'attack', target: 38, last: 32, back: true },
       ]);
     });
 
-    it('else aims above the lowest rating, never past 5', () => {
-      expect(goals({ values: values({ serve: [4.9], dig: [null, 2.2] }), work: null })).toEqual([{ measure: 'dig', skill: 'defense', target: 2.5, last: 2.2, best: 2.2, why: 'lowest' }]);
-      expect(goals({ values: values({ serve: [4.9] }), work: null })).toEqual([]);
+    it('takes no usual change from a match to the next for a fall: the next step then, for the attack first', () => {
+      expect(goals({ values: values({ winRate: [30, 24], serveSpeed: [44, 41] }) })).toEqual([{ measure: 'winRate', skill: 'attack', target: 30, last: 24, back: false }]);
+      expect(goals({ values: values({ serveSpeed: [40] }) })).toEqual([{ measure: 'serveSpeed', skill: 'serve', target: 45, last: 40, back: false }]);
+    });
+
+    it('sets none on what no goal trains', () => {
+      expect(goals({ values: values({ points: [3, 1], reach: [2.8, 2.5], timing: [40, 80] }) })).toEqual([]);
     });
   });
 });

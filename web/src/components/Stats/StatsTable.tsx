@@ -7,25 +7,26 @@ import { Tip } from '@/components/Tip';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { CountButton } from '@/components/CountButton';
 import { clock, useFormat } from '@/lib/format';
-import { match, contacts as allContacts } from '@/lib/match';
+import { match, contacts as allContacts, type Contact } from '@/lib/match';
 import { usePlayer } from '@/lib/player';
 import { contactClips } from '@/lib/playlist';
-import { chipLook, type Insight } from '@/components/Stats/helpers/insights';
-import { meanAttackRating, meanDigRating, meanRating, meanServeRating, type Stat, type Stats } from '@/components/Stats/helpers/stats';
+import { CHIP, type Insight } from '@/components/Stats/helpers/insights';
+import { MEASURES, measures, type Measure } from '@/components/Stats/helpers/measures';
+import type { Stat, Stats } from '@/components/Stats/helpers/stats';
 
-/** The columns, each a count of touches (`stat`) under its group's title (`of`), named by `label`
+type Column = Stat | Measure;
+
+/** The columns, each a count of touches or a measure (`stat`) under its group's title (`of`), named by `label`
  * within it. */
-export const COLUMNS: { stat: Stat; of: Stat | 'overall'; label: string }[] = [
+export const COLUMNS: { stat: Column; of: Stat | 'overall' | 'measures'; label: string }[] = [
   { stat: 'touches', of: 'touches', label: 'total' },
   { stat: 'serves', of: 'serves', label: 'total' },
   { stat: 'aces', of: 'serves', label: 'aces' },
   { stat: 'serveFaults', of: 'serves', label: 'faults' },
-  { stat: 'serveRated', of: 'serves', label: 'serveRating' },
   { stat: 'receptions', of: 'receptions', label: 'total' },
   { stat: 'missed', of: 'receptions', label: 'faults' },
   { stat: 'unattacked', of: 'receptions', label: 'unattacked' },
   { stat: 'overReceptions', of: 'receptions', label: 'over' },
-  { stat: 'rated', of: 'receptions', label: 'rating' },
   { stat: 'sets', of: 'sets', label: 'total' },
   { stat: 'setsAttacked', of: 'sets', label: 'attacked' },
   { stat: 'setAssists', of: 'sets', label: 'assists' },
@@ -35,7 +36,6 @@ export const COLUMNS: { stat: Stat; of: Stat | 'overall'; label: string }[] = [
   { stat: 'attackFaults', of: 'attacks', label: 'faults' },
   { stat: 'attackBlocked', of: 'attacks', label: 'blocked' },
   { stat: 'defended', of: 'attacks', label: 'defended' },
-  { stat: 'attackRated', of: 'attacks', label: 'rating' },
   { stat: 'relances', of: 'relances', label: 'total' },
   { stat: 'relanceFaults', of: 'relances', label: 'faults' },
   { stat: 'blocks', of: 'blocks', label: 'total' },
@@ -46,12 +46,10 @@ export const COLUMNS: { stat: Stat; of: Stat | 'overall'; label: string }[] = [
   { stat: 'digFaults', of: 'digs', label: 'faults' },
   { stat: 'unattackedDigs', of: 'digs', label: 'unattacked' },
   { stat: 'overDigs', of: 'digs', label: 'over' },
-  { stat: 'digRated', of: 'digs', label: 'rating' },
   { stat: 'points', of: 'overall', label: 'points' },
   { stat: 'faults', of: 'overall', label: 'faults' },
+  ...MEASURES.map((stat) => ({ stat, of: 'measures' as const, label: stat })),
 ];
-// The attacks' and digs' ratings show from this many attempts: under them one touch swings them too far.
-const RATED_FROM = 5;
 const HEAD = 'px-1 text-center leading-tight whitespace-normal text-muted-foreground';
 // The first column stays in view while the table scrolls sideways.
 const FIRST = 'sticky left-0 z-10 min-w-32 bg-card pl-3 shadow-[inset_-1px_0_0_var(--border)] max-sm:pl-2';
@@ -59,7 +57,7 @@ const FIRST = 'sticky left-0 z-10 min-w-32 bg-card pl-3 shadow-[inset_-1px_0_0_v
 const MINE = 'font-semibold shadow-[inset_-1px_0_0_var(--border),inset_3px_0_0_var(--primary)]';
 
 /** A row: its first cell (`name`), its name in a playlist's title, its counts and what their hover
- * adds (`tips`), its strengths and things to work on; a `total` row sits in the footer, the viewer's (`mine`) is marked. */
+ * adds (`tips`), its strengths; a `total` row sits in the footer, the viewer's (`mine`) is marked. */
 export interface Row {
   key: string | number;
   name: ReactNode;
@@ -76,9 +74,8 @@ export interface Row {
   seconds?: number;
 }
 
-/** Counts of touches per action and how they ended in `columns`, `first` heading the rows' column,
- * then the rows' strengths and things to work on when `insights`; each count and each of those
- * plays its touches. The ratings show their mean grades. A column's title sorts the rows
+/** Counts of touches per action and how they ended, and the rows' measures, in `columns`, `first` heading the rows' column,
+ * then the rows' strengths when `insights`; each of them plays its touches. A column's title sorts the rows
  * by it, most first, then fewest first, then back to their order. */
 export function StatsTable({
   first,
@@ -96,80 +93,71 @@ export function StatsTable({
 }) {
   const { t } = useTranslation();
   const f = useFormat();
-  const [sort, setSort] = useState<{ stat: Stat | 'time'; desc: boolean } | null>(null);
-  const sortBy = (stat: Stat | 'time') => setSort((s) => (s?.stat !== stat ? { stat, desc: true } : s.desc ? { stat, desc: false } : null));
-  // The ratings' cells show their mean grade.
-  const mean = (r: Row, stat: Stat) => {
-    if (stat === 'attackRated' || stat === 'digRated') {
-      return r.stats[stat].length < RATED_FROM ? null : stat === 'attackRated' ? meanAttackRating(r.stats) : meanDigRating(r.stats);
+  const [sort, setSort] = useState<{ stat: Column | 'time'; desc: boolean } | null>(null);
+  const sortBy = (stat: Column | 'time') => setSort((s) => (s?.stat !== stat ? { stat, desc: true } : s.desc ? { stat, desc: false } : null));
+  const usual = new Map(rows.map((r) => [r.key, measures(r.stats)]));
+  const isMeasure = (stat: Column): stat is Measure => (MEASURES as readonly string[]).includes(stat);
+  // A cell's touches, and in place of their count a measure's value; none without enough tries.
+  const cell = (r: Row, stat: Column): { picked: Contact[]; value?: number } => {
+    if (!isMeasure(stat)) {
+      return { picked: r.stats[stat] };
     }
-    return stat === 'rated' ? meanRating(r.stats) : stat === 'serveRated' ? meanServeRating(r.stats) : null;
+    const { on, value } = (usual.get(r.key) as ReturnType<typeof measures>)[stat];
+    return value === null ? { picked: [] } : { picked: on, value };
   };
-  const rating = (stat: Stat | 'time') => stat === 'rated' || stat === 'serveRated' || stat === 'attackRated' || stat === 'digRated';
-  const value = (r: Row, stat: Stat | 'time') => (stat === 'time' ? (r.seconds ?? -1) : rating(stat) ? (mean(r, stat as Stat) ?? -1) : r.stats[stat as Stat].length);
+  const said = (stat: Column, value: number) => (stat === 'winRate' ? f.pct(value / 100) : stat === 'reach' ? f.dec(value) : stat === 'timing' ? f.signed(value) : f.num(value));
+  // Null, whatever the order, goes last.
+  const value = (r: Row, stat: Column | 'time') => {
+    if (stat === 'time') {
+      return r.seconds ?? null;
+    }
+    const { picked, value } = cell(r, stat);
+    return isMeasure(stat) ? (value ?? null) : picked.length;
+  };
   // The players' time on the court, beside their names.
   const timed = time && rows.some((r) => r.seconds !== undefined);
   // A sort by a column the view does not show waits for its column to come back.
   const by = sort && (sort.stat === 'time' ? timed : columns.some((c) => c.stat === sort.stat)) ? sort : null;
-  const order = (stat: Stat | 'time') => (by?.stat === stat ? (by.desc ? 'descending' : 'ascending') : undefined);
+  const order = (stat: Column | 'time') => (by?.stat === stat ? (by.desc ? 'descending' : 'ascending') : undefined);
   const body = rows.filter((r) => !r.total);
-  const sorted = by ? [...body].sort((a, b) => (value(b, by.stat) - value(a, by.stat)) * (by.desc ? 1 : -1)) : body;
+  const sorted = by
+    ? [...body].sort((a, b) => {
+        const [x, y] = [value(a, by.stat), value(b, by.stat)];
+        return x === null || y === null ? Number(x === null) - Number(y === null) : (y - x) * (by.desc ? 1 : -1);
+      })
+    : body;
   // A line parts each group from its neighbours.
   const parts = (k: number) => k > 0 && columns[k - 1].of !== columns[k].of;
   // Their titles over the groups, when there are several.
   const grouped = new Set(columns.map((c) => c.of)).size + (insights ? 1 : 0) > 1;
-  const tip = (r: Row, stat: Stat) =>
-    stat === 'attackRated'
-      ? t('stats.attackRatingDetail', {
-          kills: r.stats.kills.length,
-          noCounter: r.stats.attackNoCounter.length,
-          countered: r.stats.attackCountered.length,
-          blocked: r.stats.attackBlocked.length,
-          faults: r.stats.attackFaults.length,
-        })
-      : stat === 'digRated'
-        ? t('stats.ratingDetail', { perfect: r.stats.digPerfect.length, good: r.stats.digGood.length, poor: r.stats.digPoor.length, missed: r.stats.digFaults.length })
-        : stat === 'rated'
-          ? t('stats.ratingDetail', { perfect: r.stats.perfect.length, good: r.stats.good.length, poor: r.stats.poor.length, missed: r.stats.missed.length })
-          : stat === 'serveRated'
-            ? t('stats.serveRatingDetail', {
-                aces: r.stats.aces.length,
-                // Rated 4 as an ace: aces and faults are all rated.
-                lost: r.stats.serveRated.length - r.stats.aces.length - r.stats.serveTough.length - r.stats.serveFair.length - r.stats.serveEasy.length - r.stats.serveFaults.length,
-                tough: r.stats.serveTough.length,
-                fair: r.stats.serveFair.length,
-                easy: r.stats.serveEasy.length,
-                faults: r.stats.serveFaults.length,
-              })
-            : r.tips?.[stat];
   const row = (r: Row) => (
     <TableRow key={r.key} className={r.total ? 'hover:bg-transparent' : undefined}>
       <TableCell className={cn(FIRST, 'max-w-48 py-1.5 whitespace-normal', r.total && 'font-semibold', r.mine && MINE)}>{r.name}</TableCell>
       {timed && <TableCell className="border-r px-2 py-1.5 text-center text-muted-foreground">{r.seconds !== undefined && clock(r.seconds)}</TableCell>}
-      {columns.map(({ stat }, k) => (
-        <TableCell key={stat} className={cn('px-1 py-1.5 text-center', parts(k) && 'border-l')}>
-          <CountButton
-            title={(tr) => `${tr(`stats.names.${stat}`)}, ${r.title(tr)}`}
-            picked={r.stats[stat]}
-            value={mean(r, stat) !== null ? f.dec(mean(r, stat)!) : (stat === 'attackRated' || stat === 'digRated') && r.stats[stat].length ? '–' : undefined}
-            tip={tip(r, stat)}
-            className="min-w-10"
-          />
-        </TableCell>
-      ))}
-      {insights &&
-        [true, false].map((strength) => (
-          <TableCell key={String(strength)} className={cn('min-w-44 px-2 py-1.5', strength && columns.length > 0 && 'border-l')}>
-            <div className="flex items-center gap-1">
-              {strength && r.badge}
-              {r.insights
-                ?.filter((i) => i.strength === strength)
-                .map((i) => (
-                  <InsightChip key={i.key} insight={i} who={r.title} />
-                ))}
-            </div>
+      {columns.map(({ stat }, k) => {
+        const { picked, value } = cell(r, stat);
+        return (
+          <TableCell key={stat} className={cn('px-1 py-1.5 text-center', parts(k) && 'border-l')}>
+            <CountButton
+              title={(tr) => `${tr(`stats.names.${stat}`)}, ${r.title(tr)}`}
+              picked={picked}
+              value={value === undefined ? undefined : said(stat, value)}
+              tip={isMeasure(stat) ? undefined : r.tips?.[stat]}
+              className="min-w-10"
+            />
           </TableCell>
-        ))}
+        );
+      })}
+      {insights && (
+        <TableCell className={cn('min-w-44 px-2 py-1.5', columns.length > 0 && 'border-l')}>
+          <div className="flex items-center gap-1">
+            {r.badge}
+            {r.insights?.map((i) => (
+              <InsightChip key={i.key} insight={i} who={r.title} />
+            ))}
+          </div>
+        </TableCell>
+      )}
     </TableRow>
   );
   const totals = rows.filter((r) => r.total);
@@ -181,12 +169,6 @@ export function StatsTable({
           <ColumnTitle title={t(`stats.columns.${label}`)} about={t(`stats.about.${stat}`)} order={order(stat)} onSort={() => sortBy(stat)} />
         </TableHead>
       ))}
-      {insights &&
-        (['strengths', 'toWorkOn'] as const).map((key) => (
-          <TableHead key={key} className={cn(HEAD, 'h-8', key === 'strengths' && columns.length > 0 && 'border-l')}>
-            <ColumnTitle title={t(`stats.insights.${key}`)} about={t(`stats.about.${key}`)} />
-          </TableHead>
-        ))}
     </>
   );
 
@@ -212,14 +194,14 @@ export function StatsTable({
                     </TableHead>
                   ),
               )}
-              {insights && (
-                <TableHead colSpan={2} className={cn(HEAD, 'h-8 border-b border-l font-semibold text-foreground')}>
-                  {t('stats.insights.title')}
-                </TableHead>
-              )}
             </>
           ) : (
             heads
+          )}
+          {insights && (
+            <TableHead rowSpan={grouped ? 2 : 1} className={cn(HEAD, columns.length > 0 && 'border-l')}>
+              <ColumnTitle title={t('stats.insights.strengths')} about={t('stats.about.strengths')} />
+            </TableHead>
           )}
         </TableRow>
         {grouped && <TableRow className="hover:bg-transparent">{heads}</TableRow>}
@@ -248,8 +230,7 @@ function ColumnTitle({ title, about, order, onSort }: { title: string; about: st
   );
 }
 
-/** A strength (green) or a thing to work on (amber), its comparison with the rest of the team on
- * hover; a click plays its touches. */
+/** A strength, its comparison with the rest of the team on hover; a click plays its touches. */
 export function InsightChip({ insight: i, who }: { insight: Insight; who: (t: TFunction) => string }) {
   const { t } = useTranslation();
   const f = useFormat();
@@ -265,7 +246,7 @@ export function InsightChip({ insight: i, who }: { insight: Insight; who: (t: TF
       <button
         type="button"
         aria-label={`${label(t)} · ${detail} · ${t('watchN', { count: i.picked.length })}`}
-        className={cn(chipLook(i.strength), 'outline-none focus-visible:ring-3 focus-visible:ring-ring/50', i.strength ? 'hover:bg-success-fill/35' : 'hover:bg-warning/25')}
+        className={cn(CHIP, 'outline-none hover:bg-success-fill/35 focus-visible:ring-3 focus-visible:ring-ring/50')}
         onClick={() => play((tr) => `${label(tr)}, ${who(tr)}`, contactClips(i.picked, match.duration, allContacts))}
       >
         {label(t)}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Contact, Person } from '@/lib/match';
 import type { Drop } from '@/components/Stats/helpers/between';
-import { attackRating, lines, meanAttackRating, meanDigRating, meanRating, meanServeRating, mvp, over, rating, serveRating, unattacked, type Line, type Stats } from '@/components/Stats/helpers/stats';
+import { lines, mvp, over, rating, serveRating, unattacked, type Line, type Stats } from '@/components/Stats/helpers/stats';
 
 describe('lines', () => {
   const people: Record<string, Person> = {
@@ -33,9 +33,9 @@ describe('lines', () => {
   it('counts the touches, points and faults of each player, aces missed included, then the rest and the team', () => {
     const [one, two, rest, total] = lines(contacts, people, 1);
     expect([one.id, two.id, rest.id, total.id]).toEqual([0, 1, 'rest', 'total']);
-    expect(count(one.stats)).toEqual({ touches: 2, serves: 1, aces: 1, serveRated: 1, attacks: 1, kills: 1, attackRated: 1, points: 2 });
+    expect(count(one.stats)).toEqual({ touches: 2, serves: 1, aces: 1, serveRated: 1, attacks: 1, kills: 1, points: 2 });
     expect(count(two.stats)).toEqual({ touches: 1, receptions: 2, missed: 2, rated: 2, faults: 2 });
-    expect(count(rest.stats)).toEqual({ touches: 2, attacks: 1, attackFaults: 1, attackRated: 1, digs: 1, faults: 1 });
+    expect(count(rest.stats)).toEqual({ touches: 2, attacks: 1, attackFaults: 1, digs: 1, faults: 1 });
     expect(count(total.stats)).toEqual({
       touches: 5,
       serves: 1,
@@ -47,7 +47,6 @@ describe('lines', () => {
       attacks: 2,
       kills: 1,
       attackFaults: 1,
-      attackRated: 2,
       digs: 1,
       points: 2,
       faults: 3,
@@ -58,7 +57,7 @@ describe('lines', () => {
     const named: Record<string, Person> = { ...people, 0: { ...people[0], name: 'Lou' }, 1: { ...people[1], name: 'Lou' } };
     const [lou, rest, total] = lines(contacts, named, 1);
     expect([lou.id, rest.id, total.id]).toEqual([0, 'rest', 'total']);
-    expect(count(lou.stats)).toEqual({ touches: 3, serves: 1, aces: 1, serveRated: 1, receptions: 2, missed: 2, rated: 2, attacks: 1, kills: 1, attackRated: 1, points: 2, faults: 2 });
+    expect(count(lou.stats)).toEqual({ touches: 3, serves: 1, aces: 1, serveRated: 1, receptions: 2, missed: 2, rated: 2, attacks: 1, kills: 1, points: 2, faults: 2 });
   });
 
   it('counts free balls and their faults', () => {
@@ -98,9 +97,9 @@ describe('lines', () => {
     const missed = (k: number, extra: Partial<Contact> = {}) => inRally(k, { ...touch('missed', 1, 0, 'error'), ...extra });
     const contacts = [inRally(0, touch('serve', 2, 3, 'point')), missed(0), inRally(1, touch('attack', 2, 3, 'point')), missed(1, { partner: 1 }), inRally(2, touch('set', 1, 1)), missed(2)];
     const [two, one, total] = lines(contacts, people, 1);
-    expect([one.id, count(one.stats)]).toEqual([0, { receptions: 1, missed: 1, rated: 1, digs: 1, digFaults: 1, digRated: 1, faults: 3 }]);
-    expect([two.id, count(two.stats)]).toEqual([1, { touches: 1, sets: 1, digs: 1, digFaults: 1, digRated: 1, faults: 1 }]);
-    expect(count(total.stats)).toEqual({ touches: 1, sets: 1, receptions: 1, missed: 1, rated: 1, digs: 1, digFaults: 1, digRated: 1, faults: 3 });
+    expect([one.id, count(one.stats)]).toEqual([0, { receptions: 1, missed: 1, rated: 1, digs: 1, digFaults: 1, faults: 3 }]);
+    expect([two.id, count(two.stats)]).toEqual([1, { touches: 1, sets: 1, digs: 1, digFaults: 1, faults: 1 }]);
+    expect(count(total.stats)).toEqual({ touches: 1, sets: 1, receptions: 1, missed: 1, rated: 1, digs: 1, digFaults: 1, faults: 3 });
   });
 
   it('counts a fault shared with a teammate for both, once for the team', () => {
@@ -119,9 +118,7 @@ describe('lines', () => {
   it('grades the receptions it can rate', () => {
     const at = (type: string, t: number, x: number, y: number) => ({ type, t, x, y, side: 'left', rally: 0, result: 'play' }) as Contact;
     const [one] = lines([{ ...at('pass', 0, -6, 0), g: 1, person: 0 }, at('set', 1.5, -1, 1), { ...at('pass', 3, -6, 0), g: 1, person: 0 }, at('set', 4.5, -6, -3)], people, 1);
-    expect(count(one.stats)).toEqual({ touches: 2, receptions: 2, unattacked: 2, rated: 2, perfect: 1, poor: 1 });
-    // A perfect one and a poor one: 2 of 3, 3.3 out of 5.
-    expect(meanRating(one.stats)).toBeCloseTo(10 / 3);
+    expect(count(one.stats)).toEqual({ touches: 2, receptions: 2, unattacked: 2, rated: 2, perfect: 1 });
   });
 
   it('rates past the ball brushing the net or the floor: a let serve, its reception, a set then attacked', () => {
@@ -140,13 +137,6 @@ describe('lines', () => {
     const [them] = lines(rally, people, 2);
     // A perfect reception: a serve rated, the easiest.
     expect(count(them.stats)).toMatchObject({ serveRated: 1, serveEasy: 1 });
-  });
-
-  it('grades the serves out of 5, a reception lost as high as an ace', () => {
-    const [ace, lost, fair, fault] = [0, 1, 2, 3].map((t) => ({ t }) as Contact);
-    const s = { serveRated: [ace, lost, fair, fault], aces: [ace], serveTough: [], serveFair: [fair], serveEasy: [], serveFaults: [fault] } as unknown as Stats;
-    // An ace, a reception lost, a good reception and a fault: 5, 5, 3 and 0.
-    expect(meanServeRating(s)).toBeCloseTo(3.25);
   });
 });
 
@@ -280,45 +270,6 @@ describe('sets', () => {
   });
 });
 
-describe('attackRating', () => {
-  function touch(type: Contact['type'], g: 1 | 2, result: Contact['result'] = 'play', rally = 0): Contact {
-    return { i: 0, t: 0, type, g, team: g, side: g === 1 ? 'left' : 'right', rally, set: 1, x: 0, y: 0, zone: null, result, person: 1, player: null, name: null };
-  }
-
-  it('gives a winner 5, a fault 0 and a block for a point 1', () => {
-    expect(attackRating(touch('attack', 1, 'point'), [])).toBe(5);
-    expect(attackRating(touch('attack', 1, 'error'), [touch('floor', 2)])).toBe(0);
-    expect(attackRating(touch('attack', 1, 'error'), [touch('block', 2, 'point')])).toBe(1);
-  });
-
-  it('gives 2 when the other team attacks back before the ball returns, 4 when it does not', () => {
-    const attack = touch('attack', 1);
-    expect(attackRating(attack, [touch('dig', 2), touch('set', 2), touch('attack', 2)])).toBe(2);
-    expect(attackRating(attack, [touch('dig', 2), touch('relance', 2), touch('dig', 1), touch('attack', 1)])).toBe(4);
-    expect(attackRating(attack, [touch('dig', 2), touch('relance', 2), touch('dig', 1), touch('attack', 1), touch('attack', 2)])).toBe(4);
-  });
-
-  it('leaves unrated an attack with no touch after it in its rally', () => {
-    expect(attackRating(touch('attack', 1), [touch('floor', 2)])).toBeNull();
-    expect(attackRating(touch('attack', 1), [touch('dig', 2, 'play', 1)])).toBeNull();
-  });
-
-  it('feeds the mean of the attacks and of the digs', () => {
-    const contacts = [
-      touch('attack', 1, 'point', 0),
-      touch('attack', 1, 'error', 1),
-      touch('block', 2, 'point', 1),
-      touch('attack', 1, 'play', 2),
-      touch('dig', 2, 'play', 2),
-      touch('attack', 2, 'play', 2),
-    ];
-    const people = { 1: { team: 1, number: 1, jersey: null, name: 'A' } } as const;
-    const line = lines(contacts, people as never, 1).find((l) => l.id === 'total');
-    expect(line && meanAttackRating(line.stats)).toBeCloseTo((5 + 1 + 2) / 3);
-    expect(line && meanDigRating(line.stats)).toBeNull();
-  });
-});
-
 describe('a fault put on a teammate', () => {
   function touch(f: number, type: Contact['type'], person: number, result: Contact['result'] = 'play', extra: Partial<Contact> = {}): Contact {
     return { i: 0, t: f, f, type, g: 1, team: 1, side: 'left', rally: 0, set: 1, x: -1, y: 1.5, zone: null, result, person, player: null, name: null, ...extra };
@@ -331,7 +282,7 @@ describe('a fault put on a teammate', () => {
     const contacts = [touch(1, 'pass', 3), touch(2, 'set', 1), touch(3, 'attack', 2, 'error', { cause: 2 })];
     const [setter, attacker, team] = [of(contacts, 1), of(contacts, 2), of(contacts, 'total')];
     expect([setter.setFaults.length, setter.faults.length]).toEqual([1, 1]);
-    expect([attacker.attacks.length, attacker.attackFaults.length, attacker.faults.length, attacker.attackRated.length, attacker.defended.length]).toEqual([1, 0, 0, 0, 0]);
+    expect([attacker.attacks.length, attacker.attackFaults.length, attacker.faults.length, attacker.defended.length]).toEqual([1, 0, 0, 0]);
     // The set was attacked all the same, and the team lost one point on it.
     expect([setter.setsAttacked.length, team.faults.length]).toEqual([1, 1]);
   });
@@ -341,7 +292,6 @@ describe('a fault put on a teammate', () => {
     const [receiver, setter] = [of(contacts, 1), of(contacts, 2)];
     expect([receiver.missed.length, receiver.rated.length, receiver.perfect.length, receiver.unattacked.length, receiver.faults.length]).toEqual([1, 1, 0, 0, 1]);
     expect([setter.setFaults.length, setter.faults.length]).toEqual([0, 0]);
-    expect(meanRating(receiver)).toBe(0);
   });
 
   it("counts an attack its own team's fault ended as no defended one", () => {
@@ -355,12 +305,12 @@ describe('a fault put on a teammate', () => {
   it('counts a blocked attack apart, no fault of its player', () => {
     const contacts = [touch(2, 'set', 1), touch(3, 'attack', 2, 'error'), touch(4, 'block', 1, 'point', { g: 2, team: 2, side: 'right', person: null })];
     const attacker = of(contacts, 2);
-    expect([attacker.attackBlocked.length, attacker.attackFaults.length, attacker.faults.length, attacker.defended.length, attacker.attackRated.length]).toEqual([1, 0, 0, 0, 1]);
+    expect([attacker.attackBlocked.length, attacker.attackFaults.length, attacker.faults.length, attacker.defended.length]).toEqual([1, 0, 0, 0]);
     expect(of(contacts, 'total').faults.length).toBe(0);
   });
 
   it('stays its own without a cause', () => {
     const attacker = of([touch(2, 'set', 1), touch(3, 'attack', 2, 'error')], 2);
-    expect([attacker.attackFaults.length, attacker.faults.length, attacker.attackRated.length]).toEqual([1, 1, 1]);
+    expect([attacker.attackFaults.length, attacker.faults.length]).toEqual([1, 1]);
   });
 });

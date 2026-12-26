@@ -20,6 +20,7 @@ const DATE_LOCALES: Record<string, string> = { en: 'en-GB' };
 
 export function formatters(lang: string) {
   const int = new Intl.NumberFormat(lang, { maximumFractionDigits: 0 });
+  const signed = new Intl.NumberFormat(lang, { maximumFractionDigits: 0, signDisplay: 'exceptZero' });
   const dec = new Intl.NumberFormat(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const pct = new Intl.NumberFormat(lang, { style: 'percent' });
   // yyyy-mm-dd dates parse as UTC midnight.
@@ -33,6 +34,7 @@ export function formatters(lang: string) {
   );
   return {
     num: (x: number) => int.format(x),
+    signed: (x: number) => signed.format(x),
     /** Bytes in kB, MB or GB, a decimal under 10. */
     size: (bytes: number) => {
       const [value, unit] = bytes >= 1e9 ? [bytes / 1e9, 'gigabyte'] : bytes >= 1e6 ? [bytes / 1e6, 'megabyte'] : [bytes / 1e3, 'kilobyte'];

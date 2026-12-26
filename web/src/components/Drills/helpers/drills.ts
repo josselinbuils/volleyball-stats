@@ -1,5 +1,4 @@
 import type { Cause } from '@/components/Coach/helpers/coach';
-import type { Insight } from '@/components/Stats/helpers/insights';
 
 /** A point on the drill's court seen from the side, in metres: x from the net (the trained side at x < 0), y across. */
 export type At = [number, number];
@@ -551,20 +550,3 @@ export const SKILLS: Skill[] = [...new Set(DRILLS.map((d) => d.skill))];
 
 /** The drills of `skill`. */
 export const drillsOf = (skill: Skill): Drill[] => DRILLS.filter((d) => d.skill === skill);
-
-// The skill a match page's thing to work on (`toWorkOn`) is trained by.
-const BY_INSIGHT: Record<string, Cause> = {
-  serveFaults: 'serve',
-  receptionFaults: 'reception',
-  receptionUnattacked: 'reception',
-  receptionOver: 'reception',
-  poorPasses: 'reception',
-  attackFaults: 'attack',
-  digFaults: 'defense',
-  digUnattacked: 'defense',
-  digOver: 'defense',
-  relanceFaults: 'relance',
-};
-
-/** The skill that trains what `insight` tells to work on; null for a strength. */
-export const skillOf = (insight: Pick<Insight, 'key'>): Cause | null => BY_INSIGHT[insight.key] ?? null;

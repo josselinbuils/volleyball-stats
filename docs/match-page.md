@@ -146,8 +146,7 @@ ends at 15 (`targetOf`, `helpers/plays.ts`): set points, late ties (from 5 short
 the story, the commentary, the strengths, "Mon match", the voice and the films (`points.target`); a recording cut short stays a
 set to 25, and its last point wins neither the set nor the match (`endsSet`, `points.ends_set`).
 
-"Mon match" also shows one thing to work on beside the strengths (`toWorkOn`), with an "Exercices" button for the skill
-it trains (`skillOf`, `components/Drills`), and a "Ma saison" link to the list's Saison tab on that player, shown only when
+"Mon match" also shows a "Ma saison" link to the list's Saison tab on that player, shown only when
 the list holds a season for their team (`SeasonLink`, read from `matches.js`, or `/matches.json` in the review) and the
 browser holds the video password's key.
 
@@ -164,7 +163,7 @@ level with the cards beside it.
 The diagram plays the drill while a mouse is over its card (not with reduced motion) or from its play button, a tap on a phone:
 the ball flies each path in turn and the players run theirs, a run with the ball it meets, or just before the ball it
 starts (`helpers/motion.ts`'s `beats`), in a loop. The coach's
-"what cost the most points" cards open them from their last row (`DrillsButton`'s `row`), "Mon match" from a button; written by Claude, checked by the owner (6 Dec).
+"what cost the most points" cards open them from their last row (`DrillsButton`'s `row`), "Ma saison"'s goals from a button; written by Claude, checked by the owner (6 Dec).
 
 The list's Saison tab shows only with the video password's key (`Matches.tsx`: a stored key, checked with a request to up to
 3 matches' `video/`, `keyOpens`; a refused key hides it). Without it, a lock button in the list's header, named after what
@@ -176,11 +175,11 @@ app's, `SquadCard.tsx`), from `teams/video/teams.json` and its `players/` pictur
 (`matches.write_teams`). That folder goes up with a video's upload, as it stands in the app then, and only to a server
 guarding it (`protected`; `docs/nginx.conf` guards any folder's `video/`); none in an export nor on a host without a
 server. Tried on a local server with nginx's rule, not on the owner's. Its "Ma saison" card, for the player picked (remembered by name
-or jersey, `lib/mySeason.ts`, from "Mon match" too): their match pages' strengths added up over the season (2 at most), a tile per rating and per measure (points per set, the four
-ratings, serve and attack speed, jump), its last value, the change from the match before, a line through the matches
-(a dot's match and value on hover or focus), the speeds' record; then at most two goals to aim at (`goals`): the thing to
-work on at its next half point, a rating fallen 0.5 from its season best back to it, else the lowest rating's next half
-point, each with its drills. It replaced the list of every player's season (6 Dec): anyone can pick any player. The per-match
+or jersey, `lib/mySeason.ts`, from "Mon match" too): their match pages' strengths added up over the season (2 at most), a tile per measure (points per set, winning attacks,
+serve and attack speed, hitting height, jump, hit timing), its last value, the change from the match before (none for the timing: neither
+way is better), a line through the matches
+(a dot's match and value on hover or focus), the speeds' and the jump's record; then at most two goals to aim at (`goals`), on winning attacks, serve speed and jump: back to
+the season's best what fell from it by more than usual (10 points, 5 km/h, 5 cm), else one next step (to the next 5), each with its drills. It replaced the list of every player's season (6 Dec): anyone can pick any player. The per-match
 numbers stay public on each match page.
 
 ## Apprendre: le quiz and the drills
@@ -328,32 +327,45 @@ the reception and defence placements and the attack jump (the owner's call).
 ## Statistics
 
 The "Statistiques" table gives, team by team, each player's and the whole team's, one view of its columns at a time,
-picked above it (`Stats/PlayersTable.tsx`): on a computer "Vue d'ensemble" first (time, touches, points, faults, "Analyse"),
-then a view per action and "Tout", the whole table; a phone has a view per group, "Bilan" (the one it opens on) and
-"Analyse" first.
+picked above it (`Stats/PlayersTable.tsx`): on a computer "Vue d'ensemble" first (time, touches, points, faults, "Mesures", "Points forts"),
+then a view per action and "Tout", the whole table; a phone has a view per group, "Bilan" (the one it opens on), "Points forts"
+and "Mesures" first.
 
 - touches;
-- serves: aces (nobody touches it, or the first receiver loses it with no touch after), faults, and a
-  rating out of 5 from the other team's reception: 5 for an ace or a reception missed, 4 when the
-  reception is poor or sent straight back, 3 when it is good, 2 when it is perfect, 0 for a fault;
+- serves: aces (nobody touches it, or the first receiver loses it with no touch after) and faults;
 - receptions and digs: faults (an ace counts against the receiver nearest to where it landed; one the review says nobody
   missed counts in the team's total only, so the rows do not add up to it), and those after which the team did not attack;
-- receptions: a rating out of 5 from where the next touch is played: 5 within 1.5 m of the setter's
-  target (1 m off the net, between zones 2 and 3), 3.3 within 3 m, 1.7 further or sent straight over
-  the net, 0 for a fault;
 - sets: attacked right after, assists (a teammate's winning attack right after), faults;
-- attacks: winning, faults, blocked for a point (not a fault of the attacker, nor in their faults: the block won it), and from 5
-  attacks a rating out of 5: 5 winning, 4 in play with no counter-attack, 2 with one, 1 blocked, 0 a fault;
+- attacks: winning, faults, blocked for a point (not a fault of the attacker, nor in their faults: the block won it);
 - free balls: faults;
 - a fault the review puts on a teammate's earlier touch (a bad set, a bad reception: [review.md](review.md), "Stats") counts in
-  that touch's faults, graded 0, and not in its own touch's, left ungraded: an attack lost on a bad set is the setter's fault;
+  that touch's faults and not in its own touch's: an attack lost on a bad set is the setter's fault;
 - blocks;
-- digs: from 5 digs a rating out of 5, as for receptions;
 - "Bilan": points and faults. "Entre deux" (the balls that landed in untouched within 2.5 m of two teammates about as
   close as each other, or that the review says two players let fall) is counted (`between.ts`), its column taken off on
   1 Nov for now.
 
-Its "Analyse" group lists each player's main thing to work on, its largest gap with the rest of the team (20 points at least), and, the rarest in their team first, two strengths at most, beside the MVP's badge:
+Its "Mesures" group (`helpers/measures.ts`; "Mon match" and "Ma saison" read the same) holds the share of attacks won, from 5
+attacks, and medians: the serve speed from 3 measured serves, the hitting height, the jump and when the ball is hit against the jump's
+top from 5 measured attacks. It replaced on 26 Dec the ratings out of 5 (serve, reception, attack, dig) and "À travailler", a player's largest
+gap with the rest of the team, which told of the match and not of the player. From one match to the club's players' next, on the seven
+hosted matches (r, 16 to 36 pairs):
+
+| Kept or added | r | Taken off | r |
+| --- | --- | --- | --- |
+| Hitting height | 0.86 | Attack rating | 0.15 |
+| Hit timing | 0.81 | Dig rating | 0.01 |
+| Jump | 0.79 | Serve rating | -0.01 |
+| Points per set | 0.76 | Reception rating | -0.04 |
+| Serve speed | 0.72 | | |
+| Winning attacks | 0.53 | | |
+| Attack speed | 0.48 | | |
+
+Of 13 things to work on followed to the player's next match, none still showed. The grades themselves stay under the "perfect receptions"
+and "tough serves" strengths: a reception is perfect when the next touch is within 1.5 m of the setter's target (1 m off the net, between zones 2
+and 3), good within 3 m (`rating`).
+
+Its "Points forts" column lists, the rarest in their team first, two strengths at most, beside the MVP's badge:
 the rates at least 20 points above the rest of their team's; how present they are for their time on the court (on every ball,
 in defence); how reliable (serve, attack, few faults: 10 points above); tough serves (15 points above); sets followed by an attack (10 points above); assists, winning blocks, points when the score is
 high and close, the most points in the team, and playing all around. Each is earned from a minimum, from 5 attempts on each side

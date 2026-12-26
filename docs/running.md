@@ -105,8 +105,8 @@ The page holds no video by default; `--footage full --club 1 --pictures` (saved 
 
 Then open `outputs/benchmarks/side_setend/site/index.html` (two sets) or `outputs/benchmarks/side_holdout/site/` (one
 set). In browser checks mute the videos and check a phone width (no horizontal page scroll). The
-"Analyse" columns stay empty on these short clips: lower `MIN_TRIES` in
-`web/src/components/Stats/helpers/insights.ts` temporarily to see them, and restore it before the
+"Points forts" column stays empty on these short clips: lower `MIN_TRIES` in
+`web/src/components/Stats/helpers/insights.ts` temporarily to see some, and restore it before the
 build you commit. `benchmarks/scale.py` measures memory on a 2-hour match, `benchmarks/speed.py`
 the trackers' speed (`outputs/benchmarks/speed/side_holdout_4k.mp4` is a 4K test copy).
 `benchmarks/online.py` whether a change moved the online state of the matches (CLAUDE.md, "Check a change").

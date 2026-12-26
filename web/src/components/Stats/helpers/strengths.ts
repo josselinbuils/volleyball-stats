@@ -29,11 +29,11 @@ const STEADY_RATIO = 0.6;
 
 /** A strength from a rate: `n` of `of` against `restN` of `restOf`. */
 function rated(key: string, n: number, of: number, restN: number, restOf: number, picked: Contact[], gap = GAP): Insight | null {
-  return of >= TRIES && restOf >= TRIES && n / of - restN / restOf >= gap ? { key, strength: true, n, of, restN, restOf, picked } : null;
+  return of >= TRIES && restOf >= TRIES && n / of - restN / restOf >= gap ? { key, n, of, restN, restOf, picked } : null;
 }
 
 /** A strength counted, told in words rather than against the rest of the team. */
-const counted = (key: string, picked: Contact[], n = picked.length): Insight => ({ key, strength: true, n, of: n, restN: 0, restOf: 0, picked, told: true });
+const counted = (key: string, picked: Contact[], n = picked.length): Insight => ({ key, n, of: n, restN: 0, restOf: 0, picked, told: true });
 
 /** `of`'s touches of `s` without a fault among those of `faults`, as a rate of the player against the rest of their team. */
 function clean(key: string, s: Stats, team: Stats, of: (x: Stats) => Contact[], faults: (x: Stats) => Contact[]): Insight | null {
@@ -63,7 +63,7 @@ export function strengths(found: Line[], seconds: (person: number) => number, ra
       const s = line.stats;
       const mine = seconds(line.id);
       const restSeconds = teamSeconds - mine;
-      const earned: (Insight | null)[] = insights(s, team).filter((i) => i.strength);
+      const earned: (Insight | null)[] = insights(s, team);
       // Present for the time on the court.
       for (const { key: name, of, least, above } of PRESENCE) {
         const n = of(s).length;
@@ -95,7 +95,7 @@ export function strengths(found: Line[], seconds: (person: number) => number, ra
       const restFaults = team.faults.length - s.faults.length;
       if (s.touches.length >= STEADY_TOUCHES && restTouches > 0 && s.faults.length / s.touches.length <= (STEADY_RATIO * restFaults) / restTouches) {
         const good = s.touches.filter((c) => !s.faults.includes(c));
-        earned.push({ key: 'steady', strength: true, n: s.faults.length, of: s.touches.length, restN: restFaults, restOf: restTouches, picked: good, lowerIsBetter: true });
+        earned.push({ key: 'steady', n: s.faults.length, of: s.touches.length, restN: restFaults, restOf: restTouches, picked: good, lowerIsBetter: true });
       }
       // How hard their serves are to take.
       const tough = (x: Stats) => x.serveRated.length - x.serveFair.length - x.serveEasy.length - x.serveFaults.length;
@@ -131,11 +131,4 @@ export function strengths(found: Line[], seconds: (person: number) => number, ra
     }
   }
   return new Map([...all].map(([id, list]) => [id, [...list].sort((a, b) => (holders.get(a.key) ?? 0) - (holders.get(b.key) ?? 0)).slice(0, SHOWN)]));
-}
-
-/** The one thing a player has to work on most, its largest gap with the rest of their team; none without one. */
-export function toWorkOn(player: Stats, team: Stats): Insight[] {
-  return insights(player, team)
-    .filter((i) => !i.strength)
-    .slice(0, 1);
 }

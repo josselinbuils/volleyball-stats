@@ -24,7 +24,7 @@ vous obtenez une page du match où chaque chiffre rejoue ses moments.
 À partir de la vidéo d'un match entier, sans rien noter à la main :
 
 - **Les statistiques de chaque joueur :** services, réceptions, passes, attaques, contres et défenses, avec leurs
-  résultats, notes et fautes, équipe par équipe et set par set.
+  résultats et fautes, les vitesses, hauteurs et détentes, équipe par équipe et set par set.
 - **Chaque moment à revoir :** cliquez sur un chiffre, un point ou un trophée pour revoir ces touches, dans la vidéo
   ou sur un terrain animé en 2D, en 3D ou en mode TV commenté.
 - **L'histoire du match :** l'écart au score échange après échange, les séries, les remontées et les balles de set
@@ -47,7 +47,7 @@ de matchs précédents sont proposés.
 <table>
   <tr>
     <td width="50%"><img src="docs/images/tv-mode.webp" alt="Le mode TV : un échange reconstitué en 3D dans une maquette du gymnase, filmé comme à la télévision"><br><b>Mode TV :</b> chaque échange reconstitué en 3D, filmé comme à la télévision</td>
-    <td width="50%"><img src="docs/images/statistics.webp" alt="Le tableau des statistiques : temps de jeu, touches, points et fautes de chaque joueur, ses points forts et ce qu'il a à travailler"><br><b>Statistiques :</b> les touches de chaque joueur et leurs résultats</td>
+    <td width="50%"><img src="docs/images/statistics.webp" alt="Le tableau des statistiques : temps de jeu, touches, points et fautes de chaque joueur, ses mesures et ses points forts"><br><b>Statistiques :</b> les touches de chaque joueur et leurs résultats</td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/images/court-map.webp" alt="Chaque touche du match dessinée là où elle a été jouée sur le terrain"><br><b>Sur le terrain :</b> chaque touche là où elle a été jouée</td>

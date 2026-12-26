@@ -61,11 +61,9 @@ The pipeline's weak spots and what is left to do, most useful first.
 4c. The trainings are told from the weights in place on a match none saw, the ones of before back when they lose
    (docs/review.md "Applying and learning"). First run on the PC, 13 Dec, told on the 10 Dec match: the order 782 right of 841, as
    the weights in place, kept; the gesture (its model of before 25 Dec) 808 of 855 against 810, kept; the play model 29,067 of 30,628 clips against 29,092, refused.
-4d. What the page tells the players and the coach, measured on the seven hosted matches (25 Dec); each waits on the owner:
-   - "À travailler" does not hold: of 13 followed to the player's next match, the gap to the team went from 29 points worse to 8 better, none still
-     past the 20 points it takes; most rest on 5 to 9 tries. The four ratings do not repeat either (r -0.04 to 0.20 from a match to the next). What does: hitting
-     height (0.86), jump timing (0.81), jump height (0.79), serve speed (0.72), winning attacks (0.70). Asking for more tries or adding the matches up did not mend it.
-     Proposed: show what repeats in its place.
+4d. What the page tells the players and the coach, measured on the seven hosted matches (25 Dec). The ratings out of 5 and "À travailler", which
+   did not hold from a match to the next, gave way on 26 Dec to what does ([match-page.md](match-page.md), "Statistics"; the winning attacks measured
+   again: 0.53, not 0.70). Waits on the owner:
    - Points won on reception, absent from "Le coin du coach": 34 to 67% by team; after a poor reception 41%, a good one 53%, a perfect one 56%: avoiding the
      poor one counts more than the perfect one.
 5. Ideas, not planned: the blockers' jumps on the page (measured, `benchmarks/jumps/ground_truth/blocks.csv`); in the 3D

@@ -1,17 +1,19 @@
 import { useState } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { DrillsButton } from '@/components/Drills/Drills';
 import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { goals, MEASURES, SPEEDS, type Best, type Measure, type Played, type SeasonData, type SeasonPlayer, type Speed } from '@/components/Season/helpers/season';
-import { chipLook } from '@/components/Stats/helpers/insights';
-import { Tip } from '@/components/Tip';
-import { useFormat } from '@/lib/format';
+import { goals, MEASURES, type Best, type Measure, type Played, type SeasonData, type SeasonPlayer } from '@/components/Season/helpers/season';
+import { CHIP } from '@/components/Stats/helpers/insights';
+import { Hint, Tip } from '@/components/Tip';
+import { useFormat, type Format } from '@/lib/format';
 import { rememberedSeason, rememberSeason } from '@/lib/mySeason';
 import { cn } from '@/lib/utils';
 
-type Shown = Measure | Speed;
+const shownValue = (f: Format, measure: Measure, v: number) => (measure === 'points' || measure === 'reach' ? f.dec(v) : measure === 'timing' ? f.signed(v) : f.num(v));
+const withUnit = (t: TFunction, f: Format, measure: Measure, v: number) => t(`mySeason.units.${measure}`, { v: shownValue(f, measure, v) });
 
 // The sparkline's box and its margin, in its own units: it stretches with the tile.
 const W = 100;
@@ -20,13 +22,12 @@ const PAD = 6;
 
 /** One measure over the matches: its last value, the change from the match before, a line through the matches measured
  * and, under it, the match a dot points at (the last by default). */
-function Tile({ measure, values, played, best }: { measure: Shown; values: (number | null)[]; played: Played[]; best?: Best }) {
+function Tile({ measure, values, played, best }: { measure: Measure; values: (number | null)[]; played: Played[]; best?: Best }) {
   const { t } = useTranslation();
   const f = useFormat();
   const [hover, setHover] = useState<number | null>(null);
   const known = values.flatMap((value, match) => (value === null ? [] : [{ value, match }]));
-  const shown = (v: number) => (measure === 'serveSpeed' || measure === 'attackSpeed' || measure === 'jump' ? String(v) : f.dec(v));
-  const unit = (v: number) => t(`mySeason.units.${measure}`, { v: shown(v) });
+  const unit = (v: number) => withUnit(t, f, measure, v);
   const last = known[known.length - 1];
   const before = known[known.length - 2];
   const delta = before ? last.value - before.value : 0;
@@ -40,13 +41,17 @@ function Tile({ measure, values, played, best }: { measure: Shown; values: (numb
   const readOf = (p: { value: number; match: number }) => t('mySeason.read', { value: unit(p.value), when: when(p) });
   return (
     <li className="grid content-start gap-1.5 rounded-lg border px-3 py-2.5">
-      <span className="text-sm text-muted-foreground">{t(`mySeason.measures.${measure}`)}</span>
+      <span className="flex items-center gap-1 text-sm text-muted-foreground">
+        {t(`mySeason.measures.${measure}`)}
+        {measure === 'timing' && <Hint label={t('stats.about.timing')} />}
+      </span>
       <span className="flex items-baseline gap-2">
         <span className="text-2xl font-semibold tabular-nums">{unit(last.value)}</span>
-        {Math.abs(delta) >= 0.05 && (
+        {/* Neither way is better for a hit's timing. */}
+        {measure !== 'timing' && Math.abs(delta) >= 0.05 && (
           <span className={cn('flex items-center text-sm font-medium tabular-nums', delta > 0 ? 'text-success' : 'text-muted-foreground')}>
             {delta > 0 ? <ArrowUp aria-hidden className="size-3.5" /> : <ArrowDown aria-hidden className="size-3.5" />}
-            {shown(Math.abs(Math.round(delta * 10) / 10))}
+            {shownValue(f, measure, Math.abs(delta))}
           </span>
         )}
       </span>
@@ -103,8 +108,8 @@ function Goals({ player }: { player: SeasonPlayer }) {
         {found.map((g) => (
           <li key={g.measure} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2.5">
             <span className="grid min-w-0">
-              <span className="font-medium">{t(`mySeason.goal.${g.measure}`, { target: f.dec(g.target) })}</span>
-              <span className="text-sm text-muted-foreground">{t(`mySeason.why.${g.why}`, { last: f.dec(g.last), best: f.dec(g.best) })}</span>
+              <span className="font-medium">{t('mySeason.goal', { measure: t(`mySeason.measures.${g.measure}`), target: withUnit(t, f, g.measure, g.target) })}</span>
+              <span className="text-sm text-muted-foreground">{t(g.back ? 'mySeason.why.back' : 'mySeason.why.next', { last: withUnit(t, f, g.measure, g.last) })}</span>
             </span>
             <DrillsButton skill={g.skill} />
           </li>
@@ -125,11 +130,7 @@ export function MySeason({ season }: { season: SeasonData }) {
     setKey(picked);
     rememberSeason(picked);
   };
-  const tiles: { measure: Shown; values: (number | null)[]; best?: Best }[] = player
-    ? [...MEASURES.map((measure) => ({ measure, values: player.values[measure] })), ...SPEEDS.map((measure) => ({ measure, values: player.speeds[measure], best: player.records[measure] }))].filter(
-        (tile) => tile.values.some((v) => v !== null),
-      )
-    : [];
+  const tiles = player ? MEASURES.filter((measure) => player.values[measure].some((v) => v !== null)) : [];
   return (
     <Card className="gap-3 px-4 py-3.5">
       <h2 className="flex flex-wrap items-center justify-between gap-2 text-lg font-semibold">
@@ -153,7 +154,7 @@ export function MySeason({ season }: { season: SeasonData }) {
             <span className="flex flex-wrap gap-1.5">
               {player.strengths.map((s) => (
                 <Tip tap key={s.key} label={t('season.strengthIn', { count: s.matches, of: player.matches })}>
-                  <span tabIndex={0} className={chipLook(true)}>
+                  <span tabIndex={0} className={CHIP}>
                     {t(`stats.insights.${s.key}`, { count: s.n, of: s.of })}
                   </span>
                 </Tip>
@@ -162,8 +163,8 @@ export function MySeason({ season }: { season: SeasonData }) {
           )}
           {tiles.length ? (
             <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-              {tiles.map((tile) => (
-                <Tile key={tile.measure} {...tile} played={season.played} />
+              {tiles.map((measure) => (
+                <Tile key={measure} measure={measure} values={player.values[measure]} played={season.played} best={player.records[measure]} />
               ))}
             </ul>
           ) : (

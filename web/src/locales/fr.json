@@ -41,8 +41,7 @@
     "stats": {
       "noteTitles": "Appuyez sur le titre d'une colonne pour son détail et pour trier.",
       "about": {
-        "strengths": "Ce qu'un joueur apporte à son équipe : ce qu'il réussit mieux que les autres, sa présence sur le terrain, sa fiabilité, ce qu'il donne aux autres et ses points quand ça compte. Deux au plus, les plus rares de son équipe d'abord, chacun à partir d'un minimum. Appuyez dessus pour revoir ces moments.",
-        "toWorkOn": "Le point qu'un joueur rate le plus nettement par rapport au reste de son équipe, avec au moins 5 essais de chaque côté et 20 points d'écart. Appuyez dessus pour revoir ces moments."
+        "strengths": "Ce qu'un joueur apporte à son équipe : ce qu'il réussit mieux que les autres, sa présence sur le terrain, sa fiabilité, ce qu'il donne aux autres et ses points quand ça compte. Deux au plus, les plus rares de son équipe d'abord, chacun à partir d'un minimum. Appuyez dessus pour revoir ces moments."
       }
     },
     "players": {
@@ -935,16 +934,18 @@
       "unattackedDigs": "Défenses sans attaque",
       "relances": "Relances",
       "relanceFaults": "Relances fautées",
-      "rated": "Note des réceptions",
       "between": "Ballons entre deux",
       "overReceptions": "Réceptions chez l'adversaire",
       "overDigs": "Défenses chez l'adversaire",
-      "serveRated": "Note des services",
-      "attackRated": "Note des attaques",
-      "digRated": "Note des défenses",
       "setsAttacked": "Passes attaquées",
       "setAssists": "Passes décisives",
-      "setFaults": "Passes en faute"
+      "setFaults": "Passes en faute",
+      "measures": "Mesures",
+      "winRate": "Attaques gagnantes",
+      "serveSpeed": "Vitesse de service",
+      "reach": "Hauteur de frappe",
+      "jump": "Détente",
+      "timing": "Timing"
     },
     "columns": {
       "total": "Total",
@@ -953,7 +954,6 @@
       "kills": "Gagnantes",
       "points": "Points",
       "unattacked": "Sans attaque",
-      "rating": "Note /5",
       "between": "Entre deux",
       "time": "Temps de jeu",
       "defended": "Défendues",
@@ -961,9 +961,13 @@
       "blockDefended": "Défendus",
       "blocked": "Contrées",
       "over": "Chez l'adversaire",
-      "serveRating": "Note /5",
       "attacked": "Attaquées",
-      "assists": "Décisives"
+      "assists": "Décisives",
+      "winRate": "Attaques gagnantes",
+      "serveSpeed": "Service (km/h)",
+      "reach": "Frappe (m)",
+      "jump": "Détente (cm)",
+      "timing": "Timing (ms)"
     },
     "about": {
       "touches": "Toutes les fois où le joueur touche le ballon, quelle que soit l'action.",
@@ -973,7 +977,6 @@
       "receptions": "Les premières touches sur le service adverse, aces subis compris.",
       "missed": "Les réceptions perdues. Un ace subi compte au joueur le plus proche de la chute du ballon.",
       "unattacked": "Les réceptions après lesquelles l'équipe renvoie le ballon ou le perd sans attaquer.",
-      "rated": "La note moyenne des réceptions, sur 5, selon où la touche suivante est jouée : 5 à moins de 1,5 m de la cible du passeur (à 1 m du filet, entre les zones 2 et 3), 3,3 à moins de 3 m, 1,7 plus loin ou renvoyée directement chez l'adversaire, 0 pour une faute.",
       "sets": "Les deuxièmes touches à deux mains, celles qui préparent l'attaque.",
       "attacks": "Les ballons envoyés chez l'adversaire d'une main : frappe, feinte ou balle placée.",
       "kills": "Les attaques qui gagnent le point : elles tombent chez l'adversaire, touchées ou non. Une défense ou un contre adverse qui touche le ballon sans le garder compte aussi comme sa faute.",
@@ -993,56 +996,34 @@
       "faults": "Les ballons dehors, dans le filet ou tombés de son côté, aces subis et fautes de jeu compris.",
       "between": "Les ballons tombés sans être touchés à moins de 2,5 m de deux coéquipiers à peu près aussi proches l'un que l'autre, ou laissés par deux joueurs selon la relecture. Ils se gagnent en s'annonçant : « J'ai ! »",
       "strengths": "Ce qu'un joueur apporte à son équipe : ce qu'il réussit mieux que les autres, sa présence sur le terrain, sa fiabilité, ce qu'il donne aux autres et ses points quand ça compte. Deux au plus, les plus rares de son équipe d'abord, chacun à partir d'un minimum. Cliquez dessus pour revoir ces moments.",
-      "toWorkOn": "Le point qu'un joueur rate le plus nettement par rapport au reste de son équipe, avec au moins 5 essais de chaque côté et 20 points d'écart. Cliquez dessus pour revoir ces moments.",
       "time": "Temps passé sur le terrain pendant les échanges (minutes:secondes).",
       "overReceptions": "Les réceptions qui partent directement chez l'adversaire.",
       "overDigs": "Les défenses qui partent directement chez l'adversaire.",
-      "serveRated": "La note moyenne des services, sur 5, selon la réception adverse : 5 pour un ace ou une réception ratée, 4 si la réception est difficile ou renvoyée directement, 3 si elle est bonne, 2 si elle est parfaite, 0 pour une faute.",
-      "attackRated": "La note moyenne des attaques, sur 5, à partir de 5 attaques : 5 gagnante, 4 sans contre-attaque adverse, 2 contre-attaquée, 1 contrée, 0 autre faute.",
-      "digRated": "La note moyenne des défenses, sur 5, à partir de 5 défenses, calculée comme pour les réceptions.",
       "setsAttacked": "Les passes suivies juste après d'une attaque de son équipe.",
       "setAssists": "Les attaques gagnantes juste après ses passes, par un coéquipier.",
-      "setFaults": "Les passes perdues : le ballon tombe, part dehors ou dans le filet."
+      "setFaults": "Les passes perdues : le ballon tombe, part dehors ou dans le filet.",
+      "winRate": "La part des attaques qui gagnent le point, à partir de 5 attaques.",
+      "serveSpeed": "La vitesse médiane des services, à partir de 3 mesurés.",
+      "reach": "La hauteur médiane du ballon à la frappe, à partir de 5 attaques mesurées.",
+      "jump": "La hauteur médiane du saut d'attaque, à partir de 5 mesurés.",
+      "timing": "Le moment de la frappe par rapport au sommet du saut : négatif avant, positif après. La médiane, à partir de 5 sauts mesurés."
     },
     "groupsLabel": "Colonnes affichées",
     "noteTitles": "Survolez ou touchez le titre d'une colonne pour son détail, cliquez pour trier.",
     "noteVideo": "Des touches peuvent manquer ou être données au mauvais joueur.",
-    "ratingDetail": "Parfaites : {{perfect}} · Bonnes : {{good}} · Difficiles : {{poor}} · Fautes : {{missed}}",
     "insights": {
-      "title": "Analyse",
       "strengths": "Points forts",
-      "toWorkOn": "À travailler",
       "aces_one": "Aces · {{count}} sur {{of}}",
       "aces_other": "Aces · {{count}} sur {{of}}",
-      "serveFaults_one": "Services · {{count}} faute sur {{of}}",
-      "serveFaults_other": "Services · {{count}} fautes sur {{of}}",
       "goodReceptions_one": "Réceptions · {{count}} bonne sur {{of}}",
       "goodReceptions_other": "Réceptions · {{count}} bonnes sur {{of}}",
-      "receptionFaults_one": "Réceptions · {{count}} faute sur {{of}}",
-      "receptionFaults_other": "Réceptions · {{count}} fautes sur {{of}}",
-      "receptionUnattacked_one": "Réceptions · {{count}} sans attaque sur {{of}}",
-      "receptionUnattacked_other": "Réceptions · {{count}} sans attaque sur {{of}}",
       "perfectPasses_one": "Réceptions · {{count}} parfaite sur {{of}}",
       "perfectPasses_other": "Réceptions · {{count}} parfaites sur {{of}}",
-      "poorPasses_one": "Réceptions · {{count}} difficile sur {{of}}",
-      "poorPasses_other": "Réceptions · {{count}} difficiles sur {{of}}",
       "kills_one": "Attaques · {{count}} gagnante sur {{of}}",
       "kills_other": "Attaques · {{count}} gagnantes sur {{of}}",
-      "attackFaults_one": "Attaques · {{count}} faute sur {{of}}",
-      "attackFaults_other": "Attaques · {{count}} fautes sur {{of}}",
       "cleanDigs_one": "Défenses · {{count}} sans faute sur {{of}}",
       "cleanDigs_other": "Défenses · {{count}} sans faute sur {{of}}",
-      "digFaults_one": "Défenses · {{count}} faute sur {{of}}",
-      "digFaults_other": "Défenses · {{count}} fautes sur {{of}}",
-      "digUnattacked_one": "Défenses · {{count}} sans attaque sur {{of}}",
-      "digUnattacked_other": "Défenses · {{count}} sans attaque sur {{of}}",
-      "relanceFaults_one": "Relances · {{count}} faute sur {{of}}",
-      "relanceFaults_other": "Relances · {{count}} fautes sur {{of}}",
       "detail": "{{n}} sur {{of}} ({{p}}), contre {{restN}} sur {{restOf}} ({{restP}}) pour le reste de l'équipe",
-      "receptionOver_one": "Réceptions · {{count}} chez l'adversaire sur {{of}}",
-      "receptionOver_other": "Réceptions · {{count}} chez l'adversaire sur {{of}}",
-      "digOver_one": "Défenses · {{count}} chez l'adversaire sur {{of}}",
-      "digOver_other": "Défenses · {{count}} chez l'adversaire sur {{of}}",
       "allBalls": "Sur tous les ballons · {{count}} touches",
       "alwaysDefending": "Toujours en défense · {{count}} défenses",
       "safeServes": "Service sûr · {{count}} dans le terrain sur {{of}}",
@@ -1065,9 +1046,7 @@
         "versatile": "Au moins 3 fois chacune : {{count}} types de touche parmi réception, passe, attaque, défense, contre et relance."
       },
       "usedSets": "Passes bien exploitées · {{count}} sur {{of}}"
-    },
-    "serveRatingDetail": "Aces : {{aces}} · Réception adverse ratée : {{lost}} · Ont mis en difficulté : {{tough}} · Bien reçus : {{fair}} · Parfaitement reçus : {{easy}} · Fautes : {{faults}}",
-    "attackRatingDetail": "Gagnantes : {{kills}} · Sans contre-attaque : {{noCounter}} · Contre-attaquées : {{countered}} · Contrées : {{blocked}} · Fautes : {{faults}}"
+    }
   },
   "players": {
     "title": "Statistiques",
@@ -1260,39 +1239,31 @@
     "title": "Ma saison",
     "measures": {
       "points": "Points par set",
-      "serve": "Service",
-      "reception": "Réception",
-      "attack": "Attaque",
-      "dig": "Défense",
+      "winRate": "Attaques gagnantes",
       "serveSpeed": "Vitesse de service",
       "attackSpeed": "Vitesse d'attaque",
-      "jump": "Détente"
+      "reach": "Hauteur de frappe",
+      "jump": "Détente",
+      "timing": "Timing de frappe"
     },
     "units": {
       "points": "{{v}}",
-      "serve": "{{v}}/5",
-      "reception": "{{v}}/5",
-      "attack": "{{v}}/5",
-      "dig": "{{v}}/5",
+      "winRate": "{{v}} %",
       "serveSpeed": "{{v}} km/h",
       "attackSpeed": "{{v}} km/h",
-      "jump": "{{v}} cm"
+      "reach": "{{v}} m",
+      "jump": "{{v}} cm",
+      "timing": "{{v}} ms"
     },
     "read": "{{when}} : {{value}}",
     "curve": "{{measure}} au fil des matchs",
     "best": "Record : {{value}}",
     "none": "Pas encore assez de ballons mesurés.",
     "goals": "Objectifs possibles",
-    "goal": {
-      "serve": "Service : {{target}}/5",
-      "reception": "Réception : {{target}}/5",
-      "attack": "Attaque : {{target}}/5",
-      "dig": "Défense : {{target}}/5"
-    },
+    "goal": "{{measure}} : {{target}}",
     "why": {
-      "work": "Au dernier match : {{last}}, le point à travailler",
-      "back": "Au dernier match : {{last}}, déjà {{best}} cette saison",
-      "lowest": "Au dernier match : {{last}}"
+      "back": "Au dernier match : {{last}}, objectif déjà atteint cette saison",
+      "next": "Au dernier match : {{last}}"
     }
   },
   "export": {
@@ -1694,7 +1665,14 @@
     "duoAttacks_one": "{{count}} attaque",
     "duoAttacks_other": "{{count}} attaques",
     "duoWon_one": "{{count}} gagnante",
-    "duoWon_other": "{{count}} gagnantes"
+    "duoWon_other": "{{count}} gagnantes",
+    "winRate": "Attaques gagnantes : {{p}} %",
+    "winRateOf_other": "{{won}} sur {{count}} attaques",
+    "timing": {
+      "top": "Frappe au sommet du saut",
+      "before": "Frappe {{ms}} ms avant le sommet du saut",
+      "after": "Frappe {{ms}} ms après le sommet du saut"
+    }
   },
   "trophies": {
     "title": "Les trophées",

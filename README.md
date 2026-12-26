@@ -24,7 +24,7 @@ you get a match page where every number replays its moments.
 From the video of a whole match, with no tagging by hand:
 
 - **Every player's statistics:** serves, receptions, sets, attacks, blocks and digs, with their
-  outcomes, ratings and faults, team by team and set by set.
+  outcomes and faults, speeds, heights and jumps, team by team and set by set.
 - **Every moment replayable:** click a number, a dot or a trophy to watch those touches, in the video
   or on an animated court in 2D, 3D or a TV-style broadcast with commentary.
 - **The story of the match:** the score gap rally by rally, runs, comebacks and set points saved.
@@ -46,7 +46,7 @@ of players already seen in earlier matches.
 <table>
   <tr>
     <td width="50%"><img src="docs/images/tv-mode.webp" alt="TV mode: a rally rebuilt in 3D in a model of the gym, filmed like a broadcast"><br><b>TV mode:</b> each rally rebuilt in 3D, filmed like a broadcast</td>
-    <td width="50%"><img src="docs/images/statistics.webp" alt="The statistics table: each player's playing time, touches, points and faults, their strengths and what to work on"><br><b>Statistics:</b> each player's touches and their outcomes</td>
+    <td width="50%"><img src="docs/images/statistics.webp" alt="The statistics table: each player's playing time, touches, points and faults, their measures and their strengths"><br><b>Statistics:</b> each player's touches and their outcomes</td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/images/court-map.webp" alt="Every touch of the match drawn where it was played on the court"><br><b>On the court:</b> every touch where it was played</td>

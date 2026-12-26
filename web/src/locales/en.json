@@ -41,8 +41,7 @@
     "stats": {
       "noteTitles": "Tap a column's title for its detail and to sort.",
       "about": {
-        "strengths": "What a player brings to the team: what they do better than the others, their presence on the court, their reliability, what they give the others and their points when it counts. Two at most, the rarest in their team first, each from a minimum. Tap to replay these moments.",
-        "toWorkOn": "The one thing a player misses most clearly compared with the rest of their team, with at least 5 attempts on each side and a 20-point gap. Tap to replay these moments."
+        "strengths": "What a player brings to the team: what they do better than the others, their presence on the court, their reliability, what they give the others and their points when it counts. Two at most, the rarest in their team first, each from a minimum. Tap to replay these moments."
       }
     },
     "players": {
@@ -935,16 +934,18 @@
       "unattackedDigs": "Digs with no attack",
       "relances": "Free balls",
       "relanceFaults": "Free ball faults",
-      "rated": "Reception rating",
       "between": "Balls between two",
       "overReceptions": "Receptions to the opponents",
       "overDigs": "Digs to the opponents",
-      "serveRated": "Serve rating",
-      "attackRated": "Attack rating",
-      "digRated": "Dig rating",
       "setsAttacked": "Sets attacked",
       "setAssists": "Assists",
-      "setFaults": "Set faults"
+      "setFaults": "Set faults",
+      "measures": "Measures",
+      "winRate": "Winning attacks",
+      "serveSpeed": "Serve speed",
+      "reach": "Hitting height",
+      "jump": "Vertical leap",
+      "timing": "Timing"
     },
     "columns": {
       "total": "Total",
@@ -953,7 +954,6 @@
       "kills": "Winning",
       "points": "Points",
       "unattacked": "No attack",
-      "rating": "Rating /5",
       "between": "Between two",
       "time": "Playing time",
       "defended": "Defended",
@@ -961,9 +961,13 @@
       "blockDefended": "Defended",
       "blocked": "Blocked",
       "over": "To the opponents",
-      "serveRating": "Rating /5",
       "attacked": "Attacked",
-      "assists": "Assists"
+      "assists": "Assists",
+      "winRate": "Winning attacks",
+      "serveSpeed": "Serve (km/h)",
+      "reach": "Hit (m)",
+      "jump": "Leap (cm)",
+      "timing": "Timing (ms)"
     },
     "about": {
       "touches": "Every time the player touches the ball, whatever the action.",
@@ -973,7 +977,6 @@
       "receptions": "The first touches on the other team's serve, aces conceded included.",
       "missed": "The receptions lost. An ace conceded counts against the player nearest to where it landed.",
       "unattacked": "The receptions after which the team sends the ball back or loses it without attacking.",
-      "rated": "The receptions' mean rating, out of 5, from where the next touch is played: 5 within 1.5 m of the setter's target (1 m off the net, between zones 2 and 3), 3.3 within 3 m, 1.7 further or sent straight over the net, 0 for a fault.",
       "sets": "The second touches with both hands, the ones that set up the attack.",
       "attacks": "The balls sent to the other team with one hand: a hit, a tip or a placed ball.",
       "kills": "The attacks that win the point: they land in the other court, touched or not. A dig or block of the other team that touches the ball without keeping it also counts as its fault.",
@@ -993,56 +996,34 @@
       "faults": "Balls out, into the net or landing on the player's own side, aces conceded and playing faults included.",
       "between": "Balls that landed untouched within 2.5 m of two teammates about as close as each other, or left by two players in the review. Calling the ball wins them: “Mine!”",
       "strengths": "What a player brings to the team: what they do better than the others, their presence on the court, their reliability, what they give the others and their points when it counts. Two at most, the rarest in their team first, each from a minimum. Click to replay these moments.",
-      "toWorkOn": "The one thing a player misses most clearly compared with the rest of their team, with at least 5 attempts on each side and a 20-point gap. Click to replay these moments.",
       "time": "Time on the court during the rallies (minutes:seconds).",
       "overReceptions": "The receptions that go straight to the other team.",
       "overDigs": "The digs that go straight to the other team.",
-      "serveRated": "The serves' mean grade, out of 5, from the other team's reception: 5 for an ace or a reception missed, 4 when the reception is poor or sent straight back, 3 when it is good, 2 when it is perfect, 0 for a fault.",
-      "attackRated": "The attacks' mean rating, out of 5, from 5 attacks: 5 winning, 4 no counter-attack, 2 counter-attacked, 1 blocked, 0 another fault.",
-      "digRated": "The digs' mean rating, out of 5, from 5 digs, worked out as for receptions.",
       "setsAttacked": "The sets followed right after by an attack of their team.",
       "setAssists": "The winning attacks right after their sets, by a teammate.",
-      "setFaults": "The sets lost: the ball lands, goes out or into the net."
+      "setFaults": "The sets lost: the ball lands, goes out or into the net.",
+      "winRate": "The share of attacks that win the point, from 5 attacks.",
+      "serveSpeed": "The serves' median speed, from 3 measured.",
+      "reach": "The ball's median height when hit, from 5 measured attacks.",
+      "jump": "The attack jumps' median height, from 5 measured.",
+      "timing": "When the ball is hit against the jump's top: negative before it, positive after. The median, from 5 measured jumps."
     },
     "groupsLabel": "Columns shown",
     "noteTitles": "Hover or tap a column's title for its detail, click to sort.",
     "noteVideo": "Touches can be missing or given to the wrong player.",
-    "ratingDetail": "Perfect: {{perfect}} · Good: {{good}} · Poor: {{poor}} · Faults: {{missed}}",
     "insights": {
-      "title": "Analysis",
       "strengths": "Strengths",
-      "toWorkOn": "To work on",
       "aces_one": "Aces · {{count}} of {{of}}",
       "aces_other": "Aces · {{count}} of {{of}}",
-      "serveFaults_one": "Serves · {{count}} fault of {{of}}",
-      "serveFaults_other": "Serves · {{count}} faults of {{of}}",
       "goodReceptions_one": "Receptions · {{count}} good of {{of}}",
       "goodReceptions_other": "Receptions · {{count}} good of {{of}}",
-      "receptionFaults_one": "Receptions · {{count}} fault of {{of}}",
-      "receptionFaults_other": "Receptions · {{count}} faults of {{of}}",
-      "receptionUnattacked_one": "Receptions · {{count}} with no attack of {{of}}",
-      "receptionUnattacked_other": "Receptions · {{count}} with no attack of {{of}}",
       "perfectPasses_one": "Receptions · {{count}} perfect of {{of}}",
       "perfectPasses_other": "Receptions · {{count}} perfect of {{of}}",
-      "poorPasses_one": "Receptions · {{count}} poor of {{of}}",
-      "poorPasses_other": "Receptions · {{count}} poor of {{of}}",
       "kills_one": "Attacks · {{count}} winning of {{of}}",
       "kills_other": "Attacks · {{count}} winning of {{of}}",
-      "attackFaults_one": "Attacks · {{count}} fault of {{of}}",
-      "attackFaults_other": "Attacks · {{count}} faults of {{of}}",
       "cleanDigs_one": "Digs · {{count}} clean of {{of}}",
       "cleanDigs_other": "Digs · {{count}} clean of {{of}}",
-      "digFaults_one": "Digs · {{count}} fault of {{of}}",
-      "digFaults_other": "Digs · {{count}} faults of {{of}}",
-      "digUnattacked_one": "Digs · {{count}} with no attack of {{of}}",
-      "digUnattacked_other": "Digs · {{count}} with no attack of {{of}}",
-      "relanceFaults_one": "Free balls · {{count}} fault of {{of}}",
-      "relanceFaults_other": "Free balls · {{count}} faults of {{of}}",
       "detail": "{{n}} of {{of}} ({{p}}), against {{restN}} of {{restOf}} ({{restP}}) for the rest of the team",
-      "receptionOver_one": "Receptions · {{count}} to the opponents of {{of}}",
-      "receptionOver_other": "Receptions · {{count}} to the opponents of {{of}}",
-      "digOver_one": "Digs · {{count}} to the opponents of {{of}}",
-      "digOver_other": "Digs · {{count}} to the opponents of {{of}}",
       "allBalls": "On every ball · {{count}} touches",
       "alwaysDefending": "Always defending · {{count}} digs",
       "safeServes": "Reliable serve · {{count}} in of {{of}}",
@@ -1065,9 +1046,7 @@
         "versatile": "At least 3 times each: {{count}} kinds of touch among reception, set, attack, dig, block and free ball."
       },
       "usedSets": "Sets put to use · {{count}} of {{of}}"
-    },
-    "serveRatingDetail": "Aces: {{aces}} · Reception missed: {{lost}} · Put under pressure: {{tough}} · Received well: {{fair}} · Received perfectly: {{easy}} · Faults: {{faults}}",
-    "attackRatingDetail": "Winning: {{kills}} · No counter-attack: {{noCounter}} · Counter-attacked: {{countered}} · Blocked: {{blocked}} · Faults: {{faults}}"
+    }
   },
   "players": {
     "title": "Statistics",
@@ -1260,39 +1239,31 @@
     "title": "My season",
     "measures": {
       "points": "Points per set",
-      "serve": "Serve",
-      "reception": "Reception",
-      "attack": "Attack",
-      "dig": "Defence",
+      "winRate": "Winning attacks",
       "serveSpeed": "Serve speed",
       "attackSpeed": "Attack speed",
-      "jump": "Vertical leap"
+      "reach": "Hitting height",
+      "jump": "Vertical leap",
+      "timing": "Hit timing"
     },
     "units": {
       "points": "{{v}}",
-      "serve": "{{v}}/5",
-      "reception": "{{v}}/5",
-      "attack": "{{v}}/5",
-      "dig": "{{v}}/5",
+      "winRate": "{{v}}%",
       "serveSpeed": "{{v}} km/h",
       "attackSpeed": "{{v}} km/h",
-      "jump": "{{v}} cm"
+      "reach": "{{v}} m",
+      "jump": "{{v}} cm",
+      "timing": "{{v}} ms"
     },
     "read": "{{when}}: {{value}}",
     "curve": "{{measure}} match after match",
     "best": "Best: {{value}}",
     "none": "Not enough balls measured yet.",
     "goals": "Possible goals",
-    "goal": {
-      "serve": "Serve: {{target}}/5",
-      "reception": "Reception: {{target}}/5",
-      "attack": "Attack: {{target}}/5",
-      "dig": "Defence: {{target}}/5"
-    },
+    "goal": "{{measure}}: {{target}}",
     "why": {
-      "work": "Last match: {{last}}, the thing to work on",
-      "back": "Last match: {{last}}, {{best}} already this season",
-      "lowest": "Last match: {{last}}"
+      "back": "Last match: {{last}}, goal already reached this season",
+      "next": "Last match: {{last}}"
     }
   },
   "export": {
@@ -1694,7 +1665,14 @@
     "duoAttacks_one": "{{count}} attack",
     "duoAttacks_other": "{{count}} attacks",
     "duoWon_one": "{{count}} won",
-    "duoWon_other": "{{count}} won"
+    "duoWon_other": "{{count}} won",
+    "winRate": "Winning attacks: {{p}}%",
+    "winRateOf_other": "{{won}} of {{count}} attacks",
+    "timing": {
+      "top": "Hit at the jump's top",
+      "before": "Hit {{ms}} ms before the jump's top",
+      "after": "Hit {{ms}} ms after the jump's top"
+    }
   },
   "trophies": {
     "title": "The trophies",
