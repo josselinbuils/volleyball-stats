@@ -1,8 +1,10 @@
 import os
+import subprocess
 
 import numpy as np
+import pytest
 
-from volleyball_stats import playing
+from volleyball_stats import decode, playing
 
 FPS = 50.0
 # A P(play) every 0.25 s over 60 s.
@@ -187,3 +189,14 @@ class TestLoad:
         np.savez(tmp_path / "play.npz", starts=np.array([0]), p=np.array([0.1]), fps=8, T=16, uses="ends,keep")
 
         assert playing.load(tmp_path / "play.npz")[2] == ("ends", "keep")
+
+
+def test_a_card_refusing_the_video_leaves_it_to_the_processor(tmp_path, monkeypatch):
+    video = tmp_path / "v.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=320x180:r=50:d=1", str(video)], check=True)
+    alone = playing.piped(video)
+    # A decoder ffmpeg cannot open.
+    monkeypatch.setattr(decode, "hardware", lambda video: ("-hwaccel_device", "none", "-hwaccel", "none", "-c:v", "h264_nothing"))
+    assert len(alone) and np.array_equal(playing.piped(video), alone)
+    with pytest.raises(subprocess.CalledProcessError):
+        playing.piped(tmp_path / "missing.mp4")

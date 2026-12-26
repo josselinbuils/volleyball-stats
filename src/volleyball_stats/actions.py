@@ -377,13 +377,16 @@ def mark_relances(video: Path, typed: list[Typed], fps: float, cache: Path | Non
     def boxes_at(frame: int) -> np.ndarray:
         nonlocal model, fresh
         if str(frame) not in kept:
+            image = images.get(frame)
+            if image is None:
+                # Not read (past the video's end): nobody seen, and not kept as such.
+                return np.empty((0, 4))
             if model is None:
                 from volleyball_stats.tools import yolo
 
                 YOLO = yolo()
                 model = YOLO(str(POSE_MODEL))
-            image = images.get(frame)
-            found = model.predict(image, imgsz=POSE_IMGSZ, conf=0.25, verbose=False)[0].boxes.xyxy.cpu().numpy() if image is not None else np.empty((0, 4))
+            found = model.predict(image, imgsz=POSE_IMGSZ, conf=0.25, verbose=False)[0].boxes.xyxy.cpu().numpy()
             kept[str(frame)], fresh = np.round(found * (np.array([width, height] * 2) / (small * 2)).astype(np.float32), 1).tolist(), True
         return np.array(kept[str(frame)], dtype=float).reshape(-1, 4)
 
@@ -394,7 +397,9 @@ def mark_relances(video: Path, typed: list[Typed], fps: float, cache: Path | Non
             share(k / len(attacks))
         for f in [f for f in images if f < looked[frame][-1]]:
             del images[f]
-        while frame in wanted and frame not in images and (read := next(stream, None)):
+        # To its last frame to read: its own may be kept already, those before it not.
+        last = max((f for f in looked[frame] if f in wanted), default=None)
+        while last is not None and last not in images and (read := next(stream, None)):
             images[read[0]] = read[1][0]
         boxes = boxes_at(frame)
         i = player_under((x, y), boxes, reach)

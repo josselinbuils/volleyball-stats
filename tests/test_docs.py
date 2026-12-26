@@ -53,6 +53,6 @@ def test_code_named_exists():
     missing = []
     for page in CURRENT:
         for module, name in re.findall(r"`(\w+)\.([A-Za-z_]\w*)(?:\(\))?`", prose(page)):
-            if module in MODULES and f"{module}.{name}" not in PAGE and name not in ("py", "js", "json", "jsonl", "csv", "npz", "png", "sh") and not hasattr(importlib.import_module(f"volleyball_stats.{module}"), name):
+            if module in MODULES and f"{module}.{name}" not in PAGE and name not in ("py", "js", "json", "jsonl", "csv", "npz", "png", "sh", "ps1") and not hasattr(importlib.import_module(f"volleyball_stats.{module}"), name):
                 missing.append(f"{page.name}: {module}.{name}")
     assert missing == []

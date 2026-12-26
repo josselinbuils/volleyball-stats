@@ -1,3 +1,7 @@
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
 import numpy as np
 
 from volleyball_stats import actions
@@ -215,7 +219,6 @@ class TestPlayerUnder:
 
 class TestMarkRelances:
     def test_the_cached_boxes_spare_the_video(self, tmp_path):
-        import json
 
         from volleyball_stats.actions import mark_relances
 
@@ -235,6 +238,37 @@ class TestMarkRelances:
         out = mark_relances(video, [(100, 120, 150, "attack", "left")], 30.0, cache)
 
         assert out[0][3] == "relance"
+
+
+def test_the_frames_before_an_attack_are_read_when_its_own_is_kept(tmp_path, monkeypatch):
+    from volleyball_stats import actions, tools
+
+    seen = []
+
+    class Boxes:
+        class boxes:
+            xyxy = SimpleNamespace(cpu=lambda: SimpleNamespace(numpy=lambda: np.array([[100.0, 100.0, 140.0, 300.0]])))
+
+    class Model:
+        def __init__(self, path):
+            pass
+
+        def predict(self, image, **_):
+            seen.append(int(image[0, 0, 0]))
+            return [Boxes]
+
+    monkeypatch.setattr(tools, "yolo", lambda: Model)
+    monkeypatch.setattr(actions.decode, "size", lambda video: (1280, 720))
+    # The video ends at frame 100.
+    monkeypatch.setattr(actions.decode, "crops", lambda video, wanted, make: ((f, [np.full((720, 1280, 3), f, np.uint8)]) for f in sorted(wanted) if f <= 100))
+    cache = tmp_path / "relances.json"
+    cache.write_text(json.dumps({"100": [[100.0, 100.0, 140.0, 300.0]]}), encoding="utf-8")
+
+    actions.mark_relances(Path("v.mp4"), [(100, 120, 150, "attack", "left"), (900, 120, 150, "attack", "left")], 30.0, cache)
+
+    kept = json.loads(cache.read_text())
+    assert seen and all(kept[str(f)] for f in seen)
+    assert min(map(int, kept)) == min(seen) and "900" not in kept
 
 
 class TestNoPlayWindows:
@@ -401,7 +435,6 @@ class TestRelancesByTouch:
 
 
 def test_relances_tell_their_share_done_at_once_without_attacks():
-    from pathlib import Path
 
     from volleyball_stats.actions import mark_relances
 

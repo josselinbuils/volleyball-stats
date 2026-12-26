@@ -74,6 +74,8 @@ LATE_S = 1.5
 # A contact, or a touch without one, is no touch from this share of "none" on: over even, where no more real touches are left out than before
 # the readers (adding one takes the owner 22 s, removing one 13 s).
 SURE = 0.6
+# The same for one the video alone shows after its rally's end, where two in three were none (41 of 64, 26 Dec).
+LATE_SURE = 0.5
 SIDES = {"left": 0, "right": 1}
 MEAN, STD = (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)
 
@@ -189,6 +191,9 @@ def watched(video: Path, seen: Views, folder: Path, on: str, share: jobs.Share =
         # Written through the memory, a full disk would end the run without a word.
         if shutil.disk_usage(folder).free < len(missing) * NBYTES + SPARE:
             raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+        if not keys:
+            # Its rows are written over: one stopped midway must not leave the index naming them.
+            index.unlink(missing_ok=True)
         with open(data, "r+b" if data.exists() else "wb") as f:
             f.truncate((len(keys) + len(missing)) * NBYTES)
         store = np.memmap(data, np.float16, "r+", shape=(len(keys) + len(missing), *VIEW))
@@ -473,6 +478,12 @@ def reaching(windows: Sequence[tuple[int, int]], fps: float) -> list[tuple[int, 
     return [(start, max(end, int(min(end + late, stop)))) for (start, end), stop in zip(windows, after)]
 
 
+def after(rows: Sequence[dict], windows: Sequence[tuple[int, int]], fps: float) -> list[bool]:
+    """Whether each contact of `rows` is one the video alone shows after the end of its rally (`reaching`)."""
+    lead = round(actions.LEAD_S * fps)
+    return [bool(t.get("new")) and rallies.rally_of(t["frame"], windows, lead) is None for t in rows]
+
+
 def carried(windows: Sequence[tuple[int, int]], frames: Sequence[int], fps: float) -> list[tuple[int, int]]:
     """The rallies, each up to the last of the touches found after its end (`reaching`)."""
     return [(start, max([end, *(f for f in frames if end < f <= reach)])) for (start, end), (_, reach) in zip(windows, reaching(windows, fps))]
@@ -485,7 +496,7 @@ def added(told: Told, typed: Sequence[actions.Typed], windows: Sequence[tuple[in
     seen = np.flatnonzero(~np.isnan(path[:, 0]))
     out = []
     for k in peaks(told, fps):
-        frame = round(told.frames[k])
+        frame = max(0, round(told.frames[k]))
         if (len(frames) and np.abs(frames - frame).min() <= SAME_S * fps) or rallies.rally_of(frame, windows, lead) is None or not len(seen):
             continue
         x, y = path[frame if frame < len(path) and not np.isnan(path[frame, 0]) else seen[np.argmin(np.abs(seen - frame))]]
@@ -654,8 +665,8 @@ def by_rules(match: Path, typed: Sequence[actions.Typed], touchers: Sequence[int
 
 
 def passing(error: Exception) -> bool:
-    """Whether another run may do without `error`: no network for the video model's download, a full disk or graphics card."""
-    return isinstance(error, OSError) or type(error).__name__ == "OutOfMemoryError"
+    """Whether another run may do without `error`: no network for the video model's download, a full disk, memory or graphics card."""
+    return isinstance(error, (OSError, MemoryError)) or type(error).__name__ == "OutOfMemoryError" or "out of memory" in str(error)
 
 
 def unread(match: Path) -> bool:
@@ -692,6 +703,7 @@ def read(
     again = told_again(model.readers, moment, found, fps, on) if model.readers else None
     shares = judged(model.heads, columns(moment, found, fps, again), on)
     given = kinds(shares, found)
+    given = [None if late and p[NONE] > LATE_SURE else kind for kind, late, p in zip(given, after(found, windows, fps), shares)]
     for t, kind, p in zip(found, given, shares):
         t["type"], t["none"] = kind or "none", round(float(p[NONE]), 3)
     kept = [k for k, kind in enumerate(given) if kind]

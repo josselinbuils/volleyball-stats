@@ -206,6 +206,12 @@ class TestSets:
         assert set_starts(self.windows, [1, None, 1, 1, 1], self.fps) == [0.0]
         assert set_starts(self.windows, [1, None, 2, 2, 2], self.fps) == [0.0, 105.0]
 
+    def test_balls_hit_before_the_teams_change_ends_hide_no_set(self):
+        assert set_starts(self.windows[:4], [1, 1, 1, 2], self.fps) == [0.0, 120.0]
+        # Later, it is the deciding set's change.
+        later = [*self.windows[:3], *((2200 + 100 * k, 2250 + 100 * k) for k in range(8))]
+        assert set_starts(later, [1] * 10 + [2], self.fps) == [0.0]
+
     def test_numbers_each_rally_by_the_last_set_started_before_it(self):
         assert set_numbers(self.windows, [0.0, 120.0], self.fps) == [1, 1, 2, 2, 2]
 

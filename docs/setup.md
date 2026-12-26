@@ -136,7 +136,8 @@ with the code and is trained again here (`outputs/learned/ranker.json`).
 - **Processing time:** the RTX 5080 ran a 91-minute 4K match end to end in 4 h 15, before 25 Dec halved most steps. Tracking, the longest,
   runs the ball's and the players' models in two threads and by batches on an NVIDIA card (about 95 frames a second); on the M4 Pro in turn,
   7.8 h for 2 hours of 4K 50 fps (Metal aborts on two threads). `speed.py` projects a video's tracking time.
-- **Memory:** a 2-hour match at 50 fps needs about 6.3 GB of RAM at its peak, the identity step
-  holding the players' rows (`benchmarks/scale.py` measures each step on a synthetic long match).
+- **Memory:** a 2-hour match at 50 fps needed about 6.3 GB of RAM at its peak, in the identity step: the players' rows and
+  the pictures waiting, held to 1 GB since 26 Dec (2.2 GB less on 4 minutes of a 4K match, as fast;
+  `benchmarks/scale.py` measures each step on a synthetic long match).
 - **WSL2 memory:** WSL2 gets half of the PC's RAM by default. With 16 GB, raise it in
   `%UserProfile%\.wslconfig` (`[wsl2]`, then `memory=12GB`) and restart WSL (`wsl --shutdown`).

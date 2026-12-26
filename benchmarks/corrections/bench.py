@@ -203,6 +203,12 @@ def corrections(folder: Path, truth: dict) -> tuple[dict, list[dict], dict[int, 
                 nearest = learn.near(int(x["frame"]), [c["frame"] for c in touches], 10**6)
                 add("remove", frame=int(x["frame"]), t=round(int(x["frame"]) / fps, 2), pipe_type=x["type"], pipe_team=x["team"], nearest_s=None if nearest is None else round(abs(nearest - int(x["frame"])) / fps, 2))
         w = overlapping(windows, r["start_frame"], r["end_frame"])
+        # The touches found after its end, to remove too when the review holds none there (since 26 Dec); the next rally's are its own.
+        until = min([int(w["end_frame"]) if w else 0, *(o["start_frame"] - lead - 1 for o in truth["rallies"] if o["start_frame"] > r["end_frame"])])
+        for x in rows:
+            f = int(x["frame"])
+            if r["end_frame"] < f <= until and x["type"] not in web.NO_PLAYER and learn.near(f, [c["frame"] for c in r["touches"]], within) is None:
+                add("remove", frame=f, t=round(f / fps, 2), pipe_type=x["type"], pipe_team=x["team"], nearest_s=None, late=True)
         p = points.get(w["start_frame"], {}) if w else {}
         if not r["redo"]:
             nonredo += 1

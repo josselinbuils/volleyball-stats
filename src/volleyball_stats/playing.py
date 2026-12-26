@@ -202,9 +202,10 @@ def frames(video: Path) -> Iterator[np.ndarray]:
                 future.cancel()
 
 
-def piped(video: Path, first: int = 0, count: int | None = None, stop: threading.Event | None = None) -> np.ndarray:
-    """`frames` from the one `first`: `count` of them, else to the end (N x HEIGHT x WIDTH x 3)."""
-    hardware = decode.hardware(video)
+def piped(video: Path, first: int = 0, count: int | None = None, stop: threading.Event | None = None, gpu: bool = True) -> np.ndarray:
+    """`frames` from the one `first`: `count` of them, else to the end (N x HEIGHT x WIDTH x 3). Decoded on the GPU when it
+    can, else on the processor: one busy with other work may refuse another decoder."""
+    hardware = decode.hardware(video) if gpu else ()
     if hardware[1:] == ("cuda",) and decode.scale_cuda():
         # Scaled on the card: no 4K frame leaves it.
         hardware, scale = (*hardware, "-hwaccel_output_format", "cuda"), f"scale_cuda={WIDTH}:{FULL_HEIGHT},hwdownload,format=nv12"
@@ -225,6 +226,8 @@ def piped(video: Path, first: int = 0, count: int | None = None, stop: threading
                 return np.empty((0, HEIGHT, WIDTH, 3), np.uint8)
         # A decode cut short would be saved (play.npz, the training's cache) as the whole match.
         if process.wait() or (count is not None and len(out) < lead + count):
+            if hardware:
+                return piped(video, first, count, stop, gpu=False)
             raise subprocess.CalledProcessError(process.returncode, command)
     return np.stack(out[lead:]) if len(out) > lead else np.empty((0, HEIGHT, WIDTH, 3), np.uint8)
 

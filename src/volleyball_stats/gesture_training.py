@@ -89,10 +89,12 @@ def moments(rallies: list[dict], frames: np.ndarray, fps: float) -> np.ndarray:
     for r in rallies:
         y[(frames > r["start"] - BEFORE_S * fps) & (frames < r["end"] + AFTER_S * fps)] = gesture.NONE
     touches = [t for r in rallies for t in r["touches"]]
+    # One moment at least each side of the touch, which the moments' whole frames may miss below 50 fps.
+    near = max(TOUCH_S * fps, max(1, round(gesture.STEP_S * fps)))
     for frame, _ in touches:
         y[(np.abs(frames - frame) < AROUND_S * fps) & (y == gesture.NONE)] = -1
     for frame, kind in touches:
-        y[np.abs(frames - frame) <= TOUCH_S * fps] = gesture.LABELS.index(kind) if kind in gesture.LABELS else -1
+        y[np.abs(frames - frame) <= near] = gesture.LABELS.index(kind) if kind in gesture.LABELS else -1
     return y
 
 

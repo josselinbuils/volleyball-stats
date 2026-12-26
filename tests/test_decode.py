@@ -248,6 +248,13 @@ class TestCrops:
         found.close()
         assert not [t for t in threading.enumerate() if t.name.startswith("ThreadPoolExecutor") and t.is_alive()]
 
+    def test_a_reader_keeps_only_so_many_pixels_waiting(self, monkeypatch):
+        monkeypatch.setattr(decode, "HELD", 100)
+        assert decode.stretches([1, 2, 3, 4, 5], lambda frame: 40) == [[1, 2], [3, 4], [5]]
+        # A picture larger than that is read by itself; `make`'s results weigh nothing.
+        assert decode.stretches([1, 2, 3], lambda frame: 300 if frame == 2 else 10) == [[1], [2], [3]]
+        assert decode.stretches([1, 2, 1600]) == [[1, 2], [1600]]
+
     def test_keeps_within_limit_readers(self, monkeypatch):
         now, most, lock = [0], [0], threading.Lock()
 

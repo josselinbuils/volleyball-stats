@@ -117,6 +117,17 @@ class TestWatched:
         gesture.watched(video, views(), cache, "cpu")
         assert len(asked) == 2 and len(gesture.known(video, cache)) == 37
 
+    def test_watched_again_when_its_rows_were_written_over_midway(self, tmp_path, monkeypatch, asked):
+        video, cache = tmp_path / "match.mp4", tmp_path / "cache"
+        video.write_bytes(b"video")
+        gesture.watched(video, views(), cache, "cpu")
+        video.write_bytes(b"another video")
+        monkeypatch.setattr(gesture, "cut", lambda *_: (_ for _ in ()).throw(OSError("stopped")))
+        with pytest.raises(OSError, match="stopped"):
+            gesture.watched(video, views(), cache, "cpu")
+        video.write_bytes(b"video")
+        assert gesture.known(video, cache) == {}
+
     def test_whole_again_once_what_is_no_longer_asked_outnumbers_the_rest(self, tmp_path, asked):
         video, cache = tmp_path / "match.mp4", tmp_path / "cache"
         video.write_bytes(b"video")
@@ -317,6 +328,16 @@ class TestRead:
         given, touchers = gesture_training.contacts(tmp_path / "matches" / "a")
         assert given == TYPED and touchers == [7, None, 8, None]
 
+    def test_a_touch_added_after_the_rally_s_end_is_surer_than_one_inside(self, tmp_path, monkeypatch):
+        shares = np.zeros((6, len(gesture.LABELS)), np.float32)
+        for row in shares:
+            row[[gesture.NONE, gesture.LABELS.index("dig")]] = 0.55, 0.45
+
+        # Added at 304, in the rally, and at 430, 30 frames after its end.
+        (typed, source), _ = self.read(tmp_path, monkeypatch, shares, told([298, 304, 310, 424, 430, 436], f304=("dig", 0.7), f430=("dig", 0.7)))
+
+        assert [t[0] for t, given in zip(typed, source) if given is None] == [304]
+
     def test_weights_that_cannot_be_read_leave_the_rules_types(self, tmp_path, monkeypatch):
         match = tmp_path / "matches" / "a"
         match.mkdir(parents=True)
@@ -332,7 +353,7 @@ class TestRead:
         # Weights cut short stay so: the match waits for nothing, and what its training reads is there.
         assert not gesture.unread(match) and gesture_training.contacts(match) == (TYPED, [None] * 4)
 
-    @pytest.mark.parametrize("error", [ConnectionError("no network"), OSError(28, "No space left on device")])
+    @pytest.mark.parametrize("error", [ConnectionError("no network"), OSError(28, "No space left on device"), MemoryError(), RuntimeError("MPS backend out of memory")])
     def test_a_match_the_video_model_could_not_read_for_now_waits_for_another_run(self, tmp_path, monkeypatch, error):
         def fails(*_):
             raise error
@@ -410,6 +431,16 @@ class TestMoments:
 
         none, dig = gesture.NONE, gesture.LABELS.index("dig")
         assert y.tolist() == [-1, none, none, -1, dig, dig, -1, none, -1, none, -1]
+
+
+    @pytest.mark.parametrize("fps", [25.0, 30.0, 50.0, 60.0])
+    def test_each_touch_has_its_moments_at_any_frame_rate(self, fps):
+        step = max(1, round(gesture.STEP_S * fps))
+        # The moments' own grid (`gesture.moments`), and a touch anywhere on it.
+        frames = step * (2 * np.arange(1, 200) - 0.5)
+        for touch in range(round(4 * fps), round(4 * fps) + 2 * step):
+            y = gesture_training.moments([{"start": 10, "end": 10**6, "touches": [(touch, "dig")]}], frames, fps)
+            assert (y == gesture.LABELS.index("dig")).sum() >= 1
 
 
 class TestRights:

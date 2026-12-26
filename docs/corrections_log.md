@@ -1153,3 +1153,13 @@ court, to the one whose turn it is: the likeliest order of six over the team's o
 
 **Result**: 39 such serves on the seven matches, 27 players put right and 3 made wrong (run `servers` against `whole`: 422 -> 398). The order used on the servers who are seen as well: 32 put right for 26 made
 wrong, not built.
+
+## The touches added after a rally's end (26 Dec), kept
+
+**Problem**: two in three touches the video alone shows after a rally's end are none (41 of 64), and the harness did not count them: it read each rally up to its end.
+Counted, as touches to remove, `final` has 1,634 corrections, not 1,572.
+
+**Fix**: such a touch is left out from 0.5 of "none" on (`gesture.LATE_SURE`), 0.6 inside the rally.
+
+**Result** (run `late26` against `final`, the reference from now on): 1,634 -> 1,611, 366 -> 344 to remove, 433 -> 434 to add, 7,485 real touches found for 7,486; 44.0 -> 43.3 min of
+the owner's time a match.

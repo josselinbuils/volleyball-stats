@@ -358,18 +358,24 @@ def contact_teams(typed: list[tuple], windows: list[tuple[int, int]], left: list
 
 def set_starts(windows: list[tuple[int, int]], left: list[int | None], fps: float) -> list[float]:
     """Start time (s) of each set: 0, then the middle of each break of SET_BREAK_S or more after
-    which the teams changed ends. Rallies with unknown sides keep the previous rally's.
+    which the teams changed ends, within SET_CHANGE_RALLIES rallies (balls hit before they change are taken for some).
+    Rallies with unknown sides keep the previous rally's.
 
     A side map wrong on one rally after a long break starts a set, and a set break with a
     rally the segmenter missed on each side of it is still seen; a set won without changing ends
     (the clip ends) is not.
     """
-    starts, previous = [0.0], None
+    starts, previous, broken = [0.0], None, None
     for k, ((start, _), side) in enumerate(zip(windows, left)):
         if side is None:
             continue
-        if previous is not None and side != previous[1] and (start - windows[previous[0]][1]) / fps >= SET_BREAK_S:
-            starts.append(round((windows[previous[0]][1] + start) / 2 / fps))
+        if previous is not None:
+            end = windows[previous[0]][1]
+            if (start - end) / fps >= SET_BREAK_S:
+                broken = (k, round((end + start) / 2 / fps))
+            if side != previous[1] and broken and k - broken[0] < SET_CHANGE_RALLIES:
+                starts.append(broken[1])
+                broken = None
         previous = (k, side)
     return starts
 

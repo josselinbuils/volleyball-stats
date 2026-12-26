@@ -58,6 +58,8 @@ APART = max(1, min(8, (os.cpu_count() or 2) // 2))
 # Readers at once for a pass over the video (`crops`), and the frames each reads in a row: the card decodes 1,250 4K frames a
 # second (25 Dec, PC) where one ffmpeg converts and sends 135, the memory's speed the limit from 4 readers on.
 AHEAD, STRETCH = max(1, min(4, (os.cpu_count() or 2) // 2)), 1500
+# The bytes of pictures a reader keeps at most until they are used.
+HELD = 200_000_000
 # The pixels kept around the boxes, and those ffmpeg converts together (`around`).
 BORDER, BLOCK = 32, 64
 # Each 4K reader holds about 1 GB (15 Nov, PC): `limit_readers` caps them over this process's `frames_apart` and `reader`.
@@ -422,14 +424,17 @@ def frames_apart(video: Path, wanted: Iterable[int], workers: int | None = None)
             thread.join()
 
 
-def stretches(wanted: list[int]) -> list[list[int]]:
-    """Sorted frames cut where they span STRETCH frames of the video."""
+def stretches(wanted: list[int], held: Callable[[int], int] = lambda frame: 0) -> list[list[int]]:
+    """Sorted frames cut where they span STRETCH frames of the video, or take over HELD bytes, each its `held`."""
     out: list[list[int]] = []
+    room = 0
     for frame in wanted:
-        if out and frame - out[-1][0] < STRETCH:
+        room -= held(frame)
+        if out and frame - out[-1][0] < STRETCH and room >= 0:
             out[-1].append(frame)
         else:
             out.append([frame])
+            room = HELD - held(frame)
     return out
 
 
@@ -454,7 +459,8 @@ def crops(video: Path, wanted: Mapping[int, Sequence[Box]], make: Callable[[np.n
     video, only the part of the picture holding the boxes converted and sent: 4x the speed of `frames_at` on the frames the
     identity reads (114 -> 480 a second of the video, 25 Dec, PC), the same pixels (within a few levels on Apple chips). `make`
     runs in the readers' threads on a view good for that call only: what it gives waits its turn in memory."""
-    parts = stretches(sorted(wanted))
+    # The parts kept as they are weigh their pixels: up to 1.9 GB waited at once for the jumps' 4K squares (26 Dec).
+    parts = stretches(sorted(wanted), (lambda frame: sum(3 * (x2 - x1) * (y2 - y1) for x1, y1, x2, y2 in wanted[frame])) if make is np.copy else lambda frame: 0)
     if not parts:
         return
     gate, stop = READERS[1], threading.Event()
