@@ -20,7 +20,7 @@ The pipeline's weak spots and what is left to do, most useful first.
 
 0. Easier for anyone (agreed 25 Nov): the plan, its order and where it stands are in [easier.md](easier.md). Step 8's
    PC checks were done on 28 Nov (two Windows bugs fixed, `start.ps1` switched on). The fresh-account
-   tests were dropped (the owner, 6 Dec). Step 9 waits on Netlify's client id.
+   tests were dropped (the owner, 6 Dec), the newcomer's test too (26 Dec). Step 9 waits on Netlify's client id.
 0b. Sharing on social networks (16 Dec): no video (blurred, they looked dirty); a picture per match and an endpoint for
    the owner's AI (done 17 Dec, the Site tab's "Données pour IA et applis"); the picture in the review's "..." menu ("Image du match", downloadable). What was
    decided and dropped is in [social.md](social.md).

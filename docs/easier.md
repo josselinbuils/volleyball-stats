@@ -21,7 +21,7 @@ Python or page change, commit + push + restart the review once a step is done.
 | Recording | `recording.md`: placement, settings, fan; lens calibration is a command (`lens calibrate`) | know-how in a doc, a command outside the app | steps 4 and 6: "Calibrer la caméra", "Filmer un match" |
 | Framing | discovered at import, after the match | a bad framing costs a whole match | step 5: "Tester le cadrage" |
 | Sharing | your own Linux server (root SSH, nginx), or the zip export | a server, or a host to find for the zip | step 9: Netlify, waiting on its client id |
-| First run | the list, empty | nothing says what to do first | step 10: "Premiers pas" (built, checked in step 11) |
+| First run | the list, empty | nothing says what to do first | step 10: "Premiers pas" |
 
 ## Order
 
@@ -35,13 +35,11 @@ Python or page change, commit + push + restart the review once a step is done.
 8. [Installers: Windows and macOS](#8-installers)
 9. [Share a match without a server](#9-share-without-a-server)
 10. [A guided first run](#10-a-guided-first-run)
-11. [A newcomer's test, then the fixes it shows](#11-a-newcomers-test)
 
 Why this order: 1-3 are cheap and protect the hours a slow machine spends (a laptop runs a match overnight); 4-6 stop
 a bad recording before it happens; 7-8 are the biggest change (most people are on Windows) and need 1-3 working on
 native Windows too; 9 needs nothing before it; 10 comes last because it walks through every screen the steps before
-change. Step 0 can happen any time and helps every step: **the owner watches one non-tech friend install and process a
-short clip, without helping, and notes where they stop** (waits on the owner; its notes go in the log).
+change. Watching a non-tech person use the app without help (steps 0 and 11 of the first plan) was dropped (the owner, 26 Dec).
 
 ## 1. Keep the computer awake
 
@@ -81,7 +79,7 @@ To check on the Mac: a first import with `outputs/pipeline_timings.json` removed
   automatic check in the phone's browser on a screenshot of the camera's live view (DJI Mimo or the like): court.py's
   line snapping ported to JS (opencv.js, ~10 MB), the picture never leaving the phone: several days; (c) the app on a
   laptop at the gym through "Réseau local" (`network.py`): nothing to build, a laptop and one network needed. Sending
-  the picture to a server is out (footage of people). Decide after step 11 shows whether framing goes wrong.
+  the picture to a server is out (footage of people). Nothing planned.
 
 ## 6. The recording guide in the app
 
@@ -245,7 +243,7 @@ The Site tab offers a server-less way: "Publier" puts the matches' pages on a fr
 
 ## 10. A guided first run
 
-- [ ] Done: built (26 Nov), its "Done when" checked in step 11. "Premiers pas" on the list (`FirstSteps.tsx`,
+- [x] Done (26 Nov; its "Done when" not tested, the newcomer's test dropped by the owner, 26 Dec). "Premiers pas" on the list (`FirstSteps.tsx`,
   `first_steps.py`): the seven steps, each ticked from the files (a club with its teams, the guide opened, a framing
   tested, a match imported, analysed, reviewed, online or exported) and kept in `outputs/first_steps.json` once done;
   only the next one with its line and its button; a cross hides it, a "Premiers pas" button brings it back; gone once
@@ -259,18 +257,7 @@ step done is ticked; it stays reachable from the list's menu until every step is
 - The review's first open explains its questions once, in a few words, with one example.
 - Touches: the list (`appPanel.tsx` and its screens), the review's first open, locales.
 - Done when: a person who has never seen the app goes from the first opening to a shared match without asking
-  anything (checked in step 11).
-
-## 11. A newcomer's test
-
-- [ ] Done
-
-The owner gives the download link to one or two non-tech people (a teammate, a parent), watches without helping, notes
-where they stop. Each stop becomes a step here, before the order's end.
-
-Their own gym is the other risk: everything is tuned on ASPOM's gym and camera, and the play model is already worse on
-the one other match ([state.md](state.md), open item 4). Run their first match's numbers (corrections asked, rallies
-found) against ours and say what differs.
+  anything.
 
 ## Log
 
@@ -389,3 +376,4 @@ One line per session: date, what was done, what is next.
   "Désinstaller…" (Windows does not know that one): built and tried, released as `v1.6`. Moving the matches to another
   disk went through a junction found among them and emptied the files it leads to: never through one now
   (`relocate.walk`). `tests/test_install.py` runs `install.ps1` on Windows.
+- 26 Dec: the newcomer's test dropped (the owner). Left: step 9, on its Netlify client id.
