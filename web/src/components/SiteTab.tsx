@@ -126,7 +126,7 @@ export function SiteTab() {
   const [keep, setKeep] = useState('');
   // A removal waiting for its confirmation: one copy, or those a new count removes.
   const [confirm, setConfirm] = useState<{ day: string } | { keep: number; removes: string[] } | null>(null);
-  const [copiesError, setCopiesError] = useState(false);
+  const [copiesError, setCopiesError] = useState<Explained | null>(null);
   // A copy to restore from, and what of it.
   const [restoring, setRestoring] = useState<{ day: string; matches: string[]; what: string } | null>(null);
   // Done, or why not.
@@ -256,7 +256,7 @@ export function SiteTab() {
     setConfirm(null);
     return run('day' in body ? `delete:${body.day}` : 'keep', async () => {
       const r = await call('day' in body ? 'server/delete' : 'server/keep', body);
-      setCopiesError(!r.ok);
+      setCopiesError(r.ok ? null : explain(t, r.error));
       await listCopies();
     });
   };
@@ -264,7 +264,7 @@ export function SiteTab() {
     const count = Number(keep);
     const r = await run('keep', () => call<{ removes: string[] }>('server/keep', { keep: count, apply: false }));
     if (!r.ok) {
-      setCopiesError(true);
+      setCopiesError(explain(t, r.error));
     } else if (r.removes.length) {
       setConfirm({ keep: count, removes: r.removes });
     } else {
@@ -520,7 +520,7 @@ export function SiteTab() {
               }
             />
           )}
-          {copiesError && <ErrorNote />}
+          {copiesError && <ErrorNote {...copiesError} />}
           {copies && copies !== 'failed' && (
             <div className="grid gap-2">
               <p className="flex items-center gap-2 text-sm text-muted-foreground">

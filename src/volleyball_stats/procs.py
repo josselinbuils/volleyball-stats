@@ -114,7 +114,8 @@ def started(pid: int) -> str | None:
     if WINDOWS:
         return None
     try:
-        found = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, timeout=5, encoding="utf-8", errors="replace").stdout.strip()
+        # Its months in English whatever the system's language: read back so (`jobs.LSTART`).
+        found = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], env={**os.environ, "LC_ALL": "C"}, capture_output=True, text=True, timeout=5, encoding="utf-8", errors="replace").stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return None
     return found or None

@@ -3,10 +3,10 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Check, CircleAlert } from 'lucide-react';
 import { ErrorNote } from '@/components/ErrorNote';
-import { netlifyFailure } from '@/components/helpers/netlify';
+import { jobFailure } from '@/components/helpers/jobFailure';
 import { JobProgress, useDuration, usePercent } from '@/components/JobProgress';
 import { Spinner } from '@/components/ui/spinner';
-import { isHere, taskHref, useShownTasks, useTasks, type Task } from '@/lib/tasks';
+import { isHere, isJob, taskHref, useShownTasks, useTasks, type Task } from '@/lib/tasks';
 import { cn } from '@/lib/utils';
 
 // A task ended well shows this long; one failed stays until its panel closes.
@@ -85,9 +85,10 @@ export function Tasks() {
     const now = new Map(all.filter((task) => task.running).map((task) => [task.id, task]));
     const gone = [...before.current.values()]
       .filter((task) => !now.has(task.id))
-      .map((task) => {
+      .flatMap((task) => {
         const after = all.find((a) => a.id === task.id);
-        return { task: { ...task, ...after }, failed: !!after?.failed, at: Date.now() };
+        // A job done or failed is told so a while: one gone at once was stopped.
+        return after || !isJob(task) ? [{ task: { ...task, ...after }, failed: !!after?.failed, at: Date.now() }] : [];
       });
     before.current = now;
     setEnded((list) => {
@@ -211,7 +212,7 @@ export function Tasks() {
           {failures.map(({ task }) => (
             <div key={task.id} className="grid gap-1">
               {head(task)}
-              <ErrorNote {...netlifyFailure(t, task.error)} />
+              <ErrorNote {...jobFailure(t, task)} />
             </div>
           ))}
           {running.map((task) => (

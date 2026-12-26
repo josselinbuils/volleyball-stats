@@ -1263,8 +1263,8 @@
     "goals": "Possible goals",
     "goal": "{{measure}}: {{target}}",
     "why": {
-      "back": "Last match: {{last}}, goal already reached this season",
-      "next": "Last match: {{last}}"
+      "back": "Last measured: {{last}}, goal already reached this season",
+      "next": "Last measured: {{last}}"
     }
   },
   "export": {

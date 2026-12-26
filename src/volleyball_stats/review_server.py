@@ -27,7 +27,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 import cv2
 
-from volleyball_stats import app, applog, awake, decode, feedback, film, files, first_steps, git_check, hosted, identity, jobs, learn, matches, netlify, network, pictures, poster, presence, preview, rename, review_time, roster as rosters, sync, timeouts, web
+from volleyball_stats import app, applog, awake, decode, feedback, film, files, first_steps, git_check, hosted, identity, jobs, learn, matches, netlify, network, pictures, poster, presence, preview, procs, rename, review_time, roster as rosters, sync, timeouts, web
 from volleyball_stats.review import APPLIED, STALE_PHOTOS, TIMINGS, TOOK, applied_too, commented, due, eta, lock_parts, locked, pinned, read_comments, undo, undo_lost, unlocked, waiting, write_comments
 from volleyball_stats.review_answers import (
     ROSTER,
@@ -1572,6 +1572,9 @@ class Server(ThreadingHTTPServer):
     """The review's server: the list of the matches of `out`, and `review`'s match when one is open, another opened in its
     place without stopping (`open`). Quiet when a page goes before its answer (a reload, a closed tab)."""
 
+    # On Windows it would let two servers answer on one port; elsewhere it frees a port just left.
+    allow_reuse_address = not procs.WINDOWS
+
     def __init__(self, out: Path, theme: str, port: int, roster: Path) -> None:
         self.out, self.theme, self.port, self.roster = out, theme, port, roster
         self.review: Review | None = None
@@ -1826,7 +1829,10 @@ class Handler(BaseHTTPRequestHandler):
 def serve(out: Path, theme: str, port: int, browser: bool, roster: Path, match: Path | None = None) -> None:
     """The list of the matches of `out`, and `match`'s review if given, until the process stops."""
     # The footage shows real people: this machine only, unless the app opens it to the local network.
-    server = Server(out, theme, port, roster)
+    try:
+        server = Server(out, theme, port, roster)
+    except OSError as error:
+        raise SystemExit(f"Port {port} is taken by another program ({error.strerror or error}): close it, or start with --port and another number.") from None
     # The pages this server's code goes with, whatever is built while it runs.
     for template in (web.TEMPLATE, matches.TEMPLATE):
         web.built(template)

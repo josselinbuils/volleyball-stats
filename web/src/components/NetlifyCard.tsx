@@ -213,7 +213,7 @@ export function NetlifyCard() {
         </p>
       )}
       {error && <ErrorNote {...error} />}
-      {state.job?.failed ? <ErrorNote {...netlifyFailure(t, state.job.error)} /> : <JobLine job={state.job} running={t('netlify.publishing')} />}
+      <JobLine job={state.job} running={t('netlify.publishing')} />
       {showQr && (
         <Dialog open onOpenChange={setShowQr}>
           <DialogContent className="sm:max-w-sm">

@@ -23,9 +23,9 @@ dependencies = [
 ]
 
 [project.scripts]
-stats = "volleyball_stats.app:main"
+stats = "volleyball_stats.start:main"
 # The name of before, which launchers installed until 2026-11 start; the app rewrites them to `stats`.
-volleyball-stats = "volleyball_stats.app:main"
+volleyball-stats = "volleyball_stats.start:main"
 
 [dependency-groups]
 dev = ["pytest"]

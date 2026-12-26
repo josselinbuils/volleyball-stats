@@ -243,6 +243,13 @@ class TestRecordings:
     def test_a_pause_starts_a_new_recording(self):
         assert [len(g) for g in recordings([self.at("20261102210430"), self.at("20261102220000")])] == [1, 1]
 
+    def test_a_gopro_s_chapters_go_together_its_recordings_apart(self, tmp_path):
+        # Its names count the chapter before the recording: in name order they mix.
+        for name in ("GX010012", "GX010013", "GX020012", "GX020013", "GX030013"):
+            (tmp_path / f"{name}.MP4").touch()
+        found = recordings([Chapter(p, 700.0, 0) for p in videos(tmp_path)])
+        assert [[c.path.stem for c in g] for g in found] == [["GX010012", "GX020012"], ["GX010013", "GX020013", "GX030013"]]
+
     def test_names_without_a_time_are_one_recording(self):
         chapters = [Chapter(import_match.Path("a.mp4"), 10.0, 0), Chapter(import_match.Path("b.mp4"), 10.0, 0)]
         assert len(recordings(chapters)) == 1

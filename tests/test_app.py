@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import shutil
@@ -639,6 +640,10 @@ class TestApp:
             return app.already_open(1)
 
         assert answers(503) and not answers(404)
+        # Another program on the port answers its own page, or JSON of its own.
+        for body, ours in ((b'{"name": null}', True), (b"<html>", False), (b'{"status": 1}', False)):
+            monkeypatch.setattr(app.urllib.request, "urlopen", lambda url, timeout, body=body: io.BytesIO(body))
+            assert app.already_open(1) is ours
 
     def test_the_club_waits_for_an_update_making_the_open_match_again(self, monkeypatch):
         monkeypatch.setattr(app.jobs, "is_running", lambda outputs, job: job == app.LEARN)

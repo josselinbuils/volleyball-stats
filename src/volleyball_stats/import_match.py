@@ -63,23 +63,36 @@ def probe(path: Path) -> Chapter:
     return Chapter(path, float(stream["duration"]), int(frames) if frames.isdigit() else 0)
 
 
+# A GoPro's name: its chapter, then its recording ("GX020012": the 2nd chapter of the 12th).
+GOPRO = re.compile(r"G[HXL](\d{2})(\d{4})", re.I)
+
+
+def filmed(path: Path) -> tuple[str, str]:
+    """What sorts a camera's videos as it filmed them: their name, a GoPro's recording before its chapter."""
+    gopro = GOPRO.fullmatch(path.stem)
+    return (f"{gopro[2]}{gopro[1]}" if gopro else path.name, path.name)
+
+
 def videos(source: Path | list[Path]) -> list[Path]:
-    """The videos of a card or folder in name order, which is the camera's; SOURCE itself if it is a file; those of
+    """The videos of a card or folder in the order they were filmed (`filmed`); SOURCE itself if it is a file; those of
     each of several sources together."""
     if isinstance(source, list):
-        return sorted({p for one in source for p in videos(one)}, key=lambda p: p.name)
+        return sorted({p for one in source for p in videos(one)}, key=filmed)
     if source.is_file():
         return [source]
-    return sorted((p for p in source.rglob("*") if p.suffix.lower() in files.VIDEOS and not any(part.startswith(".") for part in p.relative_to(source).parts)), key=lambda p: p.name)
+    return sorted((p for p in source.rglob("*") if p.suffix.lower() in files.VIDEOS and not any(part.startswith(".") for part in p.relative_to(source).parts)), key=filmed)
 
 
 def recordings(chapters: list[Chapter]) -> list[list[Chapter]]:
-    """The chapters grouped by recording: a new one where the next chapter does not start as the last one ends."""
+    """The chapters grouped by recording: a new one where the next chapter does not start as the last one ends, or is of a
+    GoPro's next recording."""
     groups: list[list[Chapter]] = []
     for chapter in chapters:
         last = groups[-1][-1] if groups else None
         follows = last and last.stamp and chapter.stamp and abs((chapter.stamp - last.stamp - timedelta(seconds=last.duration)).total_seconds()) <= SAME_RECORDING_S
-        if follows or (last and not (last.stamp and chapter.stamp)):
+        numbers = [m and m[2] for m in (GOPRO.fullmatch(c.path.stem) if c else None for c in (last, chapter))]
+        other = all(numbers) and numbers[0] != numbers[1]
+        if follows or (last and not other and not (last.stamp and chapter.stamp)):
             groups[-1].append(chapter)
         else:
             groups.append([chapter])

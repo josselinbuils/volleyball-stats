@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { ErrorNote } from '@/components/ErrorNote';
 import { JobProgress } from '@/components/JobProgress';
-import { explain } from '@/lib/errors';
+import { jobFailure } from '@/components/helpers/jobFailure';
 import { useFormat } from '@/lib/format';
 import type { Job } from '@/components/Setup/helpers/setup';
 
@@ -25,7 +25,7 @@ export function JobLine({ job, running, quiet, lead }: { job: Told | null; runni
     );
   }
   if (job.failed) {
-    return <ErrorNote {...explain(t, job.error)} />;
+    return <ErrorNote {...jobFailure(t, job)} />;
   }
   return <p className="text-muted-foreground">{t('server.done', { at: f.when(new Date((job.ended ?? job.started) * 1000).toISOString()) })}</p>;
 }

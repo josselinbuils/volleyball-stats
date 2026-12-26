@@ -62,6 +62,14 @@ def commit(root: Path) -> str | None:
     return found["commit"] if found else None
 
 
+def uv() -> str | None:
+    """uv's path: `uv run` says it, else the PATH or where its installer puts it."""
+    for found in (os.environ.get("UV"), shutil.which("uv"), str(Path.home() / ".local/bin/uv"), str(Path.home() / ".cargo/bin/uv")):
+        if found and Path(found).exists():
+            return found
+    return None
+
+
 @functools.cache
 def tls() -> ssl.SSLContext:
     """The system's root certificates and Mozilla's (certifi, when installed): a Windows holds only the roots it fetched

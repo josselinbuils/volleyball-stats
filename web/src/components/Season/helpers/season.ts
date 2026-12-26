@@ -186,8 +186,8 @@ export function buildSeason(team: string, played: { match: ListedMatch; data: Da
 
 // What a goal is set on, the likeliest first: the skill training it, a goal's round steps, and how far under the season's best
 // is a fall, more than usual from a match to the next.
-const GOALS: { measure: Measure; skill: Cause; step: number; fell: number }[] = [
-  { measure: 'winRate', skill: 'attack', step: 5, fell: 10 },
+const GOALS: { measure: Measure; skill: Cause; step: number; fell: number; most?: number }[] = [
+  { measure: 'winRate', skill: 'attack', step: 5, fell: 10, most: 100 },
   { measure: 'serveSpeed', skill: 'serve', step: 5, fell: 5 },
   { measure: 'jump', skill: 'attack', step: 5, fell: 5 },
 ];
@@ -207,14 +207,17 @@ export interface Goal {
 /** Goals for `player`'s next match: what fell under their season's best, back to it, the largest fall first, GOALS_SHOWN at
  * most; without any, the next step, half a one above at least, of the first measure of GOALS they have. */
 export function goals(player: Pick<SeasonPlayer, 'values'>): Goal[] {
-  const known = GOALS.flatMap(({ measure, skill, step, fell }) => {
+  const known = GOALS.flatMap(({ measure, skill, step, fell, most = Infinity }) => {
     const values = player.values[measure].filter((v): v is number => v !== null);
     const last = values[values.length - 1];
-    return values.length ? [{ measure, skill, step, last, best: Math.max(...values), fall: (Math.max(...values) - last) / fell }] : [];
+    return values.length ? [{ measure, skill, step, most, last, best: Math.max(...values), fall: (Math.max(...values) - last) / fell }] : [];
   });
   const fallen = known.filter((m) => m.fall >= 1).sort((a, b) => b.fall - a.fall);
   if (fallen.length) {
     return fallen.slice(0, GOALS_SHOWN).map(({ measure, skill, last, best }) => ({ measure, skill, target: best, last, back: true }));
   }
-  return known.slice(0, 1).map(({ measure, skill, step, last }) => ({ measure, skill, target: Math.ceil((last + step / 2) / step) * step, last, back: false }));
+  return known
+    .filter((m) => m.last < m.most)
+    .slice(0, 1)
+    .map(({ measure, skill, step, most, last }) => ({ measure, skill, target: Math.min(most, Math.ceil((last + step / 2) / step) * step), last, back: false }));
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import type { Job } from '@/components/Setup/helpers/setup';
 
 /** A background task of the app (app.tasks): the review's run (`review`) or a job, running or just ended. */
 export type Task = {
@@ -18,6 +19,9 @@ export type Task = {
   late?: boolean;
   failed?: boolean;
   error?: string | null;
+  /** Why it failed, when told (jobs.why). */
+  why?: Job['why'];
+  drive?: string | null;
   /** A backup the list's timer started: left out of the pill, the Site tab shows it. */
   auto?: boolean;
   /** The machine runs on battery while it runs. */
@@ -131,6 +135,10 @@ export function useShownTasks(): Set<string> {
 export function someEnded(before: Task[], now: Task[]): boolean {
   return before.some((task) => task.running && !now.some((other) => other.id === task.id && other.running));
 }
+
+/** Whether `task` is a job, which the app tells a while once done or failed, not once stopped: the review's run and the
+ * code's update are gone as they end. */
+export const isJob = (task: Task) => task.kind !== 'review' && task.kind !== 'code';
 
 /** Where a task's own screen is, from any page of the app. */
 export function taskHref(task: Task): string {

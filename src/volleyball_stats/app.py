@@ -32,6 +32,7 @@ from pathlib import Path, PureWindowsPath
 from urllib.parse import parse_qs
 
 from volleyball_stats import awake, backup, club_settings, doctor, estimate, files, first_steps, git_check, jobs, matches, netlify, presence, procs, resume, roster, server, shortcut, sync, updates
+from volleyball_stats.updates import uv
 
 DATA = Path("data/matches")
 OUTPUTS = Path("outputs")
@@ -159,14 +160,6 @@ def show(url: str) -> None:
         subprocess.run(["explorer.exe", url], cwd=windows, capture_output=True)
     else:
         webbrowser.open(url)
-
-
-def uv() -> str | None:
-    """uv's path: `uv run` says it, else the PATH or where its installer puts it."""
-    for found in (os.environ.get("UV"), shutil.which("uv"), str(Path.home() / ".local/bin/uv"), str(Path.home() / ".cargo/bin/uv")):
-        if found and Path(found).exists():
-            return found
-    return None
 
 
 def restart_command(args: list[str]) -> list[str]:
@@ -1141,7 +1134,7 @@ def tasks(review: dict | None = None, match: str | None = None) -> list[dict]:
         # Stopped by the user: no failure to tell, the match's card says it (and offers to resume an analysis).
         if not job["running"] and (now - (job.get("ended") or 0) > RECENT_S or job.get("error") == "stopped"):
             continue
-        item = {"id": job["id"], "kind": job["kind"], "running": job["running"], "step": job.get("step"), "fraction": job.get("progress"), "part": job.get("part"), "error": job.get("error"), "failed": bool(job.get("failed")), "auto": bool(job.get("auto")), "battery": bool(job.get("battery"))}
+        item = {"id": job["id"], "kind": job["kind"], "running": job["running"], "step": job.get("step"), "fraction": job.get("progress"), "part": job.get("part"), "error": job.get("error"), "why": job.get("why"), "drive": job.get("drive"), "failed": bool(job.get("failed")), "auto": bool(job.get("auto")), "battery": bool(job.get("battery"))}
         if job["kind"] in MATCH_JOBS:
             item.update(match=job["id"], teams=teams_of(job["id"]) or [t.get("name") for t in job.get("teams") or []] or None)
         found.append({**item, **told(job, now)} if job["running"] else item)
@@ -1621,10 +1614,13 @@ def uninstall(port: int, matches: bool) -> int:
 
 
 def already_open(port: int) -> bool:
-    """Whether the app already answers on `port`: a second start only opens the page."""
+    """Whether the app already answers on `port`: a second start only opens the page. Another program's answer is not
+    `/current`'s."""
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/current", timeout=1) as response:
-            return response.status == 200
+            return "name" in json.load(response)
+    except ValueError:
+        return False
     except urllib.error.HTTPError as error:
         # It runs, opening a match (`/current`).
         return error.code == 503

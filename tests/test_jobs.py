@@ -111,6 +111,35 @@ class TestJobs:
         assert jobs.alive(os.getpid(), "Fri Nov 13 11:04:55 2026", key)
         assert not jobs.alive(os.getpid(), None, key.rsplit(":", 1)[0] + ":1")
 
+    def test_a_job_ended_as_its_record_was_read_is_not_interrupted(self, tmp_path, monkeypatch):
+        record = jobs.folder(tmp_path) / "x.json"
+        record.parent.mkdir()
+        record.write_text(json.dumps({"id": "x", "kind": "pipeline", "steps": [], "started": 1.0, "pid": 999999999, "step": "pipeline"}), encoding="utf-8")
+
+        def ends(job):
+            if "ended" not in job:
+                jobs.update(record, ended=9.0, step=None)
+            return False
+
+        monkeypatch.setattr(jobs, "running", ends)
+        found = jobs.state(tmp_path)[0]
+        assert (found["ended"], found.get("failed"), found["running"]) == (9.0, None, False)
+
+    def test_an_interruption_a_full_disk_cannot_note_is_told(self, tmp_path, monkeypatch):
+        folder = jobs.folder(tmp_path)
+        folder.mkdir()
+        (folder / "x.json").write_text(json.dumps({"id": "x", "kind": "pipeline", "steps": [], "started": 1.0, "pid": 999999999, "step": "pipeline"}), encoding="utf-8")
+        (folder / "x.log").write_text("", encoding="utf-8")
+        os.utime(folder / "x.log", (50, 50))
+
+        def full(*_, **__):
+            raise OSError(28, "No space left on device")
+
+        monkeypatch.setattr(jobs, "update", full)
+        found = jobs.state(tmp_path)[0]
+        # Ended when it last wrote.
+        assert found["error"] == "interrupted" and found["ended"] == 50
+
     def test_a_dead_runner_is_interrupted_and_says_why_for_good(self, tmp_path, monkeypatch):
         from volleyball_stats import doctor, procs
 
@@ -136,6 +165,8 @@ class TestJobs:
         assert jobs.why(tmp_path, job, "") == {"why": "restart"}
         monkeypatch.setattr(procs, "boot_time", lambda: 50.0)
         assert jobs.why(tmp_path, job, "") == {"why": "closed"}
+        # Killed by the system, whatever its last line.
+        assert jobs.why(tmp_path, {"error": "ball: 12 %", "code": -9}, "") == {"why": "closed"}
         # A failure that said ENOSPC is a full disk whatever the room now.
         assert jobs.why(tmp_path, {"error": "boom"}, "OSError: [Errno 28] No space left on device")["why"] == "disk"
         # The graphics card's memory full, on CUDA or a Mac's GPU.

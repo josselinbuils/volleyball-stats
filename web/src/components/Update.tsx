@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { jobFailure } from '@/components/helpers/jobFailure';
 import { ErrorNote } from '@/components/ErrorNote';
 import { JobProgress } from '@/components/JobProgress';
 import type { Told } from '@/components/JobLine';
@@ -54,7 +55,7 @@ export function UpdateLine({ learn, onChange }: { learn: LearnState; onChange: (
   const { t } = useTranslation();
   const [starting, run] = useRunning();
   const [startError, setStartError] = useState<Explained | null>(null);
-  const failed = learn.job?.failed && !learn.job.running ? explain(t, learn.job.error) : null;
+  const failed = learn.job?.failed && !learn.job.running ? jobFailure(t, learn.job) : null;
   const count = learn.due.length;
   if (learn.job?.running) {
     return <UpdateProgress job={learn.job} className="px-1" />;

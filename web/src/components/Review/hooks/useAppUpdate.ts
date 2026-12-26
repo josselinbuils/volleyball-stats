@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { jobFailure } from '@/components/helpers/jobFailure';
 import type { Told } from '@/components/JobLine';
 import type { AppState } from '@/components/Setup/helpers/setup';
 import { call } from '@/lib/app';
@@ -36,7 +37,7 @@ export function useAppUpdate(updating: boolean, busy: (on: 'update' | null) => v
       if (job?.failed && !(await analysedAgain())) {
         setUpdate(null);
         busy(null);
-        setUpdateError(explain(t, job.error));
+        setUpdateError(jobFailure(t, job));
         return;
       }
       onDone();

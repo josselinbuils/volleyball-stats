@@ -379,9 +379,9 @@ def alive(pid: int | None, since: str | None = None, key: str | None = None) -> 
     (`process_key`) when given: a restart reuses numbers."""
     if not pid or not procs.exists(pid) or procs.ended_child(pid):
         return False
-    found = process_key(pid) if key else None
-    if found:
-        return found == key
+    if key:
+        # Not told: another user's, given the number since. Ours tell theirs.
+        return process_key(pid) == key
     return since is None or same_start(started_at(pid), since)
 
 
@@ -464,6 +464,9 @@ def why(outputs: Path, job: dict, text: str) -> dict:
         return {"why": "disk", "drive": doctor.room(outputs)[1]}
     if GPU_FULL.search(text):
         return {"why": "gpu"}
+    # Killed by the system, the memory full, its runner left to say so.
+    if job.get("code") == -9:
+        return {"why": "closed"}
     if job.get("error") != "interrupted":
         return {}
     free, drive = doctor.room(outputs)
@@ -491,15 +494,27 @@ def read(outputs: Path, records: list[Path]) -> list[dict]:
             job = json.loads(record.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        text = tail(record.with_suffix(".log"))
+        log = record.with_suffix(".log")
+        text = tail(log)
         job["running"] = running(job)
         if not job["running"] and "ended" not in job:
-            job.update(ended=job.get("started"), failed=job.get("step"), error="interrupted")
+            # Its runner may have ended since the record was read, its last words then in it.
+            try:
+                job = {**json.loads(record.read_text(encoding="utf-8")), "running": False}
+            except (OSError, ValueError):
+                continue
+        if not job["running"] and "ended" not in job:
+            # When it last wrote is when it ended.
+            job.update(ended=log.stat().st_mtime if log.exists() else job.get("started"), failed=job.get("step"), error="interrupted")
             # Kept once told: the disk freed or the system started again since, the cause would change. Not before
             # its runner is known (`start` writes it just after the record).
             if job.get("pid"):
                 job.update(why(outputs, job, text))
-                update(record, **{k: job[k] for k in ("ended", "failed", "error", "why", "drive") if k in job})
+                try:
+                    update(record, **{k: job[k] for k in ("ended", "failed", "error", "why", "drive") if k in job})
+                except OSError as error:
+                    # A full disk: told all the same, kept once there is room.
+                    print(f"{record.name}: {error}", flush=True)
         if job["running"]:
             job.update(told(text, job.get("total") if job.get("step") == job["steps"][0]["name"] else None))
         elif job.get("failed") and not job.get("error"):

@@ -166,6 +166,11 @@ describe('season', () => {
       expect(goals({ values: values({ serveSpeed: [40] }) })).toEqual([{ measure: 'serveSpeed', skill: 'serve', target: 45, last: 40, back: false }]);
     });
 
+    it('never asks for more than every attack won', () => {
+      expect(goals({ values: values({ winRate: [98] }) })[0].target).toBe(100);
+      expect(goals({ values: values({ winRate: [100], serveSpeed: [40] }) })[0].measure).toBe('serveSpeed');
+    });
+
     it('sets none on what no goal trains', () => {
       expect(goals({ values: values({ points: [3, 1], reach: [2.8, 2.5], timing: [40, 80] }) })).toEqual([]);
     });

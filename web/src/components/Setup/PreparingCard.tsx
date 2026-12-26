@@ -210,7 +210,7 @@ export function PreparingCard({ item, onChange }: { item: Preparing; onChange: (
             {busy ? t('app.runAnyway') : item.state === 'check' ? t('app.run') : resumes ? t('app.resume') : t('app.retry')}
           </Button>
         )}
-        {item.state === 'failed' && job?.failed === 'court' && (
+        {item.state === 'failed' && ['speed', 'court'].includes(job?.failed ?? '') && (
           <Button busy={doing === 'court/auto'} disabled={!!doing} onClick={() => void act('court/auto')}>
             <RotateCcw aria-hidden />
             {t('app.retry')}
