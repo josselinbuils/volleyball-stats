@@ -63,7 +63,8 @@ moments.
   bars. All on the video's clock: paused,
   it shows that moment. Names at each touch were tried and dropped (the owner, 15 Nov). A close call (`web.line_calls`, in data.js; `helpers/lineCall.ts`, 15 Nov; on the hosted video, 16 Nov: its bounce
   held 2 s while the camera closes in 5x on the ball: [hosting.md](hosting.md)):
-  a rally ending on the ball landing within 0.4 m of a line on the other side from its last touch, or any such landing the
+  a rally ending on the ball landing (its first bounce, within 2.5 s: 31 calls on the seven matches for 22 on its last one, 2 of them another ball's, 26 Dec) within 0.4 m
+  of a line on the other side from its last touch, or any such landing the
   review marks as a wrong call, zooms 2.5 times on the bounce (from 0.6 s before it to 2.2 s after, where the ball is seen
   then: `framing.bounces`, in the camera, so cut into the copies since 16 Nov and shown with "Vidéo augmentée" off too) and,
   with it on, shows "Dedans" or "Dehors" at the bottom's middle (its right corner on a narrow video) for 2.4 s, on the

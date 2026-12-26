@@ -182,6 +182,12 @@ export function SiteTab() {
     });
   }, [refresh, listCopies]);
   useEffect(load, [load]);
+  // Back on the tab: what another tab or the review changed since.
+  useEffect(() => {
+    const back = () => document.visibilityState === 'visible' && void refresh();
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [refresh]);
   // The list's timer starts the automatic backup, often over in seconds: the tasks' quick poll shows it (the tab's state
   // takes seconds to read).
   const autoTask = useQuickTasks().find((task) => task.id === 'backup' && task.auto && task.running);

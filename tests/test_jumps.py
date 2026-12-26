@@ -86,6 +86,12 @@ class TestJumps:
         monkeypatch.setattr(jumps, "flight", lambda *_: (first - 12, first + 28, first + 14))
         assert measure(self.CONTACT, rows, keypoints, calibration, self.FPS) is None
 
+    def test_no_jump_from_a_flight_the_ball_is_not_hit_in(self, monkeypatch):
+        rows, keypoints, calibration = self.attack()
+        assert measure(self.CONTACT, rows, keypoints, calibration, self.FPS) is not None
+        monkeypatch.setattr(jumps, "hit", lambda *_: self.LANDING + 6)
+        assert measure(self.CONTACT, rows, keypoints, calibration, self.FPS) is None
+
     def test_no_jump_without_a_flight(self):
         rows, keypoints, calibration = self.attack()
         flat = [k if k is None else [p if i not in (15, 16) else [p[0], keypoints[0][15][1], p[2]] for i, p in enumerate(k)] for k in keypoints]

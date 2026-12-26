@@ -705,6 +705,10 @@ def unlikely(found: list[dict]) -> None:
             mine = own.get(c["person"])
             if abs(c[key] - middle) > FAR_ALL * wide or (mine and abs(c[key] - mine[0]) > FAR_OWN * mine[1]):
                 c.pop(key)
+                if key == "jump":
+                    # Read on the same flight.
+                    for other in ("late", "drift", "air"):
+                        c.pop(other, None)
 
 
 def settled_scores(given: list[str | None], rallies: list[dict], checked: set[int]) -> list[str | None]:
@@ -1062,7 +1066,7 @@ def outside(x: float, y: float) -> tuple[float, str]:
 
 
 def line_calls(data: dict) -> list[dict]:
-    """The rallies of `data` ending on a ball landing near a line on the other side from its last touch, by time; with a
+    """The rallies of `data` whose ball lands near a line on the other side from its last touch, within CLOSE_S of it, by time; with a
     wrong call, any such landing. In or out from who won the point (the other team on a wrong call), the measured mark
     kept where it says the same; a close landing where it does not is left out. The page shows them on the video, whose
     camera zooms on their bounce (`framing.camera`)."""
@@ -1074,10 +1078,12 @@ def line_calls(data: dict) -> list[dict]:
     for k, rally in enumerate(data["rallies"]):
         played = by_rally.get(k, [])
         hits = [c for c in played if c["type"] in TOUCHES]
-        if not rally.get("winner") or rally.get("redo") or not played or not hits:
+        if not rally.get("winner") or rally.get("redo") or not hits:
             continue
-        land, hit = played[-1], hits[-1]
-        if land["type"] != "floor" or None in (land["x"], land["y"], hit["x"]) or np.sign(land["x"]) == np.sign(hit["x"]):
+        hit = hits[-1]
+        # The first bounce: the next ones, and those of a ball sent back, tell nothing.
+        land = next((c for c in played if c["type"] == "floor" and hit["t"] < c["t"] <= hit["t"] + CLOSE_S), None)
+        if land is None or None in (land["x"], land["y"], hit["x"]) or np.sign(land["x"]) == np.sign(hit["x"]):
             continue
         group = (data.get("teams") and hit.get("team")) or (1 if hit["side"] == "left" else 2)
         won = 3 - rally["winner"] if rally.get("wrongCall") else rally["winner"]

@@ -60,6 +60,12 @@ class TestMoments:
         fault = contact(0, 10.0, "attack", 1, result="error")
         assert film.moments_of({"rallies": [rally(0, [fault], [0, 1], 2)]}, {1}, [fault]) == []
 
+    def test_a_point_a_wrong_call_took_shows_only_with_its_bounce(self):
+        won = contact(0, 10.0, "attack", 1, result="point")
+        denied = rally(0, [won], [0, 1], 2) | {"wrongCall": True}
+        assert film.moments_of({"rallies": [denied]}, {1}, [won]) == []
+        assert film.moments_of({"rallies": [denied | {"call": {"t": 10.5}}]}, {1}, [won]) == [won]
+
     def test_mixes_the_kinds_of_touch_while_there_is_anything_else_to_show(self):
         serves = [contact(k, 10.0 * k, "serve", 1, result="point", rally=k) for k in range(5)]
         others = [contact(5 + k, 50.0 + 10 * k, kind, 1, rally=5 + k) for k, kind in enumerate(("dig", "pass", "set", "block"))]

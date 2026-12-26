@@ -233,7 +233,9 @@ def highlights(page: dict, key: set[int]) -> list[dict]:
 def moments_of(page: dict, key: set[int], mine: list[dict], picks: list[dict] = ()) -> list[dict]:
     """A player's moments in the order the film shows them: their fastest serve, then their points building up to the best, the
     touches picked in the review always, as the best."""
-    played = [c for c in mine if is_touch(c) and c.get("result") != "error"]
+    # A point a wrong call gave to the others shows only with the bounce that proves it.
+    denied = lambda c: c.get("result") == "point" and page["rallies"][c["rally"]].get("wrongCall") and not page["rallies"][c["rally"]].get("call")  # noqa: E731
+    played = [c for c in mine if is_touch(c) and c.get("result") != "error" and not denied(c)]
     forced = [c for c in picks if c in played]
     timed = [c for c in played if c.get("speed") is not None]
     fastest = None
@@ -500,7 +502,7 @@ def highlight_film(page: dict, site: Path, stamp: str) -> dict | None:
         "team": None,
         "persons": [],
         "jersey": None,
-        "teams": [t.get("name") for t in page.get("teams") or []],
+        "teams": [t.get("name") or f"Équipe {k}" for k, t in enumerate(page.get("teams") or [], 1)],
         "colours": [t.get("colour") for t in page.get("teams") or []],
         "date": page.get("date"),
         "length": at,
@@ -551,7 +553,7 @@ def plan(page: dict, site: Path, stamp: str = "") -> dict[str, dict]:
             "team": first["team"],
             "persons": sorted(key),
             "jersey": next((q["jersey"] for p, q in people.items() if int(p) in key and q.get("jersey") is not None), None),
-            "teams": [t.get("name") for t in page.get("teams") or []],
+            "teams": [t.get("name") or f"Équipe {k}" for k, t in enumerate(page.get("teams") or [], 1)],
             "colours": [t.get("colour") for t in page.get("teams") or []],
             "date": page.get("date"),
             "length": length,

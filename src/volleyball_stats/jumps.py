@@ -284,7 +284,7 @@ def measure(frame: int, rows: Rows, keypoints: list, calibration: Calibration, f
     """One attack's jump: `takeoff` (first frame airborne), `landing` (first back on the floor), `hit` (the frame of
     the hand on the ball, from the `ball`'s sightings), `late` (ms from the flight's top to it, negative before), `height`
     (m, from the flight time, the hips' rise and arc agreeing), the distances to the net in metres at takeoff (`takeoff_m`), at the run-up's start
-    (`start_m`, with its frame `start`) and how far the jump carried towards it (`drift_m`); None without a jump."""
+    (`start_m`, with its frame `start`) and how far the jump carried towards it (`drift_m`); None without a jump the ball is hit in."""
     # One camera on the sideline; a foot hidden at both ends of the flight, or the attacker behind another
     # player, loses the jump (about 30% of the labelled ones). A second camera, or the hips' parabola, would bring some back.
     frames = window(frame, fps)
@@ -315,6 +315,9 @@ def measure(frame: int, rows: Rows, keypoints: list, calibration: Calibration, f
     takeoff, landing = frames[first], frames[after]
     near = np.abs(track[:, 4])
     struck = hit(frame, keypoints, ball or {}, fps)
+    if not takeoff <= struck < landing:
+        # Another flight than the attack's: a step of the run-up, the landing's bounce.
+        return None
     out = {
         "takeoff": takeoff,
         "landing": landing,

@@ -173,6 +173,17 @@ class TestCloseCalls:
 
         assert line_calls(self.match(5, 1)) == [] and line_calls(self.match(9.3, 1)) == []
 
+    def test_the_first_bounce_tells_not_the_next_ones_nor_a_ball_rolling_later(self):
+        from volleyball_stats.web import line_calls
+
+        data = self.match(8.8, 1)
+        after = {"type": "floor", "y": 1, "team": None, "side": "right", "rally": 0}
+        data["contacts"] += [{**after, "t": 11.1, "x": 12.0}, {**after, "t": 11.3, "x": 13.0}]
+        assert [(c["t"], c["mark"]["x"]) for c in line_calls(data)] == [(10.5, 8.8)]
+        # The hit's own bounce was missed: one seconds later is another ball.
+        data["contacts"] = [data["contacts"][0], {**after, "t": 13.0, "x": 8.8}]
+        assert line_calls(data) == []
+
     def test_a_wrong_call_whatever_the_distance_as_the_point_really_went(self):
         from volleyball_stats.web import line_calls
 

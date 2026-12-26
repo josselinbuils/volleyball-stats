@@ -168,11 +168,15 @@ class TestContacts:
         jumps = [0.30, 0.32, 0.34, 0.31, 0.33, 0.62]
         found = [{"type": "attack", "person": 1, "jump": j} for j in jumps] + [{"type": "attack", "person": 2, "jump": j} for j in (0.40, 0.42)]
         found.append({"type": "serve", "person": 2, "speed": 40})
+        for c in found[:8]:
+            c.update(late=20, drift=0.3, air=[-0.2, 0.3])
 
         unlikely(found)
 
         assert [c.get("jump") for c in found[:8]] == [0.30, 0.32, 0.34, 0.31, 0.33, None, 0.40, 0.42]
         assert found[8]["speed"] == 40
+        # The rest read on that flight goes with its height.
+        assert found[5].keys() == {"type", "person"} and all({"late", "drift", "air"} <= c.keys() for c in found[:5])
 
     def test_a_record_said_wrong_leaves_its_touch(self):
         found = [{"t": 4, "f": 200, "jump": 0.7, "reach": 3.0}, {"t": 5, "f": 250, "jump": 0.4}]
