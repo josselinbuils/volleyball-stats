@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from volleyball_stats import backup, matches, server, sync, sync_remote, transfer
+from volleyball_stats import backup, feedback, files, matches, rename, roster, server, sync, sync_remote, transfer
 
 
 # The server's commands are a shell's.
@@ -308,3 +308,100 @@ class TestBackupFlow:
             sync.push(m)
         assert "free" in backup.state(a)["error"]
         assert server.warning(a)["kind"] == "failed"
+
+    def test_fetching_the_reports_sends_nothing(self, place):
+        tmp_path, root, machine, hour = place
+        a = self.machine(tmp_path, "a")
+        sync.push(self.match(a))
+        self.write(a / "feedback" / feedback.FETCHED, '{"at": 1}', 1000)
+        sync.keep_shared(a, sync.server(a))
+        hour["id"] = "2026-01-01T11"
+        self.write(a / "feedback" / feedback.FETCHED, '{"at": 2}', time.time())
+        sync.keep_shared(a, sync.server(a))
+        assert not (root / "2026-01-01T11").exists()
+
+    def test_an_edit_made_on_a_clock_running_late_is_kept_and_sent(self, place):
+        tmp_path, root, machine, _ = place
+        a = self.machine(tmp_path, "a")
+        self.write(a / "club" / "club.json", "old club", 5000)
+        sync.push(self.match(a))
+        machine["name"] = "pc"
+        b = self.machine(tmp_path, "b")
+        sync.pull("m", b)
+        sync.keep_shared(b, sync.server(b))
+        # This machine's clock is an hour behind the other's.
+        self.write(b / "club" / "club.json", "new club", 1400)
+        sync.keep_shared(b, sync.server(b))
+        assert (b / "club" / "club.json").read_text(encoding="utf-8") == "new club"
+        assert (root / "2026-01-01T10" / "club" / "club.json").read_text(encoding="utf-8") == "new club"
+
+    def test_an_edit_made_while_the_servers_files_come_is_sent(self, place, monkeypatch):
+        tmp_path, root, _, _ = place
+        a = self.machine(tmp_path, "a")
+        self.write(a / "club" / "club.json", "old club", 1000)
+        sync.push(self.match(a))
+        merge = sync.merge_shared
+
+        def slow(outputs, *args, **more):
+            merge(outputs, *args, **more)
+            (outputs / "club" / "club.json").write_text("new club", encoding="utf-8")
+
+        monkeypatch.setattr(sync, "merge_shared", slow)
+        sync.keep_shared(a, sync.server(a))
+        assert (root / "2026-01-01T10" / "club" / "club.json").read_text(encoding="utf-8") == "new club"
+
+    def test_a_copy_that_failed_leaves_the_match_to_the_other_machine(self, place, monkeypatch):
+        tmp_path, root, _, _ = place
+        a = self.machine(tmp_path, "a")
+        m = self.match(a)
+
+        def lost(match):
+            raise RuntimeError("connection lost")
+
+        monkeypatch.setattr(backup, "backup", lost)
+        with pytest.raises(RuntimeError, match="connection lost"):
+            sync.push(m)
+        assert sync_remote.read(str(root), "m")["pushing"] is None
+
+    def test_a_match_renamed_on_the_other_machine_follows_here_with_its_changes(self, place, monkeypatch):
+        tmp_path, root, machine, _ = place
+        monkeypatch.setattr(rename, "reviewing", lambda name: False)
+
+        def filmed(match):
+            """The match with what a rename moves: its video and its court."""
+            folder = match.parents[2] / "data" / match.name
+            folder.mkdir(parents=True)
+            (folder / f"{match.name}.mp4").write_text("video", encoding="utf-8")
+            files.write_source(match, folder / f"{match.name}.mp4", match / "court.json")
+
+        def played(name):
+            return {"players": [{"name": "Ana", "team": "A", "jersey": None, "vectors": {name: [1.0]}}]}
+
+        a = self.machine(tmp_path, "a")
+        m = self.match(a)
+        for name in ("report.md", "court.json"):
+            (m / name).write_text("{}", encoding="utf-8")
+        filmed(m)
+        (a / roster.FILE).write_text(json.dumps(played("m")), encoding="utf-8")
+        sync.push(m)
+        machine["name"] = "pc"
+        b = self.machine(tmp_path, "b")
+        here = sync.pull("m", b)
+        filmed(here)
+        sync.push(here)
+        machine["name"] = "mac"
+        sync.pull("m", a)
+        # Renamed there, its copies too, and sent.
+        filmed_a = a.parent / "data" / "m" / "m.mp4"
+        files.write_source(m, filmed_a, m / "court.json")
+        new = rename.rename_match(m, "n")
+        backup.rename_copies(new, "m")
+        sync.push(new)
+
+        machine["name"] = "pc"
+        (here / "answers.json").write_text("pc's", encoding="utf-8")
+        assert [name for name, _ in sync.due(b)] == ["n"]
+        assert sync.push_all(b) == []
+        assert not here.exists() and (b / "matches" / "n" / "answers.json").read_text(encoding="utf-8") == "pc's"
+        assert [sorted(p["vectors"]) for p in roster.read(b / roster.FILE)["players"]] == [["n"]]
+        assert sorted(p.name for p in (root / "2026-01-01T10").iterdir() if (p / "source.json").exists()) == ["n"]

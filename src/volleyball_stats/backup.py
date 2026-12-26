@@ -82,9 +82,10 @@ def sources(match: Path) -> list[Path]:
 
 
 # Copied, but no change of their own: the review's time log (`review_time.FILE`, a line every 10 s while a match is open)
-# and the viewers' reports (`review_server.FEEDBACK`). Else just looking at a match changed it, and the other machine's newer
-# copy turned into a "changed on both sides" choice.
-QUIET = ("review_time.jsonl", "feedback.log")
+# and the viewers' reports (`review_server.FEEDBACK`), with when they were last fetched (`feedback.FETCHED`, every 10
+# minutes). Else just looking at a match changed it, and the other machine's newer copy turned into a "changed on both
+# sides" choice; and a copy went up every hour for nothing, pushing the older ones out.
+QUIET = ("review_time.jsonl", "feedback.log", "fetched.json")
 # Copied and counted, but made again by the app from the rest, so no change either when rewritten: the pictures' scores and
 # appearances, a card's picture and the moments offered for it (the one picked is in photo_choices.json), the numbers
 # read on the pictures, the looks guessed from the cards (`pictures`, `jerseys`, `likeness`, not imported: they load
@@ -189,12 +190,26 @@ def rsync_command(paths: list[Path], host: str, ssh: list[str], root: str, day: 
     ]  # fmt: skip
 
 
+def times_of(outputs: Path) -> dict[str, list[int]]:
+    """What sits beside the matches, each file's size and time by its path."""
+    return {Path(p).relative_to(outputs).as_posix(): [s.st_size, s.st_mtime_ns] for p in copied(shared(outputs)) if (s := os.stat(p))}
+
+
+def ahead(outputs: Path) -> None:
+    """What was edited here since it was last sent or brought timed after what it was then: on a clock running late, the
+    edit would pass for the older of the two, and the server's replace it (`--update`)."""
+    for path, (_, at) in (state(outputs)["times"] or {}).items():
+        file = outputs / path
+        if file.exists() and (stat := file.stat()).st_mtime_ns < at:
+            os.utime(file, ns=(stat.st_atime_ns, at + 10**9))
+
+
 def state(outputs: Path) -> dict:
     """How this machine's last copies went: `at` the last made, `error` why the last one failed (None when it went),
-    `shared` the signature of what sits beside the matches as last sent or brought, `verified` the last check of the
-    copies and `problems` what it found."""
+    `shared` the signature of what sits beside the matches as last sent or brought and `times` its files' (`times_of`),
+    `verified` the last check of the copies and `problems` what it found."""
     path = outputs / STATE_FILE
-    return {"at": None, "error": None, "shared": None, "verified": None, "problems": [], **(files.read_json(path, {}))}
+    return {"at": None, "error": None, "shared": None, "times": None, "verified": None, "problems": [], **(files.read_json(path, {}))}
 
 
 def shared_changed(outputs: Path) -> bool:
@@ -222,13 +237,13 @@ def backup_shared(outputs: Path, config: dict, root: str | None = None) -> None:
 def copy(outputs: Path, own: list[Path], beside: list[Path], config: dict, name: str | None, root: str) -> None:
     """`own` (a match's folder, its files replacing the copy's) and `beside` (merged) copied into this hour's copy, started
     as the one before; then the copies past the kept count removed. How it went noted in outputs/backup_state.json."""
-    sent = list(signature(shared(outputs)))
+    sent, times = list(signature(shared(outputs))), times_of(outputs)
     try:
         upload(own, beside, config, name, root)
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
         note(outputs, error=str(error) or type(error).__name__)
         raise
-    note(outputs, at=datetime.now().isoformat(timespec="seconds"), error=None, shared=sent)
+    note(outputs, at=datetime.now().isoformat(timespec="seconds"), error=None, shared=sent, times=times)
 
 
 def dry_run(command: list[str]) -> list[str]:

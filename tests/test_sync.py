@@ -439,6 +439,12 @@ class TestServer:
         (tmp_path / sync.SERVER).write_text(json.dumps({"upload": "root@h:/other/", "key": "k2"}), encoding="utf-8")
         assert sync.server(tmp_path)["upload"] == "root@h:/other/"
 
+    def test_a_match_s_damaged_file_leaves_the_server_to_the_others(self, tmp_path):
+        for name, text in (("a", "{"), ("b", json.dumps({"upload": "root@h:/site/", "key": "k"}))):
+            (tmp_path / "matches" / name).mkdir(parents=True)
+            (tmp_path / "matches" / name / "publish.json").write_text(text, encoding="utf-8")
+        assert sync.server(tmp_path) == {"upload": "root@h:/site/", "key": "k"} and sync.auto(tmp_path)
+
 
 class TestCutPull:
     @staticmethod

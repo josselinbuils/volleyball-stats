@@ -54,8 +54,16 @@ HOSTING = ("upload", "key", "url", "site")
 def server(outputs: Path) -> dict | None:
     """The hosting server's `upload`, `key`, `url` and `site`: outputs/server.json's (the app's "Site" tab), completed
     by a match's publish.json; None without an address and key."""
-    given = (json.loads(p.read_text(encoding="utf-8")) for p in sorted((outputs / "matches").glob(f"*/{matches.PUBLISH}")))
-    found = next((c for c in given if c.get("upload") and c.get("key")), {})
+    found = {}
+    for path in sorted((outputs / "matches").glob(f"*/{matches.PUBLISH}")):
+        try:
+            given = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            # Damaged (the list says so): the others' serve.
+            continue
+        if given.get("upload") and given.get("key"):
+            found = given
+            break
     saved = files.read_json(outputs / SERVER, {})
     # An address without its folder (`root@HOST:`, written before the tab asked for it) takes the match's.
     if str(saved.get("upload", "")).endswith(":") and str(found.get("upload", "")).startswith(saved["upload"]):
@@ -261,10 +269,21 @@ def sending(match: Path, force: bool) -> None:
     if not found["ok"]:
         if settle(match, found):
             return sending(match, force)
+        if base and not found["day"] and not found["version"]:
+            # Open here, it cannot follow (`follow_renames`): once left, the next copy renames it.
+            raise RuntimeError("renamed on another machine: go back to the list of the matches, it follows at the next copy")
         raise Conflict(shown(found, match))
     signature = backup.signature([match])
-    merge_shared(files.root(match), config)
-    backup.backup(match)
+    try:
+        merge_shared(files.root(match), config)
+        backup.backup(match)
+    except BaseException:
+        # Else the other machine waits on this copy for an hour (`sync_remote.COPY_S`).
+        try:
+            remote(config, "abort", match.name)
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+            print(f"sync: {error}", flush=True)
+        raise
     # Stopped between the commit and `remember`, this machine knows its copy by this mark (`settle`).
     files.write_text(match / STATE, json.dumps({**local(match), "sending": {"from": found["version"], "signature": list(signature)}}) + "\n")
     done = remote(config, "commit", match.name, base)
@@ -288,8 +307,14 @@ def push_all(outputs: Path, told: bool = False) -> list[str]:
     """Every match changed here since this machine last pushed or pulled it, then what sits beside them kept in step
     (`keep_shared`); what failed. Its stages `told` as it goes for the app's job, its conflicts too (CONFLICT)."""
     failed = []
-    found = [p.parent for p in sorted((outputs / "matches").glob(f"*/{matches.PUBLISH}")) if (p.parent / files.SOURCE).exists() and own(p.parent) and changed(p.parent)]
     config = server(outputs)
+    if config:
+        try:
+            follow_renames(outputs, listing(outputs))
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+            # The server out of reach: each match says so.
+            print(f"sync: {error}", flush=True)
+    found = [p.parent for p in sorted((outputs / "matches").glob(f"*/{matches.PUBLISH}")) if (p.parent / files.SOURCE).exists() and own(p.parent) and changed(p.parent)]
     stages = jobs.Stages(outputs / TIMINGS, [*(f"match:{m.name}" for m in found), *(["shared"] if config else [])], TOOK, told)
     for match in found:
         stages.start(f"match:{match.name}")
@@ -314,12 +339,15 @@ def push_all(outputs: Path, told: bool = False) -> list[str]:
 def keep_shared(outputs: Path, config: dict) -> None:
     """What sits beside the matches in step with the server: the other machine's brought, this one's sent only when it
     changed here, a copy made for nothing else."""
-    mine = backup.shared_changed(outputs)
-    merge_shared(outputs, config)
+    mine, since = backup.shared_changed(outputs), time.time()
+    merge_shared(outputs, config, roster=False)
+    # Edited here while the server's came: sent too.
+    mine = mine or backup.signature(backup.shared(outputs))[1] >= since
+    merge_roster(outputs / "matches", config)
     if mine:
         backup.backup_shared(outputs, config)
     else:
-        backup.note(outputs, shared=list(backup.signature(backup.shared(outputs))))
+        backup.note(outputs, shared=list(backup.signature(backup.shared(outputs))), times=backup.times_of(outputs))
 
 
 # Files a machine adds lines to: merged line by line, each machine's lines kept.
@@ -350,6 +378,7 @@ def merge_shared(outputs: Path, config: dict, copy: str | None = None, roster: b
     `roster` (a pull joins it knowing the match it brought)."""
     copy = copy or newest_copy(config)
     if copy:
+        backup.ahead(outputs)
         day = f"{backup.ROOT}/{copy}"
         for name in backup.SHARED:
             if name == "roster.json":
@@ -392,7 +421,8 @@ def join_lines(config: dict, source: str, target: Path) -> None:
 
 def verify(outputs: Path, told: bool = False) -> list[str]:
     """Each match unchanged here since it was last sent or brought compared byte by byte with its newest copy on the
-    server (`rsync --checksum --dry-run`), but the files opening it writes, no change of it (`changed`); what differs,
+    server (`rsync --checksum --dry-run`), but the files opening it writes, no change of it (`changed`), and publish.json, its
+    paths this machine's (`relative_copies`); what differs,
     noted in outputs/backup_state.json. Its stages `told` as it goes for the app's job."""
     config = server(outputs)
     if config is None:
@@ -408,7 +438,7 @@ def verify(outputs: Path, told: bool = False) -> list[str]:
     for match in found:
         stages.start(f"check:{match.name}")
         run = subprocess.run(
-            transfer.local(["rsync", "-rcn", "--delete", "--itemize-changes", *[f"--exclude={p}" for p in (*backup.SKIP, *backup.QUIET, *backup.DERIVED)], "-e", shlex.join(ssh), f"{match}/", f"{host}:{backup.ROOT}/{last[match.name]}/{match.name}/"]),
+            transfer.local(["rsync", "-rcn", "--delete", "--itemize-changes", *[f"--exclude={p}" for p in (*backup.SKIP, *backup.QUIET, *backup.DERIVED, matches.PUBLISH)], "-e", shlex.join(ssh), f"{match}/", f"{host}:{backup.ROOT}/{last[match.name]}/{match.name}/"]),
             capture_output=True, text=True, timeout=backup.TIMEOUT_S, encoding="utf-8", errors="replace",
         )  # fmt: skip
         differ = [line for line in run.stdout.splitlines() if line.strip()]
@@ -455,12 +485,39 @@ def due(outputs: Path) -> list[tuple[str, bool]]:
     """The matches whose server copy is newer than this machine's, or not here: their name, and whether it changed here
     (a pull sets that aside, `pull`)."""
     found = []
-    for name, claim in sorted(listing(outputs).items()):
-        here = outputs / "matches" / name
-        if here.exists() and (not own(here) or local(here)["version"] >= claim["version"] or settle(here, claim)):
+    known = listing(outputs)
+    for name, claim in sorted(known.items()):
+        here = former(outputs, name, known) or outputs / "matches" / name
+        if here.name == name and here.exists() and (not own(here) or local(here)["version"] >= claim["version"] or settle(here, claim)):
             continue
         found.append((name, changed(here)))
     return found
+
+
+def former(outputs: Path, name: str, known: dict[str, dict]) -> Path | None:
+    """The folder here of the server's match `name` (of `known`, `listing`), renamed there since this machine sent or
+    brought it under a former name; None otherwise."""
+    folder = outputs / "matches"
+    if (folder / name).exists():
+        return None
+    return next((folder / old for old in known[name].get("aliases", []) if old not in known and (folder / old / STATE).exists() and own(folder / old)), None)
+
+
+def follow_renames(outputs: Path, known: dict[str, dict]) -> None:
+    """The matches renamed on another machine renamed here: under its old name, a match's changes would be refused for
+    good, and "Récupérer" bring it a second time. One open in the review waits until it is left."""
+    from volleyball_stats import rename
+
+    for name in known:
+        old = former(outputs, name, known)
+        if old is None or rename.reviewing(old.name):
+            continue
+        try:
+            with alone(old):
+                rename.rename_match(old, name)
+            print(f"{old.name}: renamed {name}, as on the server", flush=True)
+        except (OSError, ValueError) as error:
+            print(f"{old.name}: not renamed {name}: {error}", flush=True)
 
 
 def pull_all(outputs: Path, told: bool = False) -> list[str]:
@@ -510,6 +567,8 @@ def pull(name: str, outputs: Path = DEFAULT_OUTPUTS, copy: str | None = None) ->
     config = server(outputs)
     if config is None:
         raise LookupError("no server: set it in the Site tab")
+    if not match.exists():
+        follow_renames(outputs, listing(outputs))
     # The server's list read once this machine's other processes leave the match alone: one may have just sent it.
     with alone(match):
         found = remote(config, "list")["matches"]
@@ -623,8 +682,24 @@ def merge_roster(folder: Path, config: dict, pulled: str | None = None, claims: 
             return False
         return (folder / match).exists() and local(folder / match)["version"] >= claims.get(match, {}).get("version", 0)
 
+    now = {old: m.name for m in sorted(folder.iterdir()) if m.is_dir() for old in files.aliases(m) if not (folder / old).exists()}
     with roster.changing(folder.parent / roster.FILE) as mine:
+        for side in (mine, theirs):
+            follow_names(side, now)
         mine.update(merged(mine, theirs, ours))
+
+
+def follow_names(side: dict, now: dict[str, str]) -> None:
+    """The matches a roster still names as before (`now`: each former name's match) named as now: one renamed here would
+    else come back from the server's roster beside itself."""
+    held = {m for p in side["players"] for m in p["vectors"]}
+    for p in side["players"]:
+        for old in [m for m in p["vectors"] if m in now]:
+            vector = p["vectors"].pop(old)
+            if now[old] not in held:
+                p["vectors"][now[old]] = vector
+        if any(m in now for m in p.get("removed", [])):
+            p["removed"] = [now.get(m, m) for m in p["removed"]]
 
 
 def main() -> None:

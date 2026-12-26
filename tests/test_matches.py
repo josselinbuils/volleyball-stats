@@ -833,6 +833,17 @@ class TestSetPassword:
 
         assert matches.password(outputs) == "new-password"
 
+    def test_changed_from_a_machine_that_put_nothing_online_replaces_the_servers(self, tmp_path, monkeypatch):
+        outputs = self.outputs(tmp_path, monkeypatch, online=False)
+        (outputs / "server.json").write_text(json.dumps({"upload": "host:/srv/site/", "key": "k"}), encoding="utf-8")
+        files.write_secret(outputs / matches.PASSWORD, '{"password": "former-password"}')
+        run = []
+        monkeypatch.setattr(matches.subprocess, "run", lambda command, **_: run.append(command[-1]))
+
+        matches.set_password(outputs, "new-password")
+
+        assert len(run) == 1 and KEY in run[0] and run[0].startswith("[ ! -e /srv/video_key.conf ] ||")
+
     def test_says_so_when_a_page_does_not_open_with_it(self, tmp_path, monkeypatch):
         outputs = self.outputs(tmp_path, monkeypatch)
         monkeypatch.setattr(matches, "install_key", lambda config, key: None)

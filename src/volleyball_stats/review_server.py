@@ -375,14 +375,14 @@ def backing_all(outputs: Path, idle: Callable[[], bool]) -> None:
     kept in step, as the Site tab's job (`app.start_backup`: it shows there, and neither starts while the other runs), the
     copies checked once a week (`sync.verify`)."""
     while True:
-        if idle() and sync.server(outputs) and sync.auto(outputs) and not jobs.is_running(app.OUTPUTS, app.BACKUP):
-            try:
+        try:
+            if idle() and sync.server(outputs) and sync.auto(outputs) and not jobs.is_running(app.OUTPUTS, app.BACKUP) and not app.UPDATING.is_set():
                 app.start_backup(auto=True)
                 while jobs.is_running(app.OUTPUTS, app.BACKUP):
                     time.sleep(2)
                 sync.verify_weekly(outputs)
-            except (jobs.Running, OSError, RuntimeError, ValueError, LookupError, subprocess.SubprocessError) as error:
-                print(f"backup failed: {error}", flush=True)
+        except (jobs.Running, OSError, RuntimeError, ValueError, LookupError, subprocess.SubprocessError) as error:
+            print(f"backup failed: {error}", flush=True)
         time.sleep(BACKUP_EVERY_S)
 
 

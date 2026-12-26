@@ -509,6 +509,11 @@ match (the owner's rule, 8 Nov: no machine holds one).
   is "Tout récupérer"); a machine
   with no match yet first sets the server in the Site tab (the key copied there).
 - The videos never go through the server: they are copied by hand between the machines.
+- A match renamed on one machine is renamed on the other at its next copy, "Tout récupérer" or `sync pull` (`sync.follow_renames`:
+  the server's copies tell their former names), its changes kept; one open in the review once it is left (26 Dec: its changes were
+  refused for good, and it came back a second time under its new name, in the roster too).
+- What sits beside the matches goes by its files' times: one edited on a clock running late (WSL after a sleep) is timed after what
+  it replaces first (`backup.ahead`).
 
 Uploads with two machines: never an older version online.
 

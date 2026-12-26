@@ -680,16 +680,20 @@ def set_password(outputs: Path, new: object) -> None:
         raise ValueError("password")
     key = fingerprint(new)
     shown = [config for _, _, _, config in online(outputs / "matches") if config["video"]]
+    from volleyball_stats import backup, sync
+
+    given = sync.server(outputs)
     for config in {c["upload"]: c for c in shown}.values():
         install_key(config, key)
+    if not shown and given and password(outputs):
+        # Online from the other machine alone: the videos would keep opening with the former one.
+        install_key(given, key, replace=True)
     # Kept as the server now has it, in the server's copies at once (the other machine's next upload brings it), then checked.
     files.write_secret(outputs / PASSWORD, json.dumps({"password": new}) + "\n")
     forget_former(outputs / "matches")
-    if shown:
-        from volleyball_stats import backup
-
+    if config := shown[0] if shown else given:
         try:
-            backup.backup_shared(outputs, shown[0])
+            backup.backup_shared(outputs, config)
         except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
             # Sent with the next copy.
             pass
@@ -823,10 +827,14 @@ def drop_former(match: Path, config: dict) -> None:
         update_publish(match, **dict.fromkeys(former))
 
 
+# The file of the server's nginx holding the key.
+KEY_CONF = "video_key.conf"
+
+
 def key_command(service: PurePath, key: str) -> str:
     """The server's shell command making `key` the one that opens every match's video/ folder (`conf_command`); nginx's map
     takes the line as a pattern of any folder."""
-    return conf_command(service, "video_key.conf", [f'"~^[^:/]+:{key}$" 1;'])
+    return conf_command(service, KEY_CONF, [f'"~^[^:/]+:{key}$" 1;'])
 
 
 def conf_command(service: PurePath, name: str, lines: list[str]) -> str:
@@ -861,12 +869,16 @@ def ssh_shell(key: str) -> str:
     return shlex.join(["ssh", *ssh_options(key)])
 
 
-def install_key(config: dict, key: str) -> None:
-    """`key` made the one opening the videos on `config`'s server (`key_command`); RuntimeError with the server's words."""
+def install_key(config: dict, key: str, replace: bool = False) -> None:
+    """`key` made the one opening the videos on `config`'s server (`key_command`), with `replace` only if one does already;
+    RuntimeError with the server's words."""
     host_name, path = config["upload"].split(":", 1)
     ssh = ["ssh", *ssh_options(config["key"]), host_name]
     try:
-        subprocess.run([*ssh, key_command(PurePosixPath(path).parent, key)], check=True, capture_output=True, timeout=60)
+        command = key_command(service := PurePosixPath(path).parent, key)
+        if replace:
+            command = f"[ ! -e {shlex.quote(str(service / KEY_CONF))} ] || {{ {command}; }}"
+        subprocess.run([*ssh, command], check=True, capture_output=True, timeout=60)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
         # Never the command's words: they hold the key.
         reason = (error.stderr or b"").decode(errors="replace").strip()
@@ -1302,7 +1314,12 @@ def main() -> None:
         newer = sync.behind([args.host])
         if newer:
             raise SystemExit(f"newer on the server, from {newer[args.host.name]}: not uploaded")
-        return host(args.host, args.video, args.court, args.theme, json.loads((args.host / PUBLISH).read_text(encoding="utf-8")))
+        host(args.host, args.video, args.court, args.theme, json.loads((args.host / PUBLISH).read_text(encoding="utf-8")))
+        from volleyball_stats import social
+
+        if error := social.refresh(files.root(args.host)):
+            print(f"The posts are not online: {error}", flush=True)
+        return
     if args.all:
         given = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(args.all.glob(f"*/{PUBLISH}"))]
         config = next((c for c in given if c.get("upload") and c.get("site")), None)

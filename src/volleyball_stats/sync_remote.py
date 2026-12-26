@@ -54,6 +54,15 @@ def newest(root):
     return found
 
 
+def aliases(root, day, match):
+    """The names the match had before (files.SOURCE), in its newest copy."""
+    try:
+        with open(os.path.join(root, day, match, "source.json"), encoding="utf-8") as f:
+            return json.load(f).get("aliases", [])
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
 def sending(record, machine):
     """Whether another machine than `machine` is copying the match now."""
     pushing = record["pushing"]
@@ -63,10 +72,11 @@ def sending(record, machine):
 def run(root, op, match, machine, base=0, force=False):
     """`status` gives the match's record; `begin` says whether `machine` may copy the match from `base` (the server's
     version, or any with `force`, the server's copy then set aside first) and marks it copying; `commit` moves the
-    version on after the copy; `list` gives every match with a copy, its day and record."""
+    version on after the copy, `abort` lets the others copy after one that failed; `list` gives every match with a copy, its
+    day, record and former names."""
     if op == "list":
         days = newest(root)
-        return {"ok": True, "matches": {name: dict(record, day=day, busy=sending(record, machine)) for name, day in days.items() for record in [read(root, name)]}}
+        return {"ok": True, "matches": {name: dict(record, day=day, busy=sending(record, machine), aliases=aliases(root, day, name)) for name, day in days.items() for record in [read(root, name)]}}
     record = dict(read(root, match), day=newest(root).get(match))
     pushing = record["pushing"]
     busy = sending(record, machine)
@@ -82,6 +92,11 @@ def run(root, op, match, machine, base=0, force=False):
             subprocess.run(["cp", "-al", os.path.join(root, record["day"], match), aside], check=True)
         record["pushing"] = {"machine": machine, "at": time.time()}
         write(root, match, record)
+        return dict(record, ok=True, busy=False)
+    if op == "abort":
+        if pushing and pushing["machine"] == machine:
+            record["pushing"] = None
+            write(root, match, record)
         return dict(record, ok=True, busy=False)
     if op == "commit":
         if not pushing or pushing["machine"] != machine:
