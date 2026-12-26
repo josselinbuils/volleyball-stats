@@ -376,4 +376,7 @@ One line per session: date, what was done, what is next.
   "Désinstaller…" (Windows does not know that one): built and tried, released as `v1.6`. Moving the matches to another
   disk went through a junction found among them and emptied the files it leads to: never through one now
   (`relocate.walk`). `tests/test_install.py` runs `install.ps1` on Windows.
+- 26 Dec, the whole app reviewed. A version that does not start is no longer stuck for good, the page alone offering the newer one: `stats` starts by
+  `start.py`, which brings the newer version once and starts it (installs without git only). A GoPro's recordings are joined in their order, chapter by
+  chapter. Another program on the app's port is told, not taken for the app. A job cut by the computer's stop says so on every screen.
 - 26 Dec: the newcomer's test dropped (the owner). Left: step 9, on its Netlify client id.
